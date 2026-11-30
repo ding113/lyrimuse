@@ -66,48 +66,54 @@ func TestSmartPickPrefersCleanLocalFile(t *testing.T) {
 	}
 }
 
-// 顺序优先下关掉:文件自带的不再固定排第一,并进「播放器自带歌词」那一项、跟着它的位置走。
-func TestPriorityTiersLocalFileFollowsPlayerLocalWhenNotPreferred(t *testing.T) {
-	withPriorityOrder(t, "qq", "netease")
-	featuresRef().PreferLocalFileLyrics = false
-	qq := scoredLyricCandidateResult{Source: "qq", Score: 900}
-	spotify := scoredLyricCandidateResult{Source: spotifyLocalLyricsSource, Score: 300}
-	lrc := scoredLyricCandidateResult{Source: localFileLyricsSource, Score: 600}
-	if got := pickLyricCandidate([]scoredLyricCandidateResult{qq, lrc}); got == nil || got.Source != "qq" {
-		t.Fatalf("关着时 .lrc 跟「播放器自带歌词」排在全部源之后, got %+v", got)
+// 自动解析按聚合定显示哪份(06-engine-integration.md):打开「优先用歌曲文件自带的歌词」时文件自带的干净那份原样用、不聚合
+// (lyrics_aggregation 不写);关着时它只是一个普通候选,按固定优先级排在各联网源后面,正文取网易云。原来这里钉的是「顺序优先」
+// 的名次表(priorityRank),随那项设置一起退役。
+func TestAutoLyricsLocalFilePreference(t *testing.T) {
+	file := aggTestLRC(0, "amber birch cedar", "dune elm fern", "grove heath iris", "juniper kelp larch")
+	online := aggTestLRC(0, "amber birch cedar", "dune elm fern", "grove heath iris", "juniper kelp larch")
+	lrc := scoredLyricCandidateResult{Source: localFileLyricsSource, Score: 672, Lyrics: file,
+		ScoreTerms: []scoreTerm{{Kind: scoreTermNativeSource, Points: 250}}}
+	netease := scoredLyricCandidateResult{Source: "netease", Score: 1139, Lyrics: online}
+
+	withSmartPrefer(t, true)
+	al := autoLyricsFor("A", "Song", "Album", 60, []scoredLyricCandidateResult{netease, lrc}, "")
+	if al == nil || al.pick.Source != localFileLyricsSource || al.agg != nil || al.pick.Lyrics != file || al.pick.Score != 0 {
+		t.Fatalf("打开时文件自带的原样用、不聚合、不留分数: %+v", al)
 	}
-	if priorityRank(localFileLyricsSource) != priorityRank(spotifyLocalLyricsSource) {
-		t.Errorf("关着时 .lrc 跟播放器自带歌词同一个名次: lrc=%d spotify=%d",
-			priorityRank(localFileLyricsSource), priorityRank(spotifyLocalLyricsSource))
-	}
-	featuresRef().LyricsSourceOrder = resolveLyricsSourceOrder([]string{lyricsPriorityPlayerLocal, "qq", "netease"})
-	if got := pickLyricCandidate([]scoredLyricCandidateResult{qq, lrc, spotify}); got == nil || got.Source != localFileLyricsSource {
-		t.Fatalf("「播放器自带歌词」拖到第一位,同一个名次里按分数挑 .lrc, got %+v", got)
-	}
-	featuresRef().PreferLocalFileLyrics = true
-	if priorityRank(localFileLyricsSource) != 0 {
-		t.Errorf("打开时 .lrc 排第一, rank=%d", priorityRank(localFileLyricsSource))
+	withSmartPrefer(t, false)
+	al = autoLyricsFor("A", "Song", "Album", 60, []scoredLyricCandidateResult{netease, lrc}, "")
+	if al == nil || al.pick.Source != "netease" || al.agg == nil {
+		t.Fatalf("关着时照聚合,正文取优先级更高的网易云: %+v", al)
 	}
 }
 
-// 智能算法下打开:升级重试和重评都换成文件自带的;现存的是文件自带的、这一轮没读到文件时不换走。
+// 打开时:升级重试和重评都换成文件自带的;现存的是文件自带的、这一轮没读到文件时不换走。判的是自动解析现在用的
+// autoLyricsUpgradeApplies / autoLyricsKeeps(不比分数),「文件自带优先」那条照旧先拍板。
 func TestPreferLocalFileUpgradeAndRescore(t *testing.T) {
-	online := enrichEntry{Lyrics: bt("[00:01.00]网上那份\n[00:05.00]第二行"), LyricsSource: "netease"}
-	local := enrichEntry{Lyrics: bt("[00:01.00]文件那份\n[00:05.00]第二行"), LyricsSource: localFileLyricsSource}
-	lrc := scoredLyricCandidateResult{Source: localFileLyricsSource, Score: 672, Lyrics: "[00:01.00]文件那份\n[00:05.00]第二行"}
-	netease := scoredLyricCandidateResult{Source: "netease", Score: 1139, Lyrics: "[00:01.00]网上那份\n[00:05.00]第二行"}
+	onlineBody := aggTestLRC(1000, "山水木火", "金土日月", "风云雷电", "春夏秋冬")
+	fileBody := aggTestLRC(1000, "东南西北", "上下左右", "前后里外", "天地人和")
+	online := enrichEntry{Lyrics: bt(onlineBody), LyricsSource: "netease"}
+	local := enrichEntry{Lyrics: bt(fileBody), LyricsSource: localFileLyricsSource}
+	lrc := scoredLyricCandidateResult{Source: localFileLyricsSource, Score: 672, Lyrics: fileBody}
+	netease := scoredLyricCandidateResult{Source: "netease", Score: 1139, Lyrics: onlineBody}
 
 	withSmartPrefer(t, true)
-	if !lyricsUpgradeApplies(online, []scoredLyricCandidateResult{netease, lrc}, &lrc, 0) {
+	pickFile := autoLyricsFor("A", "Song", "Album", 60, []scoredLyricCandidateResult{netease, lrc}, "")
+	pickOnline := autoLyricsFor("A", "Song", "Album", 60, []scoredLyricCandidateResult{netease}, "")
+	if pickFile == nil || pickFile.pick.Source != localFileLyricsSource || pickOnline == nil || pickOnline.pick.Source != "netease" {
+		t.Fatalf("测试前提: file=%+v online=%+v", pickFile, pickOnline)
+	}
+	if !autoLyricsUpgradeApplies(online, "A|Song|Album", []scoredLyricCandidateResult{netease, lrc}, pickFile, 0) {
 		t.Error("打开时升级重试换成文件自带的")
 	}
-	if lyricsUpgradeApplies(local, []scoredLyricCandidateResult{netease}, &netease, 0) {
+	if autoLyricsUpgradeApplies(local, "A|Song|Album", []scoredLyricCandidateResult{netease}, pickOnline, 0) {
 		t.Error("现存的是文件自带的、这一轮没读到文件时不换走")
 	}
-	if rescoreKeepsLyrics(online, []scoredLyricCandidateResult{netease, lrc}, &lrc, false, false) {
+	if autoLyricsKeeps(online, pickFile, false, false) {
 		t.Error("打开时重评不留网上那份")
 	}
-	if !rescoreKeepsLyrics(local, []scoredLyricCandidateResult{netease}, &netease, false, false) {
+	if !autoLyricsKeeps(local, pickOnline, false, false) {
 		t.Error("打开时重评留住文件自带的")
 	}
 	if _, decided := preferLocalFileUpgradeVerdict(local, &netease, 0, true); decided {
@@ -133,8 +139,8 @@ func TestPreferLocalFileUpgradeAndRescore(t *testing.T) {
 	}
 }
 
-// 顺序优先下(缺省开着):各源都还没回话、文件自带的那份带扣分项被当兜底挑中时,不先上屏,等排在后面的源。
-func TestPriorityEarlyLyricsWaitsOnPenalizedLocalFile(t *testing.T) {
+// 各源都还没回话、文件自带的那份带扣分项(给别的版本的)时,不先上屏。原来是「顺序优先」下的用例,设置退役后照旧成立。
+func TestEarlyLyricsWaitsOnPenalizedLocalFile(t *testing.T) {
 	withPriorityOrder(t, "qq", "netease")
 	offLrc := scoredLyricCandidateResult{Source: localFileLyricsSource, Score: 1,
 		ScoreTerms: []scoreTerm{{Kind: "durationOff", Points: -500}, {Kind: scoreTermNativeSource, Points: 250}}}

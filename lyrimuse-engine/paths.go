@@ -151,7 +151,7 @@ func appBundleID() string {
 	if v := os.Getenv("LYRIMUSE_APP_BUNDLE_ID"); v != "" {
 		return v
 	}
-	return "me.yudaotor.lyrimuse"
+	return "io.github.ding113.cantilena"
 }
 
 // logFilePath 是常驻进程日志文件 ~/Library/Logs/Lyrimuse/lyrimuse.log:launchd 的 StandardOutPath/StandardErrorPath 指向它,
@@ -165,5 +165,5 @@ func logFilePath() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, "Library/Logs/Lyrimuse", clientName+".log")
+	return filepath.Join(home, "Library/Logs/Cantilena", "cantilena.log")
 }

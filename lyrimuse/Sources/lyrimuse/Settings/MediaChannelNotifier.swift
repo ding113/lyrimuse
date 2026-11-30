@@ -18,7 +18,7 @@ final class MediaChannelNotifier {
     /// 已经弹过的那个系统版本。
     private static let notifiedOSKey = "np:mediaChannelNotifiedOS"
 
-    private let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "notify")
+    private let log = Logger(subsystem: "io.github.ding113.cantilena", category: "notify")
     private var cancellable: AnyCancellable?
 
     func start() {

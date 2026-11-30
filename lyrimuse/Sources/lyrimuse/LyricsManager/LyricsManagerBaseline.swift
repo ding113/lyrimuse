@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics-manager")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lyrics-manager")
 
 /// 「歌词管理」改造前后的对比测量点。
 ///
@@ -18,7 +18,7 @@ private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics
 /// 日志前缀统一 `baseline:`,一条 predicate 就能把这批全捞出来:
 /// ```
 /// /usr/bin/log show --last 30m \
-///   --predicate 'subsystem == "me.yudaotor.lyrimuse" AND category == "lyrics-manager"' \
+///   --predicate 'subsystem == "io.github.ding113.cantilena" AND category == "lyrics-manager"' \
 ///   --style compact | /usr/bin/grep baseline:
 /// ```
 enum LyricsManagerBaseline {

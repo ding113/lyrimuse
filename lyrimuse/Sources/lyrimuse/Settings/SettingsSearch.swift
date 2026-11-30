@@ -4,7 +4,7 @@ import LyrimuseCore
 import SwiftUI
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "settings-search")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "settings-search")
 
 // 设置搜索:侧栏顶部一个搜索框,按 Core `SettingsSearchCatalog` 出结果,
 // 命中后翻到那一页、切到那一段、展开那个抽屉、把那一行高亮一下并滚进视野。
@@ -64,6 +64,7 @@ final class SettingsSearchIndex {
                     && $0.entry.titleKey != SettingsSearchCatalog.touchBarHotkeyTitleKey)
                 || $0.entry.titleKey == SettingsSearchCatalog.touchBarToggleTitleKey)
                 && (showsFollowsAudio || $0.entry.titleKey != SettingsSearchCatalog.notchFollowsAudioTitleKey)
+                && (showsFollowsAudio || $0.entry.titleKey != SettingsSearchCatalog.lyricsWindowPulseTitleKey)
         }
         return SettingsSearchMatcher.ranked(all, query: query, title: { $0.title }, secondary: { $0.secondary })
     }
@@ -220,13 +221,11 @@ final class SettingsSearchRouter: ObservableObject {
 
     /// `rowGates` 里各条件此刻的真假(假 = 那一行不在页面上)。每一条的写法跟那一行自己的显隐同步:菜单栏
     /// `MenuBarLayoutRows` / `MenuBarWidthModeRow` / `MenuBarColorRows`,灵动岛 `NotchLyricRowSettingsRows` / `NotchEarSettingsRows`,悬浮歌词
-    /// `OverlayStyleSettingsRows`,触控栏 `TouchBarSettingsRows`,歌词窗口 `lyricsWindowRows` / `WebLyricsSettingsCard`,
-    /// Last.fm「Scrobble 规则」。歌词窗口两种尺寸各存一份:按跳过去之后预览显示的那一种算。认不出的名字当真(不加门)。
+    /// `OverlayStyleSettingsRows`,触控栏 `TouchBarSettingsRows`,歌词窗口 `LyricsWindowSettingsRows` / `WebLyricsSettingsCard`,
+    /// Last.fm「Scrobble 规则」。认不出的名字当真(不加门)。
     static func rowCondition(_ name: String, entry: SettingsSearchEntry) -> Bool {
         let s = AppSettings.shared
         let features = FeatureSettingsStore.shared
-        let mini = entry.lyricsWindowMini ?? UserDefaults.standard.bool(forKey: LyricsWindowPreviewStage.showsMiniStorageKey)
-        let windowBackground = mini ? s.lyricsWindowMiniBackgroundMode : s.lyricsWindowBackgroundMode
         switch name {
         case "menuBar.centerSelected": return s.menuBarLyricsPlacement == .screenCenter
         case "menuBar.centerIdle": return !MenuBarPlacementRow.centerInUse(s)
@@ -251,19 +250,16 @@ final class SettingsSearchRouter: ObservableObject {
         case "touchBar.controls": return s.touchBarShowsControls
         case "touchBar.secondaryTranslation": return s.touchBarSecondaryLine == .translation
         case "touchBar.secondaryRomanization": return s.touchBarSecondaryLine == .romanization
-        case "lyricsWindow.gradient": return windowBackground == .gradient
-        case "lyricsWindow.glass": return windowBackground == .glass
-        case "lyricsWindow.customText":
-            return (mini ? s.lyricsWindowMiniTextColorMode : s.lyricsWindowTextColorMode).usesCustomColor
-        case "lyricsWindow.karaoke": return mini ? s.lyricsWindowMiniLyricsKaraoke : s.lyricsWindowLyricsKaraoke
-        case "lyricsWindow.miniFade": return s.lyricsWindowMiniFadeOnHover
-        case "lyricsWindow.miniLayoutNotList": return s.lyricsWindowMiniLyricsLayout != .list
+        case "lyricsWindow.dynamicBackground": return s.lyricsWindowDynamicBackground
+        case "lyricsWindow.showsControls": return s.lyricsWindowShowsControls
         case "web.lan": return s.webLyricsAllowLAN
         case "obs.lan": return s.obsLyricsAllowLAN
         case "translation.machine": return features.lyricsMachineTranslation
         case "lastfm.mirror": return features.lastfmMirrorScrobble
         case "lastfm.matchCustom": return features.lastfmMatchMode == .custom
         case "romanization.japanese": return s.romanizationScripts.contains(.japanese)
+        case "audioAlign.track": return s.audioAlignmentEnabled && AudioAlignmentService.shared.status.active
+        case "audioAlign.fullSong": return s.audioAlignmentFullSong
         default: return true
         }
     }

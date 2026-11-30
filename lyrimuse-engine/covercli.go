@@ -277,9 +277,8 @@ func runRecheckInstrumental(keys []string, apply bool) int {
 				break
 			}
 		}
-		if picked := pickLyricCandidate(scored); picked != nil {
-			fmt.Printf("   这轮居然搜到歌词了(%s,%d 分)—— 不在这条命令的职责内,交给补空路径\n",
-				picked.Source, picked.Score)
+		if al := autoLyricsFor(artist, title, album, duration, scored, ""); al != nil {
+			fmt.Printf("   这轮居然搜到歌词了(聚合正文来源 %s)—— 不在这条命令的职责内,交给补空路径\n", al.pick.Source)
 			continue
 		}
 		if marker == "" {

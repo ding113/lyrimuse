@@ -28,9 +28,21 @@ var newHostGuardSourceBudget = lyricSourceHourlyBudget
 // 就不问它,正在放的那首照问;超了对方回 429,走熔断和后台暂停。
 const megalobizHourlyBudget = 40
 
+// musixmatchHourlyBudget:Musixmatch 的反爬按出口 IP 的累计请求量拦,每小时四百多次连着两三个小时就被拦(09 章决策 327),
+// 拦下之后正在播的歌也问不了它。后台(补空扫描、全量扫库、专辑预取)用完这一小时的就不问它。
+const musixmatchHourlyBudget = 240
+
+// lrcmuxHourlyBudget:LRCMux 公共实例每小时只给几十次(lrcmux.go 头注),后台(待播队列的预解析)最多用掉这么多,留给正在放的那首。
+const lrcmuxHourlyBudget = 15
+
 func lyricSourceHourlyBudget(source string) int {
-	if source == lyricSourceMegalobiz {
+	switch source {
+	case lyricSourceMegalobiz:
 		return megalobizHourlyBudget
+	case lyricSourceMusixmatch:
+		return musixmatchHourlyBudget
+	case lyricSourceLRCMux:
+		return lrcmuxHourlyBudget
 	}
 	return 0
 }

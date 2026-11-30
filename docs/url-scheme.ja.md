@@ -23,7 +23,7 @@
 | `lyrimuse://lyrics-manager` | 歌詞マネージャを開きます |
 | `lyrimuse://lyrics-search` | 再生中の曲の「歌詞を検索」ウインドウを開きます |
 | `lyrimuse://menubar-panel` | メニューバーパネルを開閉します |
-| `lyrimuse://menubar-panel?quick=overlay` | メニューバーパネルを、いずれかのタイルのクイック設定を表示した状態で開きます（開くだけで、閉じることはありません）。`quick` には `overlay`、`notch`、`menubar`、`touchbar`、`lyrics-window`、`lyrics-manager`、`translation`、`romanization`、`overlay-font`、`lyrics-offset`、`lock-position`、`mini-window`、`volume` のいずれかを指定します |
+| `lyrimuse://menubar-panel?quick=overlay` | メニューバーパネルを、いずれかのタイルのクイック設定を表示した状態で開きます（開くだけで、閉じることはありません）。`quick` には `overlay`、`notch`、`menubar`、`touchbar`、`lyrics-window`、`lyrics-manager`、`translation`、`romanization`、`overlay-font`、`lyrics-offset`、`lock-position`、`volume` のいずれかを指定します |
 | `lyrimuse://menubar-menu` | メニューバーアイコンのメニューを表示します |
 | `lyrimuse://onboarding` | ようこそガイドを開きます |
 | `lyrimuse://whats-new` | インストール中のバージョンの新機能を表示します |
@@ -77,7 +77,6 @@
 |---|---|---|
 | `open-lyrics-manager` | 歌詞マネージャを開きます | — |
 | `open-lyrics-window` | 歌詞ウインドウを開きます | — |
-| `toggle-lyrics-window-mini` | 歌詞ウインドウをミニサイズとフルサイズで切り替えます。閉じている場合はミニサイズで開きます | `on`（`1` でミニ、`0` でフル） |
 | `search-lyrics` | 「歌詞を検索」ウインドウを開きます | — |
 | `open-settings` | 設定を開きます | — |
 | `open-player` | 使用中のプレーヤーを前面に出します | — |

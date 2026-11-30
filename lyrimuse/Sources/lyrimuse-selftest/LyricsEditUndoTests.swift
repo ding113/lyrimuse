@@ -18,7 +18,7 @@ func checkLyricsEditUndo() {
     let button = source("lyrimuse/LyricsManager/LyricsEditUndoButton.swift")
     let manager = source("lyrimuse/LyricsManager/LyricsManagerView.swift")
     let actions = source("lyrimuse/UI/LyricsWindowActions.swift")
-    let windowView = source("lyrimuse/UI/LyricsWindowView.swift")
+    let panelQuick = source("lyrimuse/MenuBar/MenuBarPanelLyricsManagerQuick.swift")
     let external = source("lyrimuse/LyricsManager/LyricsExternalEditor.swift")
     let rematchEngine = source("../../lyrimuse-engine/lyricsrematch.go")
 
@@ -214,14 +214,14 @@ func checkLyricsEditUndo() {
                              "showDetailEcho(key: key, text: L10n.t(\"已保存\"), undoID: id, carried: carried)"), true,
                 "详情页撤销: 保存修改之后给「撤销」,撤销经 undoEdit、搬回偏移、成败各说一句,等待期间换了歌不动这一页")
 
-    // 歌词窗口说明条:外部编辑器存回、重新匹配的回执带「撤销」;别的一句顶掉、换歌、关窗作废。
+    // 那一句(菜单栏面板歌词管理那一格):外部编辑器存回、重新匹配的回执带「撤销」;别的一句顶掉、换歌作废。
     let post = sourceBody("func post(title: String, text: String, symbol: String, tint: Color, seconds: Double, undo: Undo? = nil) {", in: actions)
     expectEqual(sourceHas(post, "self.undo = undo")
                 && sourceHas(post, "let shown = undo == nil ? seconds : max(seconds, LyricsEditUndo.offerSeconds)")
-                && sourceHas(actions, "if notes.undo != nil {\n LyricsEditUndoButton(disabled: notes.undoing || rematch.round != nil) {")
-                && sourceHas(actions, ".onChange(of: currentTitle) { _, _ in notes.dropUndo() }")
-                && sourceHas(windowView, "if !handoff { LyricsWindowActionNotes.shared.dropUndo() }")
+                && sourceHas(panelQuick, "if notes.undo != nil {\n Spacer(minLength: 4)\n LyricsEditUndoButton(disabled: notes.undoing || rematch.round != nil) {\n Task { await notes.performUndo() }")
+                && sourceHas(actions, "trackChange = PlaybackCoordinator.shared.$title.removeDuplicates().dropFirst()")
+                && sourceHas(actions, ".sink { [weak self] _ in MainActor.assumeIsolated { self?.dropUndo() } }")
                 && sourceHas(sourceBody("func performUndo() async {", in: actions), "let result = await EnrichCacheStore.shared.undoEdit(undoID: undo.id)")
                 && sourceHas(external, "notes.post(.success, title: session.title, text: done.joined(separator: \"\\n\"), undo: undo)"), true,
-                "说明条撤销: 回执带「撤销」、停 offerSeconds,换歌、关窗作废,撤销经 undoEdit")
+                "说明条撤销: 回执带「撤销」、停 offerSeconds,换歌作废,撤销经 undoEdit;菜单栏面板那一句上撤")
 }

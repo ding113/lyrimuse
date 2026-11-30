@@ -4,7 +4,7 @@ import LyrimuseCore
 import os
 import WebKit
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "apple-music-connection")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "apple-music-connection")
 
 /// Apple Music 官方歌词源(lyrimuse-engine/applemusic.go)的连接状态与登录流程。
 ///

@@ -1,6 +1,6 @@
 package main
 
-// 几个歌词源(netease/lyricfind/deezer/soda)已经接了具体失败原因诊断(
+// 几个歌词源(netease/lyricfind/deezer/soda/zing/musixmatch)已经接了具体失败原因诊断(
 // 分别见各自源文件头注),
 // 两处消费:设置页"歌词来源"卡片的测试按钮(testlyricsourcescli.go)、"联网搜索候选歌词"
 // 弹窗的"歌词源可用情况"明细(searchcli.go 的 lyricSourceFailureReasons)。
@@ -16,6 +16,9 @@ package main
 const (
 	lyricFailureReasonLyricFindRegionRestricted = "lyricfind_region_restricted"
 	lyricFailureReasonNeteaseRateLimited        = "netease_rate_limited"
+	// musixmatch_rate_limited:Musixmatch 正经回了 401 hint=captcha(token.get 或数据接口被它的反爬拦下),或者换 token 被拒。
+	// 跟传输层的 connect_failed 不是一回事:那是一个字节都没拿到。
+	lyricFailureReasonMusixmatchRateLimited = "musixmatch_rate_limited"
 	// deezer_auth_failed:取词要先从 auth.deezer.com 换一张**匿名 JWT**,
 	// 这一步没换到(端点不答、非 200、或响应里没有 jwt 字段)。这是这一路目前**唯一**
 	// 实测见过的失败模式 —— "这首歌没有歌词"(GraphQL 的 LyricsNotFoundError)是正常

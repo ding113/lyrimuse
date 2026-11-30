@@ -8,16 +8,30 @@ import (
 	"time"
 )
 
-// 没歌词的条目:设置里新开了歌词源、上一轮开搜时它还没开,不等退避马上补一次;名单跟现在一样就照退避走。
+// withLyricSourceSet:把进程里「开着的源」换成 sources(测试用;用户设置里的 lyrics_sources 已经不起作用,见
+// resolveLyricsSources,开着的源只在新版本接了新源时变多)。
+func withLyricSourceSet(t *testing.T, sources ...string) {
+	t.Helper()
+	startup := features()
+	t.Cleanup(func() { setFeatures(startup); setLyricSourcesPath("") })
+	setLyricSourcesPath("")
+	set := map[string]bool{}
+	for _, s := range sources {
+		set[s] = true
+	}
+	featuresRef().LyricsSources = set
+}
+
+// 没歌词的条目:上一轮开搜时某个源还没开(老版本还没有它)、现在开着,不等退避马上补一次;名单跟现在一样就照退避走。
 func TestNeedsLyricsFirstFillAfterSourceEnabled(t *testing.T) {
-	path := withFeaturesFile(t, `{"lyrics_sources":["netease","qq"]}`)
+	withLyricSourceSet(t, "netease", "qq")
 	now := time.Now().Unix()
 	empty := enrichEntry{TS: now, LyricsSourcesEnabled: []string{"netease", "qq"}}
 	if needsLyricsFirstFill(empty) {
 		t.Fatal("名单没变、刚搜过,该等退避")
 	}
 
-	rewrite(t, path, `{"lyrics_sources":["netease","qq","deezer"]}`)
+	withLyricSourceSet(t, "netease", "qq", "deezer")
 	if !needsLyricsFirstFill(empty) {
 		t.Error("新开了 deezer,该马上补搜")
 	}
@@ -38,8 +52,8 @@ func TestNeedsLyricsFirstFillAfterSourceEnabled(t *testing.T) {
 		t.Error("上次补空没连上、已经隔了 30 秒,该再来")
 	}
 
-	// 关掉一个源不算新开。
-	rewrite(t, path, `{"lyrics_sources":["netease"]}`)
+	// 少了一个源不算新开。
+	withLyricSourceSet(t, "netease")
 	if needsLyricsFirstFill(empty) {
 		t.Error("只是关掉了 qq,不该补搜")
 	}
@@ -47,9 +61,9 @@ func TestNeedsLyricsFirstFillAfterSourceEnabled(t *testing.T) {
 
 // 名单在开搜那一刻取:搜的这十几秒里新开的源这一轮没问到,不能记进名单。
 func TestLyricSourceRoundEnabledCapturedAtStart(t *testing.T) {
-	path := withFeaturesFile(t, `{"lyrics_sources":["netease"]}`)
+	withLyricSourceSet(t, "netease")
 	_, round := withLyricSourceRound(context.Background())
-	rewrite(t, path, `{"lyrics_sources":["netease","qq"]}`)
+	featuresRef().LyricsSources = map[string]bool{"netease": true, "qq": true}
 	if got := round.enabledSources(); !slices.Equal(got, []string{"netease"}) {
 		t.Errorf("enabledSources() = %v, 要开搜那一刻的 [netease]", got)
 	}

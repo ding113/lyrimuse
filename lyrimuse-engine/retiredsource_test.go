@@ -12,9 +12,34 @@ import (
 
 const retiredTestLRC = "[00:01.00]第一句\n[00:05.00]第二句\n[00:09.00]第三句"
 
+// withStandInRetiredSource:现在没有下架的源(musixmatch 2026-11-29 接回来了,见 retiredsource.go),这几条用例换上一个替身源名
+// 和替身图床,验的是迁移机制本身。
+func withStandInRetiredSource(t *testing.T) (source, coverHost string) {
+	t.Helper()
+	savedSources, savedHosts := retiredLyricSources, retiredLyricSourceCoverHosts
+	t.Cleanup(func() { retiredLyricSources, retiredLyricSourceCoverHosts = savedSources, savedHosts })
+	retiredLyricSources = []string{"oldsource"}
+	retiredLyricSourceCoverHosts = []string{"oldsource-cdn.example"}
+	return "oldsource", "oldsource-cdn.example"
+}
+
+// 下架名单里不能有还在用的源:有的话它新抓到的歌词会在迁移里被当成下架源清掉(musixmatch 接回来时就得先从名单里拿掉)。
+func TestRetiredLyricSourcesAreNotLive(t *testing.T) {
+	for _, s := range retiredLyricSources {
+		if slices.Contains(lyricSourceNames, s) {
+			t.Errorf("%q 还在 lyricSourceNames 里,却在下架名单 retiredLyricSources 里", s)
+		}
+	}
+	for _, f := range retiredLyricSourceFiles {
+		if f == "-musixmatch-token.json" {
+			t.Error("musixmatch 的 token 文件还在用,不能在下架源文件名单里")
+		}
+	}
+}
+
 // 歌词来源是下架源的条目整族清空(手改、锁定、选定来源的也算),别的源的条目只去掉下架源留下的东西,自己的歌词原样。
 func TestScrubRetiredLyricSources(t *testing.T) {
-	retired := retiredLyricSources[0]
+	retired, _ := withStandInRetiredSource(t)
 	mxCover := "https://s." + retiredLyricSourceCoverHosts[0] + "/images-storage/albums/1/2_500_500.jpg"
 	mine := enrichEntry{
 		Lyrics: bt(retiredTestLRC), LyricsYRC: bt("[1000,500](1000,500,0)第一句"), LyricsTr: bt("[00:01.00]one"),
@@ -99,7 +124,7 @@ func TestScrubRetiredLyricSources(t *testing.T) {
 
 // 胜者是下架源的那一槽判决整槽不要,另一槽照常只去名单。
 func TestScrubRetiredDecisionDropsRetiredWinner(t *testing.T) {
-	retired := retiredLyricSources[0]
+	retired, _ := withStandInRetiredSource(t)
 	e := enrichEntry{Lyrics: bt(retiredTestLRC), LyricsSource: "qq",
 		LyricsDecision:        &lyricsDecision{Winner: retired},
 		LyricsDecisionApplied: &lyricsDecision{Winner: "qq", SourcesResponded: []string{"qq", retired}}}
@@ -110,7 +135,7 @@ func TestScrubRetiredDecisionDropsRetiredWinner(t *testing.T) {
 }
 
 func TestRetiredLyricSourceCover(t *testing.T) {
-	host := retiredLyricSourceCoverHosts[0]
+	_, host := withStandInRetiredSource(t)
 	for u, want := range map[string]bool{
 		"https://s." + host + "/a_500_500.jpg":      true,
 		"http://" + host + "/a.jpg":                 true,
@@ -129,7 +154,7 @@ func TestRetiredLyricSourceCover(t *testing.T) {
 // 整条迁移:只清下架源的条目、连同导出文件 / 正文小文件 / 判决旁路文件 / 同步留底 / 它自己的缓存文件 / 额度里它那一份,
 // 别的源的条目和文件原样;记了水位之后再启动不再跑。
 func TestPurgeRetiredLyricSources(t *testing.T) {
-	retired := retiredLyricSources[0]
+	retired, _ := withStandInRetiredSource(t)
 	withTempMigrationState(t)
 	dir := withTempDecisionCache(t)
 	lyrics := withLyricsDir(t)
@@ -265,7 +290,7 @@ func TestPurgeRetiredLyricSources(t *testing.T) {
 
 // 各源近况统计读进来时剔掉下架源那几份,摘要里的网络同伴名单也去掉它。
 func TestDropRetiredLyricSourceStats(t *testing.T) {
-	retired := retiredLyricSources[0]
+	retired, _ := withStandInRetiredSource(t)
 	f := lyricSourceStatsFile{
 		Days:    map[string]*lyricSourceStatsDay{"2026-11-01": {Sources: map[string]*lyricSourceDayCounts{retired: {Asked: 1}, "qq": {Asked: 2}}}},
 		Recent:  map[string][]lyricSourceRecentRound{retired: {{At: 1}}, "qq": {{At: 2}}},

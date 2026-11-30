@@ -2,7 +2,7 @@ import Foundation
 import LyrimuseCore
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics-search")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lyrics-search")
 
 /// `search-lyrics` 子进程 stderr 里那几类源健康信号的匹配标记。stderr 只在退出码非 0 时整段进日志(terminationHandler),
 /// 而手动搜索这条路径上"网易云被限流了 / 某个源在退避"只写在 stderr 里,所以正常退出时也把这几行捞出来记进 os_log,

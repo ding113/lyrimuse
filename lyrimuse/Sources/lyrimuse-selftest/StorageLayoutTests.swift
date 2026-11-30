@@ -25,10 +25,10 @@ func runStorageLayoutChecks() {
 
     do {
         let (home, roots) = makeHome("paths")
-        expectEqual(roots.legacy.path, home.path + "/.config/lyrimuse", "存储布局: 旧目录 ~/.config/lyrimuse")
-        expectEqual(roots.data.path, home.path + "/Library/Application Support/me.yudaotor.lyrimuse",
+        expectEqual(roots.legacy.path, home.path + "/.config/cantilena", "存储布局: 旧目录 ~/.config/cantilena")
+        expectEqual(roots.data.path, home.path + "/Library/Application Support/io.github.ding113.cantilena",
                     "存储布局: 数据目录 ~/Library/Application Support/<bundle id>")
-        expectEqual(roots.caches.path, home.path + "/Library/Caches/me.yudaotor.lyrimuse", "存储布局: 缓存目录 ~/Library/Caches/<bundle id>")
+        expectEqual(roots.caches.path, home.path + "/Library/Caches/io.github.ding113.cantilena", "存储布局: 缓存目录 ~/Library/Caches/<bundle id>")
 
         expectEqual(StorageLayout.activeDataDir(roots), roots.data, "存储布局: 全新安装直接用新目录")
         try? fm.createDirectory(at: roots.legacy, withIntermediateDirectories: true)
@@ -61,7 +61,7 @@ func runStorageLayoutChecks() {
                     "存储布局: 默认位置以前的账号是旧目录的路径串")
         expectEqual(StorageLayout.previousCredentialAccount(dataDir: custom, roots: roots), nil, "存储布局: 另起的数据目录没有以前的账号")
         expectEqual(StorageLayout.diagnosticLine(roots: roots, active: roots.data, home: home.path),
-                    "Data folder: ~/Library/Application Support/me.yudaotor.lyrimuse (old ~/.config/lyrimuse: symlink)",
+                    "Data folder: ~/Library/Application Support/io.github.ding113.cantilena (old ~/.config/cantilena: symlink)",
                     "存储布局: 诊断行写清用的哪个目录、旧目录的状态,家目录写成 ~")
     }
 
@@ -150,7 +150,7 @@ func runStorageLayoutChecks() {
         expectEqual(read(roots.data.appendingPathComponent("lyrics/a.lrc")), "[00:01.00]词", "存储搬迁(复制): 内容到了新目录")
         expectEqual(read(roots.data.appendingPathComponent("lyrimuse-enrich-cache.json")),
                     "{\"u\":\"file://\(roots.data.path)/artwork/a.jpg\"}", "存储搬迁(复制): 也改写旧路径")
-        let kept = roots.legacy.deletingLastPathComponent().appendingPathComponent("lyrimuse.migrated")
+        let kept = roots.legacy.deletingLastPathComponent().appendingPathComponent("cantilena.migrated")
         expectEqual(fm.fileExists(atPath: kept.appendingPathComponent("lyrics/a.lrc").path), true, "存储搬迁(复制): 旧目录改名留着")
         expectEqual(StorageLayout.hasLegacyToAbsorb(roots), false, "存储搬迁(复制): 旧名字下不再是目录,下次不会再搬")
         expectEqual(StorageLayout.isCompatLink(roots), true, "存储搬迁(复制): 旧名字下是指向数据目录的软链接")
@@ -246,7 +246,7 @@ func runStorageLayoutChecks() {
         expectEqual(read(roots.data.appendingPathComponent("lyrimuse-enrich-cache.json")), "{\"u\":\"file://\(old)/artwork/a.jpg\"}",
                     "软链接: 旧版本经软链接写的落在数据目录里")
         expectEqual(StorageLayout.diagnosticLine(roots: roots, active: roots.data, home: home.path).contains(
-            "old ~/.config/lyrimuse: link to the data folder"), true, "软链接: 诊断行认得出")
+            "old ~/.config/cantilena: link to the data folder"), true, "软链接: 诊断行认得出")
         expectEqual(StorageMigration.isPending(roots, cacheNames: [], now: Date().addingTimeInterval(29 * 24 * 3600)), false,
                     "软链接: 没到 30 天没活")
         let later = Date().addingTimeInterval(31 * 24 * 3600)
@@ -276,7 +276,7 @@ func runStorageLayoutChecks() {
     do {
         // 旧版本引擎在旧目录旁边留的歌曲实体留底:挪进数据目录 backups/,同步状态里记着的路径一起换;那个目录里别的东西不碰。
         let (_, roots) = makeHome("enginebackups")
-        let side = roots.legacy.deletingLastPathComponent().appendingPathComponent("lyrimuse-backups")
+        let side = roots.legacy.deletingLastPathComponent().appendingPathComponent("cantilena-backups")
         write("{}", roots.legacy.appendingPathComponent("config.json"))
         let first = side.appendingPathComponent("20261011-174931-song-entity")
         write("full", first.appendingPathComponent("lyrimuse-enrich-cache.json"))
@@ -303,7 +303,7 @@ func runStorageLayoutChecks() {
         expectEqual(StorageMigration.isPending(roots, cacheNames: []), false, "引擎留底: 挪完没活了")
 
         let (_, only) = makeHome("enginebackups-only")
-        let onlySide = only.legacy.deletingLastPathComponent().appendingPathComponent("lyrimuse-backups")
+        let onlySide = only.legacy.deletingLastPathComponent().appendingPathComponent("cantilena-backups")
         write("x", onlySide.appendingPathComponent("20261011-174931-song-entity/f.json"))
         write("", onlySide.appendingPathComponent(".DS_Store"))
         write("{}", only.data.appendingPathComponent("lyrimuse-storage-migration.json"))
@@ -313,24 +313,24 @@ func runStorageLayoutChecks() {
     }
 
     do {
-        // 旧版本放在 ~/Library/Logs 下的日志挪进 ~/Library/Logs/Lyrimuse;那边已有同名的以那边为准,旧的存成 .previous-version;
+        // 旧版本放在 ~/Library/Logs 下的日志挪进 ~/Library/Logs/Cantilena;那边已有同名的以那边为准,旧的存成 .previous-version;
         // ~/Library/Logs 是共用目录,别的程序的日志不碰。
         let (home, roots) = makeHome("logs")
-        expectEqual(roots.logs.path, home.path + "/Library/Logs/Lyrimuse", "日志: 目录 ~/Library/Logs/Lyrimuse")
-        let names = ["lyrimuse.log", "lyrimuse.log.old", "lyrimuse-app.log"]
-        write("old engine", roots.legacyLogs.appendingPathComponent("lyrimuse.log"))
-        write("old archive", roots.legacyLogs.appendingPathComponent("lyrimuse.log.old"))
-        write("old app", roots.legacyLogs.appendingPathComponent("lyrimuse-app.log"))
-        write("new app", roots.logs.appendingPathComponent("lyrimuse-app.log"))
+        expectEqual(roots.logs.path, home.path + "/Library/Logs/Cantilena", "日志: 目录 ~/Library/Logs/Cantilena")
+        let names = ["cantilena.log", "cantilena.log.old", "cantilena-app.log"]
+        write("old engine", roots.legacyLogs.appendingPathComponent("cantilena.log"))
+        write("old archive", roots.legacyLogs.appendingPathComponent("cantilena.log.old"))
+        write("old app", roots.legacyLogs.appendingPathComponent("cantilena-app.log"))
+        write("new app", roots.logs.appendingPathComponent("cantilena-app.log"))
         write("other", roots.legacyLogs.appendingPathComponent("other-app.log"))
         expectEqual(StorageMigration.isPending(roots, cacheNames: [], logNames: names), true, "日志: 旧位置还有日志 = 有活")
         let outcome = StorageMigration.run(roots, cacheNames: [], logNames: names)
         expectEqual(outcome.failures, [], "日志: 没有失败")
         expectEqual(outcome.relocatedLogs, 3, "日志: 三份都挪了")
-        expectEqual(read(roots.logs.appendingPathComponent("lyrimuse.log")), "old engine", "日志: 引擎日志到了新目录")
-        expectEqual(read(roots.logs.appendingPathComponent("lyrimuse.log.old")), "old archive", "日志: 归档也到了")
-        expectEqual(read(roots.logs.appendingPathComponent("lyrimuse-app.log")), "new app", "日志: 新目录已有同名的以它为准")
-        expectEqual(read(roots.logs.appendingPathComponent("lyrimuse-app.log.previous-version")), "old app",
+        expectEqual(read(roots.logs.appendingPathComponent("cantilena.log")), "old engine", "日志: 引擎日志到了新目录")
+        expectEqual(read(roots.logs.appendingPathComponent("cantilena.log.old")), "old archive", "日志: 归档也到了")
+        expectEqual(read(roots.logs.appendingPathComponent("cantilena-app.log")), "new app", "日志: 新目录已有同名的以它为准")
+        expectEqual(read(roots.logs.appendingPathComponent("cantilena-app.log.previous-version")), "old app",
                     "日志: 旧的那份存成 .previous-version")
         expectEqual(read(roots.legacyLogs.appendingPathComponent("other-app.log")), "other", "日志: 别的程序的日志不碰")
         expectEqual(outcome.changedAnything, true, "日志: 挪过日志算搬过东西(引擎 plist 要按新路径重写)")
@@ -360,6 +360,11 @@ func runStorageLayoutChecks() {
         expectEqual(excluded("lyrimuse-enrich-cache.json.pre-keynorm.bak"), true, "不进 Time Machine: 引擎迁移留的 .bak")
         expectEqual(excluded("config.json"), false, "不进 Time Machine: 数据文件照常备份")
         expectEqual(StorageMigration.excludeBackupsFromTimeMachine(in: roots.data), 0, "不进 Time Machine: 标过的不再写")
+        write("{}", roots.data.appendingPathComponent("models/audio-align/mdx-voc-ft/metadata.json"))
+        expectEqual(StorageMigration.excludeBackupsFromTimeMachine(in: roots.data), 1, "不进 Time Machine: 音频对齐模型目录也标上")
+        expectEqual(excluded("models/audio-align"), true, "不进 Time Machine: models/audio-align 整个目录(能重新生成)")
+        expectEqual(AudioAlignModelStore(root: roots.data.appendingPathComponent("models/audio-align"), cacheRoot: roots.caches)
+                        .excludeFromBackup(), false, "不进 Time Machine: 模型目录标过的,重读目录时不再写")
     }
 
     do {
@@ -431,19 +436,19 @@ func runStorageLayoutChecks() {
         write("x", roots.data.appendingPathComponent("unrelated"))
         expectEqual(StorageLayout.activeDataDir(roots), roots.legacy, "存储布局: 只有偏好镜像的旧目录也算有数据")
         try? fm.removeItem(at: roots.legacy)
-        try? fm.createDirectory(at: roots.legacy.deletingLastPathComponent().appendingPathComponent("lyrimuse.leftover-20261023-120000"),
+        try? fm.createDirectory(at: roots.legacy.deletingLastPathComponent().appendingPathComponent("cantilena.leftover-20261023-120000"),
                                 withIntermediateDirectories: true)
-        try? fm.createDirectory(at: roots.legacy.deletingLastPathComponent().appendingPathComponent("lyrimuse-backups"),
+        try? fm.createDirectory(at: roots.legacy.deletingLastPathComponent().appendingPathComponent("cantilena-backups"),
                                 withIntermediateDirectories: true)
-        expectEqual(StorageLayout.keptOldFolders(roots).map(\.lastPathComponent), ["lyrimuse.leftover-20261023-120000"],
+        expectEqual(StorageLayout.keptOldFolders(roots).map(\.lastPathComponent), ["cantilena.leftover-20261023-120000"],
                     "存储布局: 认得出搬迁留下的旧目录,不把兄弟目录算进去")
         expectEqual(StorageLayout.diagnosticLine(roots: roots, active: roots.data, home: home.path).hasSuffix(
-            "(old ~/.config/lyrimuse: absent; kept from migration: ~/.config/lyrimuse.leftover-20261023-120000)"), true,
+            "(old ~/.config/cantilena: absent; kept from migration: ~/.config/cantilena.leftover-20261023-120000)"), true,
                     "存储布局: 诊断行报出留下的旧目录")
     }
 
     do {
-        // 新机器上先装了新版本(数据目录新装出来、没有搬迁标记),之后用户把旧机器的 ~/.config/lyrimuse 拷了过来:冲突听旧目录的,
+        // 新机器上先装了新版本(数据目录新装出来、没有搬迁标记),之后用户把旧机器的 ~/.config/cantilena 拷了过来:冲突听旧目录的,
         // 数据目录里被换下来的那份挪进 backups/<时刻>-storage-migration-replaced,不删。
         let (_, roots) = makeHome("brought")
         write("{\"v\":\"fresh\"}", roots.data.appendingPathComponent("lyrimuse-app-settings.json"))
@@ -477,7 +482,7 @@ func runStorageLayoutChecks() {
     }
 
     do {
-        // 新装用户(从没有旧目录、数据目录没有搬迁标记)用了几天后装回只认 ~/.config/lyrimuse 的版本、又升级回来:旧位置那份是
+        // 新装用户(从没有旧目录、数据目录没有搬迁标记)用了几天后装回只认 ~/.config/cantilena 的版本、又升级回来:旧位置那份是
         // 旧版本新建的,冲突听数据目录的,旧的那份留在 leftover 里;收完补上标记。
         let (_, roots) = makeHome("settled")
         let later = Date().addingTimeInterval(4 * 24 * 3600)

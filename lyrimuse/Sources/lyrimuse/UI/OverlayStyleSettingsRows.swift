@@ -160,8 +160,6 @@ struct OverlayColorSettingsRows: View {
                         )
                     }
                 }
-                // 整块文字一起淡,跟上面颜色从哪来无关;排在颜色那一对后面,已唱 / 未唱仍并排。
-                OverlayTextOpacityCell()
                 if settings.textStrokeEnabled {
                     SettingsControlCell(icon: "pencil.tip", title: L10n.t("描边颜色")) {
                         AppColorPicker(selection: Binding(
@@ -255,21 +253,6 @@ struct OverlayContentSettingsRows: View {
                 SettingsToggleTile(icon: "text.bubble", title: L10n.t("译文"), isOn: $settings.overlayShowTranslation)
                 SettingsToggleTile(icon: "rectangle.grid.1x2", title: L10n.t("下一句"), isOn: $settings.showNextLinePreview)
             }
-            SettingsRowGroup {
-                SettingsRow(
-                    icon: "arrow.left.arrow.right",
-                    title: L10n.t("下一句排法"),
-                    help: L10n.t("交错：两句一样大，一左一右轮流唱，唱完的那句换成再下一句")
-                ) {
-                    SettingsPillSegmentedControl(
-                        selection: $settings.overlayNextLineArrangement,
-                        options: OverlayNextLineArrangement.allCases,
-                        label: OverlayNextLineArrangementLabel.text(for:),
-                        minWidth: 40
-                    )
-                }
-                .disabled(!settings.showNextLinePreview)
-            }
             if showsRowSizes {
                 // 带组标题,同「排版」里三项间距:长语言的格子名可以只写读音 / 译文 / 下一句,不重复「大小」。
                 SettingsTileGrid(title: L10n.t("字号"), columns: 3) { OverlayRowFontScaleCells() }
@@ -289,9 +272,8 @@ struct OverlayRowFontScaleCells: View {
             .disabled(!settings.overlayShowRomanization)
         OverlayRowFontScaleCell(item: .translation, title: L10n.t("译文大小"))
             .disabled(!settings.overlayShowTranslation)
-        // 交错时两句一样大,这一格不起作用。
         OverlayRowFontScaleCell(item: .nextLine, title: L10n.t("下一句大小"))
-            .disabled(!settings.showNextLinePreview || settings.overlayNextLineArrangement == .alternate)
+            .disabled(!settings.showNextLinePreview)
     }
 }
 
@@ -334,8 +316,6 @@ struct OverlayLayoutSettingsRows: View {
                     detail: reduceMotion ? L10n.t("系统已开启「减弱动态效果」，不会播放") : nil,
                     isOn: $settings.overlayLineChangeAnimation
                 )
-                // 上下交替时下一句不往上挪,这一项不起作用(见 OverlayNextLineArrangement)。
-                .disabled(settings.showNextLinePreview && settings.overlayNextLineArrangement == .alternate)
             }
             // 主行下面三行各自离上一行多远,按卡片里从上到下的顺序,三格一行。那一行在「内容」里关着时这一格不起作用,
             // 置灰。范围与默认值见 OverlayRowSpacing(04 章决策 48);拖动中只改临时值,见 OverlayRowSpacingDraft。
@@ -369,16 +349,6 @@ struct OverlayLayoutSettingsRows: View {
             // OverlayAlignmentSegmentedControl——每个选项固定 minWidth,尺寸完全由自己
             // 控制,不经过任何系统分段控件的内部尺寸/动画逻辑。
             OverlayAlignmentSegmentedControl(selection: $settings.overlayDuetAlignmentOverride)
-        }
-    }
-}
-
-/// 「下一句排法」两档的显示名。枚举本体在 Core,文案留在界面层。
-enum OverlayNextLineArrangementLabel {
-    static func text(for value: OverlayNextLineArrangement) -> String {
-        switch value {
-        case .below: return L10n.t("跟随")
-        case .alternate: return L10n.t("交错")
         }
     }
 }
@@ -522,37 +492,6 @@ struct OverlayRowFontScaleCell: View {
             value: Binding(get: { value }, set: { throttle.update($0, commit: commit) }),
             range: OverlayRowFontScale.range, step: OverlayRowFontScale.step,
             onEditingChanged: { throttle.editingChanged($0, commit: commit) })
-        // 浮层在拖动中途被关掉时收不到松手那一下,把拖到的值提交掉。
-        .onDisappear { throttle.editingChanged(false, commit: commit) }
-    }
-}
-
-/// 「颜色」里「文字不透明度」那一格。拖动中节流提交(`SliderCommitThrottle`),同「字号」那一行。
-@MainActor
-struct OverlayTextOpacityCell: View {
-    @ObservedObject private var settings = AppSettings.shared
-    @State private var throttle = SliderCommitThrottle()
-
-    private var value: Double { throttle.value(or: settings.overlayTextOpacity) }
-
-    /// 相等守卫:等值赋值照样广播、写盘。
-    private func commit(_ next: Double) {
-        let settings = AppSettings.shared
-        if settings.overlayTextOpacity != next { settings.overlayTextOpacity = next }
-    }
-
-    var body: some View {
-        SettingsControlCell(icon: "circle.dotted", title: L10n.t("文字不透明度")) {
-            HStack(spacing: 6) {
-                SteppedSlider(value: Binding(get: { value }, set: { throttle.update($0, commit: commit) }),
-                              in: OverlayTextOpacity.range, step: OverlayTextOpacity.step,
-                              onEditingChanged: { throttle.editingChanged($0, commit: commit) })
-                    .frame(width: 96)
-                StableReadout(text: OverlayTextOpacity.percentText(value),
-                              widest: OverlayTextOpacity.percentText(OverlayTextOpacity.range.upperBound), font: nil, minWidth: 36)
-                    .foregroundStyle(.secondary)
-            }
-        }
         // 浮层在拖动中途被关掉时收不到松手那一下,把拖到的值提交掉。
         .onDisappear { throttle.editingChanged(false, commit: commit) }
     }
@@ -874,8 +813,6 @@ enum OverlayStyleDefaults {
         // 毛玻璃虽然关了,浓淡却停在用户上次选的档,下次重新打开毛玻璃时又不是默认观感
         // (同上面那条注释警告的坑,新加字段不进这个函数就会被漏掉)。
         settings.overlayGlassIntensity = .default
-        // 文字不透明度同在「颜色」那一组;不进主题,只在这里回到默认。
-        settings.overlayTextOpacity = OverlayTextOpacity.defaultValue
         settings.overlayRainbow = ColorTheme.defaultTheme.rainbow
         settings.textStrokeEnabled = ColorTheme.defaultTheme.textStrokeEnabled
         settings.textStrokeColorHex = ColorTheme.defaultTheme.textStrokeColorHex
@@ -930,11 +867,11 @@ enum OverlayStyleSummary {
     ///    同一个字符串",而那个字符串现在也不再是占位符(理由见 `OverlayThemeSettingsRows` 头注)。
     static var theme: String { OverlayThemeSettingsRows.currentThemeLabel }
 
-    /// 「颜色」按钮的摘要:文字色从哪来 + 背景是什么,文字不透明度不是 100% 时再接上读数,例「跟随封面 · 透明 · 40%」。
+    /// 「颜色」按钮的摘要:文字色从哪来 + 背景是什么,例「跟随封面 · 透明」。
     static var color: String {
         let s = AppSettings.shared
         let text = s.overlayRainbow ? L10n.t("彩虹") : (s.followsCoverArt ? L10n.t("跟随封面") : L10n.t("自定义颜色"))
-        return [text, background, OverlayTextOpacity.summaryText(s.overlayTextOpacity)].compactMap { $0 }.joined(separator: " · ")
+        return [text, background].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// 例:「毛玻璃」/「纯色」/「透明」。报的是**背景当前是什么材质**,不是颜色值本身 ——

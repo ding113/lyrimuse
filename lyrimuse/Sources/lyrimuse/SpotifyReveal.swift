@@ -16,7 +16,7 @@ import os
 /// 网页版 Spotify 不进这里:它的播放器 bundle 是浏览器,页面 DOM 里也没有曲目链接(实测只有专辑 /
 /// 歌手链接),「在 Safari 中显示」照旧只激活浏览器。
 enum SpotifyReveal {
-    private static let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "spotify-reveal")
+    private static let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "spotify-reveal")
 
     static func revealCurrentTrack(fallback: @escaping @MainActor @Sendable () -> Void) {
         Task.detached(priority: .userInitiated) {

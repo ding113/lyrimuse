@@ -1,4 +1,4 @@
 /* 由 Localization/Localizable.xcstrings 生成(键表见 generate-strings.py 的 INFO_PLIST_KEYS)—— 不要手改这个文件。 */
 
-"NSAppleEventsUsageDescription" = "सिंक किए गए बोल दिखाने के लिए Lyrimuse को प्लेयर और ब्राउज़र में चल रहा गीत पढ़ना होता है";
-"NSAudioCaptureUsageDescription" = "Lyrimuse सिर्फ़ प्लेयर का वॉल्यूम पढ़ता है, ताकि नॉच का ऑडियो वेव संगीत के साथ थिरके। कोई ऑडियो सहेजा नहीं जाता";
+"NSAppleEventsUsageDescription" = "सिंक किए गए बोल दिखाने के लिए Cantilena को प्लेयर और ब्राउज़र में चल रहा गीत पढ़ना होता है";
+"NSAudioCaptureUsageDescription" = "Cantilena बोलों का समय ठीक करने और नॉच की ऑडियो वेव व बोल विंडो के बैकग्राउंड को संगीत के साथ थिरकाने के लिए, प्लेयर जो चला रहा है उसकी आवाज़ का विश्लेषण सिर्फ़ इसी Mac पर करता है। आवाज़ कभी रिकॉर्ड, सेव या अपलोड नहीं होती";

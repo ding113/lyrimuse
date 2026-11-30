@@ -413,10 +413,6 @@ extension NotchLyricsView {
             quickActionButton(action.symbolName, label: L10n.t("卡拉OK效果"), lit: controller.karaokeOn) {
                 AppSettings.shared.notchLyricsKaraoke.toggle()
             }
-        case .lyricsWindowMini:
-            quickActionButton(action.symbolName, label: L10n.t("切换迷你/完整尺寸")) {
-                LyrimuseActionRunner.perform(.toggleLyricsWindowMiniHotkey)
-            }
         case .lastfmLove:
             let loved = controller.lastfmLoved == true
             quickActionButton(loved ? "heart.circle.fill" : "heart.circle", key: "lastfm-love",

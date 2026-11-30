@@ -23,7 +23,7 @@ Die gängigsten kannst du unter **Deep Links** unten in Einstellungen › Tastat
 | `lyrimuse://lyrics-manager` | Öffnet die Liedtext-Verwaltung |
 | `lyrimuse://lyrics-search` | Öffnet das Fenster „Liedtext suchen“ für den aktuellen Titel |
 | `lyrimuse://menubar-panel` | Öffnet oder schließt das Menüleisten-Panel |
-| `lyrimuse://menubar-panel?quick=overlay` | Öffnet das Menüleisten-Panel bei den Schnelleinstellungen einer Kachel (öffnet nur, schließt nie). `quick` ist einer der Werte `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `mini-window`, `volume` |
+| `lyrimuse://menubar-panel?quick=overlay` | Öffnet das Menüleisten-Panel bei den Schnelleinstellungen einer Kachel (öffnet nur, schließt nie). `quick` ist einer der Werte `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `volume` |
 | `lyrimuse://menubar-menu` | Öffnet das Menü des Menüleistensymbols |
 | `lyrimuse://onboarding` | Öffnet die Einrichtung |
 | `lyrimuse://whats-new` | Zeigt, was in der installierten Version neu ist |
@@ -77,7 +77,6 @@ Das sind dieselben Aktionen wie die Tastaturkurzbefehle unter Einstellungen › 
 |---|---|---|
 | `open-lyrics-manager` | Öffnet die Liedtext-Verwaltung | — |
 | `open-lyrics-window` | Öffnet das Liedtextfenster | — |
-| `toggle-lyrics-window-mini` | Schaltet das Liedtextfenster zwischen Mini und Vollgröße um; ist es geschlossen, wird es in Mini geöffnet | `on` (`1` Mini, `0` Vollgröße) |
 | `search-lyrics` | Öffnet das Fenster „Liedtext suchen“ | — |
 | `open-settings` | Öffnet die Einstellungen | — |
 | `open-player` | Holt den Player, den du gerade nutzt, in den Vordergrund | — |

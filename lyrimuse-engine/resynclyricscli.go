@@ -109,13 +109,15 @@ func runResyncLyrics(keys []string, apply bool) int {
 		queryCtx := withLearnedAliasSelf(withSearchQueryOriginal(context.Background(), artist, title, album), key)
 		artist, title, album = searchQueryFields(artist, title, album)
 		_, scored := scoredLyricCandidates(queryCtx, artist, title, album, duration)
-		picked := pickLyricCandidatePreferring(scored, e.LyricsSourceChoice)
+		// 显示哪一份按聚合定(autoLyricsFor),跟自动重评同一套,不按分数。
+		al := reapplyStoredAudio(key, autoLyricsFor(artist, title, album, duration, scored, e.LyricsSourceChoice))
+		picked := al.picked()
 		// 这条 CLI 手上就攥着 enrichCache 里的 e,按它有没有词传 —— 如果这里图省事硬编码 false,等于永远按"手上有一份好歌词"
 		// 那套更严格的闸走(rescoreDecidable 见其头注:要求全部启用的源都应答)。0 条候选、
 		// 慢源(YTMusic 这类)没能在 20 秒内应答时 decidable 恒为 false,即便
 		// 新一轮已经搜到可用源也会被当成"跳过"——保护的是一份根本不存在的"旧歌词"
 		// (如陶喆《Airport in 10:30》这类曾撞上这个坑的例子)。
-		decidable := rescoreDecidable(scored, e.LyricsSource, e.Lyrics.IsZero())
+		decidable := autoLyricsDecidable(e, key, scored)
 		seen := lyricSourcesWithCandidates(scored)
 		responded := lyricSourcesResponded(scored)
 
@@ -135,8 +137,8 @@ func runResyncLyrics(keys []string, apply bool) int {
 			unchanged++
 			continue
 		}
-		fmt.Printf("   %s(%d) -> %s(%d)  歌词%s 译文%s 罗马音%s 逐字%s\n",
-			e.LyricsSource, e.LyricsScore, picked.Source, picked.Score,
+		fmt.Printf("   %s -> %s(聚合)  歌词%s 译文%s 罗马音%s 逐字%s\n",
+			e.LyricsSource, picked.Source,
 			changedMark(!plan.lyricsSame), changedMark(!plan.trSame), changedMark(!plan.romaSame), changedMark(!plan.yrcSame))
 		changed++
 		if !apply {
@@ -175,11 +177,11 @@ func runResyncLyrics(keys []string, apply bool) int {
 			cur.LyricsSongwriters = sw
 		}
 		recordISRCs(&cur, recordingISRCsFromScored("", scored, duration, title, album))
-		cur.LyricsDecision = buildLyricsDecision(
-			lyricsDecisionPathRescore, artist, title, album, duration, scored, picked, plan.changed())
-		traceLyricsDecision(key, cur.LyricsDecision)
-		cur.LyricsDecisionApplied = cur.LyricsDecision
+		// 判决不再写进条目(lyrics_decision / lyrics_decision_applied 退役);出处记进 lyrics_aggregation。
+		logLyricsAggregation(lyricsDecisionPathRescore, artist, title, album, scored, al, false, "applied", plan.changed())
 		cur = applyResync(cur, picked, plan, songLanguage, preparedRoma)
+		cur.dropLyricsReuseMarker()
+		cur.setLyricsAggregation(al)
 		refreshKana(&cur, scored)
 		cur.ResolvedDurationSecs = duration
 		enrichCache[key] = cur

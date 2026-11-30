@@ -34,24 +34,21 @@ Estes recursos vêm desativados depois da instalação. Ative-os antes nos ajust
 | [Bloquear letra escolhida à mão](#feature-lock-hand-picked) | Ajustes › Letra › Origem › Bloquear letra escolhida à mão |
 | [Traduzir quando não houver tradução](#feature-machine-translation) | Ajustes › Letra › Idioma › Traduzir quando não houver tradução |
 | [Dividir linhas longas, juntar as curtas](#feature-split-join-lines) | Ajustes › Letra › Tempo e divisão › Dividir linhas longas |
+| [Tempo por palavra da música inteira a partir do áudio](#feature-audio-alignment-word-timing) | Ajustes › Letra › Tempo e divisão › Calcular o tempo completo por palavra |
 | [Letra no notch](#feature-notch-lyrics) | Ajustes › Exibição da letra › Notch › Letra no notch |
 | [Letra na barra de menus](#feature-menu-bar-lyrics) | Ajustes › Exibição da letra › Barra de menus › Letra na barra de menus |
 | [Letra na Touch Bar](#feature-touch-bar-lyrics) | Ajustes › Exibição da letra › Touch Bar › Letra na Touch Bar |
 | [A Touch Bar abre espaço ao digitar](#feature-touch-bar-collapse-while-typing) | Ajustes › Exibição da letra › Touch Bar › Comportamento › Recolher ao digitar |
-| [Destaque HDR na janela da letra](#feature-lyrics-window-hdr) | Ajustes › Exibição da letra › Janela da letra › Cor › Destaque HDR |
-| [Janela mini some na pausa ou em tela cheia](#feature-mini-window-auto-hide) | Ajustes › Exibição da letra › Janela da letra › Comportamento › Ocultar na pausa |
-| [Fundo Spotify Canvas](#feature-spotify-canvas) | Ajustes › Exibição da letra › Janela da letra › Fundo › Spotify Canvas |
-| [Transição de linha](#feature-line-transition) | Ajustes › Exibição da letra › Letra flutuante › Layout › Transição de linha |
-| [Duas linhas alternadas](#feature-alternate-next-line) | Ajustes › Exibição da letra › Letra flutuante › Conteúdo › Disposição da próxima linha |
-| [Esmaecer ao passar o ponteiro](#feature-fade-on-hover) | Ajustes › Exibição da letra › Letra flutuante › Comportamento › Esmaecer ao passar o ponteiro |
-| [Bloquear posição, pressionamento longo para arrastar](#feature-lock-position) | Ajustes › Exibição da letra › Letra flutuante › Comportamento › Bloquear posição |
-| [Oculta em capturas e no compartilhamento de tela](#feature-hide-in-screenshots) | Ajustes › Exibição da letra › Letra flutuante › Comportamento › Ocultar em capturas de tela |
-| [Ocultar ou encolher na pausa](#feature-hide-when-paused) | Ajustes › Exibição da letra › Letra flutuante › Comportamento › Ocultar na pausa |
-| [Ocultar em instrumentais e músicas sem letra](#feature-hide-when-no-lyrics) | Ajustes › Exibição da letra › Letra flutuante › Comportamento › Ocultar se não houver letra |
-| [Título da música quando não há letra](#feature-title-when-no-lyrics) | Ajustes › Exibição da letra › Letra flutuante › Comportamento › Mostrar título se não houver letra |
-| [Sair de cena durante anúncios](#feature-hide-during-ads) | Ajustes › Exibição da letra › Letra flutuante › Comportamento › Ocultar durante anúncios |
+| [Fundo da janela da letra que pulsa com a música](#feature-lyrics-window-music-pulse) | Ajustes › Exibição da letra › Janela da letra › Fundo › Pulsar com a música |
+| [Transição de linha](#feature-line-transition) | Ajustes › Exibição da letra › Letra flutuante › Estilo da saída OBS › Transição de linha |
+| [Bloquear posição](#feature-lock-position) | Ajustes › Exibição da letra › Letra flutuante › Posição › Bloquear posição |
+| [Controles ao passar o ponteiro](#feature-hover-controls) | Ajustes › Exibição da letra › Barra de menus › Comportamento › Mostrar controles ao passar o ponteiro |
+| [Oculta em capturas e no compartilhamento de tela](#feature-hide-in-screenshots) | Ajustes › Exibição da letra › Letra flutuante › Ocultar automaticamente › Ocultar em capturas de tela |
+| [Ocultar ou encolher na pausa](#feature-hide-when-paused) | Ajustes › Exibição da letra › Letra flutuante › Ocultar automaticamente › Ocultar na pausa |
+| [Ocultar em instrumentais e músicas sem letra](#feature-hide-when-no-lyrics) | Ajustes › Exibição da letra › Letra flutuante › Ocultar automaticamente › Ocultar se não houver letra |
+| [Sair de cena durante anúncios](#feature-hide-during-ads) | Ajustes › Exibição da letra › Letra flutuante › Ocultar automaticamente › Ocultar durante anúncios |
 | [Notch na Tela Bloqueada](#feature-notch-show-on-lock-screen) | Ajustes › Exibição da letra › Notch › Comportamento › Mostrar na Tela Bloqueada |
-| [Letra flutuante sai de cena em tela cheia](#feature-overlay-hide-in-full-screen) | Ajustes › Exibição da letra › Letra flutuante › Comportamento › Ocultar em tela cheia |
+| [Letra flutuante sai de cena em tela cheia](#feature-overlay-hide-in-full-screen) | Ajustes › Exibição da letra › Letra flutuante › Ocultar automaticamente › Ocultar em tela cheia |
 | [Esmaecer a linha da letra do notch ao passar o ponteiro](#feature-notch-lyric-row-fade) | Ajustes › Exibição da letra › Notch › Linha da letra › Esmaecer ao passar o ponteiro |
 | [Onda sonora que acompanha a música](#feature-notch-wave-follows-music) | Ajustes › Exibição da letra › Notch › Ouvido esquerdo › Acompanhar a música |
 | [Letra na web: um celular ou tablet como segunda tela, ou uma fonte de navegador no OBS](#feature-web-lyrics) | Ajustes › Exibição da letra › Janela da letra › Letra na web |
@@ -73,7 +70,7 @@ Estes recursos vêm desativados depois da instalação. Ative-os antes nos ajust
 
 <a id="feature-lyric-sources"></a>
 
-### 16 fontes de letras, consultadas automaticamente
+### 18 fontes de letras, consultadas automaticamente
 
 NetEase Cloud Music, QQ Music, Kugou, Kuwo, Migu, LRCLIB, LyricFind, Deezer, AMLL, Soda Music, VIBE, Genie, PetitLyrics, Zing MP3, Megalobiz e Apple Music. Cada fonte pode ser desativada, reordenada ou testada para ver se está acessível agora.
 
@@ -100,11 +97,11 @@ Conecte sua conta do Apple Music em “Fontes de letras” para usar as letras d
 
 <a id="feature-matching"></a>
 
-### Busca inteligente
+### Agregação em ordem fixa
 
-Por padrão, cada resultado recebe uma nota por título, artista, duração e versão (ao vivo, instrumental etc.), e vence o que melhor combina com a música que está tocando. Em vez disso, você pode usar a ordem das fontes: sem notas, é usada a primeira fonte da sua ordem que tiver a letra.
+Todas as fontes são consultadas ao mesmo tempo. Resultados que não combinam com a música (duração, versão ou texto) são descartados e o resto é alinhado em uma única linha do tempo; texto, sincronização por linha e por palavra, tradução e pronúncia vêm, cada um, da fonte mais bem classificada que concorda com as demais: Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music e depois as outras.
 
-- Ajustes: Letra › Origem › Algoritmo de correspondência
+- Ajustes: Letra › Origem › Todas as fontes são consultadas ao mesmo tempo e combinadas em uma ordem fixa
 
 <a id="feature-auto-upgrade"></a>
 
@@ -187,7 +184,7 @@ A mesma música tocada em players diferentes ou de lançamentos diferentes é re
 
 ### Trocar ou corrigir a letra na hora
 
-No menu ⋯ da janela da letra, busque outras letras, rode a busca de novo ou edite a letra no seu próprio editor de texto. Editar uma letra palavra por palavra muda só as palavras, nunca o tempo delas.
+Clique com o botão direito na janela da letra para buscar outras letras, rodar a busca de novo ou editar a letra no seu próprio editor de texto. Editar uma letra palavra por palavra muda só as palavras, nunca o tempo delas.
 
 - Ajustes: Atalhos de teclado › Buscar letra
 
@@ -276,6 +273,29 @@ Adiante ou atrase toda a letra, se quiser só para um player. Cada música pode 
 - Ajustes: Atalhos de teclado › Atrasar letra
 - Ajustes: Atalhos de teclado › Zerar deslocamento
 
+<a id="feature-audio-alignment"></a>
+
+### Sincronização da letra corrigida pelo áudio
+
+Corrige a sincronização da letra com o som que o player está tocando (requer macOS 14.2 ou posterior, a permissão de Gravação de áudio do sistema e os modelos de alinhamento). Quando a música começa, a voz das primeiras linhas mostra quanto a letra está adiantada ou atrasada, e a música inteira é ajustada quando essas linhas concordam. A diferença medida é lembrada por música e aplicada logo na próxima reprodução, enquanto é medida de novo em segundo plano e só é corrigida se o resultado mudar. O áudio é analisado só neste Mac, nunca é salvo nem enviado. Suporta chinês, cantonês, japonês, coreano e inglês.
+
+- Ativado por padrão
+- Ajustes: Letra › Tempo e divisão › Alinhamento de áudio
+- Ajustes: Letra › Tempo e divisão › Corrigir a sincronização pelo áudio
+- Ajustes: Letra › Tempo e divisão › Correção pelas primeiras linhas
+- Ajustes: Letra › Tempo e divisão › Modelos de alinhamento
+- Ajustes: Player › Permissões e serviços › Gravação de áudio do sistema
+
+<a id="feature-audio-alignment-word-timing"></a>
+
+### Tempo por palavra da música inteira a partir do áudio
+
+Com “Calcular o tempo completo por palavra” ativado, ao fim de cada música o tempo por palavra é calculado a partir do áudio em segundo plano e comparado com as fontes de texto antes de atualizar a letra salva. Pausar ou pular um trecho não tem problema: o que foi ouvido é guardado (só os tempos) e o resto é completado na próxima vez que esses trechos tocarem; aí tudo é entregue de uma vez. Por padrão só é calculado na tomada, porque a voz da música inteira é separada enquanto toca, o que usa um pouco de CPU.
+
+- Desativado por padrão
+- Ajustes: Letra › Tempo e divisão › Calcular o tempo completo por palavra
+- Ajustes: Letra › Tempo e divisão › Calcular o tempo por palavra também na bateria
+
 <a id="section-display"></a>
 
 ## Onde a letra aparece e como ela fica
@@ -284,14 +304,29 @@ Adiante ou atrase toda a letra, se quiser só para um player. Cada música pode 
 
 ### Letra flutuante sobre a mesa
 
-A letra flutua acima de todas as janelas, sempre na frente, acendendo palavra por palavra. Deixe-a onde você arrastar ou fixe-a no topo central da tela ou logo acima do Dock. Com várias telas, ela pode ficar em uma só ou acompanhar a tela da janela que você está usando. A pronúncia, a tradução e a próxima linha podem aparecer junto.
+A letra flutua acima de todas as janelas, sempre na frente, acendendo palavra por palavra sobre um halo escuro suave que a mantém legível em fundos claros, escuros e fotos. Ela começa centralizada perto da parte de baixo da tela; segure e arraste para movê-la, e ela se alinha à linha central ao passar por ela. Cada tela lembra a própria posição, ou a letra pode acompanhar a tela da janela que você está usando. Linhas longas primeiro quebram e depois diminuem por inteiro, nunca cortadas; em duetos, os dois cantores ficam à esquerda e à direita ou ganham cores diferentes. A pronúncia, a tradução e a próxima linha podem aparecer junto, e o atalho global ⇧⌘F mostra ou oculta a letra a qualquer momento.
 
 - Ativado por padrão
 - Ajustes: Exibição da letra › Letra flutuante › Letra flutuante
-- Ajustes: Exibição da letra › Letra flutuante › Posição
+- Ajustes: Exibição da letra › Letra flutuante › Mostrar/ocultar letra flutuante
+- Ajustes: Exibição da letra › Letra flutuante › Posição › Encaixar no centro da tela
+- Ajustes: Exibição da letra › Letra flutuante › Posição › Janela ativa
+- Ajustes: Exibição da letra › Letra flutuante › Posição › Restaurar local padrão
+- Ajustes: Exibição da letra › Letra flutuante › Layout › Máx. linhas por verso
+- Ajustes: Exibição da letra › Letra flutuante › Layout › Duetos
+- Ajustes: Exibição da letra › Letra flutuante › Texto › Sombra
 - Ajustes: Exibição da letra › Letra flutuante › Conteúdo › Próxima linha
 - Ajustes: Atalhos de teclado › Mostrar/ocultar letra flutuante
-- Ajustes: Exibição da letra › Letra flutuante › Posição › Mostrar em
+
+<a id="feature-floating-lyrics-adaptive-shadow"></a>
+
+### Sombra da letra flutuante que se adapta ao fundo
+
+A sombra da letra flutuante acompanha em tempo real o que está atrás dela: mais leve em fundos escuros e lisos para o texto ficar mais limpo, mais forte em fundos claros ou carregados para continuar legível sobre documentos brancos e fotos. Sua escolha Suave / Padrão / Forte continua valendo por cima. Precisa da permissão de Gravação de Tela: só a pequena área atrás da letra flutuante é lida, reduzida a algumas dezenas de pixels e medida na memória, sem ser salva nem enviada; o macOS pode mostrar o indicador de gravação enquanto funciona. Sem permissão, a sombra fica com intensidade fixa, e o Lyrimuse nunca pede a permissão por conta própria.
+
+- Ativado por padrão
+- Ajustes: Exibição da letra › Letra flutuante › Texto › Adaptar ao fundo
+- Ajustes: Player › Permissões e serviços › Gravação de tela
 
 <a id="feature-notch-lyrics"></a>
 
@@ -347,82 +382,58 @@ Enquanto o cursor está em um campo de texto, a letra na Touch Bar pode se recol
 
 ### Janela da letra
 
-Letra em página inteira inspirada na visualização de letras do Apple Music: capa desfocada ao fundo, a música inteira rolando até a linha atual, duetos separados por cantor, vocais de fundo em linha própria, notas longas que crescem e brilham. O fundo pode seguir a capa ou ser sólido, degradê ou vidro fosco, e o peso do texto, a cor da parte cantada e o alinhamento podem ser alterados. Abra-a pelo ícone da barra de menus ou por um atalho.
+Letra em página inteira inspirada na visualização de letras do Apple Music: a capa do álbum, o título, a barra de progresso e os controles de reprodução à esquerda, e à direita a música inteira rolando até a linha atual sobre um fundo que flui devagar, criado a partir da capa, com as demais linhas desfocando conforme a distância. A letra sincronizada palavra por palavra acende conforme é cantada, notas longas crescem e brilham, os vocais de fundo se abrem sob a linha atual e, com alinhamento à esquerda, os dois cantores de um dueto ficam em lados opostos. Clique em qualquer linha para ir até ela; role para ver outras linhas e, pouco depois, a visualização volta à linha atual. A capa e os controles de reprodução podem ser ocultados separadamente, os controles podem sumir quando você fica ocioso e, com a janela estreita, só a letra aparece. Fonte, peso, tamanho, entrelinhas, alinhamento e brilho do fundo podem ser alterados; clique com o botão direito na janela para mantê-la na frente ou usar a tela cheia. Abra-a pelo ícone da barra de menus ou por um atalho.
 
 - Ajustes: Exibição da letra › Janela da letra › Janela da letra
-- Ajustes: Exibição da letra › Janela da letra › Fundo › Fundo
 - Ajustes: Atalhos de teclado › Abrir janela da letra
+- Ajustes: Exibição da letra › Janela da letra › Fundo › Fundo dinâmico
+- Ajustes: Exibição da letra › Janela da letra › Layout › Desfoque de profundidade
 - Ajustes: Exibição da letra › Janela da letra › Layout › Alinhamento
-- Ajustes: Exibição da letra › Janela da letra › Layout › Tamanho dos controles
+- Ajustes: Exibição da letra › Janela da letra › Texto › Tamanho
+- Ajustes: Exibição da letra › Janela da letra › Layout › Mostrar capa
+- Ajustes: Exibição da letra › Janela da letra › Layout › Mostrar controles
+- Ajustes: Exibição da letra › Janela da letra › Layout › Ocultar quando ocioso
 
-<a id="feature-lyrics-window-hdr"></a>
+<a id="feature-lyrics-window-music-pulse"></a>
 
-### Destaque HDR na janela da letra
+### Fundo da janela da letra que pulsa com a música
 
-Numa tela HDR, a parte cantada da linha atual na janela da letra fica mais clara que o branco normal. Desativado por padrão; gasta mais energia quando ativado. Só no tamanho completo.
-
-- Desativado por padrão
-- Ajustes: Exibição da letra › Janela da letra › Cor › Destaque HDR
-
-<a id="feature-mini-lyrics-window"></a>
-
-### Janela da letra em tamanho mini
-
-A janela da letra reduzida a um cartão pequeno: só a linha atual, a atual e a próxima, ou uma página inteira com rolagem. Fundo, cor do texto, fonte, peso, cor da parte cantada e o título, a capa e o tempo no topo são todos ajustados separadamente.
-
-- Ajustes: Exibição da letra › Janela da letra › Layout › Layout da letra
-- Ajustes: Atalhos de teclado › Alternar tamanho mini/completo
-
-<a id="feature-mini-window-auto-hide"></a>
-
-### Janela mini some na pausa ou em tela cheia
-
-A janela mini pode sumir na pausa ou sem reprodução e voltar quando a reprodução começa, e sair de cena enquanto um app está em tela cheia na mesma tela (um vídeo, um jogo). Cada comportamento tem a própria opção.
+O fundo dinâmico da janela da letra se expande e volta suavemente com a bateria e o baixo que o player está tocando de fato, no ritmo da batida (requer macOS 14.2 ou posterior e a permissão de Gravação de áudio do sistema). O som só é lido enquanto a janela está visível, o fundo dinâmico está ativado e há música tocando, pela mesma leitura da onda de áudio do notch; ele para suavemente ao pausar, quando a janela fica coberta ou com “Reduzir movimento” ativado. O áudio é analisado apenas neste Mac — nunca é gravado, salvo ou enviado. O que não toca neste Mac, como a reprodução em um iPhone, não pulsa. A pré-visualização nos ajustes mostra o efeito com uma batida sintética.
 
 - Desativado por padrão
-- Ajustes: Exibição da letra › Janela da letra › Comportamento › Ocultar na pausa
-- Ajustes: Exibição da letra › Janela da letra › Comportamento › Ocultar em tela cheia
+- Ajustes: Exibição da letra › Janela da letra › Fundo › Pulsar com a música
+- Ajustes: Player › Permissões e serviços › Gravação de áudio do sistema
 
 <a id="feature-animated-artwork"></a>
 
 ### Capa animada
 
-Álbuns com capa animada no Apple Music, QQ Music ou NetEase Cloud Music também se movem na janela da letra em tamanho completo, assim como álbuns cuja capa animada o Kugou Music salvou quando você os tocou nele. A animação pausa no Modo Pouca Energia ou com “Reduzir Movimento” ativado. Você pode ver quanto espaço as animações baixadas ocupam e limpá-las. Você pode escolher mais de uma fonte: Apple Music e outras plataformas.
+Álbuns com capa animada no Apple Music, QQ Music ou NetEase Cloud Music também se movem na Letra na web, assim como álbuns cuja capa animada o Kugou Music salvou quando você os tocou nele. A animação pausa no Modo Pouca Energia ou com “Reduzir Movimento” ativado. Você pode ver quanto espaço as animações baixadas ocupam e limpá-las. Você pode escolher mais de uma fonte: Apple Music e outras plataformas.
 
 - Ativado por padrão
-- Ajustes: Exibição da letra › Janela da letra › Capa › Capa animada
-- Ajustes: Exibição da letra › Janela da letra › Capa › Origem
-- Ajustes: Exibição da letra › Janela da letra › Capa › Cache de capas animadas
-
-<a id="feature-spotify-canvas"></a>
-
-### Fundo Spotify Canvas
-
-Quando uma música tem um vídeo Canvas em loop no Spotify, a janela da letra em tamanho completo o reproduz como fundo em vez da capa desfocada. Só são usados vídeos que o Spotify já salvou neste Mac, então as músicas que você tocou no Spotify ganham um, inclusive quando você as toca em outro player. O vídeo pausa no Modo Pouca Energia ou com “Reduzir Movimento” ativado.
-
-- Desativado por padrão
-- Ajustes: Exibição da letra › Janela da letra › Fundo › Spotify Canvas
+- Ajustes: Exibição da letra › Janela da letra › Letra na web › Capa animada
+- Ajustes: Exibição da letra › Janela da letra › Letra na web › Origem
+- Ajustes: Exibição da letra › Janela da letra › Letra na web › Cache de capas animadas
 
 <a id="feature-idle-overview"></a>
 
-### Panorama de audição entre músicas
+### A última música quando nada está tocando
 
-Quando nada está tocando, a janela da letra mostra a última música com uma linha da letra e um botão “Retomar”. Com o Last.fm conectado, também mostra quanto você ouviu hoje, nos últimos 7 dias e no total, uma tendência de 30 dias, “Neste dia” e suas reproduções recentes com capa.
+Quando nada está tocando, o painel da barra de menus e o notch expandido mostram a última música que você ouviu, com uma linha da letra e um botão para retomar.
 
 <a id="feature-look"></a>
 
 ### Aparência
 
-Fonte (a do sistema ou uma sua em .ttf / .otf), tamanho, peso, cores do texto e do fundo, opacidade do texto, contorno e vidro fosco. A letra flutuante vem com temas de cores e pode salvar os seus; a cor do texto pode seguir a capa do álbum, e a letra flutuante, o notch, a barra de menus e a Touch Bar também podem fluir como um arco-íris. Atalhos, ou rolar sobre a letra com ⌘ pressionada (roda do mouse ou deslizar com dois dedos), também aumentam ou diminuem a letra flutuante na hora.
+Fonte (a do sistema ou uma sua em .ttf / .otf), tamanho, peso, cores do texto e do fundo, contorno e vidro fosco. A saída para OBS vem com temas de cores e pode salvar os seus; a cor do texto pode seguir a capa do álbum, e a saída para OBS, o notch, a barra de menus e a Touch Bar também podem fluir como um arco-íris. Atalhos também aumentam ou diminuem a letra flutuante na hora.
 
-- Ajustes: Exibição da letra › Letra flutuante › Tema
-- Ajustes: Exibição da letra › Letra flutuante › Tema › Meus temas
+- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Tema
+- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Meus temas
 - Ajustes: Exibição da letra › Notch › Linha da letra › Cor da letra
 - Ajustes: Exibição da letra › Barra de menus › Cor › Arco-íris
-- Ajustes: Exibição da letra › Letra flutuante › Fonte › Fonte
-- Ajustes: Exibição da letra › Letra flutuante › Cor › Fundo de vidro fosco
-- Ajustes: Exibição da letra › Letra flutuante › Cor › Opacidade do texto
-- Ajustes: Exibição da letra › Letra flutuante › Cor › Espessura do contorno
+- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Fonte
+- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Fundo de vidro fosco
+- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Espessura do contorno
 - Ajustes: Atalhos de teclado › Aumentar tamanho da letra flutuante
 - Ajustes: Atalhos de teclado › Diminuir tamanho da letra flutuante
 
@@ -430,75 +441,51 @@ Fonte (a do sistema ou uma sua em .ttf / .otf), tamanho, peso, cores do texto e 
 
 ### Preenchimento karaokê palavra por palavra
 
-Cada palavra acende ao ser cantada. A letra flutuante, o notch, a barra de menus, a Touch Bar e os dois tamanhos da janela da letra têm cada um a própria opção; desativado, a linha inteira acende de uma vez.
+Cada palavra acende ao ser cantada. A letra flutuante e a janela da letra sempre acendem palavra por palavra; a saída para OBS, o notch, a barra de menus e a Touch Bar têm cada um a própria opção e, desativado, a linha inteira acende de uma vez.
 
 - Ativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Cor › Efeito karaokê
+- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Efeito karaokê
 - Ajustes: Exibição da letra › Notch › Linha da letra › Efeito karaokê
 - Ajustes: Exibição da letra › Barra de menus › Cor › Efeito karaokê
 - Ajustes: Exibição da letra › Touch Bar › Cor › Efeito karaokê
-- Ajustes: Exibição da letra › Janela da letra › Cor › Efeito karaokê
 
 <a id="feature-line-transition"></a>
 
 ### Transição de linha
 
-Quando a letra flutuante passa para a próxima linha, a linha antiga sobe e a nova vem atrás, em vez de trocar no mesmo lugar.
+Quando a saída para OBS passa para a próxima linha, a anterior desliza para cima e a nova vem em seguida, em vez de trocar no lugar.
 
 - Desativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Layout › Transição de linha
-
-<a id="feature-alternate-next-line"></a>
-
-### Duas linhas alternadas
-
-A letra flutuante pode mostrar a próxima linha no mesmo tamanho, uma à esquerda e outra à direita, alternando como o karaokê de desktop clássico: a linha já cantada dá lugar à que vem depois da próxima, e a que está sendo cantada fica parada.
-
-- Desativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Conteúdo › Disposição da próxima linha
-
-<a id="feature-fade-on-hover"></a>
-
-### Esmaecer ao passar o ponteiro
-
-A letra flutuante fica transparente enquanto o ponteiro está sobre ela, para nunca tapar o que está embaixo. A janela da letra mini tem a própria opção e também pode deixar os cliques passarem para a janela de baixo enquanto esmaecida; mantenha ⌥ pressionada para usar a janela mini.
-
-- Desativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Comportamento › Esmaecer ao passar o ponteiro
-- Ajustes: Exibição da letra › Janela da letra › Comportamento › Esmaecer ao passar o ponteiro
-- Ajustes: Exibição da letra › Janela da letra › Comportamento › Cliques passam ao esmaecer
+- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Transição de linha
 
 <a id="feature-lock-position"></a>
 
-### Bloquear posição, pressionamento longo para arrastar
+### Bloquear posição
 
-Bloqueie a letra flutuante no lugar ou exija um pressionamento longo antes de arrastar, para que ela nunca se mova sem querer.
+Bloqueie a letra flutuante no lugar para que os cliques passem direto para as janelas abaixo; desbloqueada, segure e arraste a letra para movê-la.
 
 - Desativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Comportamento › Bloquear posição
-- Ajustes: Exibição da letra › Letra flutuante › Comportamento › Clique e segure para arrastar
+- Ajustes: Exibição da letra › Letra flutuante › Posição › Bloquear posição
 - Ajustes: Atalhos de teclado › (Des)bloquear posição
 
 <a id="feature-hover-controls"></a>
 
 ### Controles ao passar o ponteiro
 
-Apontar para a letra flutuante mostra uma fileira de botões rápidos. A letra na barra de menus também pode mostrar controles de reprodução ao passar o ponteiro.
+Passar o ponteiro sobre a letra na barra de menus mostra os controles de reprodução.
 
-- Ativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Comportamento › Mostrar controles ao passar o ponteiro
+- Desativado por padrão
 - Ajustes: Exibição da letra › Barra de menus › Comportamento › Mostrar controles ao passar o ponteiro
 
 <a id="feature-hide-in-screenshots"></a>
 
 ### Oculta em capturas e no compartilhamento de tela
 
-Capturas de tela, gravações e telas compartilhadas deixam a letra de fora, mas você continua vendo. A letra flutuante, o notch e a janela da letra mini têm cada um a própria opção.
+Capturas de tela, gravações e telas compartilhadas deixam a letra de fora, mas você continua vendo. A letra flutuante e o notch têm cada um a própria opção.
 
 - Desativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Comportamento › Ocultar em capturas de tela
+- Ajustes: Exibição da letra › Letra flutuante › Ocultar automaticamente › Ocultar em capturas de tela
 - Ajustes: Exibição da letra › Notch › Comportamento › Ocultar em capturas de tela
-- Ajustes: Exibição da letra › Janela da letra › Comportamento › Ocultar em capturas de tela
 
 <a id="feature-hide-when-paused"></a>
 
@@ -507,7 +494,7 @@ Capturas de tela, gravações e telas compartilhadas deixam a letra de fora, mas
 A letra flutuante e o notch somem na pausa ou sem reprodução; em vez disso, o notch pode encolher de volta ao tamanho do próprio notch.
 
 - Desativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Comportamento › Ocultar na pausa
+- Ajustes: Exibição da letra › Letra flutuante › Ocultar automaticamente › Ocultar na pausa
 - Ajustes: Exibição da letra › Notch › Comportamento › Ocultar na pausa
 - Ajustes: Exibição da letra › Notch › Comportamento › Recolher na pausa
 
@@ -515,11 +502,10 @@ A letra flutuante e o notch somem na pausa ou sem reprodução; em vez disso, o 
 
 ### Ocultar em instrumentais e músicas sem letra
 
-Quando a música é instrumental, ou a busca terminou sem encontrar letra, a letra flutuante e a janela da letra mini podem sumir, e o notch e a Touch Bar podem recolher a linha da letra. Nada some enquanto a busca ainda está em andamento. Cada um tem a própria opção.
+Quando a música é instrumental, ou a busca terminou sem encontrar letra, a letra flutuante pode sumir, e o notch e a Touch Bar podem recolher a linha da letra. Nada some enquanto a busca ainda está em andamento. Cada um tem a própria opção.
 
 - Desativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Comportamento › Ocultar se não houver letra
-- Ajustes: Exibição da letra › Janela da letra › Comportamento › Ocultar se não houver letra
+- Ajustes: Exibição da letra › Letra flutuante › Ocultar automaticamente › Ocultar se não houver letra
 - Ajustes: Exibição da letra › Notch › Comportamento › Recolher linha se não houver letra
 - Ajustes: Exibição da letra › Touch Bar › Comportamento › Recolher em instrumentais e sem letra
 
@@ -527,22 +513,20 @@ Quando a música é instrumental, ou a busca terminou sem encontrar letra, a let
 
 ### Título da música quando não há letra
 
-Quando a música é instrumental ou a busca não encontra letra, a letra flutuante mostra o título e o artista no lugar de uma mensagem de status. A barra de menus mostra o título quando não há letra ou a busca ainda está em andamento. Cada um tem a própria opção; a da barra de menus vem ativada por padrão.
+Quando não há letra ou a busca ainda está em andamento, a barra de menus mostra o título da música. Ativado por padrão.
 
-- Desativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Comportamento › Mostrar título se não houver letra
+- Ativado por padrão
 - Ajustes: Exibição da letra › Barra de menus › Comportamento › Mostrar título se não houver letra
 
 <a id="feature-hide-during-ads"></a>
 
 ### Sair de cena durante anúncios
 
-Enquanto o player toca um anúncio, a letra flutuante e a janela da letra mini podem sumir e o notch pode encolher até a faixa superior; passar o ponteiro sobre o notch ainda o expande. Cada um tem a própria opção.
+Enquanto o player toca um anúncio, a letra flutuante pode sumir e o notch pode encolher até a faixa superior; passar o ponteiro sobre o notch ainda o expande. Cada um tem a própria opção.
 
 - Desativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Comportamento › Ocultar durante anúncios
+- Ajustes: Exibição da letra › Letra flutuante › Ocultar automaticamente › Ocultar durante anúncios
 - Ajustes: Exibição da letra › Notch › Comportamento › Recolher durante anúncios
-- Ajustes: Exibição da letra › Janela da letra › Comportamento › Ocultar durante anúncios
 
 <a id="feature-hide-in-full-screen"></a>
 
@@ -569,7 +553,7 @@ O notch continua mostrando a música que está tocando e a letra na Tela Bloquea
 Normalmente a letra flutuante fica na frente dos apps em tela cheia. Ative esta opção para que ela se oculte enquanto um vídeo, um jogo ou qualquer app está em tela cheia e volte quando você sair.
 
 - Desativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Comportamento › Ocultar em tela cheia
+- Ajustes: Exibição da letra › Letra flutuante › Ocultar automaticamente › Ocultar em tela cheia
 
 <a id="feature-title-on-change"></a>
 
@@ -626,12 +610,13 @@ A onda sonora do notch acompanha o som que o player está tocando de fato, divid
 
 - Desativado por padrão
 - Ajustes: Exibição da letra › Notch › Ouvido esquerdo › Acompanhar a música
+- Ajustes: Player › Permissões e serviços › Gravação de áudio do sistema
 
 <a id="feature-web-lyrics"></a>
 
 ### Letra na web: um celular ou tablet como segunda tela, ou uma fonte de navegador no OBS
 
-A letra em um navegador. “Letra na web” mostra exatamente o que a janela da letra mostra; “Saída para OBS” tem fundo transparente e as mesmas fontes e cores da letra flutuante, mais um cartão de título (título, artista e capa) no canto superior esquerdo, que pode aparecer sempre, ao trocar de música ou nunca. Cada um tem a própria porta e o próprio ajuste de rede local. Os dois ficam disponíveis só neste Mac até você ativar “Permitir acesso pela rede local”; aí, dispositivos na mesma rede podem escanear um código QR para se conectar, usando um link com uma chave de acesso. Com “Permitir controle remoto” ativado, a página também pode controlar a reprodução e pular para uma linha.
+A letra em um navegador. “Letra na web” mostra em página inteira a capa, as informações da música e a letra rolando; “Saída para OBS” tem fundo transparente e fontes e cores próprias (em “Estilo da saída OBS”), mais um cartão de título (título, artista e capa) no canto superior esquerdo, que pode aparecer sempre, ao trocar de música ou nunca. Cada um tem a própria porta e o próprio ajuste de rede local. Os dois ficam disponíveis só neste Mac até você ativar “Permitir acesso pela rede local”; aí, dispositivos na mesma rede podem escanear um código QR para se conectar, usando um link com uma chave de acesso. Com “Permitir controle remoto” ativado, a página também pode controlar a reprodução e pular para uma linha.
 
 - Desativado por padrão
 - Ajustes: Exibição da letra › Janela da letra › Letra na web
@@ -695,7 +680,7 @@ Apple Music, Spotify, Kaset, VOX, Swinsian e Audirvana precisam da permissão de
 
 ### Controles de reprodução e posição
 
-Reproduza, pause, pule e arraste a barra de progresso na janela da letra ou no notch expandido. Aleatório, repetir, favoritar e volume dependem do player: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop e YouTube Music no navegador têm alguns ou todos eles, e NetEase Cloud Music, Kugou Music, Soda Music, LX Music e MyGo Music têm favoritar, com volume também no LX Music depois que a Open API é ativada nos ajustes dele. Reproduzir, pausar, pular e favoritar podem ter atalhos globais. Enquanto algo como um vídeo no navegador ocupa o Reproduzindo, reproduzir, pausar e pular no QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog e MyGo Music passam pelos próprios menus ou pela barra de reprodução deles, e não é possível mudar a posição.
+Reproduza, pause, pule e arraste a barra de progresso no notch expandido, no painel da barra de menus ou no lado esquerdo da janela da letra. Na janela da letra, você também pode pressionar Espaço para reproduzir ou pausar, as setas para a esquerda e para a direita para pular, e clicar em qualquer linha para ir até ela. Aleatório, repetir, favoritar e volume dependem do player: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop e YouTube Music no navegador têm alguns ou todos eles, e NetEase Cloud Music, Kugou Music, Soda Music, LX Music e MyGo Music têm favoritar, com volume também no LX Music depois que a Open API é ativada nos ajustes dele. Reproduzir, pausar, pular e favoritar podem ter atalhos globais. Enquanto algo como um vídeo no navegador ocupa o Reproduzindo, reproduzir, pausar e pular no QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog e MyGo Music passam pelos próprios menus ou pela barra de reprodução deles, e não é possível mudar a posição.
 
 - Ajustes: Exibição da letra › Notch › Expandido › Mostrar controles
 - Ajustes: Atalhos de teclado › Reproduzir/Pausar
@@ -714,7 +699,7 @@ Um clique no menu ⋯ abre a música, o álbum ou o artista na plataforma em que
 
 ### Notas da música, do álbum e do artista
 
-Clique no título, no artista ou no álbum na janela da letra ou no notch expandido para ler sobre eles. As notas do álbum e do artista vêm primeiro do Apple Music; se não houver, do Soda Music, Kugou Music e NetEase Cloud Music (só com a interface em chinês), depois da Wikipédia via YouTube Music e por fim do Last.fm. As notas da música vêm do QQ Music (só com a interface em chinês) ou do Last.fm. O Last.fm requer sua conta conectada.
+Clique no título, no artista ou no álbum no notch expandido, ou use o menu ⋯ da Letra na web, para ler sobre eles. As notas do álbum e do artista vêm primeiro do Apple Music; se não houver, do Soda Music, Kugou Music e NetEase Cloud Music (só com a interface em chinês), depois da Wikipédia via YouTube Music e por fim do Last.fm. As notas da música vêm do QQ Music (só com a interface em chinês) ou do Last.fm. O Last.fm requer sua conta conectada.
 
 <a id="feature-player-linkage"></a>
 
@@ -830,7 +815,7 @@ Segue o sistema por padrão, e usa o inglês quando o idioma do sistema não é 
 
 ### Claro, escuro ou automático
 
-Os Ajustes, a janela da letra, o Gerenciador de letras e o painel da barra de menus podem ficar claros ou escuros; por padrão, seguem o sistema. A letra flutuante continua seguindo o sistema, e o notch é sempre escuro.
+Os Ajustes, o Gerenciador de letras e o painel da barra de menus podem ficar claros ou escuros; por padrão, seguem o sistema. A letra flutuante é sempre texto branco sobre um halo escuro suave, e a janela da letra e o notch são sempre escuros.
 
 - Ajustes: Geral › Aparência e idioma › Aparência
 
@@ -957,12 +942,12 @@ No máximo uma vez por dia, envia a versão, o macOS, quais recursos estão ativ
 
 ## Todos os ajustes
 
-Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no campo de busca no topo da barra lateral dos Ajustes para ir direto até ele.
+Todos os ajustes da janela Ajustes, por local: 320 no total. Digite um nome no campo de busca no topo da barra lateral dos Ajustes para ir direto até ele.
 
 ### Letra › Origem
 
 - **Fontes de letras**
-- **Algoritmo de correspondência**
+- **Todas as fontes são consultadas ao mesmo tempo e combinadas em uma ordem fixa**: Texto, sincronização por linha e por palavra, tradução e pronúncia vêm, cada um, da fonte mais bem classificada que concorda com as demais; depois são alinhados em uma única linha do tempo e combinados
 - **Preferir a letra do arquivo da música**: Ao tocar um arquivo local, usar primeiro o .lrc de mesmo nome ou a letra incorporada
 - **Escolher de novo após atualizar o algoritmo**: Reavaliada em segundo plano; pode mudar para uma versão melhor
 - **Compartilhar letra entre entradas da música**: Uma cópia por gravação em todos os players e versões de álbum; edições também são sincronizadas
@@ -982,6 +967,12 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 
 - **Dividir linhas longas**: Linhas longas demais são divididas e mostradas em partes
 - **Juntar linhas curtas**: Linhas curtas vizinhas são unidas quando cabem em uma linha
+- **Alinhamento de áudio**: Corrige a sincronização da letra com o som que o player está tocando
+- **Corrigir a sincronização pelo áudio**: As primeiras linhas corrigem a sincronização da música inteira, e a próxima reprodução a reaproveita
+- **Correção pelas primeiras linhas**: A diferença de tempo medida pelas primeiras linhas da música atual, reaproveitada na próxima reprodução
+- **Calcular o tempo completo por palavra**: Ao terminar uma música, o tempo por palavra é gerado em segundo plano e o motor de letras o confere e salva
+- **Calcular o tempo por palavra também na bateria**: Por padrão, só é calculado na tomada
+- **Modelos de alinhamento**
 - **Deslocamento do tempo**: Valores positivos adiantam a letra e negativos a atrasam
 
 ### Letra › Biblioteca de letras
@@ -1014,6 +1005,8 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 - **Permissão de automação**
 - **Acesso Total ao Disco**
 - **Acessibilidade**
+- **Gravação de áudio do sistema**
+- **Gravação de tela**
 - **Open API do LX Music**: O Lyrimuse lê a posição de reprodução do LX Music e ajusta o volume dele por esta API
 - **API do Pear Desktop**: O Lyrimuse lê do Pear Desktop o ID e o tipo da música atual e a fila de reprodução por esta API
 - **Motor de letras**: Lê o status de reprodução e obtém a letra e a capa
@@ -1028,11 +1021,44 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 ### Exibição da letra › Letra flutuante
 
 - **Letra flutuante**
+- **Mostrar/ocultar letra flutuante**: Atalho global, ⇧⌘F por padrão
 - **OBS**
-- **Tema**
-- **Largura**
-- **Posição**
-- **Restaurar padrões**: Restaura só o tema, a fonte e as cores
+
+### Exibição da letra › Letra flutuante › Texto
+
+- **Tamanho**
+- **Espaçamento**
+- **Opacidade não cantada**: O brilho das palavras ainda não cantadas no karaokê
+- **Sombra**: Um halo escuro e suave fica sob o texto. Quase não aparece no preto e mantém o texto legível no branco ou em fundos carregados; escolha Forte se ainda estiver difícil de ler
+- **Adaptar ao fundo**: Ajusta a sombra em tempo real conforme o quanto a imagem atrás da letra flutuante é clara e carregada: mais leve em fundos escuros e lisos, mais forte em fundos claros ou carregados. O que você escolheu em Sombra continua valendo por cima. Precisa da permissão de Gravação de Tela: só a pequena área atrás da letra flutuante é lida, e o brilho é calculado na memória, sem ser salvo nem enviado. Enquanto estiver ativado, o macOS pode mostrar o indicador de gravação de tela
+
+### Exibição da letra › Letra flutuante › Layout
+
+- **Largura máxima**
+- **Máx. linhas por verso**: Acima disso, a linha inteira encolhe até caber; nada é cortado
+- **Alinhamento**
+- **Duetos**: Esquerda e direita põe os dois cantores em lados opostos. Por cor segue o alinhamento e dá outra cor ao segundo cantor
+
+### Exibição da letra › Letra flutuante › Conteúdo
+
+- **Pronúncia**
+- **Tradução**
+- **Próxima linha**
+
+### Exibição da letra › Letra flutuante › Posição
+
+- **Bloquear posição**: Bloqueada, os cliques atravessam a letra flutuante; desbloqueada, segure a letra para arrastá-la
+- **Encaixar no centro da tela**: Ao ser arrastado perto da linha central vertical da tela ou da altura padrão, alinha-se sozinho e mostra uma guia
+- **Janela ativa**: Vai para a tela da janela que você está usando; cada tela lembra a própria posição
+- **Restaurar local padrão**: Centralizado na horizontal, perto da parte inferior da tela
+
+### Exibição da letra › Letra flutuante › Ocultar automaticamente
+
+- **Ocultar em capturas de tela**
+- **Ocultar na pausa**
+- **Ocultar se não houver letra**
+- **Ocultar durante anúncios**
+- **Ocultar em tela cheia**
 
 ### Exibição da letra › Letra flutuante › OBS
 
@@ -1044,65 +1070,32 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 - **Link alternativo (endereço IP)**
 - **Redefinir chave de acesso**: Os links que você já compartilhou vão parar de funcionar
 - **Porta**: Depois de mudar, atualize a URL no OBS
+- **Estilo da saída OBS**
 
-### Exibição da letra › Letra flutuante › Tema
+### Exibição da letra › Letra flutuante › Estilo da saída OBS
 
+- **Tema**
 - **Meus temas**
-
-### Exibição da letra › Letra flutuante › Fonte
-
 - **Fonte**
 - **Peso**
-- **Tamanho**
 - **Corpo da pronúncia**
 - **Corpo da tradução**
 - **Corpo da próxima**
-
-### Exibição da letra › Letra flutuante › Cor
-
 - **Efeito karaokê**
 - **Cor do texto**
 - **Contorno do texto**
 - **Cor do contorno**
 - **Espessura do contorno**
-- **Opacidade do texto**
 - **Cor não cantada**
 - **Cor de fundo**
 - **Fundo de vidro fosco**
 - **Densidade do vidro**
-
-### Exibição da letra › Letra flutuante › Conteúdo
-
-- **Pronúncia**
-- **Tradução**
-- **Próxima linha**
-- **Disposição da próxima linha**: Escalonado: as duas linhas no mesmo tamanho, uma à esquerda e outra à direita; a linha já cantada dá lugar à que vem depois da próxima
-
-### Exibição da letra › Letra flutuante › Layout
-
-- **Alinhamento**
-- **Linhas longas**
+- **Linhas longas**: Quebrar (padrão): linhas longas continuam na linha seguinte e a janela fica mais alta Rolar: cada linha ocupa uma só linha e o excesso rola na horizontal, acompanhando o canto se a linha tiver tempos por palavra
 - **Transição de linha**: Ao mudar de linha, a próxima sobe para a posição atual. Quando desativado, as linhas mudam na hora
 - **Pronúncia**
 - **Tradução**
 - **Próxima linha**
-
-### Exibição da letra › Letra flutuante › Comportamento
-
-- **Bloquear posição**
-- **Clique e segure para arrastar**
-- **Esmaecer ao passar o ponteiro**
-- **Mostrar controles ao passar o ponteiro**
-- **Ocultar em capturas de tela**
-- **Ocultar na pausa**
-- **Ocultar se não houver letra**
-- **Ocultar durante anúncios**
-- **Ocultar em tela cheia**
-- **Mostrar título se não houver letra**
-
-### Exibição da letra › Letra flutuante › Posição
-
-- **Mostrar em**
+- **Largura**
 
 ### Exibição da letra › Notch
 
@@ -1136,7 +1129,7 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 - **Sem tradução**
 - **Sem pronúncia**
 - **Prévia da próxima linha ao expandir**
-- **Altura**
+- **Altura**: Altura da linha da letra, igual em repouso e expandida. Por padrão, cabe exatamente o texto (mais alta com a segunda linha ativada); você pode aumentá-la
 - **Efeito karaokê**
 - **Mostrar capa**
 - **Posição da capa**
@@ -1196,7 +1189,7 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 - **Efeito karaokê**
 - **Arco-íris**: A letra flui da esquerda para a direita nas cores do arco-íris, mais escura em uma barra de menus clara; as cores do sistema voltam enquanto o menu está aberto
 - **Cor do texto**
-- **Cor cantada**
+- **Cor cantada**: A cor da parte cantada e da parte preenchida do ícone de progresso ao lado da letra. Por padrão segue a cor de destaque do sistema (mais clara numa barra de menus escura); uma cor personalizada é usada como está, sem clarear
 
 ### Exibição da letra › Barra de menus › Fonte
 
@@ -1210,8 +1203,8 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 
 ### Exibição da letra › Barra de menus › Comportamento
 
-- **Mostrar controles ao passar o ponteiro**
-- **Mostrar título se não houver letra**
+- **Mostrar controles ao passar o ponteiro**: Mostra Anterior, Reproduzir/Pausar e Seguinte ao passar o ponteiro sobre a letra
+- **Mostrar título se não houver letra**: Mostra o título da música no lugar da letra quando não há letra ou ela ainda está sendo buscada
 - **Manter letra na pausa**: Na pausa, fica na linha atual em vez de recolher para o ícone
 
 ### Exibição da letra › Touch Bar
@@ -1256,6 +1249,32 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 - **Letra na web**: Mostrar a janela da letra em um navegador
 - **Restaurar padrões**
 
+### Exibição da letra › Janela da letra › Texto
+
+- **Fonte**: Fonte da letra na janela da letra (texto, tradução e pronúncia)
+- **Peso**
+- **Tamanho**: Ajusta-se automaticamente à largura da janela; aqui você aumenta ou diminui a partir disso
+
+### Exibição da letra › Janela da letra › Layout
+
+- **Mostrar capa**: A capa do álbum e o título da música à esquerda da letra; com a janela estreita, só a letra aparece
+- **Mostrar controles**: Barra de progresso, botões de reprodução e volume (conforme o player)
+- **Ocultar quando ocioso**: Some quando o ponteiro fica parado por 3 segundos ou sai da janela; mova o ponteiro para que volte
+- **Alinhamento**: Com alinhamento à esquerda, os dois cantores de um dueto ficam à esquerda e à direita
+- **Espaçamento**
+- **Desfoque de profundidade**: As linhas além da atual ficam mais desfocadas quanto mais distantes estão
+
+### Exibição da letra › Janela da letra › Conteúdo
+
+- **Tradução**
+- **Pronúncia**
+
+### Exibição da letra › Janela da letra › Fundo
+
+- **Fundo dinâmico**: Um fundo que flui lentamente, criado a partir da capa do álbum; desativado, um fundo escuro de cor sólida
+- **Brilho do fundo**
+- **Pulsar com a música**: O fundo pulsa suavemente com a bateria e o baixo que o player está tocando. Requer a permissão de Gravação de áudio do sistema; o áudio é analisado apenas neste Mac e nunca é gravado, salvo ou enviado
+
 ### Exibição da letra › Janela da letra › Letra na web
 
 - **Endereço local**
@@ -1265,67 +1284,9 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 - **Link alternativo (endereço IP)**
 - **Redefinir chave de acesso**: Os links que você já compartilhou vão parar de funcionar
 - **Porta**: Depois de mudar, escaneie o código QR de novo para reconectar
-
-### Exibição da letra › Janela da letra › Fundo
-
-- **Fundo**: O fundo da janela da letra: capa, sólido, degradê ou vidro fosco
-- **Direção**
-- **Spotify Canvas** (só Completo): Usa o vídeo em loop da música no Spotify como fundo; só para músicas que você tocou no Spotify
-- **Densidade do vidro**: Densidade do material de vidro fosco (cinco níveis)
-- **Cor inferior**
-
-### Exibição da letra › Janela da letra › Fonte
-
-- **Tamanho** (só Mini): Tamanho máximo da letra no Mini
-- **Fonte**: Fonte da letra na janela da letra (texto, tradução e pronúncia)
-- **Peso**
-
-### Exibição da letra › Janela da letra › Layout
-
-- **Linhas longas** (só Mini): Se as linhas longas quebram ou rolam no tamanho mini
-- **Layout da letra** (só Mini): Uma linha: só a linha atual Duas linhas: a linha atual e a próxima Várias linhas: uma página de letra com rolagem, como no tamanho completo
-- **Alinhamento** (só Completo): Alinhamento da letra no tamanho completo; “Auto” segue as vozes do dueto
-- **Tamanho dos controles** (só Completo): Aumenta os controles de reprodução e os outros botões, inclusive na letra na web
-
-### Exibição da letra › Janela da letra › Comportamento
-
-- **Esmaecer ao passar o ponteiro** (só Mini)
-- **Cliques passam ao esmaecer** (só Mini): Enquanto a janela está esmaecida, os cliques passam para a de baixo. Mantenha ⌥ pressionada para deixá-la opaca e interagir
-- **Ocultar em capturas de tela** (só Mini)
-- **Ocultar na pausa** (só Mini)
-- **Ocultar se não houver letra** (só Mini)
-- **Ocultar durante anúncios** (só Mini)
-- **Ocultar em tela cheia** (só Mini)
-
-### Exibição da letra › Janela da letra › Cor
-
-- **Efeito karaokê**
-- **Cor do texto**: A cor do texto da janela da letra. “Auto” alterna entre claro e escuro conforme o brilho do fundo
-- **Cor personalizada**
-- **Cor cantada**
-- **Destaque HDR** (só Completo): Ilumina a parte cantada em telas HDR. Gasta mais energia quando ativado
-
-### Exibição da letra › Janela da letra › Conteúdo
-
-- **Pronúncia**
-- **Tradução**
-- **Barra de progresso** (só Mini): Quando desativada, só aparece junto com os controles de reprodução ao passar o ponteiro
-
-### Exibição da letra › Janela da letra › Cabeçalho
-
-- **Título** (só Mini): Mostrar o título, o artista e o álbum no topo do tamanho mini
-- **Artista** (só Mini)
-- **Álbum** (só Mini)
-- **Capa** (só Mini): A miniatura da capa ao lado das informações no topo do tamanho mini
-- **Tempo** (só Mini): Mostra o tempo decorrido e a duração da música no topo do tamanho mini
-- **Largura** (só Mini): Quanto da largura da janela o cabeçalho do tamanho mini ocupa
-- **Altura** (só Mini): Quanto da altura da janela o cabeçalho do tamanho mini ocupa; o texto e a capa acompanham
-
-### Exibição da letra › Janela da letra › Capa
-
-- **Capa animada** (só Completo): Só em alguns álbuns; pausa no Modo Pouca Energia ou com “Reduzir movimento” ativado
-- **Origem** (só Completo)
-- **Cache de capas animadas** (só Completo): Espaço em disco usado pelas capas animadas baixadas; o que for limpo será baixado de novo na próxima exibição
+- **Capa animada**: Só em alguns álbuns; pausa no Modo Pouca Energia ou com “Reduzir movimento” ativado
+- **Origem**
+- **Cache de capas animadas**: Espaço em disco usado pelas capas animadas baixadas; o que for limpo será baixado de novo na próxima exibição
 
 ### Atalhos de teclado
 
@@ -1343,7 +1304,6 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 - **Diminuir tamanho da letra flutuante**
 - **Abrir gerenciador de letras**
 - **Abrir janela da letra**
-- **Alternar tamanho mini/completo**
 - **Buscar letra**
 - **Abrir ajustes**
 - **Ir para o player**
@@ -1367,7 +1327,7 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 
 ### Geral › Aparência e idioma
 
-- **Aparência**: Cores dos Ajustes, da Janela da letra, do Gerenciador de letras e do painel da barra de menus
+- **Aparência**: Cores dos Ajustes, do Gerenciador de letras e do painel da barra de menus
 - **Idioma**
 
 ### Geral › Inicialização e notificações
@@ -1433,8 +1393,8 @@ Todos os ajustes da janela Ajustes, por local: 330 no total. Digite um nome no c
 
 - **Regras de scrobble**
 - **Modo de correspondência**: O artista e o título enviados ao Last.fm Inteligente: usa a grafia mais ouvida no Last.fm, ou envia como está quando não há correspondência. Álbuns perdem “ - Single” / “ - EP” Personalizado: defina título e artista separadamente Bruto: envia exatamente o que o player informa
-- **Título**
-- **Artista**
+- **Título**: Correspondência: usa a grafia do Last.fm, ex.: 那个女孩 → 那個女孩, ou envia como está quando não há registro. Álbuns também perdem “ - Single” / “ - EP” Bruto: envia exatamente o que o player informa
+- **Artista**: Correspondência: usa a grafia do Last.fm, ex.: Wang Leehom → 王力宏, ou envia como está quando não há registro Só o primeiro: envia só o primeiro artista creditado, ex.: 陶喆, 卢广仲 → 陶喆. Não corta quando Título está em Correspondência e o Last.fm tem a música Bruto: envia exatamente o que o player informa
 - **Momento do scrobble**
 - **Scrobble de músicas com menos de 30 segundos**: Quando ativado, essas músicas fazem scrobble ao chegar à metade. As regras oficiais do Last.fm as ignoram
 - **Players com scrobble**

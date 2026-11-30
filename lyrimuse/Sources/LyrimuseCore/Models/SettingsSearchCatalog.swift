@@ -48,14 +48,10 @@ public struct SettingsSearchEntry: Hashable, Sendable, Identifiable {
     public let subtitleKey: String?
     public let keywords: [String]
     public let pathKeys: [String]
-    /// 「歌词显示 › 歌词窗口」那一段里这一行只在哪个尺寸的预览下才有:true = 只有迷你、false = 只有完整、
-    /// nil = 两种都有(或不在那一段)。命中时 App 先把预览切到那个尺寸,行才在页面上(14 章决策 56)。
-    public let lyricsWindowMini: Bool?
 
     public init(destination: Destination, sectionKey: String? = nil, sectionValue: String? = nil,
                 drawer: LyricsSurface? = nil, titleKey: String, alternateTitleKeys: [String] = [],
-                subtitleKey: String? = nil, keywords: [String] = [], pathKeys: [String],
-                lyricsWindowMini: Bool? = nil) {
+                subtitleKey: String? = nil, keywords: [String] = [], pathKeys: [String]) {
         self.destination = destination
         self.sectionKey = sectionKey
         self.sectionValue = sectionValue
@@ -65,7 +61,6 @@ public struct SettingsSearchEntry: Hashable, Sendable, Identifiable {
         self.subtitleKey = subtitleKey
         self.keywords = keywords
         self.pathKeys = pathKeys
-        self.lyricsWindowMini = lyricsWindowMini
     }
 
     public var id: String {
@@ -115,17 +110,6 @@ public enum SettingsSearchCatalog {
     /// 「歌词显示」页第四段「歌词窗口」的分段取值(`AppearanceSettingsTab.Section.lyricsWindow`)。
     /// 前三段的取值来自 `LyricsSurface`,这一段没有对应的形态,所以单独在这里定义一份。
     public static let lyricsWindowSectionValue = "lyricsWindow"
-    /// 「歌词窗口」那一段只在迷你预览下才有的行(按标题):完整尺寸那一套外观行不传字号、长句处理、歌词布局这些绑定,
-    /// 「行为」「顶部信息」两组也只在迷你装配。设置页加了这类行要来这里登记。
-    public static let lyricsWindowMiniOnlyTitles: Set<String> = [
-        "字号", "歌词布局", "长句处理", "悬停时淡化", "淡化时点按穿透", "截屏时隐藏", "暂停时隐藏",
-        "纯音乐/无歌词时隐藏", "广告时隐藏", "全屏时隐藏", "歌名", "歌手", "专辑", "封面", "时间", "宽度", "高度", "进度条",
-    ]
-    /// 只在完整预览下才有的行:「封面」那一组(含「动态封面」下面的「来源」)、「布局」里的对齐方式和控件大小、「文字」里的 HDR 高亮、「背景」里的 Spotify Canvas。
-    public static let lyricsWindowFullOnlyTitles: Set<String> = [
-        "动态封面", "来源", "动态封面缓存", "对齐方式", "控件大小", "HDR 高亮", "Spotify Canvas",
-    ]
-
     /// 「歌词显示」页「触控栏」那一段的分段取值(`AppearanceSettingsTab.Section.touchBar`)。跟歌词窗口一样
     /// 不是一个 `LyricsSurface`(见 `touchBar(_:sub:kw:)`),单独定义一份。
     public static let touchBarSectionValue = "touchBar"
@@ -135,6 +119,8 @@ public enum SettingsSearchCatalog {
     public static let touchBarHotkeyTitleKey = LyrimuseAction.toggleTouchBarLyricsHotkey.titleKey
     /// 灵动岛「左耳」音浪那一行的「跟随音乐跳动」按钮。系统录不了音频(macOS 14.2 以下)时没有这颗按钮,设置搜索不收这一条。
     public static let notchFollowsAudioTitleKey = "跟随音乐跳动"
+    /// 歌词窗口「背景 › 随音乐律动」:同上,系统录不了音频(macOS 14.2 以下)时那一行不在,不进搜索结果。
+    public static let lyricsWindowPulseTitleKey = "随音乐律动"
 
     /// 随设置显隐的一行:`condition` 为假时它不在页面上,搜到它时落到 `gate` 那一行(一起点亮、滚过去的就是那一行)。
     /// `condition` 是名字,真假由 App 侧 `SettingsSearchRouter.rowCondition` 按此刻的设置算,写法要跟那一行自己的
@@ -197,13 +183,11 @@ public enum SettingsSearchCatalog {
             RowGate(touchBar, "播放控制位置", "touchBar.controls", "显示播放控制"),
             RowGate(touchBar, "无译文时", "touchBar.secondaryTranslation", "副行"),
             RowGate(touchBar, "无读音时", "touchBar.secondaryRomanization", "副行"),
-            RowGate(window, "方向", "lyricsWindow.gradient", "背景"),
-            RowGate(window, "底部颜色", "lyricsWindow.gradient", "背景"),
-            RowGate(window, "玻璃浓淡", "lyricsWindow.glass", "背景"),
-            RowGate(window, "指定颜色", "lyricsWindow.customText", "文字颜色"),
-            RowGate(window, "已唱颜色", "lyricsWindow.karaoke", "卡拉OK效果"),
-            RowGate(window, "淡化时点按穿透", "lyricsWindow.miniFade", "悬停时淡化"),
-            RowGate(window, "长句处理", "lyricsWindow.miniLayoutNotList", "歌词布局"),
+            // 「背景亮度」只在动态背景开着时出现。
+            RowGate(window, "背景亮度", "lyricsWindow.dynamicBackground", "动态背景"),
+            RowGate(window, lyricsWindowPulseTitleKey, "lyricsWindow.dynamicBackground", "动态背景"),
+            // 「闲置时隐藏」是「显示播放控制」的子行,播放控制关着时不在。
+            RowGate(window, "闲置时隐藏", "lyricsWindow.showsControls", "显示播放控制"),
             RowGate(window, "允许远程控制", "web.lan", "允许局域网访问"),
             RowGate(window, "访问链接", "web.lan", "允许局域网访问"),
             RowGate(window, "备用链接（IP 地址）", "web.lan", "允许局域网访问"),
@@ -215,6 +199,8 @@ public enum SettingsSearchCatalog {
             RowGate(lastfm, "歌名", "lastfm.matchCustom", "匹配模式"),
             RowGate(lastfm, "歌手", "lastfm.matchCustom", "匹配模式"),
             RowGate(["歌词", "语言"], "日语读音", "romanization.japanese", "标注读音的语言"),
+            RowGate(["歌词", "时间与断句"], "开头几句校正", "audioAlign.track", "用声音校正歌词时间"),
+            RowGate(["歌词", "时间与断句"], "使用电池时也计算逐字时间", "audioAlign.fullSong", "计算完整逐字时间"),
         ]
         return gates
     }()
@@ -284,20 +270,16 @@ public enum SettingsSearchCatalog {
                                    pathKeys: ["歌词显示", sectionTitle] + (group.map { [$0] } ?? []))
     }
 
-    /// 「歌词显示 › 歌词窗口」那一段。跟 `surface` 分开是因为这一段**不是**一个 `LyricsSurface`
-    /// (歌词窗口没有常驻开关,进不了那个枚举),分段取值只能直接写字面量;selftest 拿
-    /// `AppearanceSettingsTab.Section` 的源码枚举核它。这一段的「全部设置」抽屉不靠 `drawer`
-    /// 字段展开(那个字段是 `LyricsSurface` 类型),靠行高亮信号,见 `LyricsWindowAllSettingsDrawer`。
-    /// 只在一种尺寸下才有的行按两份名单标上 `lyricsWindowMini`。
+    /// 「歌词显示 › 歌词窗口」那一段(歌词舞台,行在 `LyricsWindowSettingsSection`)。跟 `surface` 分开是因为这一段**不是**
+    /// 一个 `LyricsSurface`(歌词窗口没有常驻开关,进不了那个枚举),分段取值只能直接写字面量;selftest 拿
+    /// `AppearanceSettingsTab.Section` 的源码枚举核它。这一段没有折叠的抽屉,`drawer` 留空。
     private static func lyricsWindow(_ title: String, alt: [String] = [], sub: String? = nil, kw: [String] = [],
                                      group: String? = nil) -> SettingsSearchEntry {
         SettingsSearchEntry(destination: .tab("appearance"),
                             sectionKey: LyricsSurface.appearanceSectionStorageKey,
                             sectionValue: lyricsWindowSectionValue,
                             titleKey: title, alternateTitleKeys: alt, subtitleKey: sub, keywords: kw,
-                            pathKeys: ["歌词显示", "歌词窗口"] + (group.map { [$0] } ?? []),
-                            lyricsWindowMini: lyricsWindowMiniOnlyTitles.contains(title) ? true
-                                : lyricsWindowFullOnlyTitles.contains(title) ? false : nil)
+                            pathKeys: ["歌词显示", "歌词窗口"] + (group.map { [$0] } ?? []))
     }
 
     /// 「歌词显示 › 触控栏」那一段。跟 `lyricsWindow` 同理不是一个 `LyricsSurface`:触控栏有常驻开关、也按宽度断句
@@ -365,8 +347,11 @@ public enum SettingsSearchCatalog {
         // ---- 歌词 › 来源 ----
         lyrics("fetch", "歌词来源", kw: ["歌词源", "网易云音乐", "QQ音乐", "酷狗音乐", "LRCLIB", "AMLL",
                                       "LyricFind", "酷我音乐", "咪咕音乐", "Deezer", "Apple Music", "汽水音乐",
-                                      "测试", "顺序"]),
-        lyrics("fetch", "匹配算法", kw: ["智能", "顺序优先", "打分"]),
+                                      "Musixmatch", "LRCMux", "测试", "顺序"]),
+        // 「匹配算法」随来源选择一起退役,这一行取代它;旧叫法留在关键词里,搜「匹配算法」「打分」照样落到这里。
+        lyrics("fetch", "同时查询全部来源，按固定顺序聚合",
+               sub: "正文、逐句时间、逐字时间、翻译和读音，各取排名最靠前且与其他来源一致的那一份，对齐到同一时间轴后合成",
+               kw: ["聚合", "固定顺序", "优先级", "匹配算法", "智能", "顺序优先", "打分"]),
         lyrics("fetch", "优先用歌曲文件自带的歌词", sub: "播放本机文件时，先用同名 .lrc 或文件里内嵌的歌词",
                kw: ["本地歌词", "lrc", "内嵌歌词", "本机文件", "同名"]),
         lyrics("fetch", "算法更新后重新选择", sub: "在后台重新评估，可能换用更合适的版本",
@@ -389,6 +374,16 @@ public enum SettingsSearchCatalog {
         // ---- 歌词 › 时间与断句 ----
         lyrics("display", "长句拆分", sub: "单行无法完整显示时，拆分为多段依次显示", kw: ["长句", "拆分", "断句", "换行", "折行", "滚动", "跑马灯", "宽度", "悬浮歌词", "灵动岛", "菜单栏", "触控栏"]),
         lyrics("display", "短句合并", sub: "相邻短句可容纳于一行时合并显示", kw: ["短句", "合并", "断句", "频繁", "闪", "宽度", "悬浮歌词", "灵动岛", "菜单栏", "触控栏"]),
+        lyrics("display", "音频对齐", sub: "按播放器放出的声音校正歌词时间",
+               kw: ["音频对齐", "自动校准", "自动对齐", "人声", "声音", "逐字", "录音", "模型", "align", "audio"]),
+        lyrics("display", "用声音校正歌词时间", sub: "开头几句校正整首的时间，下次播放直接沿用",
+               kw: ["音频对齐", "自动校准", "实时", "人声", "沿用"]),
+        lyrics("display", "开头几句校正", sub: "当前这首开头几句测出的时间差，下次播放直接沿用",
+               kw: ["音频对齐", "时间差", "偏移", "沿用上次", "清除这首的记录"]),
+        lyrics("display", "计算完整逐字时间", sub: "播完后在后台生成逐字时间，交给歌词引擎比对后写回",
+               kw: ["音频对齐", "逐字", "整首", "人声分离", "CPU", "耗电"]),
+        lyrics("display", "使用电池时也计算逐字时间", sub: "默认只在接通电源时计算", kw: ["电池", "电源", "耗电", "逐字", "音频对齐"]),
+        lyrics("display", "对齐模型", kw: ["模型", "Core ML", "人声分离", "Dolphin", "wav2vec2", "MDX", "安装", "音频对齐"]),
         lyrics("display", "时间轴偏移", sub: "正值使歌词提前，负值使歌词延后",
                kw: ["全局", "歌词偏移", "提前", "延后", "校准", "同步", "延迟",
                     "歌词太快", "歌词太慢", "歌词快了", "歌词慢了", "歌词不同步", "歌词对不上",
@@ -424,6 +419,10 @@ public enum SettingsSearchCatalog {
         player("permissions", "自动化权限", kw: ["权限", "AppleScript", "自动化", "Apple Music", "Spotify"]),
         player("permissions", "完全磁盘访问权限", kw: ["权限", "磁盘", "隐私", "歌词缓存", "播放队列", "QQ音乐", "网易云音乐", "酷狗音乐"]),
         player("permissions", "辅助功能权限", kw: ["权限", "辅助功能", "隐私", "播放进度", "Amazon Music"]),
+        player("permissions", "系统录音权限", kw: ["权限", "录音", "系统录音", "仅系统录音", "录屏与系统录音", "音频对齐", "音浪", "隐私"]),
+        // 悬浮歌词「随背景自动调整」开着时才出现(默认开)。
+        player("permissions", "屏幕录制权限", kw: ["权限", "录屏", "屏幕录制", "录屏与系统录音", "悬浮歌词", "阴影", "随背景自动调整",
+                                                   "隐私", "Screen Recording"]),
         player("permissions", "洛雪音乐开放 API", kw: ["洛雪", "LX Music", "开放 API", "Open API", "音量", "播放进度"]),
         player("permissions", "Pear Desktop 接口", kw: ["Pear", "YouTube Music", "API", "MV", "播客", "播放队列"]),
         player("permissions", "歌词引擎", kw: ["lyrimuse-engine", "collector", "launchd", "服务", "运行状态", "后台采集服务", "后台服务", "采集"]),
@@ -433,63 +432,79 @@ public enum SettingsSearchCatalog {
         player("linkage", "跟随播放器退出", kw: ["联动", "自动退出"]),
 
         // ---- 歌词显示 › 悬浮歌词 ----
+        // 新悬浮歌词(歌词舞台,UI/FloatingLyricsSettings.swift):各组常驻展开,不进抽屉;只有「OBS 输出样式」默认折叠
+        // (原悬浮歌词那一套样式,现在只给 OBS 输出用),那几行带 `inDrawer`,搜到时展开它。
         surface(.overlay, "悬浮歌词", kw: ["开关", "桌面悬浮歌词", "悬浮窗", "总开关"], inDrawer: false),
-        // 「OBS」那一组:编辑台工具栏「OBS」浮层和「全部设置」抽屉「OBS」组(19 章)。
-        surface(.overlay, "OBS", kw: ["直播", "推流", "浏览器源", "录屏"]),
+        surface(.overlay, "显示/隐藏悬浮歌词", sub: "全局快捷键，默认 ⇧⌘F",
+                kw: ["快捷键", "hotkey", "shortcut", "⇧⌘F", "Shift Command F", "开关"], inDrawer: false),
+        surface(.overlay, "字号", kw: ["大小", "font size", "放大", "缩小"], group: "文字", inDrawer: false),
+        surface(.overlay, "行距", kw: ["间距", "行间距", "距离", "紧凑", "spacing"], group: "文字", inDrawer: false),
+        surface(.overlay, "未唱部分不透明度", kw: ["卡拉OK", "未唱", "逐字", "透明度", "不透明度", "karaoke", "opacity"],
+                group: "文字", inDrawer: false),
+        surface(.overlay, "阴影", kw: ["弥散阴影", "暗晕", "光晕", "描边", "可读性", "看不清", "白底", "shadow", "outline"],
+                group: "文字", inDrawer: false),
+        surface(.overlay, "随背景自动调整", kw: ["自适应", "自动", "阴影", "背景", "亮度", "可读性", "看不清", "屏幕录制", "录屏",
+                                                "adaptive", "auto"], group: "文字", inDrawer: false),
+        surface(.overlay, "最大宽度", kw: ["宽度", "窗口宽度", "屏幕宽度", "width"], group: "排版", inDrawer: false),
+        surface(.overlay, "每句最多折行", kw: ["换行", "折行", "长句", "太长", "缩小", "行数", "line count"], group: "排版",
+                inDrawer: false),
+        surface(.overlay, "对齐方式", kw: ["居中", "左对齐", "右对齐", "alignment"], group: "排版", inDrawer: false),
+        surface(.overlay, "对唱", kw: ["演唱者", "男女对唱", "左右", "颜色", "合唱", "duet"], group: "排版", inDrawer: false),
+        surface(.overlay, "读音", kw: ["罗马音", "罗马字", "注音", "拼音", "粤拼", "发音", "显示读音"], group: "内容", inDrawer: false),
+        surface(.overlay, "译文", kw: ["翻译", "显示译文"], group: "内容", inDrawer: false),
+        surface(.overlay, "下一句", kw: ["双行显示", "双行歌词", "两行", "预览", "下一行"], group: "内容", inDrawer: false),
+        surface(.overlay, "锁定位置", kw: ["锁定", "拖动", "点击穿透", "穿透"], group: "位置", inDrawer: false),
+        surface(.overlay, "吸附到屏幕中线", kw: ["吸附", "居中", "对齐", "参考线", "拖动", "snap"], group: "位置", inDrawer: false),
+        surface(.overlay, "跟随当前窗口", kw: ["屏幕", "所在屏幕", "多屏", "外接屏", "显示器", "跟随", "显示在"], group: "位置",
+                inDrawer: false),
+        surface(.overlay, "恢复默认位置", sub: "水平居中、靠近屏幕底部", kw: ["重置", "位置", "居中", "找不到"], group: "位置",
+                inDrawer: false),
+        surface(.overlay, "截屏时隐藏", kw: ["截图", "录屏", "会议", "共享屏幕", "防截屏"], group: "自动隐藏", inDrawer: false),
+        surface(.overlay, "暂停时隐藏", kw: ["自动隐藏", "暂停", "没在播放"], group: "自动隐藏", inDrawer: false),
+        surface(.overlay, "纯音乐/无歌词时隐藏", kw: ["自动隐藏", "纯音乐", "无歌词", "没有歌词", "伴奏", "instrumental"],
+                group: "自动隐藏", inDrawer: false),
+        surface(.overlay, "广告时隐藏", kw: ["自动隐藏", "广告", "插播", "Spotify", "YouTube Music", "ad"], group: "自动隐藏",
+                inDrawer: false),
+        surface(.overlay, "全屏时隐藏", kw: ["全屏", "隐藏", "自动隐藏", "遮挡", "看视频", "玩游戏", "fullscreen"], group: "自动隐藏",
+                inDrawer: false),
+        // 「OBS」那一组(19 章):浏览器源那几行常驻;「OBS 输出样式」(原悬浮歌词那一套样式)默认折叠。
+        surface(.overlay, "OBS", kw: ["直播", "推流", "浏览器源", "录屏"], inDrawer: false),
         surface(.overlay, "OBS 输出", sub: "作为浏览器源叠加到直播画面，宽高设为 OBS 画布尺寸",
-                kw: ["OBS", "直播", "推流", "浏览器源", "录屏", "开关"], group: "OBS"),
-        surface(.overlay, "浏览器源地址", kw: ["OBS", "链接", "预览", "直播", "localhost"], group: "OBS"),
+                kw: ["OBS", "直播", "推流", "浏览器源", "录屏", "开关"], group: "OBS", inDrawer: false),
+        surface(.overlay, "浏览器源地址", kw: ["OBS", "链接", "预览", "直播", "localhost"], group: "OBS", inDrawer: false),
         surface(.overlay, "歌名卡", sub: "左上角显示歌名、歌手和封面",
-                kw: ["OBS", "歌名", "歌手", "封面", "正在播放", "直播", "换歌"], group: "OBS"),
+                kw: ["OBS", "歌名", "歌手", "封面", "正在播放", "直播", "换歌"], group: "OBS", inDrawer: false),
         surface(.overlay, "允许局域网访问", sub: "同一网络中的设备可通过带密钥的链接访问",
-                kw: ["局域网", "LAN", "OBS", "推流", "另一台电脑", "双机"], group: "OBS"),
-        surface(.overlay, "访问链接", kw: ["OBS", ".local", "拷贝", "链接"], group: "OBS"),
-        surface(.overlay, "备用链接（IP 地址）", kw: ["IP", "OBS"], group: "OBS"),
-        surface(.overlay, "重置访问密钥", sub: "已分享的链接将失效", kw: ["密钥", "重新生成", "OBS"], group: "OBS"),
-        surface(.overlay, "端口", sub: "更改后需同步修改 OBS 中的地址", kw: ["port", "3940", "占用", "OBS"], group: "OBS"),
-        surface(.overlay, "主题", kw: ["配色主题", "配色", "预设", "默认", "墨字白边", "卡拉OK", "夜幕卡片", "毛玻璃", "磨砂玻璃", "纸白卡片", "霓虹", "彩虹"]),
-        surface(.overlay, "我的主题", kw: ["自存", "保存主题", "改名", "覆盖"], group: "主题"),
-        surface(.overlay, "字体", kw: ["字体族", "font"], group: "字体"),
-        surface(.overlay, "粗细", kw: ["字重", "weight"], group: "字体"),
-        surface(.overlay, "字号", kw: ["大小", "font size"], group: "字体"),
-        surface(.overlay, "读音大小", kw: ["副行", "大小", "罗马音", "注音", "font size"], group: "字体"),
-        surface(.overlay, "译文大小", kw: ["副行", "大小", "翻译", "font size"], group: "字体"),
-        surface(.overlay, "下一句大小", kw: ["副行", "大小", "下一行", "预览", "font size"], group: "字体"),
-        surface(.overlay, "卡拉OK效果", kw: ["逐字", "染色", "karaoke"], group: "颜色"),
-        surface(.overlay, "文字颜色", alt: ["已唱颜色"], kw: ["字色", "颜色", "跟随封面", "彩虹", "渐变"], group: "颜色"),
-        surface(.overlay, "文字描边", kw: ["描边", "outline"], group: "颜色"),
-        surface(.overlay, "描边颜色", kw: ["描边"], group: "颜色"),
-        surface(.overlay, "描边粗细", kw: ["描边", "粗细", "粗", "细", "outline", "width"], group: "颜色"),
-        surface(.overlay, "文字不透明度", kw: ["透明度", "透明", "不透明度", "淡", "遮挡", "opacity", "transparency"], group: "颜色"),
-        surface(.overlay, "未唱颜色", kw: ["卡拉OK", "未唱", "未唱颜色", "逐字", "karaoke", "跟随封面"], group: "颜色"),
-        surface(.overlay, "背景颜色", kw: ["背景", "透明"], group: "颜色"),
-        surface(.overlay, "毛玻璃背景", kw: ["模糊", "玻璃", "blur"], group: "颜色"),
-        surface(.overlay, "玻璃浓淡", kw: ["模糊", "玻璃", "毛玻璃", "浓淡", "blur", "强度", "薄", "厚", "材质"], group: "颜色"),
-        surface(.overlay, "读音", kw: ["罗马音", "罗马字", "注音", "拼音", "粤拼", "发音", "显示读音"], group: "内容"),
-        surface(.overlay, "译文", kw: ["翻译", "显示译文"], group: "内容"),
-        surface(.overlay, "下一句", kw: ["双行显示", "双行歌词", "两行", "副行"], group: "内容"),
-        surface(.overlay, "下一句排法", kw: ["交错", "跟随", "交替", "上下交替", "双行交替", "左右交替", "千千静听", "KTV", "桌面歌词"], group: "内容"),
-        surface(.overlay, "对齐方式", kw: ["居中", "左对齐", "右对齐"], group: "排版"),
-        surface(.overlay, "长句处理", kw: ["换行", "滚动", "跑马灯", "折行", "长句", "太长"], group: "排版"),
-        surface(.overlay, "换句动画", kw: ["动画", "过渡", "换行动画", "上移", "LyricsX"], group: "排版"),
-        surface(.overlay, "读音间距", kw: ["间距", "行距", "行间距", "距离", "罗马音", "注音", "紧凑"], group: "排版"),
-        surface(.overlay, "译文间距", kw: ["间距", "行距", "行间距", "距离", "翻译", "紧凑"], group: "排版"),
-        surface(.overlay, "下一句间距", kw: ["间距", "行距", "行间距", "距离", "下一行", "预览", "紧凑"], group: "排版"),
-        surface(.overlay, "宽度", kw: ["窗口宽度", "pt"]),
-        surface(.overlay, "锁定位置", kw: ["锁定", "拖动"], group: "行为"),
-        surface(.overlay, "长按拖动", kw: ["拖动", "长按"], group: "行为"),
-        surface(.overlay, "悬停时淡化", kw: ["鼠标", "指针", "淡出", "让开"], group: "行为"),
-        surface(.overlay, "悬停时显示播放控制", kw: ["鼠标", "指针", "悬停", "控制", "控制条", "按钮", "菜单", "工具栏"], group: "行为"),
-        surface(.overlay, "截屏时隐藏", kw: ["截图", "录屏", "会议", "共享屏幕", "防截屏"], group: "行为"),
-        surface(.overlay, "暂停时隐藏", kw: ["自动隐藏", "暂停", "没在播放"], group: "行为"),
-        surface(.overlay, "纯音乐/无歌词时隐藏", kw: ["自动隐藏", "纯音乐", "无歌词", "没有歌词", "伴奏", "instrumental"], group: "行为"),
-        surface(.overlay, "广告时隐藏", kw: ["自动隐藏", "广告", "插播", "Spotify", "YouTube Music", "ad"], group: "行为"),
-        surface(.overlay, "全屏时隐藏", kw: ["全屏", "隐藏", "自动隐藏", "遮挡", "看视频", "玩游戏", "fullscreen"], group: "行为"),
-        surface(.overlay, "无歌词时显示歌名", kw: ["歌名", "歌手", "兜底", "没有歌词", "纯音乐", "暂无歌词"], group: "行为"),
-        // 「位置」自成一组(工具栏第二行第三颗 / 抽屉「位置」组),标题就是组名,不带 group。
-        surface(.overlay, "位置", kw: ["自由", "顶部居中", "底部居中", "Dock", "预设", "对齐"]),
-        surface(.overlay, "显示在", kw: ["屏幕", "所在屏幕", "多屏", "外接屏", "显示器", "跟随", "跟随当前窗口", "固定"], group: "位置"),
-        surface(.overlay, "恢复默认", sub: "仅恢复主题、字体和颜色", kw: ["重置"]),
+                kw: ["局域网", "LAN", "OBS", "推流", "另一台电脑", "双机"], group: "OBS", inDrawer: false),
+        surface(.overlay, "访问链接", kw: ["OBS", ".local", "拷贝", "链接"], group: "OBS", inDrawer: false),
+        surface(.overlay, "备用链接（IP 地址）", kw: ["IP", "OBS"], group: "OBS", inDrawer: false),
+        surface(.overlay, "重置访问密钥", sub: "已分享的链接将失效", kw: ["密钥", "重新生成", "OBS"], group: "OBS", inDrawer: false),
+        surface(.overlay, "端口", sub: "更改后需同步修改 OBS 中的地址", kw: ["port", "3940", "占用", "OBS"], group: "OBS", inDrawer: false),
+        surface(.overlay, "OBS 输出样式", kw: ["OBS", "样式", "主题", "字体", "颜色", "描边", "直播"], group: "OBS", inDrawer: false),
+        surface(.overlay, "主题", kw: ["OBS", "配色主题", "配色", "预设", "默认", "墨字白边", "卡拉OK", "夜幕卡片", "毛玻璃", "磨砂玻璃",
+                                         "纸白卡片", "霓虹", "彩虹"], group: "OBS 输出样式"),
+        surface(.overlay, "我的主题", kw: ["OBS", "自存", "保存主题", "改名", "覆盖"], group: "OBS 输出样式"),
+        surface(.overlay, "字体", kw: ["OBS", "字体族", "font"], group: "OBS 输出样式"),
+        surface(.overlay, "粗细", kw: ["OBS", "字重", "weight"], group: "OBS 输出样式"),
+        surface(.overlay, "读音大小", kw: ["OBS", "副行", "大小", "罗马音", "注音", "font size"], group: "OBS 输出样式"),
+        surface(.overlay, "译文大小", kw: ["OBS", "副行", "大小", "翻译", "font size"], group: "OBS 输出样式"),
+        surface(.overlay, "下一句大小", kw: ["OBS", "副行", "大小", "下一行", "预览", "font size"], group: "OBS 输出样式"),
+        surface(.overlay, "卡拉OK效果", kw: ["OBS", "逐字", "染色", "karaoke"], group: "OBS 输出样式"),
+        surface(.overlay, "文字颜色", alt: ["已唱颜色"], kw: ["OBS", "字色", "颜色", "跟随封面", "彩虹", "渐变"], group: "OBS 输出样式"),
+        surface(.overlay, "文字描边", kw: ["OBS", "描边", "outline"], group: "OBS 输出样式"),
+        surface(.overlay, "描边颜色", kw: ["OBS", "描边"], group: "OBS 输出样式"),
+        surface(.overlay, "描边粗细", kw: ["OBS", "描边", "粗细", "粗", "细", "outline", "width"], group: "OBS 输出样式"),
+        surface(.overlay, "未唱颜色", kw: ["OBS", "卡拉OK", "未唱", "未唱颜色", "逐字", "karaoke", "跟随封面"], group: "OBS 输出样式"),
+        surface(.overlay, "背景颜色", kw: ["OBS", "背景", "透明"], group: "OBS 输出样式"),
+        surface(.overlay, "毛玻璃背景", kw: ["OBS", "模糊", "玻璃", "blur"], group: "OBS 输出样式"),
+        surface(.overlay, "玻璃浓淡", kw: ["OBS", "模糊", "玻璃", "毛玻璃", "浓淡", "blur", "强度", "薄", "厚", "材质"],
+                group: "OBS 输出样式"),
+        surface(.overlay, "长句处理", kw: ["OBS", "换行", "滚动", "跑马灯", "折行", "长句", "太长"], group: "OBS 输出样式"),
+        surface(.overlay, "换句动画", kw: ["OBS", "动画", "过渡", "换行动画", "上移", "LyricsX"], group: "OBS 输出样式"),
+        surface(.overlay, "读音间距", kw: ["OBS", "间距", "行距", "行间距", "距离", "罗马音", "注音", "紧凑"], group: "OBS 输出样式"),
+        surface(.overlay, "译文间距", kw: ["OBS", "间距", "行距", "行间距", "距离", "翻译", "紧凑"], group: "OBS 输出样式"),
+        surface(.overlay, "下一句间距", kw: ["OBS", "间距", "行距", "行间距", "距离", "下一行", "预览", "紧凑"], group: "OBS 输出样式"),
+        surface(.overlay, "宽度", kw: ["OBS", "宽度", "pt"], group: "OBS 输出样式"),
 
         // ---- 歌词显示 › 灵动岛 ----
         surface(.notch, "灵动岛歌词", kw: ["开关", "刘海", "总开关"], inDrawer: false),
@@ -598,9 +613,37 @@ public enum SettingsSearchCatalog {
 
         // ---- 歌词显示 › 歌词窗口 ----
         // 预览下面那张卡「歌词窗口 [打开]」。搜「打开歌词窗口」另有快捷键那一条,各跳各的。
-        lyricsWindow("歌词窗口", kw: ["打开", "打开歌词窗口", "窗口"]),
-        // 「网页歌词」那一组:编辑台工具栏「网页歌词」浮层和「全部设置」抽屉「网页歌词」组(19 章),两种尺寸都有。
-        // 开关那一行跟组同名,不再挂组名,路径停在「歌词窗口」。
+        lyricsWindow("歌词窗口", kw: ["打开", "打开歌词窗口", "窗口", "全屏", "置顶", "歌词舞台"]),
+        // 「文字」组。跟悬浮歌词、灵动岛那几条同名、不同段:搜「字体」「字号」会同时列出几处,各自跳到自己那一段。
+        lyricsWindow("字体", sub: "歌词窗口的歌词字体（正文、译文、读音）",
+                     kw: ["字体", "字型", "font", "歌词窗口"], group: "文字"),
+        lyricsWindow("粗细", kw: ["字重", "weight", "加粗"], group: "文字"),
+        lyricsWindow("字号", sub: "随窗口宽度自动调整，在此基础上放大或缩小",
+                     kw: ["字体大小", "大小", "放大", "缩小", "百分比"], group: "文字"),
+        // 「布局」组。左栏「播放器」那三项在最上面:封面(连同歌名)、播放控制(进度条、播放键、音量)、闲置时隐藏。
+        lyricsWindow("显示封面", sub: "在歌词左侧显示专辑封面和歌名；窗口较窄时只显示歌词",
+                     kw: ["封面", "专辑封面", "左栏", "播放器", "歌名", "artwork", "纯歌词", "Apple Music"], group: "布局"),
+        lyricsWindow("显示播放控制", sub: "进度条、播放键和音量（视播放器而定）",
+                     kw: ["播放控制", "播放控件", "进度条", "播放键", "暂停", "上一首", "下一首", "随机", "循环", "音量", "喜欢",
+                          "左栏", "纯歌词"], group: "布局"),
+        lyricsWindow("闲置时隐藏", sub: "指针静止 3 秒或移出窗口后淡出，移动指针即可恢复",
+                     kw: ["自动隐藏", "淡出", "闲置", "空闲", "播放控制", "红绿灯", "沉浸"], group: "布局"),
+        lyricsWindow("对齐方式", sub: "居左时对唱的两位演唱者分左右排",
+                     kw: ["对齐", "左对齐", "居中", "靠左", "对唱", "alignment"], group: "布局"),
+        lyricsWindow("行距", kw: ["行间距", "间距", "疏密", "spacing"], group: "布局"),
+        lyricsWindow("景深模糊", sub: "当前句以外的歌词按远近逐渐模糊",
+                     kw: ["景深", "模糊", "虚化", "清晰", "blur", "Apple Music"], group: "布局"),
+        // 「内容」组:跟菜单栏面板「显示译文 / 显示读音」、快捷键是同一份设置。
+        lyricsWindow("译文", kw: ["翻译", "显示译文"], group: "内容"),
+        lyricsWindow("读音", kw: ["罗马音", "罗马字", "注音", "拼音", "粤拼", "发音", "显示读音"], group: "内容"),
+        // 「背景」组。
+        lyricsWindow("动态背景", sub: "以专辑封面生成缓慢流动的背景；关闭后为深色纯色背景",
+                     kw: ["背景", "封面", "流动", "动画", "Metal", "纯色", "Apple Music"], group: "背景"),
+        lyricsWindow("背景亮度", kw: ["亮度", "暗", "背景", "明暗"], group: "背景"),
+        // 只在动态背景开着、系统支持进程级 tap 时出现(见上面的门和 SettingsSearch 里的过滤)。
+        lyricsWindow(lyricsWindowPulseTitleKey, sub: "背景随播放器正在播放的鼓点和低音轻轻起伏。需要「系统录音权限」；声音只在本机分析，不录制、不保存、不上传",
+                     kw: ["律动", "跟随音乐", "节拍", "鼓点", "低音", "脉冲", "跳动", "音频", "录音", "Apple Music"], group: "背景"),
+        // 「网页歌词」那一组(19 章)。开关那一行跟组同名,不再挂组名,路径停在「歌词窗口」。
         lyricsWindow("网页歌词", sub: "在浏览器中显示歌词窗口",
                      kw: ["网页", "浏览器", "副屏", "手机", "平板", "iPad", "web", "局域网", "二维码", "开关"]),
         lyricsWindow("本机地址", kw: ["网页", "浏览器", "打开", "localhost"], group: "网页歌词"),
@@ -612,75 +655,13 @@ public enum SettingsSearchCatalog {
         lyricsWindow("备用链接（IP 地址）", kw: ["IP", "安卓", "Android", "打不开"], group: "网页歌词"),
         lyricsWindow("重置访问密钥", sub: "已分享的链接将失效", kw: ["密钥", "重新生成", "失效", "安全", "链接"], group: "网页歌词"),
         lyricsWindow("端口", sub: "更改后需重新扫码连接", kw: ["port", "3939", "占用", "网页"], group: "网页歌词"),
-        lyricsWindow("背景", sub: "歌词窗口的背景：跟随封面、纯色、渐变或毛玻璃",
-                     kw: ["背景", "跟随封面", "纯色", "渐变", "颜色", "不透明度", "透明"],
-                     group: "背景"),
-        lyricsWindow("方向", kw: ["渐变", "背景", "从上到下", "从左到右", "横向", "竖向"], group: "背景"),
-        lyricsWindow("Spotify Canvas", sub: "用这首歌在 Spotify 上的循环短片当背景；仅限在 Spotify 中放过的歌曲",
-                     kw: ["Canvas", "Spotify", "短片", "视频", "动态背景", "背景", "完整"], group: "背景"),
-        lyricsWindow("玻璃浓淡", sub: "毛玻璃的材质浓淡（五档）",
-                     kw: ["毛玻璃", "玻璃", "模糊", "透明", "材质", "背景", "浓淡"], group: "背景"),
-        lyricsWindow("字号", sub: "迷你尺寸的歌词字号上限",
-                     kw: ["字体大小", "大小", "迷你"], group: "字体"),
-        // 跟悬浮歌词那条「长句处理」同名、不同段,各自跳到自己那一段。
-        lyricsWindow("长句处理", sub: "迷你尺寸中一行显示不下时换行或滚动",
-                     kw: ["换行", "滚动", "跑马灯", "折行", "长句", "太长", "迷你"], group: "布局"),
-        lyricsWindow("歌词布局", sub: "迷你尺寸仅显示当前句、显示当前句与下一句，或与完整尺寸相同整页滚动",
-                     kw: ["单行", "双行", "多行", "一行", "两行", "当前句", "下一句", "列表", "行数", "简洁", "迷你", "布局"],
-                     group: "布局"),
-        // 跟悬浮歌词那条「悬浮淡化」同名、不同段,各自跳到自己那一段。
-        lyricsWindow("悬停时淡化", kw: ["透明", "半透明", "淡出", "让开", "悬停", "鼠标", "指针", "迷你"], group: "行为"),
-        lyricsWindow("淡化时点按穿透", sub: "淡化时点按将穿透到下层窗口；按住 ⌥ 可恢复不透明并进行操作",
-                     kw: ["穿透", "点击穿透", "透明", "点不到", "下面的窗口", "option", "迷你"], group: "行为"),
-        // 跟悬浮歌词、灵动岛那两条同名、不同段,各自跳到自己那一段。
-        lyricsWindow("截屏时隐藏", kw: ["截图", "录屏", "会议", "共享屏幕", "防截屏", "迷你"], group: "行为"),
-        lyricsWindow("暂停时隐藏", kw: ["自动隐藏", "暂停", "没在播放", "迷你"], group: "行为"),
-        lyricsWindow("纯音乐/无歌词时隐藏", kw: ["自动隐藏", "纯音乐", "无歌词", "没有歌词", "伴奏", "instrumental", "迷你"],
-                     group: "行为"),
-        lyricsWindow("广告时隐藏", kw: ["自动隐藏", "广告", "插播", "Spotify", "YouTube Music", "ad", "迷你"], group: "行为"),
-        lyricsWindow("全屏时隐藏", kw: ["全屏", "隐藏", "自动隐藏", "遮挡", "看视频", "fullscreen", "迷你"], group: "行为"),
-        lyricsWindow("卡拉OK效果", kw: ["逐字", "染色", "karaoke", "迷你", "完整"], group: "颜色"),
-        // 跟悬浮歌词那条「字体」同名、不同段:搜「字体」会同时列出两处,各自跳到自己那一段。
-        // 开着卡拉OK效果时这一行叫「未唱颜色」。
-        lyricsWindow("文字颜色", alt: ["未唱颜色"], sub: "歌词窗口的文字颜色；「自动」根据背景亮度在浅色与深色之间切换",
-                     kw: ["颜色", "字体颜色", "文字", "浅色", "深色", "自定义", "自动"], group: "颜色"),
-        lyricsWindow("指定颜色", kw: ["文字颜色", "自定义", "颜色"], group: "颜色"),
-        lyricsWindow("字体", sub: "歌词窗口的歌词字体（正文、译文、读音）",
-                     kw: ["字体", "字型", "font", "歌词窗口"], group: "字体"),
-        lyricsWindow("粗细", kw: ["字重", "weight", "迷你", "完整"], group: "字体"),
-        lyricsWindow("已唱颜色", kw: ["卡拉OK", "填色", "逐字", "跟随封面", "颜色", "迷你", "完整"], group: "颜色"),
-        lyricsWindow("HDR 高亮", kw: ["HDR", "EDR", "高亮", "提亮", "亮度", "已唱", "完整"], group: "颜色"),
-        // 跟灵动岛、菜单栏、触控栏那几条同名、不同段,各自跳到自己那一段。
-        lyricsWindow("对齐方式", sub: "完整尺寸歌词的对齐；「自动」按对唱声部对齐",
-                     kw: ["对齐", "左对齐", "居中", "右对齐", "靠左", "靠右", "对唱", "alignment"], group: "布局"),
-        lyricsWindow("控件大小", sub: "放大播放控制和其他按钮，网页歌词同样生效",
-                     kw: ["按钮", "放大", "缩放", "播放控制", "触屏", "投屏", "手机", "完整", "control size"], group: "布局"),
-        lyricsWindow("读音", kw: ["罗马音", "罗马字", "注音", "拼音", "粤拼", "发音", "显示读音"], group: "内容"),
-        lyricsWindow("译文", kw: ["翻译", "显示译文"], group: "内容"),
-        lyricsWindow("进度条", sub: "关闭后，仅在悬停显示播放控制时出现",
-                     kw: ["进度", "底部", "播放进度", "隐藏进度条", "迷你", "progress"], group: "内容"),
-        lyricsWindow("歌名", sub: "迷你尺寸顶部显示歌名、歌手和专辑",
-                     kw: ["顶部信息", "标题", "迷你"], group: "顶部信息"),
-        lyricsWindow("歌手", kw: ["顶部信息", "艺人", "迷你"], group: "顶部信息"),
-        lyricsWindow("专辑", kw: ["顶部信息", "迷你"], group: "顶部信息"),
-        lyricsWindow("封面", sub: "迷你尺寸顶部信息左侧的封面缩略图",
-                     kw: ["顶部信息", "迷你", "专辑封面", "小图"], group: "顶部信息"),
-        lyricsWindow("时间", sub: "迷你尺寸顶部显示已播放时间与歌曲时长",
-                     kw: ["顶部信息", "迷你", "时长", "进度", "剩余", "已播"], group: "顶部信息"),
-        lyricsWindow("宽度", sub: "迷你尺寸顶部信息占窗口宽度的百分比",
-                     kw: ["顶部信息", "宽度", "百分比", "省略号", "截断", "太窄", "迷你"], group: "顶部信息"),
-        lyricsWindow("高度", sub: "迷你尺寸顶部信息占窗口高度的百分比，字号与封面随之缩放",
-                     kw: ["顶部信息", "高度", "百分比", "大小", "放大", "缩小", "封面", "迷你"], group: "顶部信息"),
-        // 作用范围那句跟着预览停在哪个尺寸变,目录里不放副标题。
-        lyricsWindow("恢复默认", kw: ["重置", "默认", "还原", "迷你", "完整"]),
-        // 渐变档才出现的第二个颜色。「顶部颜色」跟「颜色」是同一行标题的两种形态(三元),
-        // 扫描器只认得出这一条,登记它就够 —— 搜「颜色」由上面那条的 kw 兜住。
-        lyricsWindow("底部颜色", kw: ["渐变", "颜色", "背景"], group: "背景"),
+        // 动态封面只在网页歌词副屏那张封面卡上播,开关跟着放进「网页歌词」组。
         lyricsWindow("动态封面", sub: "仅部分专辑提供；低电量或「减弱动态效果」时自动暂停",
-                     kw: ["封面", "动画", "motion", "artwork", "会动", "视频"], group: "封面"),
-        lyricsWindow("来源", kw: ["动态封面", "Apple Music", "其他平台", "QQ 音乐", "网易云", "酷狗", "多选"], group: "封面"),
+                     kw: ["封面", "动画", "motion", "artwork", "会动", "视频", "网页"], group: "网页歌词"),
+        lyricsWindow("来源", kw: ["动态封面", "Apple Music", "其他平台", "QQ 音乐", "网易云", "酷狗", "多选"], group: "网页歌词"),
         lyricsWindow("动态封面缓存", sub: "已下载的动态封面占用的磁盘空间；清除后再次显示时会重新下载",
-                     kw: ["缓存", "磁盘", "空间", "占用", "清除", "清理", "存储", "动态封面"], group: "封面"),
+                     kw: ["缓存", "磁盘", "空间", "占用", "清除", "清理", "存储", "动态封面"], group: "网页歌词"),
+        lyricsWindow("恢复默认", kw: ["重置", "默认", "还原"]),
 
         // ---- 快捷键 ----(按 LyrimuseAction.shortcutLayout 生成,见 shortcutEntries)
     ] + shortcutEntries + [
@@ -691,7 +672,7 @@ public enum SettingsSearchCatalog {
         general("图标大小", kw: ["图标", "大小", "尺寸", "放大", "缩小"], group: "菜单栏与 Dock"),
         general("图标动画", kw: ["动画", "图标", "律动"], group: "菜单栏与 Dock"),
         general("在 Dock 中显示", kw: ["Dock", "程序坞", "图标"], group: "菜单栏与 Dock"),
-        general("外观", sub: "设置、歌词窗口、歌词管理与菜单栏面板的配色",
+        general("外观", sub: "设置、歌词管理与菜单栏面板的配色",
                 kw: ["深色", "浅色", "自动", "深色模式", "浅色模式", "暗色", "夜间", "主题", "dark", "light"], group: "外观与语言"),
         general("语言", kw: ["简体中文", "繁體中文", "English", "跟随系统", "界面语言"], group: "外观与语言"),
         general("开机启动", kw: ["登录项", "登录时打开", "自动启动", "启动"], group: "启动与通知"),

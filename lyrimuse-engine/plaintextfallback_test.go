@@ -69,12 +69,14 @@ func TestPlainTextFallbackFromScored(t *testing.T) {
 			wantLyrics: "文件自带", wantSource: localFileLyricsSource,
 		},
 		{
-			name: "网易云的纯文本排在别家后面",
+			// 原来网易云 / QQ 的纯文本排在别家后面(QQ 的正文常带标题行)。自动解析改按聚合之后(06-engine-integration.md)
+			// 纯文本兜底同样按聚合的固定优先级取:网易云排在 LRCLIB 前面,到达顺序和分数都不看。
+			name: "按聚合的固定优先级:网易云在 LRCLIB 前面",
 			in: []scoredLyricCandidateResult{
-				{Source: "netease", Score: -1, PlainTextOnly: true, Lyrics: "网易云正文"},
 				{Source: "lrclib", Score: -1, PlainTextOnly: true, Lyrics: "LRCLIB 正文"},
+				{Source: "netease", Score: -1, PlainTextOnly: true, Lyrics: "网易云正文"},
 			},
-			wantLyrics: "LRCLIB 正文", wantSource: "lrclib",
+			wantLyrics: "网易云正文", wantSource: "netease",
 		},
 		{
 			name: "只有 QQ 的纯文本时用它",

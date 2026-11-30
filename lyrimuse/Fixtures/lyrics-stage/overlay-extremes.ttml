@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 合成夹具(原创文字):悬浮歌词的极端情况 —— 一个词的短句、超长拉丁句、超长中文句、两人同时唱(各带译文)、对唱换边、
+     合唱带背景人声、译文比原文还长。全部是为测试编的句子,不是任何歌曲的歌词。 -->
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" xmlns:lm="https://github.com/Yudaotor/lyrimuse/ns/ttml/1" itunes:timing="Word" xml:lang="en">
+<head>
+<metadata>
+<ttm:agent type="person" xml:id="v1"/>
+<ttm:agent type="person" xml:id="v2"/>
+<ttm:agent type="group" xml:id="v1000"/>
+<iTunesMetadata xmlns="http://music.apple.com/lyric-ttml-internal">
+<translations>
+<translation type="subtitle" xml:lang="zh-Hans" lm:source="synthetic" lm:auto="false">
+<text for="L1">噢</text>
+<text for="L2">这是一句为了测试而写得非常非常长的句子，它会一直延续下去，直到超过悬浮歌词允许的最大宽度，看看它会不会被裁掉</text>
+<text for="L3">A very long Chinese test line that keeps going far beyond the maximum width so that it has to wrap and then shrink</text>
+<text for="L5">我们现在一起唱</text>
+<text for="L6">回声在远处应答</text>
+<text for="L7">所有人</text>
+</translation>
+</translations>
+</iTunesMetadata>
+</metadata>
+</head>
+<body dur="0:40.000">
+<div begin="0:01.000" end="0:34.000">
+<p begin="0:01.000" end="0:03.000" itunes:key="L1" ttm:agent="v1"><span begin="0:01.000" end="0:03.000">Oh</span></p>
+<p begin="0:03.500" end="0:12.000" itunes:key="L2" ttm:agent="v2"><span begin="0:03.500" end="0:03.800">This</span> <span begin="0:03.800" end="0:04.000">is</span> <span begin="0:04.000" end="0:04.200">a</span> <span begin="0:04.200" end="0:04.600">test</span> <span begin="0:04.600" end="0:05.000">sentence</span> <span begin="0:05.000" end="0:05.300">written</span> <span begin="0:05.300" end="0:05.500">to</span> <span begin="0:05.500" end="0:05.800">be</span> <span begin="0:05.800" end="0:06.100">far</span> <span begin="0:06.100" end="0:06.400">too</span> <span begin="0:06.400" end="0:06.800">long</span> <span begin="0:06.800" end="0:07.000">for</span> <span begin="0:07.000" end="0:07.200">one</span> <span begin="0:07.200" end="0:07.600">row,</span> <span begin="0:07.600" end="0:07.900">it</span> <span begin="0:07.900" end="0:08.200">keeps</span> <span begin="0:08.200" end="0:08.600">going</span> <span begin="0:08.600" end="0:08.900">past</span> <span begin="0:08.900" end="0:09.100">the</span> <span begin="0:09.100" end="0:09.500">widest</span> <span begin="0:09.500" end="0:09.900">column</span> <span begin="0:09.900" end="0:10.100">and</span> <span begin="0:10.100" end="0:10.400">then</span> <span begin="0:10.400" end="0:10.700">some</span> <span begin="0:10.700" end="0:11.000">more</span> <span begin="0:11.000" end="0:11.300">words</span> <span begin="0:11.300" end="0:11.600">until</span> <span begin="0:11.600" end="0:11.800">it</span> <span begin="0:11.800" end="0:12.000">ends</span></p>
+<p begin="0:12.500" end="0:20.000" itunes:key="L3" ttm:agent="v1"><span begin="0:12.500" end="0:12.700">这</span><span begin="0:12.700" end="0:12.900">一</span><span begin="0:12.900" end="0:13.100">句</span><span begin="0:13.100" end="0:13.300">测</span><span begin="0:13.300" end="0:13.500">试</span><span begin="0:13.500" end="0:13.700">用</span><span begin="0:13.700" end="0:13.900">的</span><span begin="0:13.900" end="0:14.100">中</span><span begin="0:14.100" end="0:14.300">文</span><span begin="0:14.300" end="0:14.500">句</span><span begin="0:14.500" end="0:14.700">子</span><span begin="0:14.700" end="0:14.900">特</span><span begin="0:14.900" end="0:15.100">意</span><span begin="0:15.100" end="0:15.300">写</span><span begin="0:15.300" end="0:15.500">得</span><span begin="0:15.500" end="0:15.700">很</span><span begin="0:15.700" end="0:15.900">长</span><span begin="0:15.900" end="0:16.000">，</span><span begin="0:16.000" end="0:16.200">长</span><span begin="0:16.200" end="0:16.400">到</span><span begin="0:16.400" end="0:16.600">一</span><span begin="0:16.600" end="0:16.800">行</span><span begin="0:16.800" end="0:17.000">放</span><span begin="0:17.000" end="0:17.200">不</span><span begin="0:17.200" end="0:17.400">下</span><span begin="0:17.400" end="0:17.600">也</span><span begin="0:17.600" end="0:17.800">折</span><span begin="0:17.800" end="0:18.000">不</span><span begin="0:18.000" end="0:18.200">成</span><span begin="0:18.200" end="0:18.400">两</span><span begin="0:18.400" end="0:18.600">行</span><span begin="0:18.600" end="0:18.800">还</span><span begin="0:18.800" end="0:19.000">得</span><span begin="0:19.000" end="0:19.200">再</span><span begin="0:19.200" end="0:19.400">缩</span><span begin="0:19.400" end="0:19.600">小</span><span begin="0:19.600" end="0:19.800">一</span><span begin="0:19.800" end="0:19.900">点</span><span begin="0:19.900" end="0:20.000">。</span></p>
+<p begin="0:20.500" end="0:23.000" itunes:key="L4" ttm:agent="v2"><span begin="0:20.500" end="0:23.000">Yeah</span></p>
+<p begin="0:23.500" end="0:27.000" itunes:key="L5" ttm:agent="v1"><span begin="0:23.500" end="0:24.000">We</span> <span begin="0:24.000" end="0:24.600">sing</span> <span begin="0:24.600" end="0:25.400">together</span> <span begin="0:25.400" end="0:27.000">now</span></p>
+<p begin="0:23.500" end="0:27.000" itunes:key="L6" ttm:agent="v2"><span begin="0:23.500" end="0:24.100">Echo</span> <span begin="0:24.100" end="0:25.000">answers</span> <span begin="0:25.000" end="0:27.000">back</span></p>
+<p begin="0:27.500" end="0:31.000" itunes:key="L7" ttm:agent="v1000"><span begin="0:27.500" end="0:29.500">Everyone</span><span ttm:role="x-bg"><span begin="0:29.000" end="0:31.000">(everyone)</span></span></p>
+</div>
+</body>
+</tt>

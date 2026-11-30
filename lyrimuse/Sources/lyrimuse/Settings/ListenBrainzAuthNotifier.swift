@@ -17,7 +17,7 @@ final class ListenBrainzAuthNotifier {
     /// 已经弹过的那一次被拒的 `since`。
     private static let notifiedSinceKey = "np:listenBrainzAuthNotifiedSince"
 
-    private let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "notify")
+    private let log = Logger(subsystem: "io.github.ding113.cantilena", category: "notify")
     private var cancellable: AnyCancellable?
 
     func start() {

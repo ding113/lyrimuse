@@ -159,12 +159,14 @@ func TestNativeSourceWordYieldKeepsNative(t *testing.T) {
 	}
 }
 
-func TestNativeSourceWordYieldSkipsPriorityMode(t *testing.T) {
+// 原来「顺序优先」下这一步不跑(那时不比分)。那项设置退役了(06-engine-integration.md),分数只给手动搜索排序、展示,
+// 设成 priority 照样跑。
+func TestNativeSourceWordYieldIgnoresPriorityMode(t *testing.T) {
 	isolateNativeYieldFeatures(t, lyricsModePriority)
 	results := []scoredLyricCandidateResult{yieldNative(), yieldWord("qq", -450, yieldLines)}
 	applyNativeSourceWordYield(results)
-	if results[0].Score != yieldNative().Score || scoreTermPoints(results[0].ScoreTerms, scoreTermNativeSourceYield) != 0 {
-		t.Fatalf("顺序优先下不该撤销同源加分: %+v", results[0])
+	if scoreTermPoints(results[0].ScoreTerms, scoreTermNativeSourceYield) >= 0 {
+		t.Fatalf("设置里选了顺序优先也照样撤销同源加分: %+v", results[0])
 	}
 }
 

@@ -120,7 +120,7 @@ func TestShareEvalPlanAutoUpgradeOff(t *testing.T) {
 		{Source: "qq", Lyrics: lrc("l4"), Score: 900},
 	}
 	got := map[string]songEvalLine{}
-	for _, l := range shareEvalPlan(keys, entries, []*songPlanLyrics{nil, {}, {}}, scored, &scored[0], false) {
+	for _, l := range shareEvalPlan(keys, entries, []*songPlanLyrics{nil, {}, {}}, scored, shareChoiceOf(&scored[0]), false) {
 		got[l.key] = l
 	}
 	if got["e0"].action != "补" {
@@ -134,9 +134,13 @@ func TestShareEvalPlanAutoUpgradeOff(t *testing.T) {
 	}
 }
 
-// 正式空跑的去留:没词的补,正文相同只缺逐字的补逐字,纯音乐跳过;自家源的、自己手改的留着;其余跟自动重评同一套 —— 来源这一轮
-// 没应答的、没参与比较而冠军不比它存的分高的、会丢逐字的、换过去屏上看不出差别的留着,另一首歌的词一律不留;再加会丢时间轴的
-// 留着,只有署名的不算。其余换,现有那份这一轮找得到时带上它这一轮的分数。
+// shareChoiceOf:把一条候选包成整组要用的那一份(不经聚合;正式路径是 autoLyricsFor)。
+func shareChoiceOf(c *scoredLyricCandidateResult) *autoLyrics { return &autoLyrics{pick: *c, lead: c} }
+
+// 正式空跑的去留:没词的补,正文相同只缺逐字的补逐字,纯音乐跳过;自家源的、自己手改的留着;其余跟自动重评同一套、都不比分数
+// (06-engine-integration.md)—— 来源这一轮没应答的、换过去屏上看不出差别的留着,另一首歌的词一律不留;再加会丢时间轴的留着,
+// 只有署名的不算。其余换。原来还有两条打分时代的「留」:没参与比较而冠军不比它存的分高的、会丢逐字的,随打分一起退役(那两种
+// 现在都换);现有那份的描述里也不再带这一轮的分数。
 func TestShareEvalPlan(t *testing.T) {
 	lrc := func(seed string) string { return songTestLRC(0, songTestWords(seed, 4)) }
 	keys := []string{"e0", "e1", "e2", "e3", "e4", "e5", "e6"}
@@ -155,7 +159,7 @@ func TestShareEvalPlan(t *testing.T) {
 		{Source: "qq", Lyrics: lrc("l4"), Score: 900},
 	}
 	got := map[string]songEvalLine{}
-	for _, l := range shareEvalPlan(keys, entries, own, scored, &scored[0], true) {
+	for _, l := range shareEvalPlan(keys, entries, own, scored, shareChoiceOf(&scored[0]), true) {
 		got[l.key] = l
 	}
 	want := map[string]string{"e0": "补", "e1": "补逐字", "e2": "留", "e3": "留", "e4": "换", "e5": "换"}
@@ -170,10 +174,10 @@ func TestShareEvalPlan(t *testing.T) {
 	if got["e2"].why != songKeepNative || got["e3"].why != songKeepUndecidable {
 		t.Errorf("留的原因不对: %q / %q", got["e2"].why, got["e3"].why)
 	}
-	if !got["e4"].found || got["e4"].before != "qq 900 分 逐行" || got["e5"].found || got["e5"].before != "qq 这一轮没找到 逐行" {
-		t.Errorf("现有那份这一轮的分数: %+v / %+v", got["e4"], got["e5"])
+	if !got["e4"].found || got["e4"].before != "qq 逐行" || got["e5"].found || got["e5"].before != "qq 这一轮没找到 逐行" {
+		t.Errorf("现有那份这一轮找不找得到: %+v / %+v", got["e4"], got["e5"])
 	}
-	if n := songEvalChanges(shareEvalPlan(keys, entries, own, scored, &scored[0], true)); n != 3 {
+	if n := songEvalChanges(shareEvalPlan(keys, entries, own, scored, shareChoiceOf(&scored[0]), true)); n != 3 {
 		t.Errorf("换和补合计 %d,应为 3", n)
 	}
 
@@ -188,8 +192,8 @@ func TestShareEvalPlan(t *testing.T) {
 		{Lyrics: bt(credits), LyricsSource: "qq"},
 	}
 	own2 := []*songPlanLyrics{{}, {}, {manual: true}, {}}
-	checkWhys(t, shareEvalPlan(keys2, entries2, own2, plain, &plain[0], true), map[string]string{
-		"words": "留:" + songKeepWords, "timed": "留:" + songKeepTimed, "manual": "留:" + songKeepOwn, "credits": "换:"})
+	checkWhys(t, shareEvalPlan(keys2, entries2, own2, plain, shareChoiceOf(&plain[0]), true), map[string]string{
+		"words": "留:" + songKeepTimed, "timed": "留:" + songKeepTimed, "manual": "留:" + songKeepOwn, "credits": "换:"})
 
 	terms := []scoreTerm{{Kind: scoreTermTitleMatch, Points: 100}, {Kind: scoreTermConsensus, Points: 250}, {Kind: scoreTermDuration, Points: 100}}
 	champ, other := lrc("a"), lrc("b")
@@ -212,9 +216,9 @@ func TestShareEvalPlan(t *testing.T) {
 		{Lyrics: bt(champ + "\n"), LyricsSource: "netease"},
 		{Lyrics: bt(lrc("z")), LyricsYRC: bt("[0,500]z"), LyricsSource: "kuwo"},
 	}
-	lines3 := shareEvalPlan(keys3, entries3, []*songPlanLyrics{{}, {}, {}, {}, {}}, full, &full[0], true)
+	lines3 := shareEvalPlan(keys3, entries3, []*songPlanLyrics{{}, {}, {}, {}, {}}, full, shareChoiceOf(&full[0]), true)
 	checkWhys(t, lines3, map[string]string{
-		"unscored": "留:" + songKeepUnscored, "lower": "换:", "stale": "换:", "shown": "留:" + songKeepShown, "wrong": "换:"})
+		"unscored": "换:", "lower": "换:", "stale": "换:", "shown": "留:" + songKeepShown, "wrong": "换:"})
 	for _, l := range lines3 {
 		if l.contradicted != (l.key == "wrong") {
 			t.Errorf("%s: contradicted = %v", l.key, l.contradicted)
@@ -300,17 +304,17 @@ func TestShareEvalReplay(t *testing.T) {
 	}
 	s := out.String()
 	for _, want := range []string{
+		// 整组那一份按聚合合成(06-engine-integration.md):三份正文互不相同,取优先级最高的网易云;fixture 里那段不成形的逐字
+		// ("[0,500]n",一个词都没有)聚合不收,是逐行。报告里不再写分数,也不再按分数算「多数那份」的参照。
 		"要搜的共享组 1 个,这次搜 1 个",
-		"== A|Song|Album2(共享组 5 条)\n  搜的是 A|Song|Album2,时长 200.4 秒;这一轮冠军 netease 1300 分 逐字\n",
-		"    换  A|Song|Album1  qq 900 分 逐行  →  netease 1300 分 逐字\n",
-		"    换  A|Song|Album2  kugou 1280 分 逐字  →  netease 1300 分 逐字\n",
+		"== A|Song|Album2(共享组 5 条)\n  搜的是 A|Song|Album2,时长 200.4 秒;这一轮聚合 netease 逐行\n",
+		"    换  A|Song|Album1  qq 逐行  →  netease 逐行\n",
+		"    换  A|Song|Album2  kugou 逐字  →  netease 逐行\n",
 		"    补  A|Song|Album3\n",
-		"    换  A|Song|Album4  kuwo 这一轮没找到 逐行  →  netease 1300 分 逐字(现有那份跟这一轮哪份都对不上)\n",
+		"    换  A|Song|Album4  kuwo 这一轮没找到 逐行  →  netease 逐行(现有那份跟这一轮哪份都对不上)\n",
 		"    留  A|Song|Album5  migu 这一轮没找到 逐行(这一轮比不了,现有那份的来源没应答)\n",
-		"  参照:冠军只比组里多数那份(kugou 1280 分 逐字)高 20 分,留多数那份要动 2 条(按冠军动 4 条)\n",
 		"小结:搜了 1 组(联网 0 组,其余按存档重算),没有可用候选 0 组;换词 3 条(现有那份这一轮没找到的 1 条,其中跟这一轮哪份都对不上的 1 条),没词补上 1 条,补上逐字 0 条\n",
-		"按不变式 6 留着自己那份的 1 条:在放播放器自家的词 0、这一轮比不了 1、没搜到而冠军不比它存的分高 0、有逐字 0、屏上看不出差别 0、有时间轴 0\n",
-		"参照:冠军只比多数那份高不到 30 分时留多数那份,换词和补词合计 2 条(按冠军是 4 条)\n",
+		"按不变式 6 留着自己那份的 1 条:在放播放器自家的词 0、这一轮比不了 1、屏上看不出差别 0、有时间轴 0\n",
 	} {
 		if !containsCode(s, want) {
 			t.Errorf("缺这一段:%s\n全文:\n%s", want, s)

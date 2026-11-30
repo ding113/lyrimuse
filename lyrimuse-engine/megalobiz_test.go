@@ -398,9 +398,14 @@ func TestMegalobizRateAndBudgetWithinTerms(t *testing.T) {
 	if b := lyricSourceHourlyBudget(lyricSourceMegalobiz); b <= 0 || b*24 > 1000 {
 		t.Errorf("小时额度 %d 摊满一天超过每天 1000 次,或没配", b)
 	}
+	// 有后台小时额度的只有这三家(Musixmatch 按出口 IP 累计量反爬、LRCMux 公共实例每小时几十次,见 sourcebudget.go)。
+	budgeted := map[string]bool{lyricSourceMegalobiz: true, lyricSourceMusixmatch: true, lyricSourceLRCMux: true}
 	for _, s := range lyricSourceNames {
-		if s != lyricSourceMegalobiz && lyricSourceHourlyBudget(s) != 0 {
+		if !budgeted[s] && lyricSourceHourlyBudget(s) != 0 {
 			t.Errorf("别的源不该有小时额度: %s", s)
+		}
+		if budgeted[s] && lyricSourceHourlyBudget(s) <= 0 {
+			t.Errorf("%s 应该有小时额度", s)
 		}
 	}
 	if lyricSourceForHost("api.megalobiz.com") != lyricSourceMegalobiz {

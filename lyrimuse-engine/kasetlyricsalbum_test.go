@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -79,11 +80,17 @@ func TestListedAlbumLyricsRecheckOnce(t *testing.T) {
 	}
 }
 
-// 升级重试 / 补空 / 重打分:播放器没报专辑时拿条目里的登记专辑去搜、去打分,决策记录和 LyricsListedAlbum 记下,缓存 key 不变。
+// 升级重试 / 补空 / 重打分:播放器没报专辑时拿条目里的登记专辑去搜,LyricsListedAlbum 记下,缓存 key 不变。
+// 自动解析不再把判决写进条目(06-engine-integration.md),原来看判决里的 QueryAlbum、比两份的分数,现在直接看假源收到的专辑。
 func TestLyricsRetriesSearchWithListedAlbum(t *testing.T) {
 	setupRescoreTest(t, []string{"deezer"}, nil)
+	var mu sync.Mutex
+	queried := map[string]string{}
 	deezerResolve = func(ctx context.Context, artist, title, album string, durationSecs float64, isrc string) deezerResult {
 		lyricSourceRoundFrom(ctx).markReached("deezer")
+		mu.Lock()
+		queried[title] = album
+		mu.Unlock()
 		return deezerResult{lyrics: rescoreTestNewBody, title: title, artist: artist, album: "Listed Album", durationSecs: 180}
 	}
 	const artist = rescoreTestArtist
@@ -105,17 +112,16 @@ func TestLyricsRetriesSearchWithListedAlbum(t *testing.T) {
 	listed, plain, rescored := enrichCache[listedKey], enrichCache[plainKey], enrichCache[rescoreKey]
 	_, albumKeyed := enrichCache[enrichKey(artist, "Listed Song", "Listed Album")]
 	enrichMu.Unlock()
-	if listed.LyricsDecision == nil || listed.LyricsDecision.QueryAlbum != "Listed Album" || listed.LyricsListedAlbum != "Listed Album" {
-		t.Fatalf("没报专辑:拿登记专辑去搜,决策记录和条目都要记下: decision=%+v listed=%q", listed.LyricsDecision, listed.LyricsListedAlbum)
+	mu.Lock()
+	defer mu.Unlock()
+	if queried["Listed Song"] != "Listed Album" || listed.LyricsListedAlbum != "Listed Album" || listed.Lyrics.IsZero() {
+		t.Fatalf("没报专辑:拿登记专辑去搜,条目记下: queried=%q listed=%q", queried["Listed Song"], listed.LyricsListedAlbum)
 	}
-	if plain.LyricsDecision == nil || plain.LyricsDecision.QueryAlbum != "" || plain.LyricsListedAlbum != "" {
-		t.Fatalf("没有登记专辑就照旧不带专辑: decision=%+v listed=%q", plain.LyricsDecision, plain.LyricsListedAlbum)
+	if queried["Plain Song"] != "" || plain.LyricsListedAlbum != "" {
+		t.Fatalf("没有登记专辑就照旧不带专辑: queried=%q listed=%q", queried["Plain Song"], plain.LyricsListedAlbum)
 	}
-	if listed.Lyrics.IsZero() || listed.LyricsScore <= plain.LyricsScore {
-		t.Errorf("登记专辑要进打分(专辑对得上的候选加分): with=%d without=%d", listed.LyricsScore, plain.LyricsScore)
-	}
-	if rescored.LyricsDecision == nil || rescored.LyricsDecision.QueryAlbum != "Listed Album" || rescored.LyricsListedAlbum != "Listed Album" {
-		t.Errorf("重打分同样带登记专辑: decision=%+v listed=%q", rescored.LyricsDecision, rescored.LyricsListedAlbum)
+	if queried["Rescored Song"] != "Listed Album" || rescored.LyricsListedAlbum != "Listed Album" {
+		t.Errorf("重打分同样带登记专辑: queried=%q listed=%q", queried["Rescored Song"], rescored.LyricsListedAlbum)
 	}
 	if albumKeyed {
 		t.Error("登记专辑不进缓存 key")

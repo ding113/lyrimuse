@@ -102,14 +102,16 @@ func TestRescoreWithSkippedSourceDoesNotCatchUpVersion(t *testing.T) {
 	if !slices.Equal(e.LyricsSourcesSkipped, []string{"lrclib"}) {
 		t.Errorf("跳过名单 %v,want [lrclib]", e.LyricsSourcesSkipped)
 	}
-	if e.LyricsDecision == nil || !slices.Contains(e.LyricsDecision.SourcesResponded, "deezer") {
-		t.Errorf("可判的一轮照常写决策记录,got %+v", e.LyricsDecision)
+	// 判决不再写进条目(06-engine-integration.md);可判的一轮照常记应答名单和聚合出处。
+	if e.LyricsDecision != nil || !slices.Contains(e.LyricsSourcesResponded, "deezer") || e.LyricsAggregation == nil {
+		t.Errorf("可判的一轮记应答名单与聚合出处、不写判决,got decision=%+v responded=%v agg=%+v",
+			e.LyricsDecision, e.LyricsSourcesResponded, e.LyricsAggregation)
 	}
 }
 
-// 当前这份有逐字、打分版本落后(rescoreKeepsCurrent 管不着),这一轮冠军是另一份没有逐字的:留着当前这份,
-// 决策记录照写、标成没采用,这一轮完整就照常追平打分版本。
-func TestRescoreKeepsWordTimingOverAPlainWinner(t *testing.T) {
+// 当前这份有逐字、打分版本落后,这一轮聚合出来的是另一份没有逐字的正文。原来按「换了会丢逐字」留着当前这份;自动解析改按
+// 聚合之后(06-engine-integration.md)逐字不再挡换词:当前这份的来源这一轮回了话、聚合结果看得出差别就换,打分版本照常追平。
+func TestRescoreReplacesWordTimedLyricsWithTheAggregate(t *testing.T) {
 	setupRescoreTest(t, []string{"deezer"}, nil)
 	const artist, title, album = rescoreTestArtist, "Timed Song", "Some Album"
 	key := enrichKey(artist, title, album)
@@ -127,14 +129,11 @@ func TestRescoreKeepsWordTimingOverAPlainWinner(t *testing.T) {
 	enrichMu.Lock()
 	e := enrichCache[key]
 	enrichMu.Unlock()
-	if !e.Lyrics.EqualString(oldBody) || !e.LyricsYRC.EqualString(oldYRC) || e.LyricsSource != "deezer" {
-		t.Fatalf("冠军没有逐字时不该换掉有逐字的这份: lyrics=%q yrc=%q", e.Lyrics, e.LyricsYRC)
+	if !e.Lyrics.EqualString(rescoreTestNewBody) || !e.LyricsYRC.IsZero() || e.LyricsAggregation == nil {
+		t.Fatalf("聚合结果看得出差别就换,逐字不再挡: lyrics=%q yrc=%q", e.Lyrics, e.LyricsYRC)
 	}
-	if e.lyricsScoring() != currentLyricsScoring {
-		t.Error("留着也算这一版规则评过,打分版本要追平")
-	}
-	if e.LyricsDecision == nil || e.LyricsDecision.Applied {
-		t.Errorf("决策记录照写、标成没采用: %+v", e.LyricsDecision)
+	if e.lyricsScoring() != currentLyricsScoring || e.LyricsScore != 0 {
+		t.Error("打分版本要追平、不记分数")
 	}
 }
 

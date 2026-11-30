@@ -34,24 +34,21 @@ Các tính năng này tắt sau khi cài. Hãy bật chúng trong cài đặt tr
 | [Khóa lời đã chọn thủ công](#feature-lock-hand-picked) | Cài đặt › Lời bài hát › Nguồn › Khóa lời đã chọn thủ công |
 | [Tự dịch khi không có bản dịch](#feature-machine-translation) | Cài đặt › Lời bài hát › Ngôn ngữ › Tự dịch khi không có bản dịch |
 | [Tách dòng dài, gộp dòng ngắn](#feature-split-join-lines) | Cài đặt › Lời bài hát › Thời gian & ngắt câu › Tách dòng dài |
+| [Tính thời gian từng chữ cho cả bài theo âm thanh](#feature-audio-alignment-word-timing) | Cài đặt › Lời bài hát › Thời gian & ngắt câu › Tính thời gian từng chữ cho cả bài |
 | [Lời trên Notch](#feature-notch-lyrics) | Cài đặt › Hiển thị lời › Notch › Lời trên Notch |
 | [Lời trên thanh menu](#feature-menu-bar-lyrics) | Cài đặt › Hiển thị lời › Thanh menu › Lời trên thanh menu |
 | [Lời trên Touch Bar](#feature-touch-bar-lyrics) | Cài đặt › Hiển thị lời › Touch Bar › Lời trên Touch Bar |
 | [Touch Bar nhường chỗ khi nhập](#feature-touch-bar-collapse-while-typing) | Cài đặt › Hiển thị lời › Touch Bar › Hành vi › Thu gọn khi nhập |
-| [Tô sáng HDR cho cửa sổ lời](#feature-lyrics-window-hdr) | Cài đặt › Hiển thị lời › Cửa sổ lời › Màu › Tô sáng HDR |
-| [Cửa sổ mini ẩn khi tạm dừng hoặc toàn màn hình](#feature-mini-window-auto-hide) | Cài đặt › Hiển thị lời › Cửa sổ lời › Hành vi › Ẩn khi tạm dừng |
-| [Nền Spotify Canvas](#feature-spotify-canvas) | Cài đặt › Hiển thị lời › Cửa sổ lời › Nền › Spotify Canvas |
-| [Hiệu ứng chuyển dòng](#feature-line-transition) | Cài đặt › Hiển thị lời › Lời nổi › Bố cục › Hiệu ứng chuyển dòng |
-| [Hai dòng xen kẽ](#feature-alternate-next-line) | Cài đặt › Hiển thị lời › Lời nổi › Nội dung › Bố cục dòng tiếp theo |
-| [Mờ đi khi con trỏ ở trên](#feature-fade-on-hover) | Cài đặt › Hiển thị lời › Lời nổi › Hành vi › Làm mờ khi di chuột qua |
-| [Khóa vị trí, nhấn giữ để kéo](#feature-lock-position) | Cài đặt › Hiển thị lời › Lời nổi › Hành vi › Khóa vị trí |
-| [Ẩn khỏi ảnh chụp màn hình và chia sẻ màn hình](#feature-hide-in-screenshots) | Cài đặt › Hiển thị lời › Lời nổi › Hành vi › Ẩn khi chụp màn hình |
-| [Ẩn hoặc thu nhỏ khi tạm dừng](#feature-hide-when-paused) | Cài đặt › Hiển thị lời › Lời nổi › Hành vi › Ẩn khi tạm dừng |
-| [Ẩn khi nhạc không lời và bài không có lời](#feature-hide-when-no-lyrics) | Cài đặt › Hiển thị lời › Lời nổi › Hành vi › Ẩn khi nhạc không lời/không có lời |
-| [Hiện tên bài khi không có lời](#feature-title-when-no-lyrics) | Cài đặt › Hiển thị lời › Lời nổi › Hành vi › Hiện tên bài khi không có lời |
-| [Tự ẩn khi có quảng cáo](#feature-hide-during-ads) | Cài đặt › Hiển thị lời › Lời nổi › Hành vi › Ẩn khi có quảng cáo |
+| [Nền cửa sổ lời nhịp theo nhạc](#feature-lyrics-window-music-pulse) | Cài đặt › Hiển thị lời › Cửa sổ lời › Nền › Nhịp theo nhạc |
+| [Hiệu ứng chuyển dòng](#feature-line-transition) | Cài đặt › Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Hiệu ứng chuyển dòng |
+| [Khóa vị trí](#feature-lock-position) | Cài đặt › Hiển thị lời › Lời nổi › Vị trí › Khóa vị trí |
+| [Nút điều khiển khi di chuột](#feature-hover-controls) | Cài đặt › Hiển thị lời › Thanh menu › Hành vi › Hiện điều khiển khi di chuột |
+| [Ẩn khỏi ảnh chụp màn hình và chia sẻ màn hình](#feature-hide-in-screenshots) | Cài đặt › Hiển thị lời › Lời nổi › Tự động ẩn › Ẩn khi chụp màn hình |
+| [Ẩn hoặc thu nhỏ khi tạm dừng](#feature-hide-when-paused) | Cài đặt › Hiển thị lời › Lời nổi › Tự động ẩn › Ẩn khi tạm dừng |
+| [Ẩn khi nhạc không lời và bài không có lời](#feature-hide-when-no-lyrics) | Cài đặt › Hiển thị lời › Lời nổi › Tự động ẩn › Ẩn khi nhạc không lời/không có lời |
+| [Tự ẩn khi có quảng cáo](#feature-hide-during-ads) | Cài đặt › Hiển thị lời › Lời nổi › Tự động ẩn › Ẩn khi có quảng cáo |
 | [Notch trên Màn hình khóa](#feature-notch-show-on-lock-screen) | Cài đặt › Hiển thị lời › Notch › Hành vi › Hiện trên màn hình khóa |
-| [Lời nổi tự ẩn khi toàn màn hình](#feature-overlay-hide-in-full-screen) | Cài đặt › Hiển thị lời › Lời nổi › Hành vi › Ẩn khi toàn màn hình |
+| [Lời nổi tự ẩn khi toàn màn hình](#feature-overlay-hide-in-full-screen) | Cài đặt › Hiển thị lời › Lời nổi › Tự động ẩn › Ẩn khi toàn màn hình |
 | [Làm mờ dòng lời trên Notch khi di chuột](#feature-notch-lyric-row-fade) | Cài đặt › Hiển thị lời › Notch › Dòng lời › Làm mờ khi di chuột qua |
 | [Sóng âm nhảy theo nhạc](#feature-notch-wave-follows-music) | Cài đặt › Hiển thị lời › Notch › Tai trái › Nhảy theo nhạc |
 | [Lời trên web: điện thoại hoặc máy tính bảng làm màn hình phụ, hoặc nguồn trình duyệt OBS](#feature-web-lyrics) | Cài đặt › Hiển thị lời › Cửa sổ lời › Lời trên web |
@@ -73,7 +70,7 @@ Các tính năng này tắt sau khi cài. Hãy bật chúng trong cài đặt tr
 
 <a id="feature-lyric-sources"></a>
 
-### 16 nguồn lời bài hát, tìm tự động
+### 18 nguồn lời bài hát, tìm tự động
 
 NetEase Cloud Music, QQ Music, Kugou, Kuwo, Migu, LRCLIB, LyricFind, Deezer, AMLL, Soda Music, VIBE, Genie, PetitLyrics, Zing MP3, Megalobiz và Apple Music. Mỗi nguồn đều có thể tắt, sắp xếp lại hoặc kiểm tra xem hiện có kết nối được không.
 
@@ -100,11 +97,11 @@ Kết nối tài khoản Apple Music trong “Nguồn lời bài hát” để d
 
 <a id="feature-matching"></a>
 
-### Khớp thông minh
+### Tổng hợp theo thứ tự cố định
 
-Theo mặc định, mỗi kết quả được chấm điểm theo tên bài hát, nghệ sĩ, thời lượng và phiên bản (bản live, bản không lời…), và kết quả phù hợp nhất với bài đang phát sẽ được chọn. Bạn cũng có thể chuyển sang “Theo thứ tự ưu tiên”: không chấm điểm, dùng nguồn đầu tiên theo thứ tự của bạn có lời bài hát.
+Truy vấn mọi nguồn lời cùng lúc, loại các kết quả không khớp với bài (độ dài, phiên bản hoặc lời), phần còn lại được căn theo cùng một dòng thời gian; lời, thời gian theo dòng, thời gian theo từ, bản dịch và cách đọc đều lấy từ nguồn xếp hạng cao nhất khớp với các nguồn khác: Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, rồi đến các nguồn còn lại.
 
-- Cài đặt: Lời bài hát › Nguồn › Thuật toán khớp
+- Cài đặt: Lời bài hát › Nguồn › Truy vấn mọi nguồn cùng lúc, hợp nhất theo thứ tự cố định
 
 <a id="feature-auto-upgrade"></a>
 
@@ -187,7 +184,7 @@ Cùng một bài hát phát trên các trình phát khác nhau hoặc từ các 
 
 ### Đổi hoặc sửa lời ngay tại chỗ
 
-Từ menu ⋯ của cửa sổ lời, tìm lời khác, khớp lại lần nữa, hoặc sửa lời trong trình soạn thảo văn bản của bạn. Khi sửa lời theo từng chữ, chỉ chữ thay đổi, thời gian giữ nguyên.
+Bấm chuột phải vào cửa sổ lời để tìm lời khác, khớp lại lần nữa, hoặc sửa lời trong trình soạn thảo văn bản của bạn. Khi sửa lời theo từng chữ, chỉ chữ thay đổi, thời gian giữ nguyên.
 
 - Cài đặt: Phím tắt › Tìm lời bài hát
 
@@ -276,6 +273,29 @@ Lời nổi, Notch, thanh menu và Touch Bar tách các dòng quá dài so với
 - Cài đặt: Phím tắt › Hiện lời muộn hơn
 - Cài đặt: Phím tắt › Đặt lại độ lệch lời
 
+<a id="feature-audio-alignment"></a>
+
+### Hiệu chỉnh thời gian lời theo âm thanh
+
+Hiệu chỉnh thời gian lời bài hát theo âm thanh trình phát đang phát (cần macOS 14.2 trở lên, Quyền ghi âm thanh hệ thống và mô hình căn chỉnh). Khi bài hát bắt đầu, giọng hát của vài câu đầu cho biết lời đang sớm hay muộn bao nhiêu, và cả bài được dịch lại khi các câu đó khớp nhau. Độ lệch đo được ghi nhớ theo từng bài, lần phát sau áp dụng ngay, đồng thời vẫn đo lại trong nền và chỉ hiệu chỉnh lại khi kết quả khác đi. Âm thanh chỉ được phân tích trên máy Mac này, không bao giờ được lưu hay tải lên. Hỗ trợ tiếng Trung, Quảng Đông, Nhật, Hàn và tiếng Anh.
+
+- Bật theo mặc định
+- Cài đặt: Lời bài hát › Thời gian & ngắt câu › Căn chỉnh âm thanh
+- Cài đặt: Lời bài hát › Thời gian & ngắt câu › Hiệu chỉnh thời gian lời theo âm thanh
+- Cài đặt: Lời bài hát › Thời gian & ngắt câu › Hiệu chỉnh theo vài câu đầu
+- Cài đặt: Lời bài hát › Thời gian & ngắt câu › Mô hình căn chỉnh
+- Cài đặt: Trình phát › Quyền & dịch vụ › Quyền ghi âm thanh hệ thống
+
+<a id="feature-audio-alignment-word-timing"></a>
+
+### Tính thời gian từng chữ cho cả bài theo âm thanh
+
+Khi bật «Tính thời gian từng chữ cho cả bài», mỗi bài phát xong sẽ được tính thời gian từng chữ theo âm thanh trong nền, đối chiếu với các nguồn lời rồi mới cập nhật lời đã lưu. Tạm dừng hay bỏ qua một đoạn cũng không sao: phần đã nghe được ghi lại (chỉ thời gian), phần còn lại sẽ bổ sung khi lần sau phát tới, đủ rồi mới giao một lượt. Mặc định chỉ tính khi đang cắm sạc, vì giọng hát của cả bài được tách ngay trong lúc phát, tốn một ít CPU.
+
+- Tắt theo mặc định
+- Cài đặt: Lời bài hát › Thời gian & ngắt câu › Tính thời gian từng chữ cho cả bài
+- Cài đặt: Lời bài hát › Thời gian & ngắt câu › Tính thời gian theo từng chữ cả khi dùng pin
+
 <a id="section-display"></a>
 
 ## Lời hiển thị ở đâu và trông ra sao
@@ -284,14 +304,29 @@ Lời nổi, Notch, thanh menu và Touch Bar tách các dòng quá dài so với
 
 ### Lời nổi trên màn hình nền
 
-Lời bài hát nổi trên mọi cửa sổ, luôn ở trên cùng, sáng lên theo từng chữ. Để lời ở bất cứ chỗ nào bạn kéo tới, hoặc ghim ở giữa phía trên màn hình hay ngay trên Dock. Khi có nhiều màn hình, lời có thể ở yên trên một màn hình hoặc đi theo màn hình chứa cửa sổ bạn đang dùng. Phát âm, bản dịch và dòng tiếp theo có thể hiển thị kèm.
+Lời bài hát nổi trên mọi cửa sổ, luôn ở trên cùng, sáng lên theo từng chữ trên một quầng tối mềm giúp lời dễ đọc trên nền sáng, nền tối và ảnh. Lời xuất hiện ở giữa gần cạnh dưới màn hình; nhấn giữ rồi kéo để di chuyển, và lời tự căn vào đường giữa khi bạn kéo qua. Mỗi màn hình nhớ vị trí riêng, hoặc lời có thể đi theo màn hình chứa cửa sổ bạn đang dùng. Dòng dài được xuống dòng trước rồi thu nhỏ cả câu, không bao giờ bị cắt; khi song ca, hai ca sĩ ở hai bên trái phải hoặc mang màu khác nhau. Phát âm, bản dịch và dòng tiếp theo có thể hiển thị kèm, và phím tắt toàn cục ⇧⌘F hiện hoặc ẩn lời bất cứ lúc nào.
 
 - Bật theo mặc định
 - Cài đặt: Hiển thị lời › Lời nổi › Lời nổi
-- Cài đặt: Hiển thị lời › Lời nổi › Vị trí
+- Cài đặt: Hiển thị lời › Lời nổi › Hiện/ẩn Lời nổi
+- Cài đặt: Hiển thị lời › Lời nổi › Vị trí › Hút vào đường giữa màn hình
+- Cài đặt: Hiển thị lời › Lời nổi › Vị trí › Theo cửa sổ hiện tại
+- Cài đặt: Hiển thị lời › Lời nổi › Vị trí › Khôi phục vị trí mặc định
+- Cài đặt: Hiển thị lời › Lời nổi › Bố cục › Số dòng tối đa mỗi câu
+- Cài đặt: Hiển thị lời › Lời nổi › Bố cục › Song ca
+- Cài đặt: Hiển thị lời › Lời nổi › Chữ › Bóng đổ
 - Cài đặt: Hiển thị lời › Lời nổi › Nội dung › Dòng tiếp theo
 - Cài đặt: Phím tắt › Hiện/ẩn Lời nổi
-- Cài đặt: Hiển thị lời › Lời nổi › Vị trí › Hiện trên
+
+<a id="feature-floating-lyrics-adaptive-shadow"></a>
+
+### Bóng đổ của lời nổi tự điều chỉnh theo nền
+
+Bóng đổ của lời nổi điều chỉnh theo thời gian thực dựa trên những gì phía sau: nhẹ hơn trên nền tối và trơn để chữ trông gọn hơn, đậm hơn trên nền sáng hoặc rối để vẫn đọc rõ trên tài liệu nền trắng và ảnh. Lựa chọn Nhẹ / Tiêu chuẩn / Mạnh của bạn vẫn được áp dụng thêm. Cần quyền ghi màn hình: chỉ đọc vùng nhỏ phía sau lời nổi, thu nhỏ còn vài chục điểm ảnh và đo trong bộ nhớ, không lưu và không tải lên; macOS có thể hiện biểu tượng ghi màn hình trong lúc chạy. Khi chưa có quyền, bóng đổ giữ cường độ cố định và Lyrimuse không bao giờ tự hỏi quyền.
+
+- Bật theo mặc định
+- Cài đặt: Hiển thị lời › Lời nổi › Chữ › Tự điều chỉnh theo nền
+- Cài đặt: Trình phát › Quyền & dịch vụ › Quyền ghi màn hình
 
 <a id="feature-notch-lyrics"></a>
 
@@ -347,82 +382,58 @@ Khi con trỏ ở trong ô nhập, lời trên Touch Bar có thể tự thu gọ
 
 ### Cửa sổ lời
 
-Lời toàn trang theo phong cách màn hình lời bài hát của Apple Music: nền là ảnh bìa làm mờ, cả bài cuộn tới dòng hiện tại, song ca tách theo người hát, bè phụ trên dòng riêng, nốt ngân dài phóng to và phát sáng. Nền có thể theo ảnh bìa hoặc dùng màu đơn, dải màu hay kính mờ; độ đậm chữ, màu phần đã hát và căn lề đều đổi được. Mở cửa sổ từ biểu tượng trên thanh menu hoặc bằng phím tắt.
+Lời toàn trang theo phong cách màn hình lời bài hát của Apple Music: bên trái là ảnh bìa album, tên bài, thanh tiến trình và các nút điều khiển phát, bên phải cả bài cuộn tới dòng hiện tại trên nền chuyển động chậm tạo từ ảnh bìa, các dòng còn lại mờ dần theo khoảng cách. Lời khớp theo từng chữ sáng lên khi được hát, nốt ngân dài phóng to và phát sáng, bè phụ mở ra bên dưới dòng hiện tại, và khi căn trái thì hai người hát của bài song ca đứng ở hai bên. Bấm vào một dòng bất kỳ để nhảy tới đó; cuộn để xem lời khác, một lát sau sẽ trở về dòng hiện tại. Ảnh bìa và điều khiển phát có thể ẩn riêng từng thứ, điều khiển còn có thể mờ đi khi không thao tác, và cửa sổ hẹp chỉ hiện lời. Phông chữ, độ đậm, cỡ chữ, giãn dòng, căn lề và độ sáng nền đều đổi được; bấm chuột phải vào cửa sổ để giữ nó luôn ở trên cùng hoặc xem toàn màn hình. Mở cửa sổ từ biểu tượng trên thanh menu hoặc bằng phím tắt.
 
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Cửa sổ lời
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Nền › Nền
 - Cài đặt: Phím tắt › Mở Cửa sổ lời
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Nền › Nền động
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Bố cục › Làm mờ theo chiều sâu
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Bố cục › Căn chỉnh
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Bố cục › Cỡ nút điều khiển
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Chữ › Cỡ
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Bố cục › Hiện ảnh bìa
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Bố cục › Hiện điều khiển
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Bố cục › Ẩn khi không thao tác
 
-<a id="feature-lyrics-window-hdr"></a>
+<a id="feature-lyrics-window-music-pulse"></a>
 
-### Tô sáng HDR cho cửa sổ lời
+### Nền cửa sổ lời nhịp theo nhạc
 
-Trên màn hình HDR, phần đã hát của dòng hiện tại trong cửa sổ lời sáng hơn màu trắng thông thường. Mặc định tắt và tốn pin hơn khi bật. Chỉ có ở cỡ Đầy đủ.
-
-- Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Màu › Tô sáng HDR
-
-<a id="feature-mini-lyrics-window"></a>
-
-### Cửa sổ lời mini
-
-Cửa sổ lời thu nhỏ thành một thẻ nhỏ: chỉ dòng hiện tại, dòng hiện tại và dòng tiếp theo, hoặc cả trang cuộn. Nền, màu chữ, phông chữ, độ đậm, màu phần đã hát cùng tên bài hát, ảnh bìa và thời gian ở phía trên đều đặt riêng.
-
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Bố cục › Bố cục lời
-- Cài đặt: Phím tắt › Đổi Mini/Đầy đủ
-
-<a id="feature-mini-window-auto-hide"></a>
-
-### Cửa sổ mini ẩn khi tạm dừng hoặc toàn màn hình
-
-Cửa sổ mini có thể biến mất khi tạm dừng hoặc không phát và hiện lại khi bắt đầu phát, cũng như tự ẩn khi có ứng dụng toàn màn hình trên màn hình đó (video, trò chơi). Mỗi tùy chọn có công tắc riêng.
+Nền động của cửa sổ lời khẽ phồng lên rồi thu lại theo tiếng trống và bass mà trình phát đang thực sự phát, khớp với nhịp (cần macOS 14.2 trở lên và quyền ghi âm thanh hệ thống). Âm thanh chỉ được đọc khi cửa sổ đang hiển thị, nền động đang bật và nhạc đang phát, dùng chung một luồng đọc với sóng âm ở tai thỏ; khi tạm dừng, khi cửa sổ bị che hoặc khi bật “Giảm chuyển động”, hiệu ứng dừng lại êm ái. Âm thanh chỉ được phân tích trên máy Mac này, không ghi lại, không lưu, không tải lên. Phần không phát ra trên máy Mac này, như phát trên iPhone, sẽ không nhịp theo. Bản xem trước trong cài đặt minh họa hiệu ứng bằng một nhịp tổng hợp.
 
 - Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Hành vi › Ẩn khi tạm dừng
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Hành vi › Ẩn khi toàn màn hình
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Nền › Nhịp theo nhạc
+- Cài đặt: Trình phát › Quyền & dịch vụ › Quyền ghi âm thanh hệ thống
 
 <a id="feature-animated-artwork"></a>
 
 ### Ảnh bìa động
 
-Album có ảnh bìa động trên Apple Music, QQ Music hoặc NetEase Cloud Music cũng chuyển động trong cửa sổ lời cỡ Đầy đủ, cả những album mà Kugou Music đã lưu ảnh bìa động khi bạn phát ở đó. Ảnh bìa động tạm dừng ở Chế độ nguồn điện thấp hoặc khi bật Giảm chuyển động. Bạn có thể xem các ảnh động đã tải về chiếm bao nhiêu dung lượng và xóa chúng. Có thể chọn nhiều nguồn: Apple Music, nền tảng khác.
+Album có ảnh bìa động trên Apple Music, QQ Music hoặc NetEase Cloud Music cũng chuyển động trong Lời trên web, cả những album mà Kugou Music đã lưu ảnh bìa động khi bạn phát ở đó. Ảnh bìa động tạm dừng ở Chế độ nguồn điện thấp hoặc khi bật Giảm chuyển động. Bạn có thể xem các ảnh động đã tải về chiếm bao nhiêu dung lượng và xóa chúng. Có thể chọn nhiều nguồn: Apple Music, nền tảng khác.
 
 - Bật theo mặc định
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Ảnh bìa › Ảnh bìa động
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Ảnh bìa › Nguồn
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Ảnh bìa › Bộ nhớ đệm ảnh bìa động
-
-<a id="feature-spotify-canvas"></a>
-
-### Nền Spotify Canvas
-
-Khi bài hát có video Canvas lặp lại trên Spotify, cửa sổ lời cỡ Đầy đủ phát video đó làm nền thay cho ảnh bìa làm mờ. Chỉ dùng video Spotify đã lưu trên máy Mac này, nên bài bạn đã phát trong Spotify sẽ có, kể cả khi phát bằng trình phát khác. Video tạm dừng ở Chế độ nguồn điện thấp hoặc khi bật Giảm chuyển động.
-
-- Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Nền › Spotify Canvas
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Lời trên web › Ảnh bìa động
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Lời trên web › Nguồn
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Lời trên web › Bộ nhớ đệm ảnh bìa động
 
 <a id="feature-idle-overview"></a>
 
-### Tổng quan nghe nhạc giữa các bài
+### Bài vừa nghe khi không phát nhạc
 
-Khi không có gì đang phát, cửa sổ lời hiển thị bài cuối cùng kèm một dòng lời của bài đó và nút “Tiếp tục”. Khi đã kết nối Last.fm, cửa sổ còn cho biết bạn đã nghe bao nhiêu hôm nay, trong 7 ngày qua và tổng cộng, xu hướng 30 ngày, “Ngày này năm xưa” và các lượt phát gần đây kèm ảnh bìa.
+Khi không phát nhạc, bảng thanh menu và Notch khi mở rộng hiển thị bài bạn nghe gần nhất, kèm một dòng lời của bài và nút để phát tiếp.
 
 <a id="feature-look"></a>
 
 ### Giao diện
 
-Phông chữ (của hệ thống, hoặc tệp .ttf / .otf của bạn), cỡ chữ, độ đậm, màu chữ và màu nền, độ chắn sáng của chữ, viền chữ và kính mờ. Lời nổi có sẵn các chủ đề màu và có thể lưu chủ đề của riêng bạn; màu chữ có thể theo ảnh bìa album, còn lời nổi, Notch, thanh menu và Touch Bar có thể chạy màu cầu vồng. Phím tắt, hoặc giữ ⌘ và cuộn trên lời (con lăn chuột hoặc vuốt hai ngón), cũng có thể phóng to hay thu nhỏ lời nổi ngay lập tức.
+Phông chữ (của hệ thống, hoặc tệp .ttf / .otf của bạn), cỡ chữ, độ đậm, màu chữ và màu nền, viền chữ và kính mờ. Đầu ra OBS có sẵn các chủ đề màu và có thể lưu chủ đề của riêng bạn; màu chữ có thể theo ảnh bìa album, còn đầu ra OBS, Notch, thanh menu và Touch Bar có thể chạy màu cầu vồng. Phím tắt cũng có thể phóng to hay thu nhỏ lời nổi ngay lập tức.
 
-- Cài đặt: Hiển thị lời › Lời nổi › Chủ đề
-- Cài đặt: Hiển thị lời › Lời nổi › Chủ đề › Chủ đề của tôi
+- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Chủ đề
+- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Chủ đề của tôi
 - Cài đặt: Hiển thị lời › Notch › Dòng lời › Màu lời
 - Cài đặt: Hiển thị lời › Thanh menu › Màu › Cầu vồng
-- Cài đặt: Hiển thị lời › Lời nổi › Phông chữ › Phông chữ
-- Cài đặt: Hiển thị lời › Lời nổi › Màu › Nền kính mờ
-- Cài đặt: Hiển thị lời › Lời nổi › Màu › Độ chắn sáng của chữ
-- Cài đặt: Hiển thị lời › Lời nổi › Màu › Độ dày viền
+- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Phông chữ
+- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Nền kính mờ
+- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Độ dày viền
 - Cài đặt: Phím tắt › Tăng cỡ Lời nổi
 - Cài đặt: Phím tắt › Giảm cỡ Lời nổi
 
@@ -430,75 +441,51 @@ Phông chữ (của hệ thống, hoặc tệp .ttf / .otf của bạn), cỡ ch
 
 ### Hiệu ứng karaoke theo từng chữ
 
-Mỗi chữ sáng lên khi được hát. Lời nổi, Notch, thanh menu, Touch Bar và cả hai cỡ của cửa sổ lời đều có công tắc riêng; khi tắt, cả dòng sáng lên cùng lúc.
+Mỗi chữ sáng lên khi được hát. Lời nổi và cửa sổ lời luôn sáng theo từng chữ; đầu ra OBS, Notch, thanh menu và Touch Bar đều có công tắc riêng, khi tắt, cả dòng sáng lên cùng lúc.
 
 - Bật theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Màu › Hiệu ứng karaoke
+- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Hiệu ứng karaoke
 - Cài đặt: Hiển thị lời › Notch › Dòng lời › Hiệu ứng karaoke
 - Cài đặt: Hiển thị lời › Thanh menu › Màu › Hiệu ứng karaoke
 - Cài đặt: Hiển thị lời › Touch Bar › Màu › Hiệu ứng karaoke
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Màu › Hiệu ứng karaoke
 
 <a id="feature-line-transition"></a>
 
 ### Hiệu ứng chuyển dòng
 
-Khi lời nổi chuyển sang dòng tiếp theo, dòng cũ trượt lên và dòng mới theo sau, thay vì thay thế tại chỗ.
+Khi đầu ra OBS chuyển sang dòng tiếp theo, dòng cũ trượt lên và dòng mới theo sau, thay vì thay thế tại chỗ.
 
 - Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Bố cục › Hiệu ứng chuyển dòng
-
-<a id="feature-alternate-next-line"></a>
-
-### Hai dòng xen kẽ
-
-Lời nổi có thể hiển thị cả dòng tiếp theo với cùng cỡ chữ, một bên trái một bên phải, luân phiên như lời karaoke trên máy tính kiểu cũ: dòng vừa hát xong được thay bằng dòng sau đó, dòng đang hát giữ nguyên.
-
-- Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Nội dung › Bố cục dòng tiếp theo
-
-<a id="feature-fade-on-hover"></a>
-
-### Mờ đi khi con trỏ ở trên
-
-Lời nổi mờ đi khi con trỏ ở trên, nên không bao giờ che nội dung bên dưới. Cửa sổ lời mini có công tắc riêng, và khi mờ đi còn có thể cho thao tác bấm xuyên qua tới cửa sổ bên dưới; giữ ⌥ để dùng cửa sổ mini.
-
-- Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Làm mờ khi di chuột qua
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Hành vi › Làm mờ khi di chuột qua
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Hành vi › Bấm xuyên qua khi mờ
+- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Hiệu ứng chuyển dòng
 
 <a id="feature-lock-position"></a>
 
-### Khóa vị trí, nhấn giữ để kéo
+### Khóa vị trí
 
-Khóa lời nổi tại chỗ, hoặc yêu cầu nhấn giữ rồi mới kéo được, để lời không bao giờ bị di chuyển nhầm.
+Khóa lời nổi tại chỗ để các cú nhấp đi thẳng xuống cửa sổ bên dưới; khi mở khóa, nhấn giữ rồi kéo lời để di chuyển.
 
 - Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Khóa vị trí
-- Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Bấm và giữ để kéo
+- Cài đặt: Hiển thị lời › Lời nổi › Vị trí › Khóa vị trí
 - Cài đặt: Phím tắt › Khóa/Mở khóa vị trí
 
 <a id="feature-hover-controls"></a>
 
 ### Nút điều khiển khi di chuột
 
-Trỏ vào lời nổi sẽ hiện một hàng nút nhanh. Lời trên thanh menu cũng có thể hiện nút điều khiển phát khi di chuột lên.
+Di chuột lên lời trên thanh menu sẽ hiện các nút điều khiển phát.
 
-- Bật theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Hiện điều khiển khi di chuột
+- Tắt theo mặc định
 - Cài đặt: Hiển thị lời › Thanh menu › Hành vi › Hiện điều khiển khi di chuột
 
 <a id="feature-hide-in-screenshots"></a>
 
 ### Ẩn khỏi ảnh chụp màn hình và chia sẻ màn hình
 
-Ảnh chụp màn hình, bản ghi màn hình và màn hình chia sẻ đều không có lời, trong khi bạn vẫn thấy bình thường. Lời nổi, Notch và cửa sổ lời mini mỗi nơi có một công tắc.
+Ảnh chụp màn hình, bản ghi màn hình và màn hình chia sẻ đều không có lời, trong khi bạn vẫn thấy bình thường. Lời nổi và Notch mỗi nơi có một công tắc.
 
 - Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Ẩn khi chụp màn hình
+- Cài đặt: Hiển thị lời › Lời nổi › Tự động ẩn › Ẩn khi chụp màn hình
 - Cài đặt: Hiển thị lời › Notch › Hành vi › Ẩn khi chụp màn hình
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Hành vi › Ẩn khi chụp màn hình
 
 <a id="feature-hide-when-paused"></a>
 
@@ -507,7 +494,7 @@ Trỏ vào lời nổi sẽ hiện một hàng nút nhanh. Lời trên thanh men
 Lời nổi và Notch biến mất khi tạm dừng hoặc không phát; Notch cũng có thể chỉ thu về bằng kích thước notch.
 
 - Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Ẩn khi tạm dừng
+- Cài đặt: Hiển thị lời › Lời nổi › Tự động ẩn › Ẩn khi tạm dừng
 - Cài đặt: Hiển thị lời › Notch › Hành vi › Ẩn khi tạm dừng
 - Cài đặt: Hiển thị lời › Notch › Hành vi › Thu gọn khi tạm dừng
 
@@ -515,11 +502,10 @@ Lời nổi và Notch biến mất khi tạm dừng hoặc không phát; Notch c
 
 ### Ẩn khi nhạc không lời và bài không có lời
 
-Khi bài hát là nhạc không lời, hoặc đã tìm xong mà không thấy lời, lời nổi và cửa sổ lời mini có thể ẩn, còn Notch và Touch Bar có thể thu gọn dòng lời. Không có gì bị ẩn khi việc tìm kiếm vẫn đang chạy. Mỗi nơi có công tắc riêng.
+Khi bài hát là nhạc không lời, hoặc đã tìm xong mà không thấy lời, lời nổi có thể ẩn, còn Notch và Touch Bar có thể thu gọn dòng lời. Không có gì bị ẩn khi việc tìm kiếm vẫn đang chạy. Mỗi nơi có công tắc riêng.
 
 - Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Ẩn khi nhạc không lời/không có lời
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Hành vi › Ẩn khi nhạc không lời/không có lời
+- Cài đặt: Hiển thị lời › Lời nổi › Tự động ẩn › Ẩn khi nhạc không lời/không có lời
 - Cài đặt: Hiển thị lời › Notch › Hành vi › Thu gọn dòng lời khi nhạc không lời/không có lời
 - Cài đặt: Hiển thị lời › Touch Bar › Hành vi › Thu gọn khi nhạc không lời/không có lời
 
@@ -527,22 +513,20 @@ Khi bài hát là nhạc không lời, hoặc đã tìm xong mà không thấy l
 
 ### Hiện tên bài khi không có lời
 
-Khi bài hát là nhạc không lời hoặc tìm kiếm không thấy lời, lời nổi hiện tên bài và nghệ sĩ thay cho dòng trạng thái. Thanh menu hiện tên bài khi không có lời hoặc việc tìm kiếm vẫn đang chạy. Mỗi nơi có công tắc riêng, công tắc của thanh menu được bật theo mặc định.
+Khi không có lời hoặc vẫn đang tìm, thanh menu hiện tên bài hát. Bật theo mặc định.
 
-- Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Hiện tên bài khi không có lời
+- Bật theo mặc định
 - Cài đặt: Hiển thị lời › Thanh menu › Hành vi › Hiện tên bài khi không có lời
 
 <a id="feature-hide-during-ads"></a>
 
 ### Tự ẩn khi có quảng cáo
 
-Khi trình phát đang phát quảng cáo, lời nổi và cửa sổ lời mini có thể ẩn, còn Notch có thể thu về dải trên cùng; di chuột lên Notch vẫn mở rộng được. Mỗi nơi có công tắc riêng.
+Khi trình phát đang phát quảng cáo, lời nổi có thể ẩn, còn Notch có thể thu về dải trên cùng; di chuột lên Notch vẫn mở rộng được. Mỗi nơi có công tắc riêng.
 
 - Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Ẩn khi có quảng cáo
+- Cài đặt: Hiển thị lời › Lời nổi › Tự động ẩn › Ẩn khi có quảng cáo
 - Cài đặt: Hiển thị lời › Notch › Hành vi › Thu gọn khi có quảng cáo
-- Cài đặt: Hiển thị lời › Cửa sổ lời › Hành vi › Ẩn khi có quảng cáo
 
 <a id="feature-hide-in-full-screen"></a>
 
@@ -569,7 +553,7 @@ Notch vẫn hiển thị bài đang phát và lời bài hát trên Màn hình k
 Bình thường lời nổi luôn nằm trên các ứng dụng toàn màn hình. Bật tùy chọn này để lời ẩn đi khi video, trò chơi hay bất kỳ ứng dụng nào ở chế độ toàn màn hình, rồi hiện lại khi bạn thoát chế độ đó.
 
 - Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Hành vi › Ẩn khi toàn màn hình
+- Cài đặt: Hiển thị lời › Lời nổi › Tự động ẩn › Ẩn khi toàn màn hình
 
 <a id="feature-title-on-change"></a>
 
@@ -626,12 +610,13 @@ Sóng âm ở notch nhảy theo âm thanh trình phát đang thực sự phát, 
 
 - Tắt theo mặc định
 - Cài đặt: Hiển thị lời › Notch › Tai trái › Nhảy theo nhạc
+- Cài đặt: Trình phát › Quyền & dịch vụ › Quyền ghi âm thanh hệ thống
 
 <a id="feature-web-lyrics"></a>
 
 ### Lời trên web: điện thoại hoặc máy tính bảng làm màn hình phụ, hoặc nguồn trình duyệt OBS
 
-Lời bài hát trong trình duyệt web. “Lời trên web” hiển thị đúng những gì cửa sổ lời hiển thị; “Đầu ra OBS” có nền trong suốt, cùng phông chữ và màu với lời nổi, kèm thẻ tên bài (tên bài hát, nghệ sĩ và ảnh bìa) ở góc trên bên trái, có thể luôn hiện, hiện khi đổi bài hoặc không hiện. Mỗi chế độ có cổng và cài đặt mạng cục bộ riêng. Cả hai chỉ dùng được trên máy Mac này cho đến khi bạn bật “Cho phép truy cập mạng cục bộ”; khi đó, thiết bị trong cùng mạng có thể quét mã QR để kết nối, qua một liên kết kèm khóa truy cập. Khi bật “Cho phép điều khiển từ xa”, trang web còn có thể điều khiển phát và nhảy tới một dòng.
+Lời bài hát trong trình duyệt web. “Lời trên web” hiển thị toàn trang ảnh bìa, thông tin bài hát và lời cuộn theo nhạc; “Đầu ra OBS” có nền trong suốt, phông chữ và màu riêng (chỉnh trong “Kiểu đầu ra OBS”), kèm thẻ tên bài (tên bài hát, nghệ sĩ và ảnh bìa) ở góc trên bên trái, có thể luôn hiện, hiện khi đổi bài hoặc không hiện. Mỗi chế độ có cổng và cài đặt mạng cục bộ riêng. Cả hai chỉ dùng được trên máy Mac này cho đến khi bạn bật “Cho phép truy cập mạng cục bộ”; khi đó, thiết bị trong cùng mạng có thể quét mã QR để kết nối, qua một liên kết kèm khóa truy cập. Khi bật “Cho phép điều khiển từ xa”, trang web còn có thể điều khiển phát và nhảy tới một dòng.
 
 - Tắt theo mặc định
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Lời trên web
@@ -695,7 +680,7 @@ Apple Music, Spotify, Kaset, VOX, Swinsian và Audirvana cần quyền Tự đ�
 
 ### Điều khiển phát và tua
 
-Phát, tạm dừng, chuyển bài và kéo thanh tiến trình từ cửa sổ lời hoặc Notch khi mở rộng. Xáo trộn, lặp lại, thích và âm lượng tùy theo trình phát: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop và YouTube Music trong trình duyệt hỗ trợ một phần hoặc tất cả; NetEase Cloud Music, Kugou Music, Soda Music, LX Music và MyGo Music có nút thích, LX Music còn có âm lượng khi bật Open API trong cài đặt của nó. Phát, tạm dừng, chuyển bài và thích có thể gán phím tắt toàn cục. Khi một thứ như video trong trình duyệt đang giữ Đang phát, việc phát, tạm dừng và chuyển bài của QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog và MyGo Music đi qua menu hoặc thanh phát của chính chúng, và không tua được.
+Phát, tạm dừng, chuyển bài và kéo thanh tiến trình từ Notch khi mở rộng, bảng thanh menu hoặc bên trái cửa sổ lời. Trong cửa sổ lời, bạn cũng có thể nhấn phím Space để phát hoặc tạm dừng, phím mũi tên trái và phải để chuyển bài, và bấm vào một dòng bất kỳ để nhảy tới đó. Xáo trộn, lặp lại, thích và âm lượng tùy theo trình phát: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop và YouTube Music trong trình duyệt hỗ trợ một phần hoặc tất cả; NetEase Cloud Music, Kugou Music, Soda Music, LX Music và MyGo Music có nút thích, LX Music còn có âm lượng khi bật Open API trong cài đặt của nó. Phát, tạm dừng, chuyển bài và thích có thể gán phím tắt toàn cục. Khi một thứ như video trong trình duyệt đang giữ Đang phát, việc phát, tạm dừng và chuyển bài của QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog và MyGo Music đi qua menu hoặc thanh phát của chính chúng, và không tua được.
 
 - Cài đặt: Hiển thị lời › Notch › Khi mở rộng › Hiện điều khiển
 - Cài đặt: Phím tắt › Phát/Tạm dừng
@@ -714,7 +699,7 @@ Một lần bấm trong menu ⋯ sẽ mở bài hát, album hoặc nghệ sĩ tr
 
 ### Giới thiệu bài hát, album và tiểu sử nghệ sĩ
 
-Bấm vào tên bài hát, nghệ sĩ hoặc album trong cửa sổ lời hoặc Notch khi mở rộng để đọc thông tin. Giới thiệu album và tiểu sử nghệ sĩ lấy từ Apple Music trước; nếu không có thì từ Soda Music, Kugou Music và NetEase Cloud Music (chỉ với giao diện tiếng Trung), rồi Wikipedia qua YouTube Music, sau đó là Last.fm. Giới thiệu bài hát lấy từ QQ Music (chỉ với giao diện tiếng Trung) hoặc Last.fm. Last.fm cần kết nối tài khoản của bạn.
+Bấm vào tên bài hát, nghệ sĩ hoặc album trong Notch khi mở rộng, hoặc dùng menu ⋯ của Lời trên web, để đọc thông tin. Giới thiệu album và tiểu sử nghệ sĩ lấy từ Apple Music trước; nếu không có thì từ Soda Music, Kugou Music và NetEase Cloud Music (chỉ với giao diện tiếng Trung), rồi Wikipedia qua YouTube Music, sau đó là Last.fm. Giới thiệu bài hát lấy từ QQ Music (chỉ với giao diện tiếng Trung) hoặc Last.fm. Last.fm cần kết nối tài khoản của bạn.
 
 <a id="feature-player-linkage"></a>
 
@@ -830,7 +815,7 @@ Mặc định theo ngôn ngữ hệ thống, và dùng tiếng Anh khi ngôn ng�
 
 ### Sáng, tối hoặc tự động
 
-Cài đặt, cửa sổ lời, Quản lý lời và bảng trên thanh menu có thể luôn sáng hoặc luôn tối; theo mặc định, chúng theo hệ thống. Lời nổi vẫn theo hệ thống, còn Notch luôn tối.
+Cài đặt, Quản lý lời và bảng trên thanh menu có thể luôn sáng hoặc luôn tối; theo mặc định, chúng theo hệ thống. Lời nổi luôn là chữ trắng trên quầng tối mềm, còn cửa sổ lời và Notch luôn tối.
 
 - Cài đặt: Cài đặt chung › Giao diện & ngôn ngữ › Giao diện
 
@@ -957,12 +942,12 @@ Tối đa một lần mỗi ngày, Lyrimuse gửi phiên bản, macOS, các tín
 
 ## Toàn bộ cài đặt
 
-Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330 mục. Gõ tên vào ô tìm kiếm ở đầu thanh bên của Cài đặt để đi thẳng tới mục đó.
+Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 320 mục. Gõ tên vào ô tìm kiếm ở đầu thanh bên của Cài đặt để đi thẳng tới mục đó.
 
 ### Lời bài hát › Nguồn
 
 - **Nguồn lời bài hát**
-- **Thuật toán khớp**
+- **Truy vấn mọi nguồn cùng lúc, hợp nhất theo thứ tự cố định**: Lời, thời gian theo dòng, thời gian theo từ, bản dịch và cách đọc đều lấy từ nguồn xếp hạng cao nhất khớp với các nguồn khác, rồi căn theo cùng một dòng thời gian và ghép lại
 - **Ưu tiên lời trong tệp bài hát**: Khi phát tệp trên máy, dùng trước tệp .lrc cùng tên hoặc lời nhúng trong tệp
 - **Chọn lại khi thuật toán được cập nhật**: Đánh giá lại trong nền, có thể đổi sang bản phù hợp hơn
 - **Dùng chung lời cho các mục cùng bài**: Cùng một bản thu dùng chung một bản lời trên mọi trình phát và phiên bản album, chỉnh sửa thủ công cũng đồng bộ
@@ -982,6 +967,12 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 
 - **Tách dòng dài**: Khi một dòng không hiển thị hết, tách thành nhiều đoạn và hiện lần lượt
 - **Gộp dòng ngắn**: Gộp các dòng ngắn liền kề khi vừa một dòng
+- **Căn chỉnh âm thanh**: Hiệu chỉnh thời gian lời bài hát theo âm thanh trình phát đang phát
+- **Hiệu chỉnh thời gian lời theo âm thanh**: Vài câu đầu hiệu chỉnh thời gian của cả bài, lần phát sau dùng lại luôn
+- **Hiệu chỉnh theo vài câu đầu**: Độ lệch thời gian đo bằng vài câu đầu của bài đang phát, lần phát sau dùng lại luôn
+- **Tính thời gian từng chữ cho cả bài**: Phát xong một bài, thời gian từng chữ được tạo trong nền rồi giao cho bộ máy lời đối chiếu và ghi lại
+- **Tính thời gian theo từng chữ cả khi dùng pin**: Mặc định chỉ tính khi đang cắm sạc
+- **Mô hình căn chỉnh**
 - **Độ lệch thời gian**: Giá trị dương làm lời hiện sớm hơn, giá trị âm làm lời hiện muộn hơn
 
 ### Lời bài hát › Thư viện lời
@@ -1014,6 +1005,8 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 - **Quyền Tự động hóa**
 - **Quyền truy cập đầy đủ vào ổ đĩa**
 - **Quyền Trợ năng**
+- **Quyền ghi âm thanh hệ thống**
+- **Quyền ghi màn hình**
 - **LX Music Open API**: Lyrimuse đọc vị trí phát của LX Music và chỉnh âm lượng qua API này
 - **API của Pear Desktop**: Lyrimuse đọc ID, loại của bài đang phát và hàng chờ phát từ Pear Desktop qua API này
 - **Công cụ lời bài hát**: Đọc trạng thái phát, lấy lời bài hát và ảnh bìa
@@ -1028,11 +1021,44 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 ### Hiển thị lời › Lời nổi
 
 - **Lời nổi**
+- **Hiện/ẩn Lời nổi**: Phím tắt toàn cục, mặc định ⇧⌘F
 - **OBS**
-- **Chủ đề**
-- **Chiều rộng**
-- **Vị trí**
-- **Khôi phục mặc định**: Chỉ khôi phục chủ đề, phông chữ và màu
+
+### Hiển thị lời › Lời nổi › Chữ
+
+- **Cỡ**
+- **Khoảng cách dòng**
+- **Độ đục phần chưa hát**: Độ sáng của những chữ chưa hát tới khi tô màu karaoke
+- **Bóng đổ**: Một quầng tối mềm nằm dưới chữ. Gần như không thấy trên nền đen, giúp chữ vẫn đọc rõ trên nền trắng hoặc nền rối; chọn Mạnh nếu vẫn khó đọc
+- **Tự điều chỉnh theo nền**: Điều chỉnh bóng đổ theo thời gian thực dựa trên độ sáng và độ rối của hình phía sau lời nổi: nhẹ hơn trên nền tối và trơn, đậm hơn trên nền sáng hoặc rối. Mức Bóng đổ bạn chọn vẫn được áp dụng thêm. Cần quyền ghi màn hình: chỉ đọc vùng nhỏ phía sau lời nổi, độ sáng được tính trong bộ nhớ, không lưu và không tải lên. Khi bật, macOS có thể hiện biểu tượng ghi màn hình
+
+### Hiển thị lời › Lời nổi › Bố cục
+
+- **Độ rộng tối đa**
+- **Số dòng tối đa mỗi câu**: Vượt quá số này, cả câu sẽ thu nhỏ cho vừa; không bị cắt
+- **Căn chỉnh**
+- **Song ca**: Trái và phải: hai ca sĩ ở hai bên. Theo màu: xếp theo căn lề và đổi màu cho ca sĩ thứ hai
+
+### Hiển thị lời › Lời nổi › Nội dung
+
+- **Phát âm**
+- **Bản dịch**
+- **Dòng tiếp theo**
+
+### Hiển thị lời › Lời nổi › Vị trí
+
+- **Khóa vị trí**: Khi khóa, cú nhấp đi xuyên qua lời nổi; khi mở khóa, nhấn giữ lời để kéo
+- **Hút vào đường giữa màn hình**: Khi kéo đến gần đường giữa dọc của màn hình hoặc độ cao mặc định, tự căn thẳng và hiện đường gióng
+- **Theo cửa sổ hiện tại**: Chuyển sang màn hình có cửa sổ bạn đang dùng; mỗi màn hình tự nhớ vị trí riêng
+- **Khôi phục vị trí mặc định**: Căn giữa theo chiều ngang, gần cạnh dưới màn hình
+
+### Hiển thị lời › Lời nổi › Tự động ẩn
+
+- **Ẩn khi chụp màn hình**
+- **Ẩn khi tạm dừng**
+- **Ẩn khi nhạc không lời/không có lời**
+- **Ẩn khi có quảng cáo**
+- **Ẩn khi toàn màn hình**
 
 ### Hiển thị lời › Lời nổi › OBS
 
@@ -1044,65 +1070,32 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 - **Liên kết dự phòng (địa chỉ IP)**
 - **Đặt lại khóa truy cập**: Các liên kết đã chia sẻ sẽ hết hiệu lực
 - **Cổng**: Sau khi đổi, cần cập nhật địa chỉ trong OBS
+- **Kiểu đầu ra OBS**
 
-### Hiển thị lời › Lời nổi › Chủ đề
+### Hiển thị lời › Lời nổi › Kiểu đầu ra OBS
 
+- **Chủ đề**
 - **Chủ đề của tôi**
-
-### Hiển thị lời › Lời nổi › Phông chữ
-
 - **Phông chữ**
 - **Độ đậm**
-- **Cỡ**
 - **Cỡ phát âm**
 - **Cỡ bản dịch**
 - **Cỡ dòng kế tiếp**
-
-### Hiển thị lời › Lời nổi › Màu
-
 - **Hiệu ứng karaoke**
 - **Màu chữ**
 - **Viền chữ**
 - **Màu viền**
 - **Độ dày viền**
-- **Độ chắn sáng của chữ**
 - **Màu chưa hát**
 - **Màu nền**
 - **Nền kính mờ**
 - **Độ dày kính**
-
-### Hiển thị lời › Lời nổi › Nội dung
-
-- **Phát âm**
-- **Bản dịch**
-- **Dòng tiếp theo**
-- **Bố cục dòng tiếp theo**: So le: hai dòng cùng cỡ, một bên trái một bên phải; dòng vừa hát xong được thay bằng dòng sau dòng kế tiếp
-
-### Hiển thị lời › Lời nổi › Bố cục
-
-- **Căn chỉnh**
-- **Dòng dài**
+- **Dòng dài**: Xuống dòng (mặc định): dòng quá dài được ngắt sang dòng sau, cửa sổ cao lên theo Cuộn: mỗi dòng chỉ chiếm một hàng, phần dư cuộn ngang; với lời có thời gian theo từng chữ, cuộn theo tiến độ hát
 - **Hiệu ứng chuyển dòng**: Khi chuyển dòng, dòng tiếp theo di chuyển từ vị trí cũ lên dòng hiện tại; khi tắt, dòng đổi ngay lập tức
 - **Giãn cách phát âm**
 - **Giãn cách bản dịch**
 - **Giãn cách dòng sau**
-
-### Hiển thị lời › Lời nổi › Hành vi
-
-- **Khóa vị trí**
-- **Bấm và giữ để kéo**
-- **Làm mờ khi di chuột qua**
-- **Hiện điều khiển khi di chuột**
-- **Ẩn khi chụp màn hình**
-- **Ẩn khi tạm dừng**
-- **Ẩn khi nhạc không lời/không có lời**
-- **Ẩn khi có quảng cáo**
-- **Ẩn khi toàn màn hình**
-- **Hiện tên bài khi không có lời**
-
-### Hiển thị lời › Lời nổi › Vị trí
-
-- **Hiện trên**
+- **Chiều rộng**
 
 ### Hiển thị lời › Notch
 
@@ -1136,7 +1129,7 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 - **Khi không có bản dịch**
 - **Khi không có phát âm**
 - **Xem trước dòng tiếp theo khi mở rộng**
-- **Chiều cao**
+- **Chiều cao**: Chiều cao của dòng lời, như nhau khi bình thường và khi mở rộng. Mặc định vừa đủ chứa chữ (cao hơn khi bật dòng phụ), có thể tăng thêm
 - **Hiệu ứng karaoke**
 - **Hiện ảnh bìa**
 - **Vị trí ảnh bìa**
@@ -1196,7 +1189,7 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 - **Hiệu ứng karaoke**
 - **Cầu vồng**: Lời chuyển màu cầu vồng chạy từ trái sang phải, tự tối đi trên thanh menu sáng; trở lại màu hệ thống khi mở menu
 - **Màu chữ**
-- **Màu đã hát**
+- **Màu đã hát**: Màu của phần đã hát, cũng dùng cho phần đã phát của biểu tượng tiến trình cạnh lời. Mặc định theo màu nhấn của hệ thống (tự sáng hơn khi thanh menu tối); khi tùy chỉnh thì hiển thị đúng màu đã chọn, không tự làm sáng
 
 ### Hiển thị lời › Thanh menu › Phông chữ
 
@@ -1210,8 +1203,8 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 
 ### Hiển thị lời › Thanh menu › Hành vi
 
-- **Hiện điều khiển khi di chuột**
-- **Hiện tên bài khi không có lời**
+- **Hiện điều khiển khi di chuột**: Hiện nút Bài trước, Phát/Tạm dừng, Bài tiếp theo khi di con trỏ lên lời
+- **Hiện tên bài khi không có lời**: Hiện tên bài ở vị trí lời khi bài hát không có lời hoặc đang tìm lời
 - **Giữ lời khi tạm dừng**: Khi tạm dừng, giữ nguyên câu hiện tại thay vì thu gọn thành biểu tượng
 
 ### Hiển thị lời › Touch Bar
@@ -1256,6 +1249,32 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 - **Lời trên web**: Hiện cửa sổ lời trong trình duyệt web
 - **Khôi phục mặc định**
 
+### Hiển thị lời › Cửa sổ lời › Chữ
+
+- **Phông chữ**: Phông chữ lời trong Cửa sổ lời (lời, bản dịch, phát âm)
+- **Độ đậm**
+- **Cỡ**: Tự điều chỉnh theo chiều rộng cửa sổ; tùy chọn này phóng to hoặc thu nhỏ từ đó
+
+### Hiển thị lời › Cửa sổ lời › Bố cục
+
+- **Hiện ảnh bìa**: Ảnh bìa album và tên bài hát bên trái lời bài hát; cửa sổ hẹp chỉ hiện lời
+- **Hiện điều khiển**: Thanh tiến trình, nút phát và âm lượng (tùy trình phát)
+- **Ẩn khi không thao tác**: Mờ đi khi con trỏ đứng yên 3 giây hoặc ra khỏi cửa sổ; di chuyển con trỏ để hiện lại
+- **Căn chỉnh**: Khi căn trái, hai ca sĩ song ca được xếp sang trái và phải
+- **Khoảng cách dòng**
+- **Làm mờ theo chiều sâu**: Các dòng khác ngoài dòng hiện tại mờ dần theo khoảng cách
+
+### Hiển thị lời › Cửa sổ lời › Nội dung
+
+- **Bản dịch**
+- **Phát âm**
+
+### Hiển thị lời › Cửa sổ lời › Nền
+
+- **Nền động**: Nền chuyển động chậm tạo từ ảnh bìa album; khi tắt, nền là một màu tối đồng nhất
+- **Độ sáng nền**
+- **Nhịp theo nhạc**: Nền khẽ nhịp theo tiếng trống và bass mà trình phát đang phát. Cần quyền ghi âm thanh hệ thống; âm thanh chỉ được phân tích trên máy Mac này, không ghi lại, không lưu, không tải lên
+
 ### Hiển thị lời › Cửa sổ lời › Lời trên web
 
 - **Địa chỉ cục bộ**
@@ -1265,67 +1284,9 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 - **Liên kết dự phòng (địa chỉ IP)**
 - **Đặt lại khóa truy cập**: Các liên kết đã chia sẻ sẽ hết hiệu lực
 - **Cổng**: Sau khi đổi, cần quét lại mã để kết nối
-
-### Hiển thị lời › Cửa sổ lời › Nền
-
-- **Nền**: Nền của Cửa sổ lời: theo ảnh bìa, màu đơn, dải màu hoặc kính mờ
-- **Hướng**
-- **Spotify Canvas** (chỉ Đầy đủ): Dùng video lặp của bài trên Spotify làm nền; chỉ với bài bạn đã phát trong Spotify
-- **Độ dày kính**: Độ dày chất liệu kính mờ (năm mức)
-- **Màu phía dưới**
-
-### Hiển thị lời › Cửa sổ lời › Phông chữ
-
-- **Cỡ** (chỉ Mini): Cỡ chữ lời tối đa ở cỡ Mini
-- **Phông chữ**: Phông chữ lời trong Cửa sổ lời (lời, bản dịch, phát âm)
-- **Độ đậm**
-
-### Hiển thị lời › Cửa sổ lời › Bố cục
-
-- **Dòng dài** (chỉ Mini): Xuống dòng hoặc cuộn khi một dòng quá dài ở cỡ Mini
-- **Bố cục lời** (chỉ Mini): Một dòng: chỉ hiện dòng hiện tại Hai dòng: hiện dòng hiện tại và dòng tiếp theo Nhiều dòng: giống cỡ đầy đủ, cuộn cả trang lời
-- **Căn chỉnh** (chỉ Đầy đủ): Căn lề lời ở cỡ đầy đủ; “Tự động” căn theo bè song ca
-- **Cỡ nút điều khiển** (chỉ Đầy đủ): Phóng to nút điều khiển phát và các nút khác, áp dụng cả cho lời trên web
-
-### Hiển thị lời › Cửa sổ lời › Hành vi
-
-- **Làm mờ khi di chuột qua** (chỉ Mini)
-- **Bấm xuyên qua khi mờ** (chỉ Mini): Khi mờ, thao tác bấm sẽ xuyên qua tới cửa sổ bên dưới. Giữ ⌥ để hiện rõ lại và thao tác
-- **Ẩn khi chụp màn hình** (chỉ Mini)
-- **Ẩn khi tạm dừng** (chỉ Mini)
-- **Ẩn khi nhạc không lời/không có lời** (chỉ Mini)
-- **Ẩn khi có quảng cáo** (chỉ Mini)
-- **Ẩn khi toàn màn hình** (chỉ Mini)
-
-### Hiển thị lời › Cửa sổ lời › Màu
-
-- **Hiệu ứng karaoke**
-- **Màu chữ**: Màu chữ của Cửa sổ lời; “Tự động” chuyển giữa sáng và tối theo độ sáng của nền
-- **Màu tùy chỉnh**
-- **Màu đã hát**
-- **Tô sáng HDR** (chỉ Đầy đủ): Làm sáng phần đã hát trên màn hình hỗ trợ HDR, tốn pin hơn khi bật
-
-### Hiển thị lời › Cửa sổ lời › Nội dung
-
-- **Phát âm**
-- **Bản dịch**
-- **Thanh tiến trình** (chỉ Mini): Khi tắt, chỉ hiện cùng điều khiển phát lúc di chuột lên
-
-### Hiển thị lời › Cửa sổ lời › Phần đầu
-
-- **Tên bài** (chỉ Mini): Hiện tên bài, nghệ sĩ và album ở phía trên cỡ Mini
-- **Nghệ sĩ** (chỉ Mini)
-- **Album** (chỉ Mini)
-- **Ảnh bìa** (chỉ Mini): Ảnh bìa thu nhỏ bên trái thông tin phía trên của cỡ Mini
-- **Thời gian** (chỉ Mini): Hiện thời gian đã phát và thời lượng bài ở phía trên cỡ Mini
-- **Chiều rộng** (chỉ Mini): Phần trăm chiều rộng cửa sổ dành cho thông tin phía trên của cỡ Mini
-- **Chiều cao** (chỉ Mini): Phần trăm chiều cao cửa sổ dành cho thông tin phía trên của cỡ Mini; cỡ chữ và ảnh bìa co giãn theo
-
-### Hiển thị lời › Cửa sổ lời › Ảnh bìa
-
-- **Ảnh bìa động** (chỉ Đầy đủ): Chỉ một số album có; tự tạm dừng khi ở Chế độ nguồn điện thấp hoặc khi bật “Giảm chuyển động”
-- **Nguồn** (chỉ Đầy đủ)
-- **Bộ nhớ đệm ảnh bìa động** (chỉ Đầy đủ): Dung lượng ổ đĩa do ảnh bìa động đã tải về sử dụng; sau khi xóa sẽ tải lại khi hiển thị lần sau
+- **Ảnh bìa động**: Chỉ một số album có; tự tạm dừng khi ở Chế độ nguồn điện thấp hoặc khi bật “Giảm chuyển động”
+- **Nguồn**
+- **Bộ nhớ đệm ảnh bìa động**: Dung lượng ổ đĩa do ảnh bìa động đã tải về sử dụng; sau khi xóa sẽ tải lại khi hiển thị lần sau
 
 ### Phím tắt
 
@@ -1343,7 +1304,6 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 - **Giảm cỡ Lời nổi**
 - **Mở Quản lý lời**
 - **Mở Cửa sổ lời**
-- **Đổi Mini/Đầy đủ**
 - **Tìm lời bài hát**
 - **Mở Cài đặt**
 - **Chuyển sang trình phát**
@@ -1367,7 +1327,7 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 
 ### Cài đặt chung › Giao diện & ngôn ngữ
 
-- **Giao diện**: Màu sắc của Cài đặt, Cửa sổ lời, Quản lý lời và bảng thanh menu
+- **Giao diện**: Màu sắc của Cài đặt, Quản lý lời và bảng thanh menu
 - **Ngôn ngữ**
 
 ### Cài đặt chung › Khởi động & thông báo
@@ -1433,8 +1393,8 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 330
 
 - **Quy tắc Scrobble**
 - **Chế độ khớp**: Tên nghệ sĩ và tên bài gửi lên Last.fm Thông minh: dùng cách viết có nhiều người nghe nhất trên Last.fm, nếu không khớp thì gửi nguyên như cũ; tên album bỏ “ - Single”, “ - EP” Tùy chỉnh: đặt riêng tên bài và nghệ sĩ Nguyên bản: gửi đúng nội dung trình phát báo
-- **Tên bài**
-- **Nghệ sĩ**
+- **Tên bài**: Khớp: dùng cách viết Last.fm đã ghi nhận, ví dụ “那个女孩” → “那個女孩”, nếu chưa có thì gửi nguyên như cũ; tên album còn bỏ “ - Single”, “ - EP” Nguyên bản: gửi đúng nội dung trình phát báo
+- **Nghệ sĩ**: Khớp: dùng cách viết Last.fm đã ghi nhận, ví dụ “Wang Leehom” → “王力宏”, nếu chưa có thì gửi nguyên như cũ Chỉ người đầu tiên: bài hát nhiều ca sĩ chỉ gửi nghệ sĩ đầu tiên, ví dụ “陶喆, 卢广仲” → “陶喆”; không cắt khi tên bài đặt là “Khớp” và Last.fm đã có bài này Nguyên bản: gửi đúng nội dung trình phát báo
 - **Thời điểm Scrobble**
 - **Scrobble bài ngắn hơn 30 giây**: Khi bật, ghi Scrobble khi phát quá nửa; quy tắc chính thức của Last.fm không ghi các bài này
 - **Trình phát được Scrobble**

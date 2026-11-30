@@ -995,16 +995,6 @@ func runTouchBarTests() {
         expectEqual(sourceHas(rainbowRow, "flowing: !(spec.rainbowPaused ?? spec.paused) && !spec.still)")
                         && rainbowRow.contains("|| spec?.rainbowPaused != next.rainbowPaused"), true,
                     "彩虹: 图层行的彩虹停不停单独给,不触发重画位图")
-        let overlayView = code(appDir.appendingPathComponent("UI/LyricsOverlayView.swift")) ?? ""
-        expectEqual(overlayView.components(separatedBy: "rainbow: playback.rainbow").count - 1 >= 3
-                        && overlayView.components(separatedBy: "rainbowPaused: !rainbowFlowing").count - 1 >= 2
-                        && overlayView.components(separatedBy: "lyricStroke(").count - 1 >= 7, true,
-                    "悬浮歌词彩虹: 逐字 / 换行 / 配速三条图层行带彩虹,SwiftUI 画歌词的几处走 lyricStroke")
-        expectEqual(sourceHas(overlayView, "private var karaokeFillInk: NSColor { playback.rainbow ? .white : NSColor(playback.displayForegroundColor) }")
-                        && sourceHas(overlayView, "playback.rainbow ? NSColor.white.withAlphaComponent(CGFloat(RainbowLyrics.unsungOpacity))")
-                        && overlayView.components(separatedBy: "baseColor: karaokeUnsungInk,").count - 1 >= 2
-                        && !overlayView.contains("rainbow ? .white : ((follows"), true,
-                    "悬浮歌词彩虹: 只有逐字图层行换成白色两档当蒙版,显示色不变(状态文案、提示不变白)")
         let wrapped = code(appDir.appendingPathComponent("UI/WrappedKaraokeRows.swift")) ?? ""
         expectEqual(sourceHas(wrapped, "rainbow: spec.rainbow,\nrainbowPaused: spec.rainbowPaused)"), true,
                     "悬浮歌词彩虹: 换行模式每一行都带上彩虹")

@@ -10,18 +10,19 @@ func runIdentityTests() {
     do {
         print("\n== 身份与路径 ==")
         let id = LyrimuseIdentity.current
-        expectEqual(id.displayName, "Lyrimuse", "身份: 名字")
-        expectEqual(id.bundleIdentifier, "me.yudaotor.lyrimuse", "身份: bundle id(TCC / UserDefaults 域 / App LaunchAgent label 都按它)")
+        // Fork(Cantilena)的一整套名字,见 docs/research/lyrics-rewrite/05-fork-identity.md。
+        expectEqual(id.displayName, "Cantilena", "身份: 名字")
+        expectEqual(id.bundleIdentifier, "io.github.ding113.cantilena", "身份: bundle id(TCC / UserDefaults 域 / App LaunchAgent label 都按它)")
         expectEqual(id.appLaunchdLabel, id.bundleIdentifier, "身份: App 的 launchd label 就是 bundle id")
-        expectEqual(id.configDirName, "lyrimuse", "身份: 配置目录名")
-        expectEqual(id.engineLaunchdLabel, "com.lyrimuse.collector", "身份: 引擎 label(build.sh / uninstall.sh 里的字面量要跟它一致)")
-        expectEqual(id.engineExecutableName, "lyrimuse-engine", "身份: 引擎的可执行文件名(build.sh / package.sh 里的字面量要跟它一致)")
+        expectEqual(id.configDirName, "cantilena", "身份: 配置目录名")
+        expectEqual(id.engineLaunchdLabel, "io.github.ding113.cantilena.engine", "身份: 引擎 label(build.sh / uninstall.sh 里的字面量要跟它一致)")
+        expectEqual(id.engineExecutableName, "cantilena-engine", "身份: 引擎的可执行文件名(build.sh / package.sh 里的字面量要跟它一致)")
         expectEqual(id.engineExecutableName.utf8.count <= 16, true, "身份: 引擎进程名不超过 16 字节(内核 p_comm 上限,超了 pgrep -x 对不上)")
-        expectEqual(LyrimuseIdentity.engineProcessNames, ["lyrimuse-engine", "collector"], "身份: 认引擎进程的名字,新名在前、旧名留着认旧崩溃报告")
-        expectEqual(id.logFileName, "lyrimuse.log", "身份: 引擎日志名")
-        expectEqual(id.appLogFileName, "lyrimuse-app.log", "身份: App stderr 日志名")
-        expectEqual(id.defaultAppBundlePath, "/Applications/Lyrimuse.app", "身份: 默认装到 /Applications")
-        expectEqual(id.urlScheme, "lyrimuse", "身份: URL scheme(Last.fm 授权回调)")
+        expectEqual(LyrimuseIdentity.engineProcessNames, ["cantilena-engine", "collector"], "身份: 认引擎进程的名字,新名在前、旧名留着认旧崩溃报告")
+        expectEqual(id.logFileName, "cantilena.log", "身份: 引擎日志名")
+        expectEqual(id.appLogFileName, "cantilena-app.log", "身份: App stderr 日志名")
+        expectEqual(id.defaultAppBundlePath, "/Applications/Cantilena.app", "身份: 默认装到 /Applications")
+        expectEqual(id.urlScheme, "cantilena", "身份: URL scheme(Last.fm 授权回调)")
         expectEqual(id.logFileName, id.configDirName + ".log", "身份: 引擎日志名 = 目录名 + .log(uninstall.sh 靠这条规则拼)")
         expectEqual(id.appLogFileName, id.configDirName + "-app.log", "身份: App 日志名 = 目录名 + -app.log")
         expectEqual(id.mainThreadStallFileName, id.configDirName + "-main-thread-stall.txt",
@@ -29,19 +30,19 @@ func runIdentityTests() {
         expectEqual(LyrimuseIdentity.displayName, id.displayName, "身份: 便捷静态属性与 current 一致")
         expectEqual(LyrimuseIdentity.engineLaunchdLabel, id.engineLaunchdLabel, "身份: 便捷静态属性与 current 一致(label)")
         expectEqual(LyrimuseIdentity.engineExecutableName, id.engineExecutableName, "身份: 便捷静态属性与 current 一致(引擎名)")
-        expectEqual(LyrimusePaths.bundledEnginePath.hasSuffix("/Contents/Resources/lyrimuse-engine"), true, "路径: 包里的引擎二进制")
+        expectEqual(LyrimusePaths.bundledEnginePath.hasSuffix("/Contents/Resources/cantilena-engine"), true, "路径: 包里的引擎二进制")
 
         let homePath = FileManager.default.homeDirectoryForCurrentUser.path
         expectEqual(LyrimusePaths.configDir, StorageLayout.activeDataDir(LyrimusePaths.storageRoots),
                     "路径: 数据目录按 StorageLayout 的规则选(本机搬没搬都对)")
         expectEqual(LyrimusePaths.configFile("config.json"), LyrimusePaths.configDir.appendingPathComponent("config.json"), "路径: 数据目录下的文件")
-        expectEqual(LyrimusePaths.cachesDir.path, homePath + "/Library/Caches/me.yudaotor.lyrimuse", "路径: 缓存目录 = ~/Library/Caches/<bundle id>")
-        expectEqual(LyrimusePaths.cacheFile("motion-covers").path, homePath + "/Library/Caches/me.yudaotor.lyrimuse/motion-covers",
+        expectEqual(LyrimusePaths.cachesDir.path, homePath + "/Library/Caches/io.github.ding113.cantilena", "路径: 缓存目录 = ~/Library/Caches/<bundle id>")
+        expectEqual(LyrimusePaths.cacheFile("motion-covers").path, homePath + "/Library/Caches/io.github.ding113.cantilena/motion-covers",
                     "路径: 缓存目录下的子目录")
-        expectEqual(LogFiles.engine.path, homePath + "/Library/Logs/Lyrimuse/lyrimuse.log", "路径: 引擎日志")
-        expectEqual(LogFiles.appStderr.path, homePath + "/Library/Logs/Lyrimuse/lyrimuse-app.log", "路径: App stderr 日志")
+        expectEqual(LogFiles.engine.path, homePath + "/Library/Logs/Cantilena/cantilena.log", "路径: 引擎日志")
+        expectEqual(LogFiles.appStderr.path, homePath + "/Library/Logs/Cantilena/cantilena-app.log", "路径: App stderr 日志")
         expectEqual(LyrimusePaths.launchAgentPlist(label: "x.y").path, homePath + "/Library/LaunchAgents/x.y.plist", "路径: LaunchAgent plist")
-        expectEqual(LyrimusePaths.defaultAppBundleURL.path, "/Applications/Lyrimuse.app", "路径: 默认安装位置")
+        expectEqual(LyrimusePaths.defaultAppBundleURL.path, "/Applications/Cantilena.app", "路径: 默认安装位置")
 
         // 传给引擎的环境变量:四个键、值就是上面的路径与 bundle id;叠在继承环境上、不丢父进程的变量、同名覆盖。
         let env = LyrimusePaths.engineEnvironment

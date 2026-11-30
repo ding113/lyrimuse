@@ -3,7 +3,7 @@ import Foundation
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lastfm-stats")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lastfm-stats")
 
 /// Last.fm 信息页(AccountLinkingTab 的 Last.fm 卡)的数据层:档案数字、最近 scrobble、
 /// 三种 Top 榜。请求全走只读接口,用桥接那把 API Key,不需要签名,由 Swift 直连;最近记录另有
@@ -913,18 +913,6 @@ final class LastfmStatsService: ObservableObject {
         }
     }
 
-    /// 此刻挂着的「最近听过」面板(歌词窗口的播放记录、停播页右列)。最近记录的本机封面兜底只给它们和统计区看,
-    /// 都不在屏上时本机缓存推进不重算,露出来那一刻补算(见 refreshLocalCoversIfCacheChanged)。
-    private var localCoversConsumers = Set<UUID>()
-
-    func setLocalCoversConsumer(_ id: UUID, onScreen: Bool) {
-        if onScreen {
-            guard localCoversConsumers.insert(id).inserted else { return }
-            refreshLocalCovers()
-        } else {
-            localCoversConsumers.remove(id)
-        }
-    }
     /// 统计页实时行那首歌(不一定在 recent 里:本机刚开播、Last.fm 还没确认时没有 nowplaying 条目)。
     /// refreshChartAppLinks 把它跟最近记录一起算进 chartAppLinks。
     private var liveLinksTrack: (artist: String, title: String)?
@@ -3069,7 +3057,7 @@ final class LastfmStatsService: ObservableObject {
         if force { fetchedAt["baseline"] = nil }
         // 两条早退各记一行,用来判断列表陈旧是哪道闸门早退导致的——这两行是纯诊断,
         // 平时 debug 级不落盘,出问题时用
-        // `log show --predicate 'subsystem == "me.yudaotor.lyrimuse"' --last 1h` 就能看。
+        // `log show --predicate 'subsystem == "io.github.ding113.cantilena"' --last 1h` 就能看。
         guard fresh("baseline", ttl: baselineTTL) == false else {
             logger.debug("refreshBaseline early exit: TTL not expired (baselineTTL=\(self.baselineTTL, privacy: .public)s, force=\(force, privacy: .public))")
             return
@@ -3238,7 +3226,7 @@ final class LastfmStatsService: ObservableObject {
     private var localCoversStamp: EnrichCacheReader.ContentVersion?
 
     /// 本机缓存的已解码版本推进了(App 刚启动那一轮解码完、引擎补上了封面)就重算本机封面兜底。挂在 5 秒的
-    /// feed 定时器上:设置页统计卡那一拍是 2 分钟一次,歌词窗口的停播页、榜单单独开着、又停着播时 feed 不再变化,
+    /// feed 定时器上:设置页统计卡那一拍是 2 分钟一次,榜单单独开着、又停着播时 feed 不再变化,
     /// 没有别的入口推动重算,本机补的封面会一直灰着。版本没变只是一次比较。
     private func refreshLocalCoversOnCacheAdvance() {
         guard credentials != nil, EnrichCacheReader.decodedContentVersion != localCoversStamp else { return }
@@ -3267,10 +3255,13 @@ final class LastfmStatsService: ObservableObject {
         let stamp = EnrichCacheReader.decodedContentVersion
         guard stamp != localCoversStamp else { return }
         localCoversStamp = stamp
-        // 两份本机封面兜底只给面板看:每行一次缓存查询,缓存一推进还要重建索引,一轮几十毫秒主线程,跟歌词滚动抢。
-        // 没有面板在屏上时不算,露出来那一刻补算(setLocalCoversConsumer / setChartAppLinksOnScreen,12 章决策 40)。
-        if chartAppLinksOnScreen || !localCoversConsumers.isEmpty { refreshLocalCovers() }
-        if chartAppLinksOnScreen { refreshChartLocalCovers() }
+        // 两份本机封面兜底只给统计区看:每行一次缓存查询,缓存一推进还要重建索引,一轮几十毫秒主线程,跟歌词滚动抢。
+        // 统计区不在屏上时不算,露出来那一刻补算(setChartAppLinksOnScreen,12 章决策 40)。旧歌词窗口的「最近听过」面板
+        // 随旧窗口退役,不再是这里的看客。
+        if chartAppLinksOnScreen {
+            refreshLocalCovers()
+            refreshChartLocalCovers()
+        }
         // 同一份缓存还派生第三层歌名别名:引擎刚给某首英文名的歌解析出跟
         // 中文名同一个网易云 id,这一拍就该并族、次数标过期,不等下次启动。写法索引没加载时
         // 不动 —— loadTitleForms 自己会在建族前灌一次。

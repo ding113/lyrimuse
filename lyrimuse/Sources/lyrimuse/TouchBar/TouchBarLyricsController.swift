@@ -3,7 +3,7 @@ import Combine
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "touchbar")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "touchbar")
 
 /// 触控栏歌词(默认关,设置 › 歌词显示 › 触控栏)。
 ///

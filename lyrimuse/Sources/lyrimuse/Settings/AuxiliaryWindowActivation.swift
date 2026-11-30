@@ -1,7 +1,7 @@
 import AppKit
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "dockicon")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "dockicon")
 
 // "歌词窗口"/"歌词管理"/"设置"/"欢迎使用"这几扇正经标题栏窗口开着期间的记账。
 //

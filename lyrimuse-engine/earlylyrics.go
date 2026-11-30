@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 )
 
@@ -12,11 +11,13 @@ import (
 // 第一轮照样等齐(或到 lyricSearchDeadline),补查轮照跑,最终用哪份仍以收齐后的结果为准;收齐后挑出来的
 // 跟先上屏的那份不同,再提交一次换过去(见 provisionallyrics.go)。见 09 章决策 193。
 //
-// 什么时候先上屏(earlyLyricsVerdict):
-//   - 挑出来的这份单看自己就靠得住(earlyLyricsTrusted):立刻上;当前播放器自家的歌词源还没回话时这条不算,
-//     它带着同源加权回来多半会换掉冠军;
-//   - 第一份能用的候选到达后已经等满 earlyLyricsGrace,挑出来的这份没有扣分项、歌名沾得上边(earlyLyricsAcceptable):上;
-//   - 「顺序优先」模式只看一条:排在它前面的源都回话了、谁也翻不了盘(priorityPickSettled)。
+// 上屏的是哪一份:这一刻到手的候选聚合出来的那一份(autoLyricsFor,经 provisionalLyricsHook.pickFor);收齐之后再聚合一次,
+// 跟先上屏的看得出差别就再提交一次。什么时候先上屏(earlyLyricsVerdict)看的是聚合的正文来源那条真实候选(lead):
+//   - 它单看自己就靠得住(earlyLyricsTrusted):立刻上;当前播放器自家的歌词源还没回话时这条不算,
+//     它回来多半会成为时间基准、换掉逐句时间;
+//   - 第一份能用的候选到达后已经等满 earlyLyricsGrace,它没有扣分项、歌名沾得上边(earlyLyricsAcceptable):上。
+//
+// 这几条只决定「什么时候」,不决定显示哪一份。设置里的「匹配算法」(顺序优先)不再起作用。
 //
 // 只在首次解析、正在播的这首、第一轮里起作用(newEarlyLyricsWatch);预取、补空、升级重试、手动搜索都不变。
 
@@ -69,13 +70,13 @@ func earlyLyricsTrusted(c *scoredLyricCandidateResult) bool {
 type earlyLyricsRule string
 
 const (
-	earlyLyricsWait    earlyLyricsRule = ""
-	earlyLyricsTrust   earlyLyricsRule = "trusted"
-	earlyLyricsGraced  earlyLyricsRule = "grace"
-	earlyLyricsInOrder earlyLyricsRule = "order"
+	earlyLyricsWait   earlyLyricsRule = ""
+	earlyLyricsTrust  earlyLyricsRule = "trusted"
+	earlyLyricsGraced earlyLyricsRule = "grace"
 )
 
-// earlyLyricsVerdict 判断首轮这一刻能不能先上屏。scored 是这一刻到手结果的打分排序,picked 是 pickLyricCandidate(scored);
+// earlyLyricsVerdict 判断首轮这一刻能不能先上屏。scored 是这一刻到手结果的打分排序,picked 是这一刻聚合的正文来源那条真实候选
+// (autoLyrics.lead);
 // answered 报某个歌词源这一轮回话了没有(跳过、关掉的源也会回一份空结果);graceOver:第一份能用的候选到达后是否已经等满;
 // durationSecs:本地曲长,0 = 不知道。
 func earlyLyricsVerdict(scored []scoredLyricCandidateResult, picked *scoredLyricCandidateResult,
@@ -87,16 +88,9 @@ func earlyLyricsVerdict(scored []scoredLyricCandidateResult, picked *scoredLyric
 	if sourceDurationNearMissApplies(*picked, durationSecs) {
 		return earlyLyricsWait
 	}
-	// 文件自带的那份开搜前就读好了,优先用它、它又干净时不用等别的源。带扣分项的(同名 .lrc 是给别的版本的)也可能被挑中:
-	// 顺序优先找不到干净候选时退回第一个能用的,智能算法比分时它也能胜出;那种照下面的规则等。见 09 章决策 347。
+	// 文件自带的那份开搜前就读好了,优先用它、它又干净时不用等别的源。见 09 章决策 347。
 	if features().PreferLocalFileLyrics && picked.Source == localFileLyricsSource && priorityCandidateClean(*picked) {
 		return earlyLyricsTrust
-	}
-	if features().LyricsSourceMode == lyricsModePriority {
-		if priorityPickSettled(scored, picked, answered) {
-			return earlyLyricsInOrder
-		}
-		return earlyLyricsWait
 	}
 	if earlyLyricsTrusted(picked) && !nativeLyricSourcePending(answered) {
 		return earlyLyricsTrust
@@ -105,35 +99,6 @@ func earlyLyricsVerdict(scored []scoredLyricCandidateResult, picked *scoredLyric
 		return earlyLyricsGraced
 	}
 	return earlyLyricsWait
-}
-
-// priorityPickSettled:「顺序优先」模式下,排在 picked 前面的源是不是都回话了、而且谁也翻不了盘。
-// 排在前面的源有一份因语言不符被判废的候选时不算:后到的源跟它正文一致,判废就会解除(语言闸看正文互证)。
-// 先后按 priorityTiers(「播放器自带歌词」排在哪儿就在哪儿)。picked 带着扣分项(各源都没给出干净的、退回来的,见
-// pickLyricCandidate)时,顺序里开着的源要全部回话:排在后面的源也可能给出干净的那份。
-func priorityPickSettled(scored []scoredLyricCandidateResult, picked *scoredLyricCandidateResult, answered func(string) bool) bool {
-	clean := priorityCandidateClean(*picked)
-	for _, tier := range priorityTiers() {
-		if slices.Contains(tier, picked.Source) && clean {
-			return true
-		}
-		for _, source := range tier {
-			// 播放器本地歌词开搜前就放进来了,没有回不回话这回事。
-			if isPlayerLocalLyricSource(source) {
-				continue
-			}
-			if !answered(source) {
-				return false
-			}
-			for i := range scored {
-				c := &scored[i]
-				if c.Source == source && c.Score < 0 && len(c.ScoreTerms) > 0 && c.ScoreTerms[0].Kind == scoreRejectWrongLanguage {
-					return false
-				}
-			}
-		}
-	}
-	return true
 }
 
 // nativeLyricSourcePending:当前播放器自家的歌词源开着、这一轮还没回话。播放器本地歌词(KKBOX 等)开搜前就放进来了,不在此列。
@@ -221,8 +186,8 @@ func (w *earlyLyricsWatch) observe(ne neteaseInfo, scored []scoredLyricCandidate
 		w.stop()
 		return
 	}
-	picked := pickLyricCandidate(scored)
-	if picked == nil {
+	al := w.hook.pickFor(scored)
+	if al == nil {
 		return
 	}
 	if w.grace == nil {
@@ -230,12 +195,16 @@ func (w *earlyLyricsWatch) observe(ne neteaseInfo, scored []scoredLyricCandidate
 		w.grace = time.NewTimer(earlyLyricsGrace)
 	}
 	isAnswered := func(s string) bool { return answered[s] }
-	rule := earlyLyricsVerdict(scored, picked, isAnswered, w.graceOver, w.durationSecs)
+	lead := al.leadCandidate()
+	if lead == nil {
+		lead = al.picked()
+	}
+	rule := earlyLyricsVerdict(scored, lead, isAnswered, w.graceOver, w.durationSecs)
 	if rule == earlyLyricsWait || (rule == earlyLyricsGraced && w.holdForNative && nativeLyricSourcePending(isAnswered)) {
 		return
 	}
-	if w.hook.showEarly(w.ctx, ne, scored, picked) {
-		w.shown, w.shownSource, w.rule = time.Since(w.start), picked.Source, rule
+	if w.hook.showEarly(w.ctx, ne, scored, al.picked()) {
+		w.shown, w.shownSource, w.rule = time.Since(w.start), al.pick.Source, rule
 	}
 	w.stop()
 }

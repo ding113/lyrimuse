@@ -153,7 +153,8 @@ func TestLyricsRecheckWiring(t *testing.T) {
 		"} else if recheck.due() && !enrichInflight[key] {",
 		"\t\t\trecheck.consumeLocked(key)\n",
 		"lyricsRescoreOpts{reasons: recheck.String()})",
-		"path, artist, title, searchAlbum, durationSecs, scored, picked, upgraded, opts.logAttrs()...)",
+		// 理由跟着进那一轮的日志(自动解析改按聚合之后是 "lyrics aggregation" 那一行,判决不再写进条目)。
+		`logLyricsAggregation(path, artist, title, searchAlbum, scored, al, false, append([]any{"applied", upgraded}, opts.logAttrs()...)...)`,
 	} {
 		if !containsCode(s, want) {
 			t.Errorf("enrich.go 里要有: %q", want)

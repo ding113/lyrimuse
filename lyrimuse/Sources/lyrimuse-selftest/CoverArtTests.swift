@@ -1220,7 +1220,7 @@ func runCoverArtTests() {
         // 设置页「动态封面缓存」清除时留下正在播的那一份。
         let appRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let storeSource = (try? String(contentsOf: appRoot.appendingPathComponent("lyrimuse/MotionCoverStore.swift"), encoding: .utf8)) ?? ""
-        let settingsSource = (try? String(contentsOf: appRoot.appendingPathComponent("lyrimuse/SettingsView.swift"), encoding: .utf8)) ?? ""
+        let settingsSource = (try? String(contentsOf: appRoot.appendingPathComponent("lyrimuse/UI/LyricsWindowSettings.swift"), encoding: .utf8)) ?? ""
         expectEqual(storeSource.contains("for variant in candidates.prefix(Self.maxCandidateAttempts) {"), true,
                     "动态封面下载: 按 MotionCoverManifest.candidates 的顺序逐条试")
         expectEqual(storeSource.contains("case .referenceMismatch: return .referenceMismatch"), true,
@@ -1229,10 +1229,10 @@ func runCoverArtTests() {
                     "动态封面下载: 跳过终审时也要确认解得出帧,解不出就试下一条")
         expectEqual(storeSource.contains("MotionCoverManifest.pick("), false,
                     "动态封面下载: 别回到只挑一档、失败就放弃的写法")
-        expectEqual(sourceHas(settingsSource, "CardDivider()\n            MotionCoverCacheRow()"), true,
-                    "动态封面缓存: 完整尺寸「封面」那几行里有这一行(浮层和抽屉同一份)")
+        expectEqual(sourceHas(settingsSource, "CardDivider()\n MotionCoverCacheRow()\n }"), true,
+                    "动态封面缓存: 「网页歌词 › 封面」那几行里有这一行")
         expectEqual(settingsSource.contains("keeping: PlaybackCoordinator.shared.motionCoverFile)"), true,
-                    "动态封面缓存: 清除时留下歌词窗口正在播的那一份")
+                    "动态封面缓存: 清除时留下副屏正在播的那一份")
 
         // QQ 音乐专辑动态封面(03 章决策 67):`qqmv:<vid>` 下载时现换 mp4 地址,按清晰度排档;竖幅那一帧比中间那块正方形。
         do {
@@ -1309,7 +1309,7 @@ func runCoverArtTests() {
                         [[.other], [.other], S.all], "动态封面来源: 最后一处取消不掉")
             let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             let coordinator = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/PlaybackCoordinator.swift"), encoding: .utf8)) ?? ""
-            let settingsView = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/SettingsView.swift"), encoding: .utf8)) ?? ""
+            let settingsView = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowSettings.swift"), encoding: .utf8)) ?? ""
             expectEqual(sourceHas(coordinator, "(sources ?? FeatureSettingsStore.shared.motionCoverSources).contains(MotionCoverSource(master: found.master))")
                             && sourceHas(coordinator, "FeatureSettingsStore.shared.$motionCoverSources")
                             && sourceHas(settingsView, "motionCoverSourceToggle(.apple, label: L10n.t(\"Apple Music\"))")
@@ -2366,7 +2366,7 @@ func runCoverArtTests() {
                         && src("lyrimuse/Settings/DiscordPresenceController.swift").contains("LXMusicOpenAPI.ownCoverURL($0)"), true,
                     "占位专辑名(契约): 洛雪自带封面、开放 API 取图、Discord 都走滤过占位专辑的入口")
 
-        // ---- Spotify Canvas 当歌词窗口背景(07 章决策 183) ----
+        // ---- Spotify Canvas 地址(07 章决策 183)。旧歌词窗口拿它顶替封面背景,随旧窗口退役;Core 的地址校验和缓存解码留着 ----
         let canvas = "https://canvaz.scdn.co/upload/licensor/7JGwF0zhX9oItt9901OvB5/video/3c536bc079704182813b8f636922489c.cnvs.mp4"
         expectEqual(SpotifyCanvas.videoURL(canvas)?.absoluteString, canvas, "Canvas 地址: canvaz.scdn.co 上的 .cnvs.mp4 收")
         expectEqual([canvas.replacingOccurrences(of: "https:", with: "http:"),
@@ -2381,20 +2381,7 @@ func runCoverArtTests() {
                     "Canvas 地址: 从缓存条目 spotify_canvas_url 解码")
         expectEqual(EnrichCacheReader.spotifyCanvasURL(canvasEntry(#"{"spotify_canvas_url":"https://example.com/a.cnvs.mp4"}"#)) == nil
                         && EnrichCacheReader.spotifyCanvasURL(canvasEntry("{}")) == nil, true, "Canvas 地址: 形状不对、没有的不给")
-        let canvasRefresh = sourceBody("private func refreshSpotifyCanvas(onlyIfMissing: Bool = false, enabled: Bool? = nil) {", in: coordinator)
-        expectEqual(sourceHas(canvasRefresh, "enabled ?? AppSettings.shared.spotifyCanvasEnabled")
-                        && sourceHas(canvasRefresh, "AppSettings.shared.lyricsWindowBackgroundMode == .artwork")
-                        && sourceHas(canvasRefresh, "!ProcessInfo.processInfo.isLowPowerModeEnabled, MotionCoverDemand.cardShown")
-                        && sourceHas(canvasRefresh, "guard !Task.isCancelled, Self.stillTrack(title, artist, album) else { return }"), true,
-                    "Canvas(契约): 开关、封面背景、低电量、封面卡在屏上四道闸;下完换了歌(同名的也算)不挂")
-        expectEqual(sourceHas(coordinator, "self?.refreshMotionCover()\n                    self?.refreshSpotifyCanvas()")
-                        && sourceHas(coordinator, ".sink { [weak self] enabled in self?.refreshSpotifyCanvas(enabled: enabled) },")
-                        && sourceHas(coordinator, "self?.refreshMotionCover(onlyIfMissing: true)\n                    self?.refreshSpotifyCanvas(onlyIfMissing: true)"), true,
-                    "Canvas(契约): 换歌、引擎写缓存、开关变化都重算")
-        let window = src("lyrimuse/UI/LyricsWindowView.swift")
-        expectEqual(sourceHas(sourceBody("private var spotifyCanvasBackground: URL? {", in: window), "guard !showsMiniLayout, !reduceMotion else { return nil }")
-                        && sourceHas(window, "case .artwork:\n            if let canvas = spotifyCanvasBackground {")
-                        && sourceHas(window, "|| playback.windowBackgroundLayers != nil || spotifyCanvasBackground != nil"), true,
-                    "Canvas(契约): 只在完整尺寸、没开减弱动态效果时顶替封面背景,文字按暗背景配色")
+        expectEqual(coordinator.contains("refreshSpotifyCanvas") || coordinator.contains("spotifyCanvasEnabled"), false,
+                    "Canvas: 歌词窗口的 Canvas 背景随旧窗口退役,协调器不再下载")
     }
 }

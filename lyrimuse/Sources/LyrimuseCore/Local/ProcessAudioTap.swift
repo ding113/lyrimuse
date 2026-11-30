@@ -3,7 +3,8 @@ import Foundation
 import os
 
 /// 读某个播放器此刻送出的声音(Core Audio 进程级 tap,macOS 14.2+):单声道 mixdown 的私有 tap 挂在一个私有聚合设备上,
-/// IO 回调只把最近 `RealAudioSpectrum.fftSize` 个采样留在内存里的环形缓冲,给音浪算频段能量。
+/// IO 回调只把最近 `SampleRing.tapCapacity` 个采样留在内存里的环形缓冲,给音浪算频段能量、给歌词窗口背景算低频脉冲
+/// (`samples(from:)` 按累计帧号流式读,带那一块的主机时刻)。
 /// 不录制、不写盘;源 App 照常出声(`muteBehavior = .unmuted`)。见 05 章决策 146。
 ///
 /// 第一次建 tap 并开始读时系统弹「录屏与系统录音 → 仅系统录音」授权(Info.plist 要有 `NSAudioCaptureUsageDescription`)。
@@ -26,11 +27,19 @@ public final class ProcessAudioTap: @unchecked Sendable {
 
     /// 读 `processObjects` 这几个进程的声音;`processObjects` 为空时读全部进程(只在开开关时触发授权用)。
     /// 任一步失败返回 nil(已清理干净、记过日志)。
-    public init?(processObjects: [AudioObjectID], label: String) {
+    ///
+    /// 音频对齐(`AlignmentCapture`)用另外两个参数:`stereo` 为真时建立体声混音的 tap(分离器按立体声训练);`alignmentRing`
+    /// 给了时,IO 回调额外把每块采样连同时间戳(`mSampleTime`、`mHostTime`)交给它。音浪用默认值,行为不变。
+    public init?(processObjects: [AudioObjectID], label: String, stereo: Bool = false, alignmentRing: AlignCaptureRing? = nil) {
         self.processObjects = processObjects
-        let desc = processObjects.isEmpty
-            ? CATapDescription(monoGlobalTapButExcludeProcesses: [])
-            : CATapDescription(monoMixdownOfProcesses: processObjects)
+        let desc: CATapDescription
+        if processObjects.isEmpty {
+            desc = CATapDescription(monoGlobalTapButExcludeProcesses: [])
+        } else if stereo {
+            desc = CATapDescription(stereoMixdownOfProcesses: processObjects)
+        } else {
+            desc = CATapDescription(monoMixdownOfProcesses: processObjects)
+        }
         desc.uuid = UUID()
         desc.name = "Lyrimuse \(label)"
         desc.isPrivate = true
@@ -52,7 +61,7 @@ public final class ProcessAudioTap: @unchecked Sendable {
             AudioHardwareDestroyProcessTap(tap)
             return nil
         }
-        let ring = SampleRing(capacity: RealAudioSpectrum.fftSize)
+        let ring = SampleRing(capacity: SampleRing.tapCapacity)
 
         guard let outputUID = Self.defaultOutputDeviceUID() else {
             Self.logger.warning("audio-tap: no default output device")
@@ -80,12 +89,25 @@ public final class ProcessAudioTap: @unchecked Sendable {
         aggregateID = agg
 
         var proc: AudioDeviceIOProcID?
-        err = AudioDeviceCreateIOProcIDWithBlock(&proc, agg, Self.ioQueue) { _, input, _, _, _ in
+        err = AudioDeviceCreateIOProcIDWithBlock(&proc, agg, alignmentRing == nil ? Self.ioQueue : Self.alignmentQueue) { _, input, inputTime, _, _ in
             let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
             guard let first = buffers.first, let data = first.mData else { return }
             let channels = max(1, Int(first.mNumberChannels))
             let frames = Int(first.mDataByteSize) / MemoryLayout<Float>.size / channels
-            ring.write(data.assumingMemoryBound(to: Float.self), frames: frames, stride: channels)
+            ring.write(data.assumingMemoryBound(to: Float.self), frames: frames, stride: channels,
+                       hostTime: inputTime.pointee.mFlags.contains(.hostTimeValid) ? inputTime.pointee.mHostTime : 0)
+            guard let alignmentRing, frames > 0 else { return }
+            let t = inputTime.pointee
+            let sampleTime = t.mFlags.contains(.sampleTimeValid) ? t.mSampleTime : -1
+            let hostTime = t.mFlags.contains(.hostTimeValid) ? t.mHostTime : 0
+            if buffers.count >= 2 {
+                // 非交错:每个声道一个缓冲。
+                let planes = buffers.compactMap { $0.mData?.assumingMemoryBound(to: Float.self) }.map { UnsafePointer($0) }
+                alignmentRing.write(planes: planes, frames: frames, sampleTime: sampleTime, hostTime: hostTime)
+            } else {
+                alignmentRing.write(interleaved: data.assumingMemoryBound(to: Float.self), frames: frames, stride: channels,
+                                    sampleTime: sampleTime, hostTime: hostTime)
+            }
         }
         guard err == noErr, let proc else {
             Self.logger.warning("audio-tap: create io proc failed status=\(err, privacy: .public)")
@@ -128,8 +150,16 @@ public final class ProcessAudioTap: @unchecked Sendable {
 
     /// 最近 `fftSize` 个采样(时间顺序)和自开始以来的回调计数。
     public func snapshot() -> SampleRing.Snapshot { ring.snapshot() }
+    /// 最近 `count` 个采样(时间顺序)和回调计数。
+    public func snapshot(last count: Int) -> SampleRing.Snapshot { ring.snapshot(last: count) }
+    /// 帧号 ≥ `frame` 的新采样(歌词窗口背景的低频脉冲按它流式读)。
+    public func samples(from frame: Int64) -> SampleRing.Chunk { ring.read(from: frame) }
+    /// 自开始以来写进环里的帧数。
+    public var framesWritten: Int64 { ring.framesWritten }
 
     private static let ioQueue = DispatchQueue(label: "lyrimuse.audio-tap.io", qos: .userInitiated)
+    /// 音频对齐那个 tap 的回调队列:只拷贝采样,跟音浪那条分开,互不排队。
+    private static let alignmentQueue = DispatchQueue(label: "lyrimuse.audio-tap.align-io", qos: .userInitiated)
 
     private static func address(_ selector: AudioObjectPropertySelector,
                                 scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
@@ -151,7 +181,8 @@ public final class ProcessAudioTap: @unchecked Sendable {
     }
 }
 
-/// IO 回调写、分析队列读的环形缓冲。只存最近 `capacity` 个采样,另记回调次数和其中有声的次数。
+/// IO 回调写、分析队列读的环形缓冲。只存最近 `capacity` 个采样,另记回调次数和其中有声的次数、累计帧数,
+/// 以及最近一次写入的第一帧的帧号和主机时刻(流式读的人据此知道哪些是新的、每个采样是什么时候的)。
 public final class SampleRing: @unchecked Sendable {
     public struct Snapshot: Equatable, Sendable {
         public var samples: [Float]
@@ -159,11 +190,33 @@ public final class SampleRing: @unchecked Sendable {
         public var heardCallbacks: Int
     }
 
+    /// `read(from:)` 读出来的一段。
+    public struct Chunk: Equatable, Sendable {
+        /// 第一个采样的累计帧号(自建环以来第几帧,从 0 数)。
+        public var startFrame: Int64
+        public var samples: [Float]
+        /// 要的那一段里已经被覆盖、拿不回来的帧数(读得太慢)。
+        public var lostFrames: Int64
+        /// 最近一次写入:第一帧的帧号、帧数,IO 回调给的主机时刻(mach 绝对时间,无效时 0)和回调到达的时刻。
+        public var anchorFrame: Int64
+        public var anchorFrames: Int
+        public var anchorHostTime: UInt64
+        public var anchorArrival: UInt64
+    }
+
+    /// tap 用的容量:48 kHz 下约 0.34 秒(音浪只看最后 2048 个;背景的脉冲每秒读 60 次,读慢了几百毫秒也不丢)。
+    public static let tapCapacity = 16384
+
     private let capacity: Int
     private var buffer: [Float]
     private var writeIndex = 0
     private var callbacks = 0
     private var heardCallbacks = 0
+    private var totalFrames: Int64 = 0
+    private var anchorFrame: Int64 = 0
+    private var anchorFrames = 0
+    private var anchorHostTime: UInt64 = 0
+    private var anchorArrival: UInt64 = 0
     private var lock = os_unfair_lock()
 
     public init(capacity: Int) {
@@ -171,10 +224,12 @@ public final class SampleRing: @unchecked Sendable {
         buffer = [Float](repeating: 0, count: max(1, capacity))
     }
 
-    /// 写入 `frames` 帧,每帧取第一个声道(`stride` = 声道数)。
-    public func write(_ data: UnsafePointer<Float>, frames: Int, stride: Int) {
+    /// 写入 `frames` 帧,每帧取第一个声道(`stride` = 声道数)。`hostTime` 是这一块第一帧的主机时刻(IO 回调的 mHostTime,
+    /// 无效时 0)。
+    public func write(_ data: UnsafePointer<Float>, frames: Int, stride: Int, hostTime: UInt64 = 0) {
         guard frames > 0 else { return }
         let step = max(1, stride)
+        let arrival = mach_absolute_time()
         os_unfair_lock_lock(&lock)
         var heard = false
         for i in 0..<frames {
@@ -185,7 +240,55 @@ public final class SampleRing: @unchecked Sendable {
         }
         callbacks += 1
         if heard { heardCallbacks += 1 }
+        anchorFrame = totalFrames
+        anchorFrames = frames
+        anchorHostTime = hostTime
+        anchorArrival = arrival
+        totalFrames += Int64(frames)
         os_unfair_lock_unlock(&lock)
+    }
+
+    /// 自建环以来写进来的帧数。
+    public var framesWritten: Int64 {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        return totalFrames
+    }
+
+    /// 帧号 ≥ `frame` 的采样(时间顺序,最多 `capacity` 个;更早的已经被覆盖,记进 `lostFrames`)。
+    public func read(from frame: Int64) -> Chunk {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        let oldest = max(0, totalFrames - Int64(capacity))
+        let start = min(max(frame, oldest), totalFrames)
+        let count = Int(totalFrames - start)
+        var samples = [Float](repeating: 0, count: count)
+        // 环里最新那个采样在 writeIndex − 1;帧号 start 的那个在它前面 count 个。
+        var index = (writeIndex - count) % capacity
+        if index < 0 { index += capacity }
+        for i in 0..<count {
+            samples[i] = buffer[index]
+            index += 1
+            if index == capacity { index = 0 }
+        }
+        return Chunk(startFrame: start, samples: samples, lostFrames: max(0, start - max(0, frame)),
+                     anchorFrame: anchorFrame, anchorFrames: anchorFrames, anchorHostTime: anchorHostTime, anchorArrival: anchorArrival)
+    }
+
+    /// 最近 `count` 个采样(时间顺序;写进来的还不够时只有那么多)和回调计数。
+    public func snapshot(last count: Int) -> Snapshot {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        let n = min(max(0, count), capacity, Int(min(totalFrames, Int64(capacity))))
+        var samples = [Float](repeating: 0, count: n)
+        var index = (writeIndex - n) % capacity
+        if index < 0 { index += capacity }
+        for i in 0..<n {
+            samples[i] = buffer[index]
+            index += 1
+            if index == capacity { index = 0 }
+        }
+        return Snapshot(samples: samples, callbacks: callbacks, heardCallbacks: heardCallbacks)
     }
 
     public func snapshot() -> Snapshot {

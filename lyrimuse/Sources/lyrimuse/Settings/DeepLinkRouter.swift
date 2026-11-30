@@ -80,15 +80,12 @@ enum DeepLinkRouter {
         }
     }
 
-    /// `background=1` 时开完要摆到最前的那扇场景窗。歌词窗口这一下之后是迷你(切过去、开成迷你)就不摆:迷你是面板,
-    /// 开 / 切时自己上屏;按场景 id 找到的是交接时关掉、SwiftUI 留着的完整那扇,摆上来就是两扇同在(07 章决策 213)。
+    /// `background=1` 时开完要摆到最前的那扇窗(歌词窗口按它的标识 `lyrics-window` 认)。
     private static func sceneToSurface(for link: LyrimuseDeepLink) -> String? {
-        guard let scene = sceneID(for: link) else { return nil }
-        if scene == "lyrics-window", UserDefaults.standard.bool(forKey: LyricsWindowSession.miniModeKey) { return nil }
-        return scene
+        sceneID(for: link)
     }
 
-    /// `invisible=1` 时要压到墙纸后面的场景:开的那扇,「歌词窗口 › 搜索」连带它先开的歌词窗口(迷你时是面板)。见 14 章决策 221。
+    /// `invisible=1` 时要压到墙纸后面的场景:开的那扇,「歌词窗口 › 搜索」连带它先开的歌词窗口。见 14 章决策 221。
     private static func invisibleScenes(for link: LyrimuseDeepLink) -> Set<String> {
         var scenes = Set([sceneID(for: link)].compactMap { $0 })
         if case .lyricsWindowSearch = link { scenes.insert("lyrics-window") }
@@ -100,8 +97,7 @@ enum DeepLinkRouter {
         switch link {
         case .settings: return "settings"
         case .lyricsManager, .lyricsManagerSongVersions, .action(.openLyricsManagerHotkey, _, _): return "lyrics-manager"
-        case .lyricsWindow, .action(.openLyricsWindowHotkey, _, _),
-             .action(.toggleLyricsWindowMiniHotkey, _, _): return "lyrics-window"
+        case .lyricsWindow, .action(.openLyricsWindowHotkey, _, _): return "lyrics-window"
         case .lyricsSearch, .lyricsWindowSearch, .action(.lyricsQuickSearchHotkey, _, _),
              .debug(.lyricsSearch): return "lyrics-quick-search"
         case .lyricsShare: return "lyrics-share"

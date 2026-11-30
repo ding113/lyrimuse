@@ -462,10 +462,6 @@ struct SettingsView: View {
         if let key = entry.sectionKey, let value = entry.sectionValue {
             UserDefaults.standard.set(value, forKey: key)
         }
-        // 「歌词窗口」那一段只在一种尺寸的预览下才有的行:预览先切到那个尺寸,行才在页面上(14 章决策 56)。
-        if let mini = entry.lyricsWindowMini {
-            UserDefaults.standard.set(mini, forKey: LyricsWindowPreviewStage.showsMiniStorageKey)
-        }
         switch entry.destination {
         case .tab(let raw):
             if let tab = SettingsTab(rawValue: raw) { selection = .tab(tab) }
@@ -914,10 +910,6 @@ private struct LyricsSettingsTab: View {
     // 改这个值时才发通知,不像 local 那样每轮播放轮询都推,所以订阅它不会带来上面那段
     // 注释里说的白白重渲染。
     @ObservedObject private var offsets = LyricsOffsetStore.shared
-    /// 「顺序优先」列表正在进行的把手拖拽(nil = 没在拖)。纯视图态,不进 store;松手一次 move + save。
-    @State private var sourceDrag: SourceDragState?
-    /// 各可见行在卡片坐标空间里的静止 frame(PrioritySourceFramesKey 收集)。只在拖拽**开始**那一刻读一次做快照。
-    @State private var priorityRowFrames: [LyricsPriorityEntry: CGRect] = [:]
 
     @ObservedObject private var features = FeatureSettingsStore.shared
     /// Apple Music 源要用户先连一次账号才有输出(见 AppleMusicConnection 的头注),
@@ -1140,58 +1132,29 @@ private struct LyricsSettingsTab: View {
         }
     }
 
-    // 每个来源前面那个彩色圆点用 iconTint 上色——这里的图标不是"行首的视觉锚点",它本身
-    // 就是这个来源的身份色(跟"歌词管理"窗口里来源列的色点是同一套 source.color)。身份色只落在勾上:
-    // 格子本身是中性的玻璃,别给格子铺来源色,12 种颜色铺满一张卡就花了。
+    // 「歌词来源」卡(聚合管线之后):来源不再能勾选、排序,「匹配算法」也没有了 —— 引擎每首歌同时查询全部来源,
+    // 对齐到同一条时间轴后,正文、逐句时间、逐字时间、翻译和读音各自按固定顺序取(lyrimuse-engine/lyricsagg 的
+    // DefaultPriority,Swift 这边是 `LyricsSource.aggregationOrder`)。这张卡只剩三件事:说清楚怎么取、按固定顺序列出
+    // 全部来源、各来源的状态(Apple Music 连接、本地缓存授权、测试结果)。格子里的序号就是名次,颜色是来源的身份色
+    // (跟「歌词管理」窗口里来源列的色点是同一套 source.color)。
     private var sourcesCard: some View {
         SettingsCard(cornerRadius: 18) {
             SettingsCardHeader(title: L10n.t("歌词来源")) {
-                HStack(spacing: 10) {
-                    Text(String(format: L10n.t("已开启 %@ / %@"),
-                                "\(LyricsSource.settingsDisplayOrder.filter { features.lyricsSources.contains($0) }.count)",
-                                "\(LyricsSource.settingsDisplayOrder.count)"))
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                    testAllSourcesButton
-                }
+                testAllSourcesButton
             }
-            // 先说怎么用这些来源(匹配算法),再列来源。顺序优先时来源本身排成有序列表(可拖动、上下移),
-            // 没开的收在下面,不再另起一份顺序列表把同一批来源画第二遍。
-            matchingModeRow
+            SettingsRow(
+                icon: "square.stack.3d.up",
+                title: L10n.t("同时查询全部来源，按固定顺序聚合"),
+                subtitle: L10n.t("正文、逐句时间、逐字时间、翻译和读音，各取排名最靠前且与其他来源一致的那一份，对齐到同一时间轴后合成")
+            ) {
+                EmptyView()
+            }
             CardDivider()
-            if features.lyricsSourceMode == .priority {
-                let visible = orderedEnabledSources
-                ForEach(Array(visible.enumerated()), id: \.element) { index, source in
-                    if index > 0 { CardDivider() }
-                    priorityRow(index: index, source: source, visible: visible)
-                }
-                let disabled = LyricsSource.settingsDisplayOrder.filter { !features.lyricsSources.contains($0) }
-                if !disabled.isEmpty {
-                    CardDivider()
-                    SettingsRawRow {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(L10n.t("未启用的来源"))
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                            sourceGrid(disabled)
-                        }
-                        .padding(.bottom, 4)
-                    }
-                }
-            } else {
-                SettingsRawRow {
-                    sourceGrid(LyricsSource.settingsDisplayOrder)
-                        .padding(.bottom, 4)
-                }
+            SettingsRawRow {
+                sourceGrid(LyricsSource.aggregationOrder)
+                    .padding(.bottom, 4)
             }
         }
-        // 顺序列表拖拽排序的几何基础(见 priorityRow / priorityDragGesture):行中线与指针位移都在这个命名坐标
-        // 空间里量;行数或匹配模式一变就丢掉进行中的拖拽,避免 offset 残留在一份已经不同的列表上。
-        .coordinateSpace(name: Self.priorityListSpace)
-        .onPreferenceChange(PrioritySourceFramesKey.self) { priorityRowFrames = $0 }
-        .onChange(of: orderedEnabledSources.count) { _, _ in sourceDrag = nil }
-        .onChange(of: features.lyricsSourceMode) { _, _ in sourceDrag = nil }
         .onAppear { appleMusic.refresh() }
         // 这个状态只在用户改授权时才变,5 秒一次绰绰有余;状态文件在后台读,读完 `fullDiskAccess.state` 才变。
         // 视图消失即取消,没有常驻计时器。
@@ -1231,7 +1194,7 @@ private struct LyricsSettingsTab: View {
 
     private func sourceTileContent(_ source: LyricsSource) -> some View {
         HStack(spacing: 4) {
-            sourceCheckbox(source)
+            sourceLabel(source)
             Spacer(minLength: 0)
             localCacheAccessory(source)
             appleMusicConnectionAccessory(source)
@@ -1401,38 +1364,6 @@ private struct LyricsSettingsTab: View {
             return String(format: L10n.t("%@ · 登录将在 %@ 过期，建议重新连接"), region, date)
         }
         return String(format: L10n.t("已连接 · %@ · 登录有效期至 %@"), region, date)
-    }
-
-    /// 「匹配算法」这一行的副标题:只说**当前选中**那一档是怎么取的,换档就换一句。
-    ///
-    /// 不用「?」气泡把两档合写在一起:常显的一句比藏在悬停里的两句更容易被读到,而且每句都
-    /// 可以省掉那个"这是在说哪一档"的前缀 —— 右边 radio 已经标明了。
-    private var matchingModeSubtitle: String {
-        switch features.lyricsSourceMode {
-        // 「推荐」写在智能那一档的说明开头:分段控件每一格只放档名,别往格子上叠星标之类的装饰。
-        case .smart: return L10n.t("推荐。为每个歌词源评分，选用最高分的结果")
-        case .priority: return L10n.t("按下方顺序采用第一个合适的结果")
-        }
-    }
-
-    /// 「匹配算法」:二选一用玻璃分段(同 Last.fm「Scrobble 规则」卡的匹配模式),副标题随选中项变
-    /// (matchingModeSubtitle),不另给「?」气泡。在「歌词来源」卡里排在来源前面。
-    private var matchingModeRow: some View {
-        SettingsRow(
-            icon: "slider.horizontal.3",
-            title: L10n.t("匹配算法"),
-            subtitle: matchingModeSubtitle
-        ) {
-            SettingsGlassTabPicker(
-                selection: Binding(
-                    get: { features.lyricsSourceMode },
-                    set: { features.lyricsSourceMode = $0; Task { await features.save() } }
-                ),
-                options: LyricsSourceMode.allCases,
-                label: \.displayName,
-                compact: true
-            )
-        }
     }
 
     /// 「优先用歌曲文件自带的歌词」:放本机文件时先用同名 .lrc 和文件里内嵌的歌词,两种匹配算法通用。按「这首是不是本机文件」
@@ -1651,101 +1582,51 @@ private struct LyricsSettingsTab: View {
     ///
     /// 也别加胶囊底色:这一页其余控件全是系统原生件、全是白底卡片 + 行,一排彩色药丸是
     /// 外来物。悬停时才给一层极淡的底,只为了说明"这里能点"。
-    private func sourceCheckbox(_ source: LyricsSource) -> some View {
-        sourceCheckbox(
-            id: source.rawValue, name: source.displayName, note: source.about, color: source.color,
-            on: features.lyricsSources.contains(source),
-            toggle: { setSource(source, enabled: $0) })
-    }
-
-    private func sourceCheckbox(
-        id: String, name: String, note: String, color: Color, on: Bool, toggle: @escaping (Bool) -> Void
-    ) -> some View {
-        Button {
-            toggle(!on)
-        } label: {
-            HStack(spacing: 5) {
-                // 勾要留着 —— 只画一个实心圆点的话,五个来源全开时这一排看上去就是一条
-                // 静态色标图例,完全读不出"能点"。勾 = 多选,圆的颜色 = 这是谁,两件事各
-                // 说各的,不再重复。
-                ZStack {
-                    Circle()
-                        .fill(on ? color : .clear)
-                        .overlay(
-                            Circle().strokeBorder(
-                                on ? .clear : Color.secondary.opacity(0.4), lineWidth: 1.5))
-                    if on {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(.white)
-                    }
-                }
-                .frame(width: 15, height: 15)
-                // 固定 4 列网格里,格宽是卡片宽度的四分之一 —— 英文译名("NetEase Cloud Music"
-                // 这类)在这个宽度下可能装不下。先缩一点(同播放器卡),再不够就单行 + 尾部省略号,
-                // 不让某一个来源的长译名撑破所在的整列宽度;旁白读的是完整名字。
-                Text(name)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(on ? Color.primary : Color.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .truncationMode(.tail)
-            }
-            // 这个 Button **不要**加 `.frame(maxWidth: .infinity, alignment: .leading)`:它只
-            // 按自己的内容(圆点+文字)天然宽度来,"占满整格"交给外层 HStack 负责 —— 占满的话会
-            // 把 Spacer 和测试小图标挤没空间。测试图标是 HStack 里的平级兄弟、不是叠上来的
-            // overlay(叠加方案在实机上点击互相抢占,见 ForEach 调用点的详细注释)。
-            .padding(.vertical, 6)
-            .padding(.horizontal, 6)
-            // 整块(含内边距)都算命中区,不是只有文字和圆点上才点得到。悬停反馈画在外面那一格上
-            // (sourceTileBackground),这里不再画底色。
-            .contentShape(RoundedRectangle(cornerRadius: 6))
+    /// 一个来源:名次 + 身份色 + 名字。只读 —— 聚合管线下来源没有开关(见 sourcesCard 头注)。悬停说一句它是什么,
+    /// 用自绘的气泡:系统 tooltip 只在 App 是前台时才弹(见 `HoverNote`)。
+    private func sourceLabel(_ source: LyricsSource) -> some View {
+        let rank = (LyricsSource.aggregationOrder.firstIndex(of: source) ?? 0) + 1
+        let id = source.rawValue
+        // 名次是独立的一段数字、不画在色块里:身份色只是旁边那颗点,名次不靠颜色对比也读得出(玻璃底上系统色会被
+        // 调成 vibrant,白字压在上面时可能看不清)。
+        return HStack(spacing: 6) {
+            Text(verbatim: "\(rank)")
+                .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 15, alignment: .trailing)
+            Circle()
+                .fill(source.color)
+                .frame(width: 8, height: 8)
+            // 固定 4 列网格里,格宽是卡片宽度的四分之一,英文译名可能装不下:先缩一点,再不够就单行 + 尾部省略号。
+            Text(source.displayName)
+                .font(.system(size: 12.5))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .truncationMode(.tail)
         }
-        .buttonStyle(.plain)
-        // 悬停说一句它是什么,用自绘的气泡:系统 tooltip 只在 lyrimuse 是前台 App 时才弹(见 `HoverNote`)。别再挂 `.help`,
-        // 两种都弹时会出两个。
-        .hoverNote(note)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 6)
+        .contentShape(RoundedRectangle(cornerRadius: 6))
+        .hoverNote(source.about)
         .onHover { hoveredSource = $0 ? id : (hoveredSource == id ? nil : hoveredSource) }
-        .accessibilityAddTraits(on ? [.isSelected] : [])
-        .accessibilityHint(note)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: "\(rank). \(source.displayName)"))
+        .accessibilityHint(source.about)
     }
 
-    /// 来源那一格的底:开着是一块玻璃,关着只剩一圈细线(字和勾已经变灰);指针压在格子上时再叠一层淡底。
+    /// 来源那一格的底:一块玻璃;指针压在格子上时再叠一层淡底。
     @ViewBuilder
     private func sourceTileBackground(_ source: LyricsSource) -> some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let hovered = hoveredRow == source
         ZStack {
-            if features.lyricsSources.contains(source) {
-                Color.clear.settingsCardBackground(cornerRadius: 10)
-            } else {
-                shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
-            }
+            Color.clear.settingsCardBackground(cornerRadius: 10)
             shape.fill(Color.primary.opacity(hovered ? 0.05 : 0))
         }
         .animation(.easeOut(duration: 0.12), value: hovered)
     }
 
-    private func setSource(_ source: LyricsSource, enabled: Bool) {
-        // 关掉最后一个来源是不允许的(下面那句 count > 1 的守卫),这时集合没有任何变化 ——
-        // 只在真的变了才 save():无条件保存会让一次被拒绝的点击照样写一遍 features.json 并
-        // kickstart 一次引擎,后台服务被杀掉重启、期间歌词整片空掉(launchd 对连续
-        // kickstart 还有约 10s 的节流),而配置压根没变。
-        let before = features.lyricsSources
-        if enabled {
-            features.lyricsSources.insert(source)
-        } else if features.lyricsSources.count > 1 {
-            features.lyricsSources.remove(source)
-        } else {
-            // 至少要留一个来源:拒绝时响一声(系统对「不允许的操作」的标准反馈),不然看上去像这个勾点不动、坏了。
-            NSSound.beep()
-        }
-        guard features.lyricsSources != before else { return }
-        Task { await features.save() }
-    }
-
-    /// 卡片标题行右侧的「测试」按钮,只测**已启用**的源(跟引擎侧不传 -source 时默认
-    /// 测全部已启用源的口径一致)。
+    /// 卡片标题行右侧的「测试」按钮,测全部来源(聚合管线下来源没有开关,跟引擎侧不传 -source 时的口径一致)。
     ///
     /// **故意不 `.disabled(isTestingLyricSources)`** —— 任何时候都能点、都会触发全部检测,
     /// 取代机制见 `isTestingLyricSources`/`lyricSourceTestGeneration` 声明处注释。`Text`/图标
@@ -1944,7 +1825,7 @@ private struct LyricsSettingsTab: View {
         lyricSourceTestGeneration += 1
         let generation = lyricSourceTestGeneration
         isTestingLyricSources = true
-        for source in LyricsSource.allCases where features.lyricsSources.contains(source) {
+        for source in LyricsSource.allCases {
             sourceTestStates[source] = .testing
         }
         Task {
@@ -2309,6 +2190,8 @@ private struct LyricsSettingsTab: View {
     private var timingSection: some View {
         VStack(spacing: 14) {
             offsetCard
+            // 音频对齐:按播放器放出的声音校正歌词时间(AudioAlignSettingsCard,行登记在 SettingsSearchCatalog)。
+            AudioAlignSettingsCard()
             lineBreakCard
         }
         .background { LastfmGlassGlow() }
@@ -2669,182 +2552,11 @@ private struct LyricsSettingsTab: View {
             monitor.requested(formats, removing: deletingCopies)
         }
     }
-
-    // 只包含当前启用的来源和「播放器自带歌词」,按 lyricsPriorityOrder 里的相对顺序展示——"顺序优先"模式的
-    // 列表只需要用户关心"我选的这几个,先后顺序是什么",被禁用的来源不出现在这份列表里,
-    // 不需要用户先想着"跳过那些没打开的"。
-    private var orderedEnabledSources: [LyricsPriorityEntry] {
-        features.lyricsPriorityOrder.filter(isPriorityEntryVisible)
-    }
-
-    private func isPriorityEntryVisible(_ entry: LyricsPriorityEntry) -> Bool {
-        entry.source.map { features.lyricsSources.contains($0) } ?? true
-    }
-
-    // MARK: 顺序优先列表:拖拽排序
-
-    /// 卡片容器的命名坐标空间。行中线在它里面量、指针位移也在它里面算 —— 不能用 value.translation:
-    /// 被拖的行自己在动,相对它量的位移会被它自己的位移吃掉(歌词管理列宽把手踩过同一个坑,
-    /// 见 LyricsManagerView 那段注释)。
-    private static let priorityListSpace = "lyrics-priority-list"
-
-    struct SourceDragState {
-        /// 被拖行在可见列表里的原下标。
-        var source: Int
-        /// 此刻该占的槽位(Core ReorderDrag.targetIndex 带滞回算出来的)。
-        var target: Int
-        /// 被拖行相对静止位置的纵向位移(已夹在列表首尾之间)。
-        var translation: CGFloat
-        /// 拖拽开始那一刻各可见行的静止中线,拖拽期间不再更新(让位动画进行中量到的是半路的位置)。
-        var rowMidYs: [CGFloat]
-    }
-
-    /// 顺序列表里的一行:把手 + 序号 + 来源(勾选、状态图标,同网格那一格)+ 上下箭头。拖拽期间被拖行跟着指针走(不动画),其余行按
-    /// Core 算出的让位位移挪(0.15s 让位动画;reduceMotion 时不动画)。frame 收集放在 .offset **之后**,量到的
-    /// 才是静止位置而不是挪动中的位置。
-    private func priorityRow(index: Int, source: LyricsPriorityEntry, visible: [LyricsPriorityEntry]) -> some View {
-        let isDragged = sourceDrag?.source == index
-        let offset: CGFloat = {
-            guard let drag = sourceDrag else { return 0 }
-            if isDragged { return drag.translation }
-            return ReorderDrag.displacement(row: index, source: drag.source, target: drag.target, rowMidYs: drag.rowMidYs)
-        }()
-        // 把手落在图标列、序号落在标题那一列,跟上面「匹配算法」那一行的图标和标题对齐,所以不带 insetToText。
-        return SettingsRawRow {
-            HStack(spacing: 8) {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-                    // 锁拉丁语区,理由同 SettingsRow 里那处注释(SF Symbols 的部分符号有 CJK 变体)。
-                    .environment(\.locale, Locale(identifier: "en"))
-                    .frame(width: 16, height: 20)
-                    .contentShape(Rectangle())
-                    .help(L10n.t("拖动调整顺序"))
-                    .accessibilityLabel(L10n.t("拖动调整顺序"))
-                    .gesture(priorityDragGesture(index: index, visible: visible))
-                Text("\(index + 1)")
-                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                    .frame(width: 14, alignment: .trailing)
-                // 顺序优先时这份列表就是来源本身:勾掉一个来源,它落到下面「未启用的来源」里。
-                if let lyricsSource = source.source {
-                    sourceTileContent(lyricsSource)
-                } else {
-                    // 间距和内边距照 sourceCheckbox 的格子写,这一行才跟上下的来源行一样高、图标文字对齐。
-                    HStack(spacing: 5) {
-                        Image(systemName: "play.rectangle")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 15, height: 15)
-                        Text(L10n.t("播放器自带歌词"))
-                            .font(.system(size: 12.5))
-                    }
-                    .padding(.vertical, 6)
-                    .padding(.horizontal, 6)
-                    .hoverNote(L10n.t("KKBOX、Spotify、Amazon Music、洛雪音乐自己缓存的歌词"))
-                    Spacer()
-                }
-                // 箭头保留:键盘 / VoiceOver 的通路。把手是 Image 不是按钮,VoiceOver 操作不了它。
-                Button {
-                    moveEnabledSource(source, direction: -1)
-                } label: {
-                    Image(systemName: "chevron.up")
-                }
-                .buttonStyle(.glassIcon())
-                .disabled(index == 0)
-                .accessibilityLabel(L10n.t("上移"))
-                Button {
-                    moveEnabledSource(source, direction: 1)
-                } label: {
-                    Image(systemName: "chevron.down")
-                }
-                .buttonStyle(.glassIcon())
-                .disabled(index == visible.count - 1)
-                .accessibilityLabel(L10n.t("下移"))
-            }
-        }
-        .offset(y: offset)
-        .scaleEffect(isDragged ? 1.015 : 1)
-        .zIndex(isDragged ? 1 : 0)
-        .animation(isDragged || reduceMotion ? nil : .easeOut(duration: 0.15), value: sourceDrag?.target)
-        .background(GeometryReader { geo in
-            Color.clear.preference(
-                key: PrioritySourceFramesKey.self,
-                value: [source: geo.frame(in: .named(Self.priorityListSpace))]
-            )
-        })
-    }
-
-    /// 把手上的拖拽手势。minimumDistance 4:点一下不算拖;macOS 没有按住拖动滚动这回事,不必担心跟滚动区抢。
-    /// 开始时一次性快照各可见行的静止中线(任一行还没量到就不开始);拖拽中另一只把手来的事件不理;松手时
-    /// 目标位变了才写回一次 lyricsPriorityOrder 并 save()。
-    private func priorityDragGesture(index: Int, visible: [LyricsPriorityEntry]) -> some Gesture {
-        DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.priorityListSpace))
-            .onChanged { value in
-                if sourceDrag == nil {
-                    let mids = visible.compactMap { priorityRowFrames[$0]?.midY }
-                    guard mids.count == visible.count, visible.indices.contains(index) else { return }
-                    sourceDrag = SourceDragState(source: index, target: index, translation: 0, rowMidYs: mids)
-                }
-                guard var drag = sourceDrag, drag.source == index else { return }
-                let raw = value.location.y - value.startLocation.y
-                drag.translation = ReorderDrag.clampedTranslation(raw, source: drag.source, rowMidYs: drag.rowMidYs)
-                drag.target = ReorderDrag.targetIndex(
-                    rowMidYs: drag.rowMidYs, source: drag.source, current: drag.target,
-                    draggedMidY: drag.rowMidYs[drag.source] + drag.translation
-                )
-                sourceDrag = drag
-            }
-            .onEnded { _ in
-                guard let drag = sourceDrag, drag.source == index else { return }
-                let changed = drag.target != drag.source
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) {
-                    sourceDrag = nil
-                    if changed {
-                        features.lyricsPriorityOrder = ReorderDrag.moved(
-                            features.lyricsPriorityOrder,
-                            isVisible: isPriorityEntryVisible,
-                            from: drag.source, to: drag.target
-                        )
-                    }
-                }
-                if changed { Task { await features.save() } }
-            }
-    }
-
-    // lyricsPriorityOrder 始终是全部源加「播放器自带歌词」的完整排列,不只是启用的那几个——
-    // "上移/下移"只需要在这个完整数组里,把 source 换到"当前可见列表"里相邻的那个启用来源的位置,禁用的
-    // 来源被跳过、位置不受影响,不需要临时把它们摘出数组再塞回去。把手拖拽松手时走 Core ReorderDrag.moved,
-    // 语义与这里一致(禁用槽位不动),selftest 钉着两者等价。
-    private func moveEnabledSource(_ source: LyricsPriorityEntry, direction: Int) {
-        let visible = orderedEnabledSources
-        guard let visibleIndex = visible.firstIndex(of: source) else { return }
-        let targetIndex = visibleIndex + direction
-        guard visible.indices.contains(targetIndex) else { return }
-        let other = visible[targetIndex]
-        guard let i = features.lyricsPriorityOrder.firstIndex(of: source),
-              let j = features.lyricsPriorityOrder.firstIndex(of: other) else { return }
-        features.lyricsPriorityOrder.swapAt(i, j)
-        Task { await features.save() }
-    }
-}
-
-/// 「顺序优先」列表各行在卡片坐标空间里的 frame,按来源收集(见 LyricsSettingsTab.priorityRow)。
-private struct PrioritySourceFramesKey: PreferenceKey {
-    static let defaultValue: [LyricsPriorityEntry: CGRect] = [:]
-    static func reduce(value: inout [LyricsPriorityEntry: CGRect], nextValue: () -> [LyricsPriorityEntry: CGRect]) {
-        value.merge(nextValue()) { _, new in new }
-    }
 }
 
 private struct AppearanceSettingsTab: View {
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var features = FeatureSettingsStore.shared
-    /// 歌词窗口迷你那三根滑杆拖动中节流提交(`SliderCommitThrottle`):每写一次,设置页里的预览和真窗口都重排一遍。
-    @State private var miniFontSizeThrottle = SliderCommitThrottle()
-    @State private var miniHeaderWidthThrottle = SliderCommitThrottle()
-    @State private var miniHeaderHeightThrottle = SliderCommitThrottle()
-    /// 歌词窗口此刻开没开(`LyricsWindowSession.openKey`):开着时「打开」那颗键写「显示」,按下去是切到它。
-    @AppStorage(LyricsWindowSession.openKey) private var lyricsWindowOpen = false
     /// 这台 Mac 此刻有没有触控栏:没有时「触控栏」那一段照样在,点进去只有一张「这台 Mac 没有触控栏」的说明卡。
     @ObservedObject private var touchBar = TouchBarAvailability.shared
     // (灵动岛「显示于」的选项快照和「所有屏幕」哨兵 tag 在 NotchSettingsRows.swift
@@ -2897,7 +2609,7 @@ private struct AppearanceSettingsTab: View {
                 case .menuBar: EmptyView()
                 // 触控栏这段的预览(TouchBarPreviewStage)跟另外几段一样在滚动区里。
                 case .touchBar: EmptyView()
-                // 歌词窗口是一扇按需打开的真窗口,不做编辑台也不钉预览:要看效果就把那扇窗开着调。
+                // 歌词窗口那一段的预览(歌词舞台本身,LyricsWindowPreviewNSView)跟另外几段一样在滚动区里。
                 case .lyricsWindow: EmptyView()
                 }
             }
@@ -2967,16 +2679,6 @@ private struct AppearanceSettingsTab: View {
 
     // 键名跟菜单栏面板共用同一份常量,别再各写一遍字面量。
     @AppStorage(LyricsSurface.appearanceSectionStorageKey) private var sectionRaw = Section.overlay.rawValue
-    /// 「歌词窗口」那一段的预览此刻在看哪个形态 —— 跟 LyricsWindowPreviewStage 共用同一个键
-    /// (@AppStorage 同键自动同步),下面那些配置卡跟着它换:完整一套、迷你一套。
-    @AppStorage(LyricsWindowPreviewStage.showsMiniStorageKey)
-    private var lyricsWindowPreviewShowsMini = false
-    /// 「歌词窗口」工具栏此刻弹着哪个浮层(同一时刻只弹一个,同菜单栏编辑台的 `popover`)。
-    @State private var lyricsWindowPopover: LyricsWindowToolbarItem?
-    /// 工具栏浮层的高度上限 = 点开那一刻按钮那一行上沿到屏幕顶的距离(见 lyricsWindowToolbarButton)。
-    @State private var lyricsWindowPopoverMaxHeight: CGFloat = SettingsPopoverMetrics.defaultMaxHeight
-    @State private var lyricsWindowRow1Probe = StageTopProbe()
-    @State private var lyricsWindowRow2Probe = StageTopProbe()
     private var section: Section { Section(rawValue: sectionRaw) ?? .overlay }
 
     private var sectionPicker: some View {
@@ -2998,32 +2700,9 @@ private struct AppearanceSettingsTab: View {
     private var currentSection: some View {
         switch section {
         case .overlay:
-            // 编辑台:这一段的预览是内容区里的主体、不是顶部钉住的一条,因为它可交互(舞台里有
-            // 宽度调整条、有点文字/点背景的命中区),而固定头部收不到事件(理由见上面 stickyHeader
-            // 里那条注释)。钉条本身仍然在,只是这一段不用它 —— 灵动岛/菜单栏两段照旧,
-            // SectionPreviewMetrics 的高度契约不受影响。
-            OverlayEditorStage()
-            // 总开关卡和抽屉背后垫一层光,玻璃卡才看得出边(同别的页的卡片列)。
-            VStack(spacing: 14) {
-                modeToggleCard(
-                    icon: "captions.bubble",
-                    title: L10n.t("悬浮歌词"),
-                    isOn: Binding(
-                        get: { settings.classicOverlayEnabled },
-                        set: { LyricsOverlayWindowController.shared.setVisible($0) }))
-                // 配置项**不跟开关联动**:关着也能调。把它藏起来只是让"先开、调完、再关"变成必须的
-                // 操作顺序,并不能阻止什么;而想先配好再打开的人会以为这个形态没有可调项。
-                //
-                // 除总开关外的 18 项全在这个默认折叠的「全部设置」抽屉里 —— 高频项已经被编辑台和工具栏
-                // 浮层接管,剩下的职责只有"全量兜底通路",没有理由常年占着两屏。每一组来自哪个文件见
-                // `OverlayAllSettingsDrawer` 的头注,项数那个计数在同一个文件的 `disclosureHeader` 上。
-                //
-                // 别在这里长出常驻的「行为」卡或「自动隐藏」卡:锁定位置 / 长按拖动 / 悬浮淡化 + 两行
-                // 自动隐藏这五项的宿主是编辑台工具栏第二行的「行为」浮层和抽屉的「行为」组,
-                // 跟灵动岛那边取齐;真源 `UI/AutoHideSettingsRows.swift`。
-                OverlayAllSettingsDrawer()
-            }
-            .background { LastfmGlassGlow() }
+            // 新悬浮歌词(歌词舞台):预览(同一个场景,换背景看阴影)+ 总开关和快捷键 + 各组设置,全在
+            // UI/FloatingLyricsSettings.swift。配置项不跟开关联动:关着也能先调好。
+            FloatingLyricsSettingsSection()
         case .notch:
             // 编辑台(照悬浮歌词那一段的范式):一小片屏幕顶端(菜单栏 + 刘海 + 桌面),灵动岛卡片
             // 1:1 挂在上面,里面有宽度调整条和两个工具栏浮层。它取代页顶那条钉住的 NotchPreviewBar
@@ -3098,892 +2777,10 @@ private struct AppearanceSettingsTab: View {
                 }
             }
         case .lyricsWindow:
-            // 预览排在最前面,跟另外三段的编辑台同一个位置 —— 先看见这个形态长什么样,再往下调它。
-            //
-            // 它跟那三块编辑台有一点本质不同:**不可交互**。那三块是"编辑台"(舞台里能拖宽度、能
-            // 点工具栏浮层),这一块是纯预览 —— 歌词窗口的可调项本来就不靠拖拽(位置尺寸是用户自己
-            // 拖那扇真窗口),而窗口里那十几处交互(「⋯」菜单、简介/榜单面板、逐行跳转、播控)放进
-            // 设置页只会误触真实播放。理由和做法见 LyricsWindowPreviewStage。
-            // 工具栏在预览上面,跟另外三段编辑台同一个位置:先看到能调什么,再看效果。
-            lyricsWindowToolbar
-            LyricsWindowPreviewStage(highlightsHeader: lyricsWindowPopover == .info) {
-                lyricsWindowPopoverContent(.info)
-            }
-            // 预览下面那张卡,位置同另外三段的总开关卡。歌词窗口没有"开不开"这件事,这里放的是
-            // 打开那扇真窗口(走 `AppActions.openLyricsWindow`,跟菜单栏面板、快捷键同一个入口)。
-            // 打开窗口那张卡和抽屉背后垫一层光,玻璃卡才看得出边(同另外几段)。
-            VStack(spacing: 14) {
-                SettingsCard(cornerRadius: 18) {
-                    SettingsRow(icon: "macwindow", title: L10n.t("歌词窗口")) {
-                        Button(lyricsWindowOpen ? L10n.t("显示") : L10n.t("打开")) {
-                            // 按预览停在哪个尺寸开:迷你预览开迷你窗,完整预览开完整窗口;窗口已经开着就当场切过去。
-                            if !LyricsWindowSession.requestForm(mini: lyricsWindowPreviewShowsMini) {
-                                AppActions.shared.openLyricsWindow?()
-                            }
-                        }
-                        .buttonBorderShape(.capsule)
-                    }
-                }
-                // 配置分**两套**:上面预览那个「完整 / 迷你」切到哪个,下面就配哪个。
-                //
-                // 两种尺寸是两种用法 —— 完整多半是摊开来看的、跟随封面好看;迷你常年钉在角落当挂件,
-                // 很多人要的是一块安静的纯色。共用一份就得二选一,所以各存各的(见 AppSettings 里那两组
-                // 同名字段)。两边的行长得一模一样,所以抽成 lyricsWindowAppearanceRows 带参调用,
-                // 别复制两份 —— 复制出来的那份迟早只改一边。
-                //
-                // 自定义颜色这两档会**反过来决定文字颜色**:歌词窗口的正文默认是白的,那是因为
-                // 封面背景按 AM 的配方压暗(AMBackdrop)。用户填一个浅色背景时白字会直接
-                // 消失,所以 LyricsWindowView.hasArtworkBackground 改成了真的算背景亮度 —— 判据在
-                // LyricsWindowBackgroundLuma,selftest 钉着边界值。这里只管收集配置。
-                // 工具栏浮层之外的全量兜底:默认折叠,展开后一组一张卡,顺序和组名跟工具栏一致。
-                LyricsWindowAllSettingsDrawer(groupNames: lyricsWindowDrawerGroupNames) {
-                    SettingsGroupCard(title: L10n.t("背景")) { lyricsWindowAppearanceRows(.background) }
-                    SettingsGroupCard(title: L10n.t("字体")) { lyricsWindowAppearanceRows(.font) }
-                    SettingsGroupCard(title: L10n.t("颜色")) { lyricsWindowAppearanceRows(.color) }
-                    if lyricsWindowPreviewShowsMini {
-                        SettingsGroupCard(title: L10n.t("行为")) { lyricsWindowBehaviorRows }
-                    }
-                    SettingsGroupCard(title: L10n.t("内容")) { lyricsWindowContentRows }
-                    SettingsGroupCard(title: L10n.t("布局")) { lyricsWindowAppearanceRows(.layout) }
-                    if lyricsWindowPreviewShowsMini {
-                        SettingsGroupCard(title: L10n.t("顶部信息")) { lyricsWindowMiniHeaderRows }
-                    } else {
-                        SettingsGroupCard(title: L10n.t("封面")) { lyricsWindowCoverRows }
-                    }
-                    // 网页显示的就是歌词窗口的完整布局、用的是这一套样式(19 章决策 12)。两种尺寸都有这一组。
-                    SettingsGroupCard(title: L10n.t("网页歌词"), beta: true) { LyricsWindowWebSettingsRows() }
-                    SettingsCard(cornerRadius: 18) {
-                        lyricsWindowResetRow
-                    }
-                }
-            }
-            .background { LastfmGlassGlow() }
+            // 新歌词窗口(歌词舞台):预览、打开窗口、文字 / 布局 / 内容 / 背景、网页歌词,全在 UI/LyricsWindowSettings.swift。
+            LyricsWindowSettingsSection()
         }
     }
-
-    /// 「重置」的作用范围声明,工具栏那颗和抽屉那一行共用这一句,两个入口必须一字不差。
-    ///
-    /// 直接点名「迷你尺寸 / 完整尺寸」(跟预览下面那个切换上的字一样),别写成「当前预览的尺寸」——
-    /// 那句读起来像"把窗口大小恢复默认"。只点名会让人以为被重置的东西:两种尺寸共用的读音 / 译文
-    /// (`showRomanization` / `showTranslation`,`LyricsWindowStyleDefaults` 不碰)、网页歌词、窗口大小。
-    private var lyricsWindowResetScope: String {
-        lyricsWindowPreviewShowsMini
-            ? L10n.t("仅限迷你尺寸，不含读音、译文、网页歌词和窗口大小")
-            : L10n.t("仅限完整尺寸，不含读音、译文、网页歌词和窗口大小")
-    }
-
-    /// 抽屉里的「恢复默认」:动作跟工具栏「重置 ▾」是同一个函数,标题 / 副标题也同一份。
-    /// 这一行不能省:抽屉是键盘 / VoiceOver 的全量兜底通路,而工具栏那颗是 SwiftUI `Menu`
-    /// (另外三段同款,见 `OverlayAllSettingsDrawer.resetRow`)。
-    /// 「全部设置」抽屉折起来时列的组名,顺序同抽屉里各卡(迷你、完整两种尺寸的组不同)。
-    private var lyricsWindowDrawerGroupNames: [String] {
-        lyricsWindowPreviewShowsMini
-            ? [L10n.t("背景"), L10n.t("字体"), L10n.t("颜色"), L10n.t("行为"), L10n.t("内容"), L10n.t("布局"), L10n.t("顶部信息"), L10n.t("网页歌词")]
-            : [L10n.t("背景"), L10n.t("字体"), L10n.t("颜色"), L10n.t("内容"), L10n.t("布局"), L10n.t("封面"), L10n.t("网页歌词")]
-    }
-
-    private var lyricsWindowResetRow: some View {
-        SettingsRow(
-            icon: "arrow.uturn.backward",
-            title: L10n.t("恢复默认"),
-            subtitle: lyricsWindowResetScope
-        ) {
-            Button(L10n.t("恢复")) {
-                LyricsWindowStyleDefaults.restoreDefaults(mini: lyricsWindowPreviewShowsMini)
-            }
-            .buttonBorderShape(.capsule)
-        }
-    }
-
-    /// 预览上面那排工具栏,照菜单栏编辑台(`MenuBarEditorStage.toolbar`)的样子:胶囊按钮 = 图标 ·
-    /// 标题 · 当前值摘要,点开是浮层;浮层里的行跟下面「全部设置」抽屉是**同一份**。摘要和浮层
-    /// 都跟着预览停在哪个尺寸走。
-    ///
-    /// 右边那格是「重置 ▾」,同另外三段:只恢复**当前预览的那个尺寸**(另一套不动,工具栏本来就
-    /// 只管当前尺寸),动作本体是 `LyricsWindowStyleDefaults.restoreDefaults(mini:)`,作用范围那句
-    /// 见 `lyricsWindowResetScope`。
-    ///
-    /// 按钮按抽屉的顺序从上往下、从左往右排满,中间不留空:第一行两种尺寸都是「背景 · 字体 · 颜色」(管长什么样,同悬浮歌词
-    /// 第一行),第二行迷你是「行为 · 内容 · 布局 · 顶部信息 · 网页歌词」,完整是「内容 · 布局 · 封面 · 网页歌词」。第二行比
-    /// 第一行多、本来对不成列,不放 `EditorToolbarResetReserve` 占位,同悬浮歌词第二行(19 章决策 19)。
-    private var lyricsWindowToolbar: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // 顺序同「全部设置」抽屉的卡,分组跟抽屉、设置搜索同名,字体 / 颜色两组跟另外三个形态同名。
-            // 两行都按内容分宽,同悬浮歌词:第一行这一组的布局优先级高于中间的空白,先拿到「重置 ▾」以外的全部宽度。
-            HStack(spacing: 8) {
-                EditorToolbarContentWidthRow(spacing: 8) {
-                    lyricsWindowToolbarButton(.background)
-                    lyricsWindowToolbarButton(.font)
-                    lyricsWindowToolbarButton(.color)
-                }
-                .layoutPriority(1)
-                Spacer(minLength: 8)
-                EditorToolbarResetMenu(scope: lyricsWindowResetScope) {
-                    LyricsWindowStyleDefaults.restoreDefaults(mini: lyricsWindowPreviewShowsMini)
-                }
-            }
-            .overlay(alignment: .top) { lyricsWindowProbeAnchor(lyricsWindowRow1Probe) }
-            // 第二行按内容分宽(同灵动岛第二行):「网页歌词」带 Beta 角标,等分时它那颗的摘要先被截成「…」。
-            EditorToolbarContentWidthRow(spacing: 8) {
-                if lyricsWindowPreviewShowsMini {
-                    lyricsWindowToolbarButton(.behavior)
-                }
-                lyricsWindowToolbarButton(.content)
-                lyricsWindowToolbarButton(.layout)
-                lyricsWindowToolbarButton(.info)
-                lyricsWindowToolbarButton(.web)
-            }
-            .overlay(alignment: .top) { lyricsWindowProbeAnchor(lyricsWindowRow2Probe) }
-        }
-        .font(.system(size: 12))
-        .padding(.horizontal, 2)
-        .editorToolbarGlassGroup()
-        .environment(\.editorToolbarHoldsSummaries, lyricsWindowPopover != nil)
-    }
-
-    /// 按钮那一行上沿的测量点(同另外几段编辑台的 `StageTopProbe`)。
-    private func lyricsWindowProbeAnchor(_ probe: StageTopProbe) -> some View {
-        Color.clear
-            .frame(width: 1, height: 1)
-            .background(StageTopProbeView(probe: probe))
-    }
-
-    /// 「背景」那颗的摘要:纯色 / 渐变用到的颜色全是不透明度 0 时写「透明」,不写档名 —— 那样读起来像铺了一块颜色。
-    /// `colors` 是起止两色,纯色只看第一个。
-    private func lyricsWindowBackgroundSummary(_ mode: LyricsWindowBackgroundMode, colors: [String]) -> String {
-        switch mode {
-        case .solid where LyricsWindowBackgroundLuma.allTransparent(hexes: Array(colors.prefix(1))),
-             .gradient where LyricsWindowBackgroundLuma.allTransparent(hexes: colors):
-            return L10n.t("透明")
-        default:
-            return lyricsWindowBackgroundModeName(mode)
-        }
-    }
-
-    /// 文字颜色几档的名字,工具栏「颜色」摘要和那一格的下拉共用。
-    private func lyricsWindowTextColorModeName(_ mode: LyricsWindowTextColorMode) -> String {
-        switch mode {
-        case .auto: L10n.t("自动")
-        case .light: L10n.t("浅色")
-        case .dark: L10n.t("深色")
-        case .custom: L10n.t("自定义")
-        }
-    }
-
-    /// 背景几档的名字,工具栏摘要和「背景」那一行的胶囊分段共用。
-    private func lyricsWindowBackgroundModeName(_ mode: LyricsWindowBackgroundMode) -> String {
-        switch mode {
-        case .artwork: L10n.t("跟随封面")
-        case .solid: L10n.t("纯色")
-        case .gradient: L10n.t("渐变")
-        case .glass: L10n.t("毛玻璃")
-        }
-    }
-
-    private static let lyricsWindowToolbarFirstRow: [LyricsWindowToolbarItem] = [.background, .font, .color]
-
-    /// 两行都按内容分宽,标签报文字本身的宽(`EditorToolbarContentWidthRow`)。
-    private func lyricsWindowToolbarLabel(_ item: LyricsWindowToolbarItem) -> EditorToolbarButtonLabel {
-        var label = lyricsWindowToolbarBaseLabel(item)
-        label.fitsContent = true
-        return label
-    }
-
-    private func lyricsWindowToolbarBaseLabel(_ item: LyricsWindowToolbarItem) -> EditorToolbarButtonLabel {
-        let mini = lyricsWindowPreviewShowsMini
-        switch item {
-        case .background:
-            let mode = mini ? settings.lyricsWindowMiniBackgroundMode : settings.lyricsWindowBackgroundMode
-            let colors = mini
-                ? [settings.lyricsWindowMiniBackgroundColorHex, settings.lyricsWindowMiniBackgroundColorEndHex]
-                : [settings.lyricsWindowBackgroundColorHex, settings.lyricsWindowBackgroundColorEndHex]
-            return EditorToolbarButtonLabel(icon: "photo.artframe", title: L10n.t("背景"),
-                                            summary: lyricsWindowBackgroundSummary(mode, colors: colors))
-        case .font:
-            // 摘要报字体和粗细(迷你再加字号),同悬浮歌词「字体」那颗。
-            var summary = FontFamilyPicker.displayName(
-                for: mini ? settings.lyricsWindowMiniFontFamily : settings.lyricsWindowFontFamily)
-                + " " + (mini ? settings.lyricsWindowMiniFontWeight : settings.lyricsWindowFontWeight).displayName
-            if mini {
-                summary += " " + String(format: L10n.t("%@pt"), "\(Int(settings.lyricsWindowMiniFontSize))")
-            }
-            return EditorToolbarButtonLabel(icon: "textformat", title: L10n.t("字体"), summary: summary)
-        case .color:
-            // 卡拉OK效果开着报它(同菜单栏「颜色」那颗),关着报文字颜色的档位。
-            let karaoke = mini ? settings.lyricsWindowMiniLyricsKaraoke : settings.lyricsWindowLyricsKaraoke
-            let textMode = mini ? settings.lyricsWindowMiniTextColorMode : settings.lyricsWindowTextColorMode
-            return EditorToolbarButtonLabel(icon: "paintpalette", title: L10n.t("颜色"),
-                                            summary: karaoke ? L10n.t("卡拉OK效果") : lyricsWindowTextColorModeName(textMode))
-        case .behavior:
-            // 图标、摘要写法同悬浮歌词「行为」那颗(`OverlayEditorStage.behaviorSummary`)。
-            return EditorToolbarButtonLabel(
-                icon: "switch.2", title: L10n.t("行为"),
-                summary: SettingsToggleSummary.text([
-                    (title: L10n.t("悬停时淡化"), isOn: settings.lyricsWindowMiniFadeOnHover),
-                    (title: L10n.t("截屏时隐藏"), isOn: settings.lyricsWindowMiniHideDuringScreenCapture),
-                    (title: L10n.t("暂停时隐藏"), isOn: settings.lyricsWindowMiniHideWhenNotPlaying),
-                    (title: L10n.t("纯音乐/无歌词时隐藏"), isOn: settings.lyricsWindowMiniHideWhenNoLyrics),
-                    (title: L10n.t("广告时隐藏"), isOn: settings.lyricsWindowMiniHideDuringAds),
-                    (title: L10n.t("全屏时隐藏"), isOn: settings.lyricsWindowMiniHideInFullScreen),
-                ]))
-        case .layout:
-            // 完整尺寸的「布局」摘要报对齐方式(「自动」报「自动对齐」);控件大小不是 100% 时追加。
-            guard mini else {
-                var summary = LyricsAlignmentSegmentedControl.summary(for: settings.lyricsWindowLyricsAlignment)
-                if settings.lyricsWindowControlScalePercent != LyricsWindowControlScale.defaultPercent {
-                    summary += " · \(Int(settings.lyricsWindowControlScalePercent.rounded()))%"
-                }
-                return EditorToolbarButtonLabel(icon: "rectangle.split.1x2", title: L10n.t("布局"), summary: summary)
-            }
-            // 「单行 / 双行」档下长句处理改成了滚动才追加 —— 默认值不报,跟菜单栏「布局」摘要同一条规则。
-            var summary = LyricsWindowMiniLyricsLayoutLabel.text(for: settings.lyricsWindowMiniLyricsLayout)
-            if settings.lyricsWindowMiniLyricsLayout != .list, settings.lyricsWindowMiniLineOverflow == .scroll {
-                summary += " · " + OverlayLineOverflowLabel.text(for: .scroll)
-            }
-            return EditorToolbarButtonLabel(icon: "rectangle.split.1x2", title: L10n.t("布局"), summary: summary)
-        case .content:
-            var items = [
-                (title: L10n.t("读音"), isOn: settings.showRomanization),
-                (title: L10n.t("译文"), isOn: settings.showTranslation),
-            ]
-            if mini { items.append((title: L10n.t("进度条"), isOn: settings.lyricsWindowMiniShowsProgress)) }
-            return EditorToolbarButtonLabel(icon: "checklist", title: L10n.t("内容"),
-                                            summary: SettingsToggleSummary.text(items))
-        case .info:
-            if mini {
-                let fields = settings.lyricsWindowMiniHeaderFields
-                return EditorToolbarButtonLabel(
-                    icon: "info.circle", title: L10n.t("顶部信息"),
-                    summary: SettingsToggleSummary.text([
-                        (title: L10n.t("封面"), isOn: settings.lyricsWindowMiniShowsCover),
-                        (title: L10n.t("歌名"), isOn: fields.contains(.title)),
-                        (title: L10n.t("歌手"), isOn: fields.contains(.artist)),
-                        (title: L10n.t("专辑"), isOn: fields.contains(.album)),
-                        (title: L10n.t("时间"), isOn: settings.lyricsWindowMiniShowsTime),
-                    ]))
-            }
-            return EditorToolbarButtonLabel(
-                icon: "photo", title: L10n.t("封面"),
-                summary: SettingsToggleSummary.text([
-                    (title: L10n.t("动态封面"), isOn: settings.motionCoverEnabled),
-                ]))
-        case .web:
-            // 摘要报开没开,同悬浮歌词「OBS」那颗。
-            return EditorToolbarButtonLabel(
-                icon: "globe", title: L10n.t("网页歌词"),
-                summary: settings.webLyricsEnabled ? L10n.t("已开启") : L10n.t("未开启"), beta: true)
-        }
-    }
-
-    /// 浮层挂在按钮上往上弹(`arrowEdge: .top`),不往下压在预览上;高度封顶在按钮那一行上方的空间里,放不下时在浮层里滚,
-    /// 不让系统翻下来(同另外几段编辑台,04 章决策 34、61)。
-    private func lyricsWindowToolbarButton(_ item: LyricsWindowToolbarItem) -> some View {
-        let label = lyricsWindowToolbarLabel(item)
-        // 浮层开着时摘要停住(`EditorToolbarHeldSummary`),同悬浮歌词、灵动岛编辑台。
-        return EditorToolbarHeldSummary(summary: label.summary) { summary in
-            Button {
-                let probe = Self.lyricsWindowToolbarFirstRow.contains(item) ? lyricsWindowRow1Probe : lyricsWindowRow2Probe
-                lyricsWindowPopoverMaxHeight = probe.popoverHeightLimit()
-                lyricsWindowPopover = item
-            } label: {
-                label.withSummary(summary)
-            }
-            .editorToolbarButtonStyle()
-            .popover(isPresented: Binding(
-                get: { lyricsWindowPopover == item },
-                set: { shown in
-                    if shown { lyricsWindowPopover = item } else if lyricsWindowPopover == item { lyricsWindowPopover = nil }
-                }), arrowEdge: .top) {
-                lyricsWindowPopoverContent(item)
-                    .environment(\.settingsPopoverMaxHeight, lyricsWindowPopoverMaxHeight)
-            }
-        }
-    }
-
-    /// 浮层宽度按内容估、宁宽勿窄(`SettingsPopoverShell.width` 那条:窄了尾部控件 fixedSize
-    /// 之后亏空全摊给标题,标题会被压没)。两列小块的那几个按一格放得下「名字 + ⓘ + 控件」定宽。
-    @ViewBuilder
-    private func lyricsWindowPopoverContent(_ item: LyricsWindowToolbarItem) -> some View {
-        switch item {
-        case .background:
-            SettingsPopoverShell(title: L10n.t("背景"), width: 540) {
-                VStack(spacing: 0) { lyricsWindowAppearanceRows(.background) }
-            }
-        case .font:
-            SettingsPopoverShell(title: L10n.t("字体"), width: 640) {
-                VStack(spacing: 0) { lyricsWindowAppearanceRows(.font) }
-            }
-        case .color:
-            SettingsPopoverShell(title: L10n.t("颜色"), width: 640) {
-                VStack(spacing: 0) { lyricsWindowAppearanceRows(.color) }
-            }
-        case .behavior:
-            SettingsPopoverShell(title: L10n.t("行为"), width: 480) {
-                VStack(spacing: 0) { lyricsWindowBehaviorRows }
-            }
-        case .layout:
-            SettingsPopoverShell(title: L10n.t("布局"), width: 540) {
-                VStack(spacing: 0) { lyricsWindowAppearanceRows(.layout) }
-            }
-        case .content:
-            SettingsPopoverShell(title: L10n.t("内容"), width: 440) {
-                VStack(spacing: 0) { lyricsWindowContentRows }
-            }
-        case .info:
-            if lyricsWindowPreviewShowsMini {
-                SettingsPopoverShell(title: L10n.t("顶部信息"), width: 520) {
-                    VStack(spacing: 0) { lyricsWindowMiniHeaderRows }
-                }
-            } else {
-                SettingsPopoverShell(title: L10n.t("封面"), width: 420) {
-                    VStack(spacing: 0) { lyricsWindowCoverRows }
-                }
-            }
-        case .web:
-            SettingsPopoverShell(title: L10n.t("网页歌词"), beta: true, width: 460) {
-                LyricsWindowWebSettingsRows()
-            }
-        }
-    }
-
-    /// 「行为」那几行(工具栏浮层与抽屉同一份),只有迷你有(07 章决策 118、142、209)。标题、图标跟悬浮歌词「行为」里那颗
-    /// (`OverlayBehaviorItem.fadeOnHover`、`AutoHideItem` 各项)和灵动岛 `NotchBehaviorItem.hideInFullScreen`
-    /// 一样,几处一起改;值各管各的。自动隐藏几格的顺序同悬浮歌词:截屏、暂停、无歌词、广告、全屏。
-    /// 两列小块:往上弹的浮层只有按钮上方约 200pt,一行一个开关放不下。
-    @ViewBuilder
-    private var lyricsWindowBehaviorRows: some View {
-        SettingsTileGrid {
-            SettingsToggleTile(icon: "cursorarrow.motionlines", title: L10n.t("悬停时淡化"),
-                               isOn: $settings.lyricsWindowMiniFadeOnHover)
-            // 从属于「悬浮淡化」,只在它开着时出现(07 章决策 144)。
-            if settings.lyricsWindowMiniFadeOnHover {
-                SettingsToggleTile(icon: "cursorarrow.click", title: L10n.t("淡化时点按穿透"),
-                                   help: L10n.t("淡化时点按将穿透到下层窗口；按住 ⌥ 可恢复不透明并进行操作"),
-                                   isOn: $settings.lyricsWindowMiniFadeClickThrough)
-            }
-            SettingsToggleTile(icon: "camera.viewfinder", title: L10n.t("截屏时隐藏"),
-                               help: L10n.t("截屏、录屏和屏幕共享均无法捕捉，但你仍可正常看到"),
-                               isOn: $settings.lyricsWindowMiniHideDuringScreenCapture)
-            SettingsToggleTile(icon: "pause.circle", title: L10n.t("暂停时隐藏"),
-                               help: L10n.t("迷你尺寸下，暂停或未播放时隐藏，开始播放后重新显示"),
-                               isOn: $settings.lyricsWindowMiniHideWhenNotPlaying)
-            SettingsToggleTile(icon: "text.badge.xmark", title: L10n.t("纯音乐/无歌词时隐藏"),
-                               help: L10n.t("迷你尺寸下，搜索确认无歌词后才隐藏，搜索期间照常显示"),
-                               isOn: $settings.lyricsWindowMiniHideWhenNoLyrics)
-            SettingsToggleTile(icon: "megaphone", title: L10n.t("广告时隐藏"),
-                               isOn: $settings.lyricsWindowMiniHideDuringAds)
-            SettingsToggleTile(icon: "arrow.up.left.and.arrow.down.right", title: L10n.t("全屏时隐藏"),
-                               help: L10n.t("迷你尺寸下，所在屏幕有 App 全屏时隐藏"),
-                               isOn: $settings.lyricsWindowMiniHideInFullScreen)
-        }
-        .animation(.default, value: settings.lyricsWindowMiniFadeOnHover)
-    }
-
-    /// 「内容」那几行(工具栏浮层与抽屉同一份):歌词窗口完整、迷你共用这一份读音 / 译文
-    /// (`showRomanization` / `showTranslation`),跟悬浮歌词那份各管各的,见 04 章决策 42。
-    /// 给哪些语言标读音只在「歌词 › 语言 › 标注读音的语言」里设,这里不放(04 章决策 47)。
-    @ViewBuilder
-    private var lyricsWindowContentRows: some View {
-        SettingsTileGrid {
-            SettingsToggleTile(icon: "textformat.alt", title: L10n.t("读音"), isOn: $settings.showRomanization)
-            SettingsToggleTile(icon: "text.bubble", title: L10n.t("译文"), isOn: $settings.showTranslation)
-            // 迷你底边那条进度条,只有迷你有(07 章决策 178)。
-            if lyricsWindowPreviewShowsMini {
-                SettingsToggleTile(icon: "slider.horizontal.below.rectangle", title: L10n.t("进度条"),
-                                   help: L10n.t("关闭后，仅在悬停显示播放控制时出现"),
-                                   isOn: $settings.lyricsWindowMiniShowsProgress)
-            }
-        }
-    }
-
-    /// 迷你「顶部信息」那几行(工具栏浮层与抽屉同一份)。只有迷你有这一组 —— 完整尺寸的曲目
-    /// 信息在左栏,跟封面、进度、播控排在一起,是另一套排版。
-    ///
-    /// 一样一颗开关而不是一个多选下拉:系统 `Menu` 在这个项目里有前科 —— 它的实际可点范围
-    /// 只有 label 固有尺寸那一点(「⋯」菜单为此整个换成了自绘面板,见 LyricsWindowView
-    /// 的 titleSideButtons 注释),摆进 SettingsRow 的尾部槽位直接点不动。全仓的下拉都是
-    /// `Picker(.menu)`,而 Picker 做不了多选,所以这里回到最朴素、也最经得起点的形态。
-    @ViewBuilder
-    private var lyricsWindowMiniHeaderRows: some View {
-        // 五样显示开关三列小块,宽度 / 高度两根滑杆单独一框。
-        SettingsRowGroupStack {
-            SettingsTileGrid(columns: 3) {
-                // 封面**自己一颗设置**,不并进 miniHeaderFields(同下面「时间」那条理由):
-                // 那个 OptionSet 的 `visibleValues` 吐的是字符串,封面不是字符串。
-                SettingsToggleTile(icon: "photo", title: L10n.t("封面"), isOn: $settings.lyricsWindowMiniShowsCover)
-                SettingsToggleTile(icon: "music.note", title: L10n.t("歌名"), isOn: miniHeaderFieldBinding(.title))
-                SettingsToggleTile(icon: "music.mic", title: L10n.t("歌手"), isOn: miniHeaderFieldBinding(.artist))
-                SettingsToggleTile(icon: "square.stack", title: L10n.t("专辑"), isOn: miniHeaderFieldBinding(.album))
-                // 时间自己一颗设置键(不并进 miniHeaderFields):上面三样是这首歌的元数据,时间不是,
-                // 排版也不一样(更小更淡、单独一行)。并进那个 OptionSet 还会让老用户升级后默认拿不到 ——
-                // 那个键他们早就有值,新加的位一律是 0。
-                SettingsToggleTile(icon: "clock", title: L10n.t("时间"), isOn: $settings.lyricsWindowMiniShowsTime)
-            }
-            SettingsRowGroup {
-                lyricsWindowMiniHeaderSizeRows
-            }
-        }
-    }
-
-    /// 相等守卫:拖动中量化后的等值赋值不再广播。
-    private func commitMiniHeaderWidth(_ v: Double) {
-        guard v != settings.lyricsWindowMiniHeaderWidthPercent else { return }
-        settings.lyricsWindowMiniHeaderWidthPercent = v
-    }
-
-    private func commitMiniHeaderHeight(_ v: Double) {
-        guard v != settings.lyricsWindowMiniHeaderHeightPercent else { return }
-        settings.lyricsWindowMiniHeaderHeightPercent = v
-    }
-
-    /// 顶部信息区的宽度 / 高度两根滑杆。
-    @ViewBuilder
-    private var lyricsWindowMiniHeaderSizeRows: some View {
-        SettingsRow(
-            icon: "arrow.left.and.right",
-            title: L10n.t("宽度"),
-            help: L10n.t("顶部信息区占窗口宽度的百分比；文字超出时末尾显示省略号")
-        ) {
-            HStack(spacing: 8) {
-                SteppedSlider(value: Binding(
-                    get: { miniHeaderWidthThrottle.value(or: settings.lyricsWindowMiniHeaderWidthPercent) },
-                    set: { miniHeaderWidthThrottle.update($0, commit: commitMiniHeaderWidth) }
-                ), in: LyricsWindowMiniHeaderWidth.percentRange, step: LyricsWindowMiniHeaderWidth.percentStep,
-                   onEditingChanged: { miniHeaderWidthThrottle.editingChanged($0, commit: commitMiniHeaderWidth) })
-                    .frame(width: 130)
-                StableReadout(text: "\(Int(miniHeaderWidthThrottle.value(or: settings.lyricsWindowMiniHeaderWidthPercent).rounded()))%",
-                              widest: StableReadout.percent(LyricsWindowMiniHeaderWidth.percentRange.upperBound), font: nil, minWidth: 38)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        CardDivider()
-        SettingsRow(
-            icon: "arrow.up.and.down",
-            title: L10n.t("高度"),
-            help: L10n.t("顶部信息区占窗口高度的百分比（按歌名、歌手、时间三行均显示计算），字号与封面等比缩放")
-        ) {
-            HStack(spacing: 8) {
-                SteppedSlider(value: Binding(
-                    get: { miniHeaderHeightThrottle.value(or: settings.lyricsWindowMiniHeaderHeightPercent) },
-                    set: { miniHeaderHeightThrottle.update($0, commit: commitMiniHeaderHeight) }
-                ), in: LyricsWindowMiniHeaderSize.percentRange, step: LyricsWindowMiniHeaderSize.percentStep,
-                   onEditingChanged: { miniHeaderHeightThrottle.editingChanged($0, commit: commitMiniHeaderHeight) })
-                    .frame(width: 130)
-                StableReadout(text: "\(Int(miniHeaderHeightThrottle.value(or: settings.lyricsWindowMiniHeaderHeightPercent).rounded()))%",
-                              widest: StableReadout.percent(LyricsWindowMiniHeaderSize.percentRange.upperBound), font: nil, minWidth: 38)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    /// 完整尺寸「封面」那一行(工具栏浮层与抽屉同一份)。「动态封面」只有完整尺寸有 —— 迷你那枚
-    /// 是顶部信息里的小图,不播动态封面。
-    @ViewBuilder
-    private var lyricsWindowCoverRows: some View {
-        SettingsRowGroup {
-            SettingsRow(
-                icon: "photo.badge.arrow.down",
-                title: L10n.t("动态封面"),
-                help: L10n.t("仅部分专辑提供；低电量或「减弱动态效果」时自动暂停")
-            ) {
-                Toggle("", isOn: $settings.motionCoverEnabled)
-            }
-            CardDivider()
-            SettingsSubRow(
-                title: L10n.t("来源"),
-                help: String(format: L10n.t("其他平台包括 %@"),
-                             L10n.list([L10n.t("QQ 音乐"), L10n.t("网易云音乐"), L10n.t("酷狗音乐")]))
-            ) {
-                HStack(spacing: 12) {
-                    motionCoverSourceToggle(.apple, label: L10n.t("Apple Music"))
-                    motionCoverSourceToggle(.other, label: L10n.t("其他平台"))
-                }
-                .disabled(!settings.motionCoverEnabled)
-            }
-            CardDivider()
-            MotionCoverCacheRow()
-        }
-    }
-
-    /// 「动态封面 › 来源」里的一处,可多选,最后一处取消不掉(置灰)。文字单独画、点文字也切换:子行尾部整体 `labelsHidden()`,
-    /// 写成 Toggle 自己的标题会被吃掉,只剩一个勾。
-    private func motionCoverSourceToggle(_ source: MotionCoverSource, label: String) -> some View {
-        let on = features.motionCoverSources.contains(source)
-        let locked = on && features.motionCoverSources.count == 1
-        return HStack(spacing: 5) {
-            Toggle(label, isOn: Binding(
-                get: { on },
-                set: { if $0 != on { features.toggleMotionCoverSource(source) } }))
-                .toggleStyle(.checkbox)
-            Text(label)
-                .font(.system(size: 13))
-                .contentShape(Rectangle())
-                .onTapGesture { features.toggleMotionCoverSource(source) }
-                .accessibilityHidden(true)
-        }
-        .disabled(locked)
-    }
-
-    /// 按预览停在哪个尺寸,把外观行绑到那一套字段上。
-    @ViewBuilder
-    private func lyricsWindowAppearanceRows(_ part: LyricsWindowAppearancePart) -> some View {
-        if lyricsWindowPreviewShowsMini {
-            lyricsWindowAppearanceRowsImpl(
-                part: part,
-                mode: $settings.lyricsWindowMiniBackgroundMode,
-                direction: $settings.lyricsWindowMiniGradientDirection,
-                startColor: Binding(
-                    get: { settings.lyricsWindowMiniBackgroundColor },
-                    set: { settings.lyricsWindowMiniBackgroundColorHex = $0.hexStringWithAlpha }),
-                endColor: Binding(
-                    get: { settings.lyricsWindowMiniBackgroundColorEnd },
-                    set: { settings.lyricsWindowMiniBackgroundColorEndHex = $0.hexStringWithAlpha }),
-                glass: $settings.lyricsWindowMiniGlassIntensity,
-                textColorMode: $settings.lyricsWindowMiniTextColorMode,
-                textColor: Binding(
-                    get: { settings.lyricsWindowMiniTextColor },
-                    set: { settings.lyricsWindowMiniTextColorHex = $0.hexStringWithAlpha }),
-                font: $settings.lyricsWindowMiniFontFamily,
-                fontSize: $settings.lyricsWindowMiniFontSize,
-                lineOverflow: $settings.lyricsWindowMiniLineOverflow,
-                miniLyricsLayout: $settings.lyricsWindowMiniLyricsLayout,
-                karaoke: $settings.lyricsWindowMiniLyricsKaraoke,
-                fontWeight: $settings.lyricsWindowMiniFontWeight,
-                karaokeFill: $settings.lyricsWindowMiniKaraokeFill,
-                karaokeFillColor: Binding(
-                    get: { settings.lyricsWindowMiniKaraokeFillColor },
-                    set: { settings.lyricsWindowMiniKaraokeFillColorHex = $0.hexStringWithAlpha }))
-        } else {
-            lyricsWindowAppearanceRowsImpl(
-                part: part,
-                mode: $settings.lyricsWindowBackgroundMode,
-                direction: $settings.lyricsWindowGradientDirection,
-                startColor: Binding(
-                    get: { settings.lyricsWindowBackgroundColor },
-                    set: { settings.lyricsWindowBackgroundColorHex = $0.hexStringWithAlpha }),
-                endColor: Binding(
-                    get: { settings.lyricsWindowBackgroundColorEnd },
-                    set: { settings.lyricsWindowBackgroundColorEndHex = $0.hexStringWithAlpha }),
-                glass: $settings.lyricsWindowGlassIntensity,
-                textColorMode: $settings.lyricsWindowTextColorMode,
-                textColor: Binding(
-                    get: { settings.lyricsWindowTextColor },
-                    set: { settings.lyricsWindowTextColorHex = $0.hexStringWithAlpha }),
-                font: $settings.lyricsWindowFontFamily,
-                karaoke: $settings.lyricsWindowLyricsKaraoke,
-                fontWeight: $settings.lyricsWindowFontWeight,
-                karaokeFill: $settings.lyricsWindowKaraokeFill,
-                karaokeFillColor: Binding(
-                    get: { settings.lyricsWindowKaraokeFillColor },
-                    set: { settings.lyricsWindowKaraokeFillColorHex = $0.hexStringWithAlpha }),
-                hdrHighlight: $settings.lyricsWindowHDRHighlight,
-                spotifyCanvas: $settings.spotifyCanvasEnabled,
-                alignment: $settings.lyricsWindowLyricsAlignment,
-                showsControlScale: true)
-        }
-    }
-
-    /// 「歌词窗口」那一段外观配置的几块行(背景 / 文字 / 布局),**不带卡片外壳**:工具栏的浮层各取一块,
-    /// 「全部设置」抽屉里同名的组摆的是同一份。完整尺寸和迷你尺寸各调
-    /// 一次,只有绑定的字段不同(按预览停在哪个尺寸分派,见 `lyricsWindowAppearanceRows(_:)`)。
-    @ViewBuilder
-    private func lyricsWindowAppearanceRowsImpl(
-        part: LyricsWindowAppearancePart,
-        mode: Binding<LyricsWindowBackgroundMode>,
-        direction: Binding<LyricsWindowGradientDirection>,
-        startColor: Binding<Color>,
-        endColor: Binding<Color>,
-        glass: Binding<OverlayGlassIntensity>,
-        textColorMode: Binding<LyricsWindowTextColorMode>,
-        textColor: Binding<Color>,
-        font: Binding<String>,
-        /// 只有迷你尺寸传:完整尺寸的字号由视口高度反推,不给滑杆(理由见 AppSettings 那颗设置)。
-        fontSize: Binding<Double>? = nil,
-        /// 同样只有迷你尺寸传:完整尺寸是一整页正文,恒换行。
-        lineOverflow: Binding<OverlayLineOverflow>? = nil,
-        /// 同样只有迷你尺寸传:完整尺寸本来就是整页列表。
-        miniLyricsLayout: Binding<LyricsWindowMiniLyricsLayout>? = nil,
-        /// 卡拉OK效果、粗细、已唱颜色两种尺寸各一套(07 章决策 116、117、161)。
-        karaoke: Binding<Bool>? = nil,
-        fontWeight: Binding<OverlayFontWeight>? = nil,
-        karaokeFill: Binding<LyricsWindowKaraokeFill>? = nil,
-        karaokeFillColor: Binding<Color>? = nil,
-        /// 只有完整尺寸传:「HDR 高亮」(07 章决策 165)。
-        hdrHighlight: Binding<Bool>? = nil,
-        /// 只有完整尺寸传:「Spotify Canvas」(07 章决策 183)。
-        spotifyCanvas: Binding<Bool>? = nil,
-        /// 只有完整尺寸传:迷你单行 / 双行居中、多行是完整布局那份列表的迷你版,不给对齐。
-        alignment: Binding<LyricsRestingAlignment>? = nil,
-        /// 只有完整尺寸传:「控件大小」(07 章决策 195)。迷你的控制条另有一套,不跟。
-        showsControlScale: Bool = false
-    ) -> some View {
-        switch part {
-        case .background:
-            SettingsRowGroupStack {
-                SettingsRowGroup {
-                    SettingsRow(icon: "photo.artframe", title: L10n.t("背景")) {
-                        SettingsPillSegmentedControl(
-                            selection: mode,
-                            options: LyricsWindowBackgroundMode.allCases,
-                            label: lyricsWindowBackgroundModeName)
-                    }
-                }
-                if mode.wrappedValue == .artwork, let spotifyCanvas {
-                    SettingsRowGroup {
-                        SettingsRow(
-                            icon: "play.rectangle",
-                            title: L10n.t("Spotify Canvas"),
-                            help: L10n.t("用这首歌在 Spotify 上的循环短片当背景；仅限在 Spotify 中放过的歌曲")
-                        ) {
-                            Toggle("", isOn: spotifyCanvas)
-                        }
-                    }
-                }
-                // 下面几格都是「背景」的**从属项** —— 选了哪一档才出现哪一格,排成背景那一框下面的一组小块。
-                if mode.wrappedValue != .artwork {
-                    SettingsTileGrid {
-                        if mode.wrappedValue == .gradient {
-                            SettingsControlCell(icon: "arrow.up.and.down.righttriangle.up.righttriangle.down", title: L10n.t("方向")) {
-                                // 玻璃下拉不用分段:两档放进这个小格子就挤满了,英文更放不下。
-                                SettingsGlassMenuPicker(
-                                    selection: direction,
-                                    options: [LyricsWindowGradientDirection.vertical, .horizontal],
-                                    label: { $0 == .vertical ? L10n.t("从上到下") : L10n.t("从左到右") },
-                                    compact: true
-                                )
-                            }
-                        }
-                        if mode.wrappedValue.usesCustomColor {
-                            // 两个颜色按**当前方向**叫「顶部/底部」或「左侧/右侧」,不叫「起点/终点」——
-                            // 后者还要人回头去看方向那一格才知道是哪一端,而这几格本来就紧挨着。
-                            SettingsControlCell(
-                                icon: "paintpalette",
-                                title: mode.wrappedValue != .gradient
-                                    ? L10n.t("颜色")
-                                    : (direction.wrappedValue == .vertical ? L10n.t("顶部颜色") : L10n.t("左侧颜色"))
-                            ) {
-                                AppColorPicker(selection: startColor)
-                            }
-                        }
-                        if mode.wrappedValue == .gradient {
-                            SettingsControlCell(
-                                icon: "paintpalette.fill",
-                                title: direction.wrappedValue == .vertical ? L10n.t("底部颜色") : L10n.t("右侧颜色")
-                            ) {
-                                AppColorPicker(selection: endColor)
-                            }
-                        }
-                        // 浓淡复用悬浮歌词那套五档 Material(`OverlayGlassIntensity`),不另起一套档位 ——
-                        // 系统就这五档,两处各定义一份只会漂。
-                        if mode.wrappedValue == .glass {
-                            SettingsControlCell(
-                                icon: "square.on.square",
-                                title: L10n.t("玻璃浓淡"),
-                                help: L10n.t("毛玻璃效果折射窗口后方的桌面，因此在此模式下窗口本身为透明")
-                            ) {
-                                SettingsGlassMenuPicker(
-                                    selection: glass,
-                                    options: OverlayGlassIntensity.allCases,
-                                    label: \.displayName,
-                                    compact: true
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            .animation(.default, value: mode.wrappedValue)
-        case .font:
-            // 字体 → 粗细 → 字号,同悬浮歌词、菜单栏、灵动岛的「字体」组。字号只有迷你传。
-            // 完整尺寸的字号不给配:这扇窗的字号是跟着窗口尺寸算出来的(完整走 lyricFontSize、迷你走
-            // miniFontSize),再给一根滑杆就是让两套规则打架 —— 拖窗口会把用户调好的数悄悄改掉。
-            // 两列小块:往上弹的浮层只有按钮上方约 200pt,一行一个控件放不下。
-            SettingsTileGrid {
-                SettingsControlCell(
-                    icon: "textformat",
-                    title: L10n.t("字体"),
-                    // 完整尺寸的字号由窗口大小推出、不给滑杆;迷你有「字号」上限滑杆。
-                    help: fontSize != nil
-                        ? L10n.t("仅作用于歌词；顶部信息和播放控制仍用系统字体")
-                        : L10n.t("仅作用于歌词；字号随窗口大小自动调整")
-                ) {
-                    FontFamilyPicker(selection: font)
-                }
-                // 排在字体和字号之间,同悬浮歌词:粗细是「这个字体族的哪一个粗细」。选的是正文那一档,读音 / 译文跟着细。
-                if let fontWeight {
-                    SettingsControlCell(icon: "bold", title: L10n.t("粗细")) {
-                        SettingsGlassMenuPicker(
-                            selection: fontWeight,
-                            options: OverlayFontWeight.allCases,
-                            label: \.displayName,
-                            compact: true
-                        )
-                    }
-                }
-                if let fontSize {
-                    SettingsControlCell(
-                        icon: "textformat.size",
-                        title: L10n.t("字号"),
-                        help: L10n.t("此为上限：窗口足够大时使用此字号，窗口缩小时文字随之缩小，以免超出窗口")
-                    ) {
-                        HStack(spacing: 6) {
-                            // SteppedSlider 而不是原生带步长的构造器:后者会在轨道下面画一排刻度点。
-                            // 相等守卫:拖动中量化后的等值赋值照样广播 objectWillChange,所有观察 AppSettings 的界面跟着白跑。
-                            let commit: (Double) -> Void = { v in
-                                guard v != fontSize.wrappedValue else { return }
-                                fontSize.wrappedValue = v
-                            }
-                            SteppedSlider(value: Binding(
-                                get: { miniFontSizeThrottle.value(or: fontSize.wrappedValue) },
-                                set: { miniFontSizeThrottle.update($0, commit: commit) }
-                            ), in: AppSettings.lyricsWindowMiniFontSizeRange, step: 1,
-                               onEditingChanged: { miniFontSizeThrottle.editingChanged($0, commit: commit) })
-                                .frame(width: 96)
-                            StableReadout(text: String(format: L10n.t("%@pt"), "\(Int(miniFontSizeThrottle.value(or: fontSize.wrappedValue)))"),
-                                          widest: StableReadout.points(AppSettings.lyricsWindowMiniFontSizeRange.upperBound), font: nil, minWidth: 36)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-        case .color:
-            // 卡拉OK效果 → 文字颜色(开着卡拉OK时叫「未唱颜色」)→ 已唱颜色(只在开着卡拉OK时出现)→ HDR 高亮,
-            // 叫法和图标同另外三个形态的「颜色」组。两列小块,理由同「字体」。
-            SettingsTileGrid {
-                // 生效链路见 AppSettings.lyricsWindowMiniLyricsKaraoke / lyricsWindowLyricsKaraoke;关着时整行高亮(07 章决策 116)。
-                if let karaoke {
-                    SettingsToggleTile(icon: "sparkles", title: L10n.t("卡拉OK效果"),
-                                       help: L10n.t("逐字歌词随演唱逐字高亮；无逐字数据的歌曲整行高亮"),
-                                       isOn: karaoke)
-                }
-                // 文字颜色是**自己一颗设置**,不是背景的派生物:「深底配深字」「毛玻璃上钉死白字」这类搭配要能表达。
-                // `.auto` 档按背景亮度算(LyricsWindowBackgroundLuma),仍是默认。
-                // 选「自定义」时取色块挂在这一格上;它叫「指定颜色」(悬停提示与搜索高亮),别叫「颜色」——
-                // 背景那一组已经有一格「颜色」。
-                SettingsControlCell(
-                    icon: karaoke?.wrappedValue == true ? "circle.lefthalf.filled" : "paintpalette",
-                    title: karaoke?.wrappedValue == true ? L10n.t("未唱颜色") : L10n.t("文字颜色"),
-                    // 迷你的顶部信息和控制条跟歌词紧挨成一块,文字色一起走(LyricsWindowView.miniPrimaryColor);
-                    // 完整尺寸只管歌词。说明按尺寸分开写,别合成一句。
-                    help: fontSize != nil
-                        ? L10n.t("作用于歌词、顶部信息和播放控制；「自动」根据背景亮度在浅色与深色之间切换")
-                        : L10n.t("仅作用于歌词；「自动」根据背景亮度在浅色与深色之间切换")
-                ) {
-                    HStack(spacing: 6) {
-                        SettingsGlassMenuPicker(
-                            selection: textColorMode,
-                            options: [LyricsWindowTextColorMode.auto, .light, .dark, .custom],
-                            label: lyricsWindowTextColorModeName,
-                            compact: true
-                        )
-                        if textColorMode.wrappedValue.usesCustomColor {
-                            AppColorPicker(selection: textColor)
-                                .help(L10n.t("指定颜色"))
-                                .settingsSearchHighlight(title: L10n.t("指定颜色"))
-                        }
-                    }
-                }
-                // 一格下拉,选「自定义」时旁边露出取色器(同悬浮歌词「未唱颜色」)。卡拉OK效果关着时没有已唱部分,不摆这一格。
-                if karaoke?.wrappedValue == true, let karaokeFill, let karaokeFillColor {
-                    SettingsControlCell(
-                        icon: "paintbrush.pointed",
-                        title: L10n.t("已唱颜色"),
-                        help: L10n.t("逐字填色时已唱部分使用此颜色")
-                    ) {
-                        HStack(spacing: 6) {
-                            SettingsGlassMenuPicker(
-                                selection: karaokeFill,
-                                options: LyricsWindowKaraokeFill.allCases,
-                                label: LyricsWindowKaraokeFillLabel.text(for:),
-                                compact: true
-                            )
-                            if karaokeFill.wrappedValue == .custom {
-                                AppColorPicker(selection: karaokeFillColor)
-                            }
-                        }
-                    }
-                }
-                if let hdrHighlight {
-                    SettingsToggleTile(
-                        icon: "sun.max",
-                        title: L10n.t("HDR 高亮"),
-                        help: L10n.t("在支持 HDR 的屏幕上提亮已唱部分，开启后更耗电"),
-                        isOn: hdrHighlight)
-                }
-            }
-            .animation(.default, value: karaoke?.wrappedValue)
-        case .layout:
-            if let miniLyricsLayout {
-                SettingsRowGroup {
-                    SettingsRow(
-                        icon: "rectangle.split.1x2",
-                        title: L10n.t("歌词布局"),
-                        help: L10n.t("单行：仅显示当前句\n双行：显示当前句和下一句\n多行：与完整尺寸相同，整页滚动显示歌词")
-                    ) {
-                        SettingsPillSegmentedControl(
-                            selection: miniLyricsLayout,
-                            options: LyricsWindowMiniLyricsLayout.allCases,
-                            label: LyricsWindowMiniLyricsLayoutLabel.text(for:)
-                        )
-                    }
-                    // 长句处理只管「单行 / 双行」那套;「多行」是完整布局那份列表,恒换行。选了多行就不摆这一行,
-                    // 摆着一颗改了没反应的开关只会让人以为坏了。
-                    if miniLyricsLayout.wrappedValue != .list, let lineOverflow {
-                        CardDivider()
-                        SettingsRow(
-                            icon: "arrow.left.and.right.text.vertical",
-                            title: L10n.t("长句处理"),
-                            help: L10n.t("换行（默认）：一行显示不下时折行显示\n滚动：每句只占一行，超出部分横向滚动；有逐字时间轴时随演唱进度滚动")
-                        ) {
-                            SettingsPillSegmentedControl(
-                                selection: lineOverflow,
-                                options: OverlayLineOverflow.allCases,
-                                label: OverlayLineOverflowLabel.text(for:)
-                            )
-                        }
-                    }
-                }
-            }
-            if let alignment {
-                lyricsWindowAlignmentRows(alignment, showsControlScale: showsControlScale)
-            }
-        }
-    }
-
-    /// 完整尺寸「布局」那一组:对齐方式(四档,同灵动岛)、控件大小(100%～200% 滑杆)。只有完整尺寸有,设置搜索那份名单靠这个函数认它们。
-    private func lyricsWindowAlignmentRows(_ alignment: Binding<LyricsRestingAlignment>,
-                                           showsControlScale: Bool) -> some View {
-        SettingsRowGroup {
-            SettingsRow(
-                icon: "text.alignleft",
-                title: L10n.t("对齐方式"),
-                help: L10n.t("「自动」按对唱声部对齐，合唱居中，无对唱信息时靠左")
-            ) {
-                LyricsAlignmentSegmentedControl(selection: alignment, options: LyricsRestingAlignment.notchOptions)
-            }
-            if showsControlScale {
-                SettingsRow(
-                    icon: "hand.tap",
-                    title: L10n.t("控件大小"),
-                    help: L10n.t("放大播放控制和其他按钮，网页歌词同样生效")
-                ) {
-                    LyricsWindowControlScaleSlider()
-                }
-            }
-        }
-    }
-
-    /// 迷你顶部那一行的某一样勾没勾。
-    private func miniHeaderFieldBinding(_ field: LyricsWindowMiniHeaderFields) -> Binding<Bool> {
-        Binding(
-            get: { settings.lyricsWindowMiniHeaderFields.contains(field) },
-            set: { on in
-                var v = settings.lyricsWindowMiniHeaderFields
-                if on { v.insert(field) } else { v.remove(field) }
-                settings.lyricsWindowMiniHeaderFields = v
-            })
-    }
-
 
     /// 每一段开头那张"这个形态开不开"的卡。
     ///
@@ -4728,219 +3525,6 @@ struct NotchBehaviorPopover: View {
 }
 
 
-// MARK: - 歌词窗口「全部设置」抽屉
-
-/// 「已唱颜色」各档的名字:下拉标题和菜单项共用一份(07 章决策 117)。
-enum LyricsWindowKaraokeFillLabel {
-    static func text(for fill: LyricsWindowKaraokeFill) -> String {
-        switch fill {
-        // 「已唱颜色」只在卡拉OK效果开着时出现,那时文字颜色那一格叫「未唱颜色」。
-        case .text: return L10n.t("跟随未唱颜色")
-        case .artwork: return L10n.t("跟随封面")
-        case .custom: return L10n.t("自定义")
-        }
-    }
-}
-
-/// 「歌词窗口」外观行分成的四块(见 `SettingsView.lyricsWindowAppearanceRowsImpl`)。
-enum LyricsWindowAppearancePart {
-    case background
-    /// 字体 / 粗细 / 字号;字号只在迷你摆。
-    case font
-    /// 卡拉OK效果 / 文字颜色(未唱颜色)/ 已唱颜色 / HDR 高亮;HDR 高亮只在完整尺寸摆。
-    case color
-    /// 迷你专有:歌词布局(单行 / 双行 / 多行)+ 长句处理。完整尺寸没有这一块。
-    case layout
-}
-
-/// 「动态封面缓存」那一行:下载下来的动态封面占了多少磁盘,一键清掉。
-///
-/// 数字在这一行出现时现量、清完再量一次,不常驻刷新:下载在后台随播放发生,这里显示的是打开浮层
-/// 那一刻的量。字节数的写法走 `EnrichCacheStore.byteText`,跟「歌词库」那一行同一个口径。
-private struct MotionCoverCacheRow: View {
-    @State private var usage: Int64?
-    @State private var clearing = false
-
-    var body: some View {
-        SettingsRow(
-            icon: "internaldrive",
-            title: L10n.t("动态封面缓存"),
-            help: L10n.t("已下载的动态封面占用的磁盘空间；清除后再次显示时会重新下载")
-        ) {
-            HStack(spacing: 10) {
-                Text(usage.map(EnrichCacheStore.byteText) ?? "—")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                Button(L10n.t("清除")) {
-                    clearing = true
-                    Task {
-                        // 歌词窗口此刻正在播的那一份留着,见 MotionCoverStore.removeAllCached。
-                        usage = await MotionCoverStore.shared.removeAllCached(
-                            keeping: PlaybackCoordinator.shared.motionCoverFile)
-                        clearing = false
-                    }
-                }
-                .disabled(clearing || (usage ?? 0) == 0)
-            }
-        }
-        .task { usage = await MotionCoverStore.shared.diskUsage() }
-    }
-}
-
-/// 「歌词布局」三档的显示名(枚举本体在 Core、不带界面文案)。
-enum LyricsWindowMiniLyricsLayoutLabel {
-    static func text(for value: LyricsWindowMiniLyricsLayout) -> String {
-        switch value {
-        case .oneLine: return L10n.t("单行")
-        case .twoLines: return L10n.t("双行")
-        case .list: return L10n.t("多行")
-        }
-    }
-}
-
-/// 「歌词窗口」工具栏「重置 ▾」的动作。按尺寸各恢复各的,默认值跟 `AppSettings` 读盘时的兜底值一致。
-/// 迷你那颗「悬停显示控制条」不在这里:它的开关在迷你窗右上角,不是设置页的样式项。
-enum LyricsWindowStyleDefaults {
-    @MainActor
-    static func restoreDefaults(mini: Bool) {
-        let s = AppSettings.shared
-        if mini {
-            s.lyricsWindowMiniBackgroundMode = .artwork
-            s.lyricsWindowMiniBackgroundColorHex = AppSettings.defaultLyricsWindowBackgroundColorHex
-            s.lyricsWindowMiniBackgroundColorEndHex = AppSettings.defaultLyricsWindowBackgroundColorEndHex
-            s.lyricsWindowMiniGradientDirection = .vertical
-            s.lyricsWindowMiniGlassIntensity = .default
-            s.lyricsWindowMiniTextColorMode = .auto
-            s.lyricsWindowMiniTextColorHex = AppSettings.defaultLyricsWindowTextColorHex
-            s.lyricsWindowMiniFontFamily = ""
-            s.lyricsWindowMiniFontSize = AppSettings.defaultLyricsWindowMiniFontSize
-            s.lyricsWindowMiniLineOverflow = .wrap
-            s.lyricsWindowMiniLyricsLayout = .twoLines
-            s.lyricsWindowMiniFadeOnHover = false
-            s.lyricsWindowMiniFadeClickThrough = false
-            s.lyricsWindowMiniHideWhenNotPlaying = false
-            s.lyricsWindowMiniHideInFullScreen = false
-            s.lyricsWindowMiniHideWhenNoLyrics = false
-            s.lyricsWindowMiniHideDuringScreenCapture = false
-            s.lyricsWindowMiniHideDuringAds = false
-            s.lyricsWindowMiniLyricsKaraoke = true
-            s.lyricsWindowMiniFontWeight = .bold
-            s.lyricsWindowMiniKaraokeFill = .text
-            s.lyricsWindowMiniKaraokeFillColorHex = AppSettings.defaultLyricsWindowMiniKaraokeFillColorHex
-            s.lyricsWindowMiniHeaderFields = .default
-            s.lyricsWindowMiniShowsCover = true
-            s.lyricsWindowMiniShowsProgress = true
-            s.lyricsWindowMiniShowsTime = true
-            s.lyricsWindowMiniHeaderWidthPercent = LyricsWindowMiniHeaderWidth.defaultPercent
-            s.lyricsWindowMiniHeaderHeightPercent = LyricsWindowMiniHeaderSize.defaultPercent
-        } else {
-            s.lyricsWindowBackgroundMode = .artwork
-            s.lyricsWindowBackgroundColorHex = AppSettings.defaultLyricsWindowBackgroundColorHex
-            s.lyricsWindowBackgroundColorEndHex = AppSettings.defaultLyricsWindowBackgroundColorEndHex
-            s.lyricsWindowGradientDirection = .vertical
-            s.lyricsWindowGlassIntensity = .default
-            s.lyricsWindowTextColorMode = .auto
-            s.lyricsWindowTextColorHex = AppSettings.defaultLyricsWindowTextColorHex
-            s.lyricsWindowFontFamily = ""
-            s.lyricsWindowLyricsKaraoke = true
-            s.lyricsWindowFontWeight = .bold
-            s.lyricsWindowKaraokeFill = .text
-            s.lyricsWindowKaraokeFillColorHex = AppSettings.defaultLyricsWindowMiniKaraokeFillColorHex
-            s.lyricsWindowLyricsAlignment = .automatic
-            s.lyricsWindowControlScalePercent = LyricsWindowControlScale.defaultPercent
-            s.lyricsWindowHDRHighlight = false
-            s.motionCoverEnabled = AppSettings.defaultMotionCoverEnabled
-            s.spotifyCanvasEnabled = AppSettings.defaultSpotifyCanvasEnabled
-        }
-    }
-}
-
-/// 「歌词窗口」工具栏的胶囊。`info` 按尺寸是「顶部信息」(迷你)或「封面」(完整);`behavior`、`layout` 只有迷你有。
-enum LyricsWindowToolbarItem: Equatable {
-    case background
-    case font
-    case color
-    case behavior
-    case content
-    case layout
-    case info
-    case web
-}
-
-/// 「歌词显示 → 歌词窗口」那一段的「全部设置」抽屉。外壳照另外三个抽屉(`OverlayAllSettingsDrawer` /
-/// `NotchAllSettingsDrawer` / `MenuBarAllSettingsDrawer`):默认折叠、整行可点、展开动画写在改状态
-/// 那一处。内容由调用方给 —— 行本体是 SettingsView 的私有方法,跟预览上面那排工具栏的浮层调的是同一份。
-///
-/// 设置搜索的"该展开了"信号走**行高亮**,不走 `settingsSearchPendingDrawer`:那个信号的类型是
-/// `LyricsSurface`,而歌词窗口不是一个 `LyricsSurface`(没有常驻开关,进不了那个枚举)。这个抽屉
-/// 只在「歌词窗口」那一段渲染,搜索命中落到这一段、有行被点名高亮时就展开(被点名的行只在
-/// 抽屉里有常驻位置,工具栏浮层要点开才看得到)。
-struct LyricsWindowAllSettingsDrawer<Content: View>: View {
-    private let content: () -> Content
-    /// 折起来时标题右边列的组名,跟 `content` 里各卡的顺序一致(迷你、完整两种尺寸的组不同,由调用方给)。
-    private let groupNames: [String]
-    /// 同另外三个抽屉:用 @State 不用 @AppStorage,每次打开设置窗口都是折叠的。
-    @State private var isExpanded = false
-    @Environment(\.settingsSearchHighlightedTitles) private var highlightedTitles
-
-    init(groupNames: [String], @ViewBuilder content: @escaping () -> Content) {
-        self.groupNames = groupNames
-        self.content = content
-    }
-
-    // 展开后一组一张卡(同另外几个抽屉,14 章决策 83、84),各组的卡由调用方给。
-    var body: some View {
-        VStack(spacing: 14) {
-            SettingsCard(cornerRadius: 18) {
-                disclosureHeader
-            }
-            if isExpanded {
-                content()
-            }
-        }
-        .onAppear { expandForSearchIfNeeded() }
-        .onChange(of: highlightedTitles) { _, _ in expandForSearchIfNeeded() }
-    }
-
-    /// 这一段里不在抽屉中的行(「歌词窗口」卡):点名的只有它时不展开。要跟 `SettingsSearchCatalog` 里歌词窗口那条卡片条目同步。
-    private static var outsideTitleKeys: [String] { ["歌词窗口"] }
-
-    private func expandForSearchIfNeeded() {
-        let outside = Set(Self.outsideTitleKeys.map { L10n.t($0) })
-        guard !highlightedTitles.subtracting(outside).isEmpty, !isExpanded else { return }
-        withAnimation(.settingsCardReveal) { isExpanded = true }
-    }
-
-    /// 折叠/展开那一行,逐字照 `MenuBarAllSettingsDrawer.disclosureHeader`。
-    private var disclosureHeader: some View {
-        Button {
-            withAnimation(.settingsCardReveal) { isExpanded.toggle() }
-        } label: {
-            HStack(spacing: SettingsRowMetrics.iconTextSpacing) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    .frame(width: SettingsRowMetrics.iconWidth, alignment: .center)
-                Text(L10n.t("全部设置"))
-                    .font(.system(size: 13))
-                // 撑满宽度:整行可点靠下面的 contentShape,它认的是 HStack 的实际尺寸。
-                Spacer(minLength: 12)
-                if !isExpanded {
-                    AllSettingsGroupNames(groupNames)
-                }
-            }
-            .padding(.horizontal, SettingsRowMetrics.horizontalPadding)
-            .padding(.vertical, SettingsRowMetrics.verticalPadding)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.glassRow)
-        .accessibilityLabel(L10n.t("全部设置"))
-        .accessibilityAddTraits(isExpanded ? .isSelected : [])
-        .accessibilityValue(isExpanded ? L10n.t("已展开") : L10n.t("已折叠"))
-    }
-}
-
 // MARK: - 灵动岛「全部设置」抽屉
 
 /// 灵动岛的「全部设置」抽屉。定位完全对齐 `OverlayAllSettingsDrawer`:不是"新配置项的
@@ -5327,6 +3911,10 @@ private struct PlayerSettingsTab: View {
     @ObservedObject private var fullDiskAccess = FullDiskAccessPermission.shared
     // 「辅助功能」同理(替要读界面的播放器要,目前是 Amazon Music)。
     @ObservedObject private var accessibility = AccessibilityPermission.shared
+    @ObservedObject private var audioRecording = SystemAudioRecordingPermission.shared
+    // 屏幕录制:悬浮歌词「随背景自动调整」阴影要它。那个开关关着时这一行不出现(用不着),只盯这一个键。
+    @ObservedObject private var screenRecording = ScreenRecordingPermission.shared
+    @AppStorage(AppSettings.floatingLyricsAdaptiveShadowKey) private var adaptiveShadowOn = FloatingLyricsStyle.defaultAdaptiveShadow
     // 引擎常驻服务是否真的在跑——跟自动化权限同样的道理,只在 .onAppear
     // 和每次操作后重新查一次,不是 @Published:这个状态由 launchd 管,App 自己不会主动
     // 收到"进程挂了"这类通知,只能被动查。
@@ -6646,7 +5234,7 @@ private struct PlayerSettingsTab: View {
             && InstalledPlayersCache.current().contains(.lxMusic)
         let showsPearAPI = (stores.players.contains(.pearDesktop) || stores.players.contains(.auto))
             && InstalledPlayersCache.current().contains(.pearDesktop)
-        let permissionRows = !automationTargets.isEmpty || !diskTargets.isEmpty || !accessibilityTargets.isEmpty
+        let playerPermissionRows = !automationTargets.isEmpty || !diskTargets.isEmpty || !accessibilityTargets.isEmpty
         return SettingsCard(cornerRadius: 18) {
             SettingsCardHeader(title: L10n.t("权限与服务")) {
                 Text(L10n.t("仅列出所选播放器所需的权限"))
@@ -6657,11 +5245,12 @@ private struct PlayerSettingsTab: View {
             automationRows(automationTargets)
             fullDiskAccessRows(diskTargets, afterRows: !automationTargets.isEmpty)
             accessibilityRows(accessibilityTargets, afterRows: !automationTargets.isEmpty || !diskTargets.isEmpty)
-            lxOpenAPIRows(showsLXOpenAPI, afterRows: permissionRows)
-            pearAPIRows(showsPearAPI, afterRows: permissionRows || showsLXOpenAPI)
-            if permissionRows || showsLXOpenAPI || showsPearAPI {
-                CardDivider()
-            }
+            // 「系统录音权限」不跟播放器走(音频对齐、音浪都要),一直列着:它下面的行、引擎那组前面的分隔线总是要画。
+            systemAudioRecordingRows(afterRows: playerPermissionRows)
+            screenRecordingRows(adaptiveShadowOn)
+            lxOpenAPIRows(showsLXOpenAPI, afterRows: true)
+            pearAPIRows(showsPearAPI, afterRows: true)
+            CardDivider()
             engineRows
         }
         .settingsGlassButtons()
@@ -6670,6 +5259,8 @@ private struct PlayerSettingsTab: View {
             if !automationTargets.isEmpty { automation.refresh(automationTargets) }
             if !diskTargets.isEmpty { fullDiskAccess.refresh() }
             if !accessibilityTargets.isEmpty { accessibility.refresh() }
+            audioRecording.refresh()
+            screenRecording.refresh()
             if showsLXOpenAPI { lxOpenAPIConfig = LXMusicOpenAPI.shared.currentConfig() }
             if showsPearAPI { refreshPearAPI() }
             refreshEngineState()
@@ -6681,12 +5272,16 @@ private struct PlayerSettingsTab: View {
         // 清掉"正在等待"那套 UI,不然状态文字变了,下面却还卡在转圈/超时提示。
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if !automationTargets.isEmpty { automation.refresh(automationTargets, clearRequestUI: true) }
+            audioRecording.refresh()
+            screenRecording.refresh()
         }
         // 完全磁盘访问的状态文件由引擎写、不推通知,按 mtime 读很便宜;辅助功能的授权系统也不推送。
         // 两样都跟这一页的主轮询同频。
         .settingsPolling(every: 2) {
             if !diskTargets.isEmpty { fullDiskAccess.refresh() }
             if !accessibilityTargets.isEmpty { accessibility.refresh() }
+            audioRecording.refresh()
+            if adaptiveShadowOn { screenRecording.refresh() }
             if showsLXOpenAPI {
                 let config = LXMusicOpenAPI.shared.currentConfig()
                 if config != lxOpenAPIConfig { lxOpenAPIConfig = config }
@@ -6798,6 +5393,58 @@ private struct PlayerSettingsTab: View {
                 CardDivider()
                 SettingsNote {
                     AccessibilityPermissionGuide()
+                }
+            }
+        }
+    }
+
+    /// 「系统录音权限」(录屏与系统录音 › 仅系统录音)—— 音频对齐和音浪「跟随音乐跳动」读播放器声音要它,
+    /// 不跟所选播放器走,一直列着。一行,行标题就是这项权限本身(也是设置搜索的锚点),见 `SystemAudioRecordingPermission`。
+    @ViewBuilder
+    private func systemAudioRecordingRows(afterRows: Bool) -> some View {
+        if afterRows { CardDivider() }
+        SettingsRow(
+            icon: audioRecording.iconName,
+            iconTint: audioRecording.iconColor,
+            title: L10n.t("系统录音权限"),
+            subtitle: audioRecording.caption,
+            help: SystemAudioRecordingPermission.reason
+        ) {
+            if audioRecording.requesting {
+                ProgressView().controlSize(.small)
+            } else if audioRecording.showsAction {
+                Button(audioRecording.actionTitle) { audioRecording.handleAction() }
+            }
+        }
+        if audioRecording.showsAction && !audioRecording.requesting && audioRecording.effectiveStatus != .notDetermined {
+            CardDivider()
+            SettingsNote {
+                SystemAudioRecordingGuide()
+            }
+        }
+    }
+
+    /// 「屏幕录制权限」—— 悬浮歌词「随背景自动调整」阴影读悬浮歌词背后那一小块屏幕要它。那个开关开着才出现(默认开)。
+    /// 一行,行标题就是这项权限本身(也是设置搜索的锚点),见 `ScreenRecordingPermission`。
+    @ViewBuilder
+    private func screenRecordingRows(_ shows: Bool) -> some View {
+        if shows {
+            CardDivider()
+            SettingsRow(
+                icon: screenRecording.iconName,
+                iconTint: screenRecording.iconColor,
+                title: L10n.t("屏幕录制权限"),
+                subtitle: screenRecording.caption,
+                help: ScreenRecordingPermission.reason
+            ) {
+                if screenRecording.showsAction {
+                    Button(screenRecording.actionTitle) { screenRecording.handleAction() }
+                }
+            }
+            if screenRecording.showsAction && screenRecording.status != .notDetermined {
+                CardDivider()
+                SettingsNote {
+                    ScreenRecordingGuide()
                 }
             }
         }
@@ -7252,11 +5899,11 @@ private struct GeneralSettingsTab: View {
     private var appearanceCard: some View {
         SettingsCard(cornerRadius: 18) {
             SettingsCardHeader(title: L10n.t("外观与语言"))
-            // 副标题点名管到哪几处:悬浮歌词、灵动岛不跟这一项(见 AppAppearanceMode 头注)。
+            // 副标题点名管到哪几处:悬浮歌词、歌词窗口、灵动岛不跟这一项(见 AppAppearanceMode 头注)。
             SettingsRow(
                 icon: "circle.lefthalf.filled",
                 title: L10n.t("外观"),
-                subtitle: L10n.t("设置、歌词窗口、歌词管理与菜单栏面板的配色")
+                subtitle: L10n.t("设置、歌词管理与菜单栏面板的配色")
             ) {
                 SettingsGlassTabPicker(
                     selection: $settings.appearanceMode,

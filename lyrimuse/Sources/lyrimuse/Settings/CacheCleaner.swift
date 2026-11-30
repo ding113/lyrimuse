@@ -8,7 +8,7 @@ import OSLog
 /// 读在内存里、按自己的节奏整份写回,所以先停引擎、删完立刻重启 App:重启后的对账(`EngineServiceManager.reconcileAfterLaunch`)
 /// 按「该跑没跑」把引擎装回去。设置、歌词、播放记录都在数据目录里,不受影响。见 14 章决策 136。
 enum CacheCleaner {
-    private static let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "cache-cleaner")
+    private static let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "cache-cleaner")
 
     static var removableURLs: [URL] {
         StorageLayout.cacheFileNames.map { LyrimusePaths.cacheFile($0) } + [LyrimusePaths.cacheFile("motion-covers")]

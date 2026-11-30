@@ -96,6 +96,17 @@ func songEntityPrintOf(e enrichEntry, pinned bool) songEntityPrint {
 			flag(d.Applied)
 		}
 	}
+	// 聚合出来的歌词,证据读它的 matched(setEvidenceLyrics)。
+	flag(e.LyricsAggregation != nil)
+	if a := e.LyricsAggregation; a != nil {
+		str(a.At)
+		str(a.TextSource)
+		if m := a.Matched; m != nil {
+			str(m.Source)
+			str(m.Title)
+			str(m.Artist)
+		}
+	}
 	for _, c := range e.ISRCs {
 		str(c)
 	}

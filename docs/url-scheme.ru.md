@@ -23,7 +23,7 @@
 | `lyrimuse://lyrics-manager` | Открывает менеджер текстов |
 | `lyrimuse://lyrics-search` | Открывает окно «Найти текст» для текущей песни |
 | `lyrimuse://menubar-panel` | Открывает или закрывает панель в строке меню |
-| `lyrimuse://menubar-panel?quick=overlay` | Открывает панель в строке меню на быстрых настройках одной из плиток (только открывает, никогда не закрывает). `quick` — одно из значений `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `mini-window`, `volume` |
+| `lyrimuse://menubar-panel?quick=overlay` | Открывает панель в строке меню на быстрых настройках одной из плиток (только открывает, никогда не закрывает). `quick` — одно из значений `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `volume` |
 | `lyrimuse://menubar-menu` | Открывает меню значка в строке меню |
 | `lyrimuse://onboarding` | Открывает ассистент настройки |
 | `lyrimuse://whats-new` | Показывает, что нового в установленной версии |
@@ -77,7 +77,6 @@
 |---|---|---|
 | `open-lyrics-manager` | Открывает менеджер текстов | — |
 | `open-lyrics-window` | Открывает окно текста | — |
-| `toggle-lyrics-window-mini` | Переключает окно текста между мини- и полным размером; если окно закрыто, открывает его в мини-размере | `on` (`1` — мини, `0` — полный) |
 | `search-lyrics` | Открывает окно «Найти текст» | — |
 | `open-settings` | Открывает настройки | — |
 | `open-player` | Выводит на передний план плеер, которым вы пользуетесь | — |

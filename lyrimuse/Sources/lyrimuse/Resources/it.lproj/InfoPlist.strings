@@ -1,4 +1,4 @@
 /* 由 Localization/Localizable.xcstrings 生成(键表见 generate-strings.py 的 INFO_PLIST_KEYS)—— 不要手改这个文件。 */
 
-"NSAppleEventsUsageDescription" = "Lyrimuse deve inviare Apple Event ai player e ai browser per leggere il brano in riproduzione e mostrare il testo sincronizzato.";
-"NSAudioCaptureUsageDescription" = "Lyrimuse legge solo il volume del player perché l’onda audio del notch segua la musica. Nessun audio viene salvato";
+"NSAppleEventsUsageDescription" = "Cantilena deve inviare Apple Event ai player e ai browser per leggere il brano in riproduzione e mostrare il testo sincronizzato.";
+"NSAudioCaptureUsageDescription" = "Cantilena analizza, solo su questo Mac, ciò che il player sta riproducendo per correggere i tempi dei testi e far seguire la musica all’onda audio del notch e allo sfondo della finestra testo. L’audio non viene mai registrato, salvato o caricato";

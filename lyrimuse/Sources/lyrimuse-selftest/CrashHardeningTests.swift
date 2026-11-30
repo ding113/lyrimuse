@@ -103,9 +103,6 @@ func runCrashHardeningTests() {
                 "菜单栏面板:按跟摆位同一个整点口径比尺寸、摆窗口时不重入")
     expectEqual(sourceHas(source("lyrimuse/SettingsView.swift"), "minHeight: SettingsWindowHeight.minimum(visibleHeight: NSScreen.main?.visibleFrame.height)"),
                 true, "设置窗口:最小高度按屏幕可用高度封顶")
-    let mini = source("lyrimuse/UI/LyricsMiniPanel.swift")
-    expectEqual(sourceHas(mini, "host.sizingOptions = []\npanel.contentMinSize = LyricsMiniPanel.minimumContentSize"), true,
-                "迷你面板:最小尺寸自己设,不让 SwiftUI 在布局回调里改面板")
     expectEqual(sourceHas(source("lyrimuse/LyricsManager/SheetWindowAffordances.swift"),
                           "guard probe.minSize != minSize else { return }"), true,
                 "弹窗下限:没变不改窗口,变了挪到下一拍")

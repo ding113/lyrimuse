@@ -333,6 +333,9 @@ type lyricCandidate struct {
 	isrc string
 	// sourceURL:这份歌词在源网站上的页面,没有时为空。只透传,不参与打分;只有 megalobiz、amll 给。
 	sourceURL string
+	// viaSource:经聚合接口转来的这份歌词在上游是哪个源的(只有 lrcmux 给,见 lrcmuxUpstreamSource)。跨源共识按它归家族
+	// (candidateConsensusFamily):同一份词经两条管道到手不是两次独立印证。
+	viaSource string
 	// title/artist/album/cover 是这个源实际匹配到的歌名/歌手/专辑/封面,给"搜索候选歌词"
 	// 弹窗展示("这个候选到底对应哪首歌/哪个版本")。不同源可能匹配到同一首歌的不同版本
 	// (不同专辑/live/合集),各自如实展示,不做跨源统一。
@@ -568,7 +571,12 @@ const lyricOvershootToleranceSecs = 5.0
 // (按版本号可查,如决策 31/33/36/43/44/49/50/58/64/69/82)——这里不重复。
 const lyricsScoringVersion = 33
 
-const lyricsScoringRevision = 0
+// 33.1:自动解析改用聚合管线(lyricsaggresolve.go,06-engine-integration.md),分数不再决定显示哪份歌词。按旧打分规则选的
+// 存量条目版本都落后于它,播到时(needsLyricsRescore,受「自动跟进算法升级」管)和全量扫库时按聚合重新合成一次;节流、
+// 次数上限、熔断、额度都照旧。下一个正式版按上面的规矩把主版本号定成 34、修订号归零。
+// 33.2:聚合结果开始带 `matched` / `covers` 和 TTML 旁的时间轴附件(*.timings.json.gz,音频对齐离线仲裁要它)。33.1 那几版
+// 聚合出来的条目没有这些,重新合成一次补上(否则 App 发来的音频对齐一律按 no-timings 拒收)。
+const lyricsScoringRevision = 2
 
 // lyricsScoringStamp 是一条歌词按哪一版打分规则选出来的:主版本号 + 开发修订号。存成两个整数、按这两段比大小,
 // 不存小数:小数比大小时 29.10 会排在 29.9 前面。
@@ -3942,6 +3950,24 @@ func lyricSourceConsensusFamily(source string) string {
 	return source
 }
 
+// candidateConsensusFamily:这条候选在跨源共识里归哪一家。聚合接口(lrcmux)转来的按它的上游算(viaSource),认不出上游的
+// 自成一家;别的按源名(lyricSourceConsensusFamily)。
+func candidateConsensusFamily(c lyricCandidate) string {
+	if c.viaSource != "" {
+		return lyricSourceConsensusFamily(c.viaSource)
+	}
+	return lyricSourceConsensusFamily(c.source)
+}
+
+// resultConsensusFamily:打好分的候选归哪一家,口径同 candidateConsensusFamily(时间轴互证那几处用,lyrictimelineoffset.go /
+// lyrictimelineintrusion.go)。
+func resultConsensusFamily(r scoredLyricCandidateResult) string {
+	if r.ViaSource != "" {
+		return lyricSourceConsensusFamily(r.ViaSource)
+	}
+	return lyricSourceConsensusFamily(r.Source)
+}
+
 // identityTermPoints:这条候选**自己**在专辑亲和、标题吻合两项上该拿多少(不含继承)。
 //
 // 专辑亲和:只加不减——专辑名缺失/对不上是"零证据",不是负证据(中英互译专辑名、
@@ -4015,6 +4041,7 @@ func contentConsensusPeers(localArtist, localTitle string, candidates []lyricCan
 	}
 	type member struct {
 		source   string
+		family   string // candidateConsensusFamily
 		grams    map[string]struct{}
 		last     float64
 		hasLast  bool
@@ -4049,7 +4076,7 @@ func contentConsensusPeers(localArtist, localTitle string, candidates []lyricCan
 		if body := lyricConsensusBody(c.lyrics); len([]rune(body)) >= lyricConsensusMinBodyRunes {
 			grams = lyricGram3Set(body)
 		}
-		members = append(members, member{c.source, grams, last, hasLast, displayedTimeline(c.lyrics, c.wordTimingYRC)})
+		members = append(members, member{c.source, candidateConsensusFamily(c), grams, last, hasLast, displayedTimeline(c.lyrics, c.wordTimingYRC)})
 	}
 	// 两两是否一致只算一次。一致、而且显示轴是同一份的副本(timelinesIdentical)的两条并成一家:同一份歌词被几个源
 	// 原样收录(QQ / 酷我九成是这样),互相印证不是独立证据。见 09 章决策 227。
@@ -4074,7 +4101,7 @@ func contentConsensusPeers(localArtist, localTitle string, candidates []lyricCan
 				continue
 			}
 			agrees[i][j], agrees[j][i] = true, true
-			if lyricSourceConsensusFamily(members[i].source) == lyricSourceConsensusFamily(members[j].source) ||
+			if members[i].family == members[j].family ||
 				timelinesIdentical(members[i].timeline, members[j].timeline) {
 				family[root(j)] = root(i)
 			}

@@ -11,7 +11,6 @@ public enum LyrimuseAction: String, CaseIterable, Sendable {
     case toggleLockPosition
     case openLyricsManagerHotkey
     case openLyricsWindowHotkey
-    case toggleLyricsWindowMiniHotkey
     case openSettingsHotkey
     case playPauseHotkey
     case nextTrackHotkey
@@ -40,7 +39,6 @@ public enum LyrimuseAction: String, CaseIterable, Sendable {
         case .toggleLockPosition: return "toggle-lock-position"
         case .openLyricsManagerHotkey: return "open-lyrics-manager"
         case .openLyricsWindowHotkey: return "open-lyrics-window"
-        case .toggleLyricsWindowMiniHotkey: return "toggle-lyrics-window-mini"
         case .openSettingsHotkey: return "open-settings"
         case .playPauseHotkey: return "play-pause"
         case .nextTrackHotkey: return "next-track"
@@ -73,7 +71,7 @@ public enum LyrimuseAction: String, CaseIterable, Sendable {
     /// 触控栏那一个按此刻看不看得见来展开 / 收起(17 章决策 40),没有「目标状态」可言,不收。
     public var acceptsTargetState: Bool {
         switch self {
-        case .toggleOverlay, .toggleLockPosition, .toggleLyricsWindowMiniHotkey, .toggleTranslationHotkey,
+        case .toggleOverlay, .toggleLockPosition, .toggleTranslationHotkey,
              .toggleRomanizationHotkey, .toggleNotchOverlayHotkey, .toggleMenuBarLyricsHotkey, .toggleAllLyricsHotkey,
              .toggleFavoriteHotkey:
             return true
@@ -111,7 +109,7 @@ public enum LyrimuseAction: String, CaseIterable, Sendable {
         (.display, [.toggleOverlay, .toggleNotchOverlayHotkey, .peekNotchHotkey, .toggleMenuBarLyricsHotkey, .toggleTouchBarLyricsHotkey,
                     .toggleAllLyricsHotkey, .toggleLockPosition, .toggleTranslationHotkey, .toggleRomanizationHotkey,
                     .overlayFontLargerHotkey, .overlayFontSmallerHotkey]),
-        (.window, [.openLyricsManagerHotkey, .openLyricsWindowHotkey, .toggleLyricsWindowMiniHotkey,
+        (.window, [.openLyricsManagerHotkey, .openLyricsWindowHotkey,
                    .lyricsQuickSearchHotkey, .openSettingsHotkey, .openPlayerHotkey, .toggleMenuBarPanelHotkey]),
         (.timing, [.lyricsAdvanceHotkey, .lyricsDelayHotkey, .lyricsOffsetResetHotkey]),
         (.playback, [.playPauseHotkey, .nextTrackHotkey, .previousTrackHotkey, .toggleFavoriteHotkey]),
@@ -133,7 +131,6 @@ public enum LyrimuseAction: String, CaseIterable, Sendable {
         case .overlayFontSmallerHotkey: return "缩小悬浮歌词字号"
         case .openLyricsManagerHotkey: return "打开歌词管理"
         case .openLyricsWindowHotkey: return "打开歌词窗口"
-        case .toggleLyricsWindowMiniHotkey: return "切换迷你/完整尺寸"
         case .lyricsQuickSearchHotkey: return "搜索歌词"
         case .openSettingsHotkey: return "打开设置"
         case .openPlayerHotkey: return "切换到播放器"
@@ -164,7 +161,6 @@ public enum LyrimuseAction: String, CaseIterable, Sendable {
         case .overlayFontSmallerHotkey: return "textformat.size.smaller"
         case .openLyricsManagerHotkey: return "list.bullet.rectangle"
         case .openLyricsWindowHotkey: return "text.quote"
-        case .toggleLyricsWindowMiniHotkey: return "rectangle.inset.bottomright.filled"
         case .lyricsQuickSearchHotkey: return "magnifyingglass"
         case .openSettingsHotkey: return "gearshape"
         case .openPlayerHotkey: return "play.rectangle"
@@ -195,7 +191,6 @@ public enum LyrimuseAction: String, CaseIterable, Sendable {
         case .overlayFontSmallerHotkey: return ["字号", "字体大小", "缩小", "font size"]
         case .openLyricsManagerHotkey: return ["歌词管理", "窗口"]
         case .openLyricsWindowHotkey: return ["歌词窗口", "窗口"]
-        case .toggleLyricsWindowMiniHotkey: return ["歌词窗口", "迷你", "完整尺寸"]
         case .lyricsQuickSearchHotkey: return ["手动搜索", "换歌词"]
         case .openSettingsHotkey: return ["设置窗口"]
         case .openPlayerHotkey: return ["播放器", "切换", "前台"]

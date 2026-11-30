@@ -73,20 +73,12 @@ func checkLyricsWindowLaunchRestore() {
     }
     let actions = source("lyrimuse/MenuBar/MenuBarSceneActions.swift")
     let restorer = source("lyrimuse/UI/LyricsWindowLaunchRestorer.swift")
-    let window = source("lyrimuse/UI/LyricsWindowView.swift")
+    let window = source("lyrimuse/LyricsStage/StageLyricsWindowController.swift")
     expectEqual(sourceHas(actions, "let plan = LaunchWindowPlan(silentLaunch: settings.silentLaunch,\n"
                             + "                                            hasCompletedOnboarding: settings.hasCompletedOnboarding,\n"
                             + "                                            lyricsWindowWasOpen: LyricsWindowSession.shouldReopenAtLaunch)\n"
                             + "                if plan.reopensLyricsWindow {\n"
-                            + "                    // 上次是迷你就直接开面板(不开场景,07 章决策 133)。\n"
-                            + "                    LyricsWindowLaunchRestorer.start {\n"
-                            + "                        if UserDefaults.standard.bool(forKey: LyricsWindowSession.miniModeKey) {\n"
-                            + "                            LyricsMiniPanelHost.show(atLaunch: true)\n"
-                            + "                        } else {\n"
-                            + "                            LyricsWindowSession.markRestoringAtLaunch()\n"
-                            + "                            openWindowAction(id: \"lyrics-window\")\n"
-                            + "                        }\n"
-                            + "                    }\n"
+                            + "                    LyricsWindowLaunchRestorer.start { StageLyricsWindowController.shared.openAtLaunch() }\n"
                             + "                } else if plan.forgetsOpenLyricsWindow {\n"
                             + "                    LyricsWindowSession.forgetOpen()\n"
                             + "                }\n"
@@ -127,11 +119,13 @@ func checkLyricsWindowLaunchRestore() {
     expectEqual(sourceBytes(restorer, contain: "openLyricsWindow"), false, "启动重开: 重试也不走先激活 App 的 openLyricsWindow")
     expectEqual(sourceHas(restorer, "if let window = LyricsWindowSession.window {\n            window.orderFrontRegardless()\n        } else {\n            openWindow()\n        }"),
                 true, "启动重开: 窗口建出来了只是没上屏就直接摆到最前,没建出来才再开")
-    expectEqual(sourceBytes(restorer, contain: "|| (LyricsWindowSession.window.map { $0.isVisible || $0.isMiniaturized } ?? false),")
+    expectEqual(sourceBytes(restorer, contain: "onScreen: LyricsWindowSession.window.map { $0.isVisible || $0.isMiniaturized } ?? false,")
                 && sourceBytes(restorer, contain: "stillWanted: LyricsWindowSession.shouldReopenAtLaunch && !AppExit.isTerminating)"),
                 true, "启动重开: 核对用登记的窗口(最小化也算),还该不该开读「开着」那个键和退出标记")
-    expectEqual(sourceHas(window, "        self.window = window\n        LyricsWindowSession.window = window\n"), true,
-                "启动重开: 控制器 attach 新窗口时登记")
+    expectEqual(sourceBytes(window, contain: "@MainActor static var window: NSWindow? { StageLyricsWindowController.shared.window }"), true,
+                "启动重开: 核对的就是控制器此刻那扇窗(关窗即放掉,下次重建)")
+    expectEqual(sourceHas(window, "    func openAtLaunch() {\n        let window = makeWindowIfNeeded()\n        window.orderFrontRegardless()"), true,
+                "启动重开: 启动时开窗不激活 App,摆到最前不当 key(决策 123)")
     for line in ["launch restore: lyrics window on screen attempts=", "launch restore: lyrics window not on screen, retrying attempt=",
                  "launch restore: lyrics window still not on screen, giving up attempts=", "launch restore: stopped, window closed"] {
         expectEqual(sourceBytes(restorer, contain: line), true, "启动重开: 日志里有「\(line)」")

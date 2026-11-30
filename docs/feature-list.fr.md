@@ -34,24 +34,21 @@ Ces fonctionnalités restent désactivées après l’installation. Activez-les 
 | [Verrouiller les paroles choisies](#feature-lock-hand-picked) | Réglages › Paroles › Source › Verrouiller les paroles choisies |
 | [Traduire si aucune traduction](#feature-machine-translation) | Réglages › Paroles › Langue › Traduire si non fournie |
 | [Couper les lignes longues, joindre les courtes](#feature-split-join-lines) | Réglages › Paroles › Minutage et coupures › Couper les lignes longues |
+| [Minutage mot à mot de tout le morceau d’après l’audio](#feature-audio-alignment-word-timing) | Réglages › Paroles › Minutage et coupures › Calculer le minutage mot à mot complet |
 | [Paroles de l’encoche](#feature-notch-lyrics) | Réglages › Affichage des paroles › Encoche › Paroles de l’encoche |
 | [Paroles de la barre des menus](#feature-menu-bar-lyrics) | Réglages › Affichage des paroles › Barre des menus › Paroles de la barre des menus |
 | [Paroles Touch Bar](#feature-touch-bar-lyrics) | Réglages › Affichage des paroles › Touch Bar › Paroles Touch Bar |
 | [La Touch Bar s’efface pendant la saisie](#feature-touch-bar-collapse-while-typing) | Réglages › Affichage des paroles › Touch Bar › Comportement › Réduire pendant la saisie |
-| [Surbrillance HDR de la fenêtre des paroles](#feature-lyrics-window-hdr) | Réglages › Affichage des paroles › Fenêtre des paroles › Couleur › Surbrillance HDR |
-| [Fenêtre mini masquée en pause ou en plein écran](#feature-mini-window-auto-hide) | Réglages › Affichage des paroles › Fenêtre des paroles › Comportement › Masquer en pause |
-| [Fond Spotify Canvas](#feature-spotify-canvas) | Réglages › Affichage des paroles › Fenêtre des paroles › Fond › Spotify Canvas |
-| [Transition des lignes](#feature-line-transition) | Réglages › Affichage des paroles › Paroles flottantes › Disposition › Transition des lignes |
-| [Deux lignes en alternance](#feature-alternate-next-line) | Réglages › Affichage des paroles › Paroles flottantes › Contenu › Disposition de la ligne suivante |
-| [Estomper au survol](#feature-fade-on-hover) | Réglages › Affichage des paroles › Paroles flottantes › Comportement › Estomper au survol |
-| [Verrouiller la position, maintenir pour déplacer](#feature-lock-position) | Réglages › Affichage des paroles › Paroles flottantes › Comportement › Verrouiller la position |
-| [Masquées dans les captures et le partage d’écran](#feature-hide-in-screenshots) | Réglages › Affichage des paroles › Paroles flottantes › Comportement › Masquer dans les captures |
-| [Masquer ou réduire en pause](#feature-hide-when-paused) | Réglages › Affichage des paroles › Paroles flottantes › Comportement › Masquer en pause |
-| [Masquer si instrumental ou sans paroles](#feature-hide-when-no-lyrics) | Réglages › Affichage des paroles › Paroles flottantes › Comportement › Masquer sans paroles |
-| [Titre du morceau quand il n’y a pas de paroles](#feature-title-when-no-lyrics) | Réglages › Affichage des paroles › Paroles flottantes › Comportement › Afficher le titre sans paroles |
-| [S’effacer pendant les pubs](#feature-hide-during-ads) | Réglages › Affichage des paroles › Paroles flottantes › Comportement › Masquer pendant les pubs |
+| [Fond de la fenêtre des paroles qui pulse avec la musique](#feature-lyrics-window-music-pulse) | Réglages › Affichage des paroles › Fenêtre des paroles › Fond › Pulser avec la musique |
+| [Transition des lignes](#feature-line-transition) | Réglages › Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Transition des lignes |
+| [Verrouiller la position](#feature-lock-position) | Réglages › Affichage des paroles › Paroles flottantes › Position › Verrouiller la position |
+| [Commandes au survol](#feature-hover-controls) | Réglages › Affichage des paroles › Barre des menus › Comportement › Commandes au survol |
+| [Masquées dans les captures et le partage d’écran](#feature-hide-in-screenshots) | Réglages › Affichage des paroles › Paroles flottantes › Masquage auto › Masquer dans les captures |
+| [Masquer ou réduire en pause](#feature-hide-when-paused) | Réglages › Affichage des paroles › Paroles flottantes › Masquage auto › Masquer en pause |
+| [Masquer si instrumental ou sans paroles](#feature-hide-when-no-lyrics) | Réglages › Affichage des paroles › Paroles flottantes › Masquage auto › Masquer sans paroles |
+| [S’effacer pendant les pubs](#feature-hide-during-ads) | Réglages › Affichage des paroles › Paroles flottantes › Masquage auto › Masquer pendant les pubs |
 | [Encoche sur l’écran verrouillé](#feature-notch-show-on-lock-screen) | Réglages › Affichage des paroles › Encoche › Comportement › Afficher sur l’écran verrouillé |
-| [Paroles flottantes masquées en plein écran](#feature-overlay-hide-in-full-screen) | Réglages › Affichage des paroles › Paroles flottantes › Comportement › Masquer en plein écran |
+| [Paroles flottantes masquées en plein écran](#feature-overlay-hide-in-full-screen) | Réglages › Affichage des paroles › Paroles flottantes › Masquage auto › Masquer en plein écran |
 | [Estomper la ligne de paroles de l’encoche au survol](#feature-notch-lyric-row-fade) | Réglages › Affichage des paroles › Encoche › Ligne de paroles › Estomper au survol |
 | [Onde audio qui suit la musique](#feature-notch-wave-follows-music) | Réglages › Affichage des paroles › Encoche › Gauche › Suivre la musique |
 | [Paroles web : un téléphone ou une tablette en second écran, ou une source navigateur OBS](#feature-web-lyrics) | Réglages › Affichage des paroles › Fenêtre des paroles › Paroles web |
@@ -73,7 +70,7 @@ Ces fonctionnalités restent désactivées après l’installation. Activez-les 
 
 <a id="feature-lyric-sources"></a>
 
-### 16 sources de paroles, interrogées automatiquement
+### 18 sources de paroles, interrogées automatiquement
 
 NetEase Cloud Music, QQ Music, Kugou, Kuwo, Migu, LRCLIB, LyricFind, Deezer, AMLL, Soda Music, VIBE, Genie, PetitLyrics, Zing MP3, Megalobiz et Apple Music. Chaque source peut être désactivée, déplacée dans l’ordre ou testée pour savoir si elle est joignable en ce moment.
 
@@ -100,11 +97,11 @@ Connectez votre compte Apple Music dans Sources de paroles pour utiliser les par
 
 <a id="feature-matching"></a>
 
-### Association intelligente
+### Agrégation en ordre fixe
 
-Par défaut, chaque résultat est noté sur le titre, l’artiste, la durée et la version (live, instrumentale, etc.), et celui qui correspond le mieux au morceau en cours l’emporte. Vous pouvez plutôt suivre l’ordre des sources : pas de notation, la première source de votre liste qui a des paroles est utilisée.
+Toutes les sources sont interrogées en même temps. Les résultats qui ne correspondent pas au morceau (durée, version ou texte) sont écartés, les autres sont alignés sur une même chronologie ; le texte, le minutage par ligne et par mot, la traduction et la prononciation viennent chacun de la source la mieux classée qui concorde avec les autres : Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, puis les autres.
 
-- Réglages : Paroles › Source › Algorithme de correspondance
+- Réglages : Paroles › Source › Toutes les sources sont interrogées en même temps et fusionnées dans un ordre fixe
 
 <a id="feature-auto-upgrade"></a>
 
@@ -187,7 +184,7 @@ Le même morceau lu dans différents lecteurs ou issu de différentes éditions 
 
 ### Changer ou corriger les paroles sur-le-champ
 
-Depuis le menu ⋯ de la fenêtre des paroles, cherchez d’autres paroles, relancez l’association ou modifiez-les dans votre propre éditeur de texte. Modifier des paroles mot à mot ne change que les mots, jamais leur minutage.
+Faites un clic droit dans la fenêtre des paroles pour chercher d’autres paroles, relancer l’association ou les modifier dans votre propre éditeur de texte. Modifier des paroles mot à mot ne change que les mots, jamais leur minutage.
 
 - Réglages : Raccourcis clavier › Rechercher les paroles
 
@@ -276,6 +273,29 @@ Avancez ou retardez toutes les paroles, éventuellement pour un seul lecteur. Ch
 - Réglages : Raccourcis clavier › Retarder les paroles
 - Réglages : Raccourcis clavier › Réinitialiser le décalage
 
+<a id="feature-audio-alignment"></a>
+
+### Minutage des paroles recalé d’après l’audio
+
+Recale le minutage des paroles d’après le son réellement joué par le lecteur (macOS 14.2 ou ultérieur, l’autorisation Enregistrement de l’audio système et les modèles d’alignement sont nécessaires). Au début d’un morceau, la voix des premières lignes indique de combien les paroles sont en avance ou en retard, et tout le morceau est recalé dès que ces lignes concordent. L’écart mesuré est mémorisé par morceau et appliqué dès la prochaine écoute, tout en étant remesuré en arrière-plan ; il n’est modifié que si le résultat change. Le son est analysé uniquement sur ce Mac, sans jamais être enregistré ni envoyé. Chinois, cantonais, japonais, coréen et anglais pris en charge.
+
+- Activée par défaut
+- Réglages : Paroles › Minutage et coupures › Alignement audio
+- Réglages : Paroles › Minutage et coupures › Corriger le minutage d’après l’audio
+- Réglages : Paroles › Minutage et coupures › Recalage sur les premières lignes
+- Réglages : Paroles › Minutage et coupures › Modèles d’alignement
+- Réglages : Lecteur › Autorisations et services › Enregistrement de l’audio système
+
+<a id="feature-audio-alignment-word-timing"></a>
+
+### Minutage mot à mot de tout le morceau d’après l’audio
+
+Avec « Calculer le minutage mot à mot complet » activé, le minutage mot à mot est calculé d’après l’audio en arrière-plan à la fin de chaque morceau, puis comparé aux sources de texte avant la mise à jour des paroles enregistrées. Mettre en pause ou sauter un passage ne pose pas de problème : ce qui a été entendu est conservé (les temps seulement) et le reste est complété à la prochaine écoute de ces passages, puis le tout est transmis d’un coup. Par défaut, le calcul n’a lieu que sur secteur, car la voix de tout le morceau est séparée pendant la lecture, ce qui utilise un peu de processeur.
+
+- Désactivée par défaut
+- Réglages : Paroles › Minutage et coupures › Calculer le minutage mot à mot complet
+- Réglages : Paroles › Minutage et coupures › Calculer le minutage mot à mot aussi sur batterie
+
 <a id="section-display"></a>
 
 ## Où s’affichent les paroles, et leur apparence
@@ -284,14 +304,29 @@ Avancez ou retardez toutes les paroles, éventuellement pour un seul lecteur. Ch
 
 ### Paroles flottantes
 
-Des paroles qui flottent au-dessus de toutes les fenêtres, toujours au premier plan, et s’allument mot à mot. Laissez-les où vous les déposez, ou fixez-les en haut au centre de l’écran ou juste au-dessus du Dock. Avec plusieurs écrans, elles peuvent rester sur un seul écran ou suivre celui de la fenêtre que vous utilisez. La romanisation, la traduction et la ligne suivante peuvent s’afficher en même temps.
+Des paroles qui flottent au-dessus de toutes les fenêtres, toujours au premier plan, s’allument mot à mot et reposent sur un halo sombre et doux qui les garde lisibles sur fond clair, sombre ou photo. Elles apparaissent centrées près du bas de l’écran ; maintenez-les et faites-les glisser pour les déplacer, elles s’alignent sur l’axe central quand vous passez dessus. Chaque écran mémorise sa propre position, ou les paroles peuvent suivre l’écran de la fenêtre que vous utilisez. Les lignes longues passent d’abord à la ligne, puis rétrécissent en entier, sans jamais être coupées ; en duo, les deux voix se placent à gauche et à droite ou prennent des couleurs différentes. La romanisation, la traduction et la ligne suivante peuvent s’afficher en même temps, et le raccourci global ⇧⌘F les affiche ou les masque à tout moment.
 
 - Activée par défaut
 - Réglages : Affichage des paroles › Paroles flottantes › Paroles flottantes
-- Réglages : Affichage des paroles › Paroles flottantes › Position
+- Réglages : Affichage des paroles › Paroles flottantes › Afficher/masquer les paroles flottantes
+- Réglages : Affichage des paroles › Paroles flottantes › Position › Aimanter au centre de l'écran
+- Réglages : Affichage des paroles › Paroles flottantes › Position › Fenêtre active
+- Réglages : Affichage des paroles › Paroles flottantes › Position › Rétablir l’emplacement par défaut
+- Réglages : Affichage des paroles › Paroles flottantes › Disposition › Rangées max. par ligne
+- Réglages : Affichage des paroles › Paroles flottantes › Disposition › Duos
+- Réglages : Affichage des paroles › Paroles flottantes › Texte › Ombre
 - Réglages : Affichage des paroles › Paroles flottantes › Contenu › Ligne suivante
 - Réglages : Raccourcis clavier › Afficher/masquer les paroles flottantes
-- Réglages : Affichage des paroles › Paroles flottantes › Position › Afficher sur
+
+<a id="feature-floating-lyrics-adaptive-shadow"></a>
+
+### Ombre des paroles flottantes adaptée à l’arrière-plan
+
+L’ombre des paroles flottantes suit en temps réel ce qui se trouve derrière : plus légère sur un fond sombre et uni pour un texte plus net, plus forte sur un fond clair ou chargé pour rester lisible sur des documents blancs et des photos. Votre choix Douce / Standard / Forte s’applique toujours par-dessus. Nécessite l’autorisation d’enregistrement de l’écran : seule la petite zone derrière les paroles flottantes est lue, réduite à quelques dizaines de pixels et mesurée en mémoire, sans être enregistrée ni envoyée ; macOS peut afficher son indicateur d’enregistrement pendant ce temps. Sans autorisation, l’ombre garde une intensité fixe, et Lyrimuse ne demande jamais l’autorisation de lui-même.
+
+- Activée par défaut
+- Réglages : Affichage des paroles › Paroles flottantes › Texte › S’adapter à l’arrière-plan
+- Réglages : Lecteur › Autorisations et services › Enregistrement de l’écran
 
 <a id="feature-notch-lyrics"></a>
 
@@ -347,82 +382,58 @@ Tant que le curseur est dans un champ de texte, les paroles de la Touch Bar peuv
 
 ### Fenêtre des paroles
 
-Des paroles en pleine page inspirées de la vue paroles d’Apple Music : illustration floutée en fond, toute la chanson qui défile jusqu’à la ligne en cours, duos séparés par chanteur, chœurs sur leur propre ligne, notes tenues qui gonflent et brillent. Le fond peut suivre l’illustration ou être uni, en dégradé ou en verre dépoli, et la graisse du texte, la couleur chantée et l’alignement sont réglables. Ouvrez-la depuis l’icône de la barre des menus ou avec un raccourci.
+Des paroles en pleine page inspirées de la vue paroles d’Apple Music : l’illustration de l’album, le titre, la barre de progression et les commandes de lecture à gauche, et à droite toute la chanson qui défile jusqu’à la ligne en cours sur un fond qui s’écoule lentement, tiré de l’illustration, les autres lignes se floutant avec la distance. Les paroles synchronisées mot à mot s’allument au fil du chant, les notes tenues gonflent et brillent, les chœurs se déploient sous la ligne en cours et, alignés à gauche, les deux chanteurs d’un duo se répartissent de chaque côté. Cliquez sur une ligne pour y aller ; faites défiler pour parcourir les paroles, et la vue revient à la ligne en cours peu après. L’illustration et les commandes de lecture peuvent être masquées séparément, les commandes peuvent disparaître en cas d’inactivité, et une fenêtre étroite n’affiche que les paroles. La police, la graisse, la taille, l’interligne, l’alignement et la luminosité du fond sont réglables ; faites un clic droit dans la fenêtre pour la garder au premier plan ou passer en plein écran. Ouvrez-la depuis l’icône de la barre des menus ou avec un raccourci.
 
 - Réglages : Affichage des paroles › Fenêtre des paroles › Fenêtre des paroles
-- Réglages : Affichage des paroles › Fenêtre des paroles › Fond › Fond
 - Réglages : Raccourcis clavier › Ouvrir la fenêtre des paroles
+- Réglages : Affichage des paroles › Fenêtre des paroles › Fond › Fond dynamique
+- Réglages : Affichage des paroles › Fenêtre des paroles › Disposition › Flou de profondeur
 - Réglages : Affichage des paroles › Fenêtre des paroles › Disposition › Alignement
-- Réglages : Affichage des paroles › Fenêtre des paroles › Disposition › Taille des commandes
+- Réglages : Affichage des paroles › Fenêtre des paroles › Texte › Taille
+- Réglages : Affichage des paroles › Fenêtre des paroles › Disposition › Afficher l’illustration
+- Réglages : Affichage des paroles › Fenêtre des paroles › Disposition › Commandes de lecture
+- Réglages : Affichage des paroles › Fenêtre des paroles › Disposition › Masquer en cas d’inactivité
 
-<a id="feature-lyrics-window-hdr"></a>
+<a id="feature-lyrics-window-music-pulse"></a>
 
-### Surbrillance HDR de la fenêtre des paroles
+### Fond de la fenêtre des paroles qui pulse avec la musique
 
-Sur un écran HDR, la partie chantée de la ligne en cours dans la fenêtre des paroles est éclaircie au-delà du blanc normal. Désactivée par défaut, elle consomme plus d’énergie une fois activée. En taille complète uniquement.
-
-- Désactivée par défaut
-- Réglages : Affichage des paroles › Fenêtre des paroles › Couleur › Surbrillance HDR
-
-<a id="feature-mini-lyrics-window"></a>
-
-### Fenêtre des paroles mini
-
-La fenêtre des paroles réduite à une petite carte : seulement la ligne en cours, la ligne en cours et la suivante, ou une page complète qui défile. Le fond, la couleur du texte, la police, la graisse, la couleur chantée ainsi que le titre, l’illustration et le temps affichés en haut se règlent séparément.
-
-- Réglages : Affichage des paroles › Fenêtre des paroles › Disposition › Disposition des paroles
-- Réglages : Raccourcis clavier › Alterner taille Mini/complète
-
-<a id="feature-mini-window-auto-hide"></a>
-
-### Fenêtre mini masquée en pause ou en plein écran
-
-La fenêtre mini peut disparaître en pause ou à l’arrêt et revenir au début de la lecture, et s’effacer quand une app est en plein écran sur son écran (une vidéo, un jeu). Deux options distinctes.
+Le fond dynamique de la fenêtre des paroles gonfle et retombe doucement avec la batterie et la basse que joue réellement le lecteur, en rythme (macOS 14.2 ou ultérieur et l’autorisation Enregistrement de l’audio système sont nécessaires). Le son n’est lu que lorsque la fenêtre est visible, que le fond dynamique est activé et que la musique joue, avec la même lecture que l’onde audio de l’encoche ; il s’arrête en douceur à la pause, quand la fenêtre est masquée ou avec « Réduire les animations ». Le son est analysé uniquement sur ce Mac, sans jamais être enregistré, conservé ni envoyé. Ce qui ne joue pas sur ce Mac, comme la lecture sur un iPhone, ne pulse pas. L’aperçu des réglages montre l’effet avec un rythme synthétique.
 
 - Désactivée par défaut
-- Réglages : Affichage des paroles › Fenêtre des paroles › Comportement › Masquer en pause
-- Réglages : Affichage des paroles › Fenêtre des paroles › Comportement › Masquer en plein écran
+- Réglages : Affichage des paroles › Fenêtre des paroles › Fond › Pulser avec la musique
+- Réglages : Lecteur › Autorisations et services › Enregistrement de l’audio système
 
 <a id="feature-animated-artwork"></a>
 
 ### Illustration animée
 
-Les albums avec une illustration animée sur Apple Music, QQ Music ou NetEase Cloud Music s’animent aussi dans la fenêtre des paroles en taille complète, tout comme les albums dont Kugou Music a enregistré l’illustration animée quand vous les y avez écoutés. L’animation se met en pause en mode Économie d’énergie ou avec « Réduire les animations ». Vous pouvez voir la place prise par les animations téléchargées et les effacer. Vous pouvez choisir plusieurs sources : Apple Music et autres plateformes.
+Les albums avec une illustration animée sur Apple Music, QQ Music ou NetEase Cloud Music s’animent aussi dans Paroles web, tout comme les albums dont Kugou Music a enregistré l’illustration animée quand vous les y avez écoutés. L’animation se met en pause en mode Économie d’énergie ou avec « Réduire les animations ». Vous pouvez voir la place prise par les animations téléchargées et les effacer. Vous pouvez choisir plusieurs sources : Apple Music et autres plateformes.
 
 - Activée par défaut
-- Réglages : Affichage des paroles › Fenêtre des paroles › Illustration › Illustration animée
-- Réglages : Affichage des paroles › Fenêtre des paroles › Illustration › Source
-- Réglages : Affichage des paroles › Fenêtre des paroles › Illustration › Cache des illustrations animées
-
-<a id="feature-spotify-canvas"></a>
-
-### Fond Spotify Canvas
-
-Quand un morceau a une vidéo Canvas en boucle sur Spotify, la fenêtre des paroles en taille complète la lit en fond à la place de l’illustration floutée. Seules les vidéos déjà enregistrées par Spotify sur ce Mac sont utilisées : les morceaux que vous avez écoutés dans Spotify en ont une, même quand vous les écoutez dans un autre lecteur. La vidéo se met en pause en mode Économie d’énergie ou avec « Réduire les animations ».
-
-- Désactivée par défaut
-- Réglages : Affichage des paroles › Fenêtre des paroles › Fond › Spotify Canvas
+- Réglages : Affichage des paroles › Fenêtre des paroles › Paroles web › Illustration animée
+- Réglages : Affichage des paroles › Fenêtre des paroles › Paroles web › Source
+- Réglages : Affichage des paroles › Fenêtre des paroles › Paroles web › Cache des illustrations animées
 
 <a id="feature-idle-overview"></a>
 
-### Aperçu de vos écoutes entre deux morceaux
+### Le dernier morceau quand rien ne joue
 
-Quand rien n’est en lecture, la fenêtre des paroles affiche le dernier morceau avec une ligne de ses paroles et un bouton Reprendre. Avec Last.fm connecté, elle affiche aussi votre temps d’écoute du jour, des 7 derniers jours et au total, une tendance sur 30 jours, « Ce jour-là » et vos écoutes récentes avec leur illustration.
+Quand rien ne joue, le panneau de la barre des menus et l’encoche développée affichent le dernier morceau écouté, avec une ligne de ses paroles et un bouton pour reprendre la lecture.
 
 <a id="feature-look"></a>
 
 ### Apparence
 
-Police (celle du système, ou votre propre .ttf / .otf), taille, graisse, couleurs du texte et du fond, opacité du texte, contour et verre dépoli. Les paroles flottantes ont des thèmes de couleurs et peuvent enregistrer les vôtres ; la couleur du texte peut suivre l’illustration de l’album, et les paroles flottantes, l’encoche, la barre des menus et la Touch Bar peuvent aussi défiler en arc-en-ciel. Des raccourcis, ou le défilement sur les paroles en maintenant ⌘ (molette ou balayage à deux doigts), agrandissent ou réduisent aussi les paroles flottantes à la volée.
+Police (celle du système, ou votre propre .ttf / .otf), taille, graisse, couleurs du texte et du fond, contour et verre dépoli. La sortie OBS a des thèmes de couleurs et peut enregistrer les vôtres ; la couleur du texte peut suivre l’illustration de l’album, et la sortie OBS, l’encoche, la barre des menus et la Touch Bar peuvent aussi défiler en arc-en-ciel. Des raccourcis agrandissent ou réduisent aussi les paroles flottantes à la volée.
 
-- Réglages : Affichage des paroles › Paroles flottantes › Thème
-- Réglages : Affichage des paroles › Paroles flottantes › Thème › Mes thèmes
+- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Thème
+- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Mes thèmes
 - Réglages : Affichage des paroles › Encoche › Ligne de paroles › Couleur des paroles
 - Réglages : Affichage des paroles › Barre des menus › Couleur › Arc-en-ciel
-- Réglages : Affichage des paroles › Paroles flottantes › Police › Police
-- Réglages : Affichage des paroles › Paroles flottantes › Couleur › Fond dépoli
-- Réglages : Affichage des paroles › Paroles flottantes › Couleur › Opacité du texte
-- Réglages : Affichage des paroles › Paroles flottantes › Couleur › Épaisseur du contour
+- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Police
+- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Fond dépoli
+- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Épaisseur du contour
 - Réglages : Raccourcis clavier › Agrandir les paroles flottantes
 - Réglages : Raccourcis clavier › Réduire les paroles flottantes
 
@@ -430,75 +441,51 @@ Police (celle du système, ou votre propre .ttf / .otf), taille, graisse, couleu
 
 ### Remplissage karaoké mot à mot
 
-Chaque mot s’allume au moment où il est chanté. Les paroles flottantes, l’encoche, la barre des menus, la Touch Bar et les deux tailles de la fenêtre des paroles ont chacune leur option ; désactivée, toute la ligne s’allume d’un coup.
+Chaque mot s’allume au moment où il est chanté. Les paroles flottantes et la fenêtre des paroles s’allument toujours mot à mot ; la sortie OBS, l’encoche, la barre des menus et la Touch Bar ont chacune leur option ; désactivée, toute la ligne s’allume d’un coup.
 
 - Activée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Couleur › Effet karaoké
+- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Effet karaoké
 - Réglages : Affichage des paroles › Encoche › Ligne de paroles › Effet karaoké
 - Réglages : Affichage des paroles › Barre des menus › Couleur › Effet karaoké
 - Réglages : Affichage des paroles › Touch Bar › Couleur › Effet karaoké
-- Réglages : Affichage des paroles › Fenêtre des paroles › Couleur › Effet karaoké
 
 <a id="feature-line-transition"></a>
 
 ### Transition des lignes
 
-Quand les paroles flottantes passent à la ligne suivante, l’ancienne glisse vers le haut et la nouvelle suit, au lieu d’être remplacée sur place.
+Quand la sortie OBS passe à la ligne suivante, l’ancienne ligne glisse vers le haut et la nouvelle suit, au lieu d’être remplacée sur place.
 
 - Désactivée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Disposition › Transition des lignes
-
-<a id="feature-alternate-next-line"></a>
-
-### Deux lignes en alternance
-
-Les paroles flottantes peuvent afficher la ligne suivante à la même taille, l’une à gauche, l’autre à droite, à tour de rôle comme le karaoké de bureau classique : la ligne chantée laisse place à celle d’après, et la ligne en cours ne bouge pas.
-
-- Désactivée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Contenu › Disposition de la ligne suivante
-
-<a id="feature-fade-on-hover"></a>
-
-### Estomper au survol
-
-Les paroles flottantes deviennent transparentes quand le pointeur passe dessus, pour ne jamais masquer ce qui se trouve dessous. La fenêtre des paroles mini a sa propre option et peut aussi laisser passer les clics vers la fenêtre en dessous pendant qu’elle est estompée ; maintenez ⌥ pour utiliser la fenêtre mini.
-
-- Désactivée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Comportement › Estomper au survol
-- Réglages : Affichage des paroles › Fenêtre des paroles › Comportement › Estomper au survol
-- Réglages : Affichage des paroles › Fenêtre des paroles › Comportement › Clics traversants si estompé
+- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Transition des lignes
 
 <a id="feature-lock-position"></a>
 
-### Verrouiller la position, maintenir pour déplacer
+### Verrouiller la position
 
-Verrouillez les paroles flottantes en place, ou exigez un appui long avant de les déplacer pour qu’elles ne bougent jamais par accident.
+Verrouillez les paroles flottantes pour que les clics passent directement aux fenêtres en dessous ; déverrouillées, maintenez-les et faites-les glisser pour les déplacer.
 
 - Désactivée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Comportement › Verrouiller la position
-- Réglages : Affichage des paroles › Paroles flottantes › Comportement › Maintenir pour déplacer
+- Réglages : Affichage des paroles › Paroles flottantes › Position › Verrouiller la position
 - Réglages : Raccourcis clavier › Verrouiller/déverrouiller la position
 
 <a id="feature-hover-controls"></a>
 
 ### Commandes au survol
 
-Pointer les paroles flottantes fait apparaître une rangée de boutons rapides. Les paroles de la barre des menus peuvent aussi afficher les commandes de lecture au survol.
+Pointer les paroles de la barre des menus fait apparaître les commandes de lecture.
 
-- Activée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Comportement › Commandes au survol
+- Désactivée par défaut
 - Réglages : Affichage des paroles › Barre des menus › Comportement › Commandes au survol
 
 <a id="feature-hide-in-screenshots"></a>
 
 ### Masquées dans les captures et le partage d’écran
 
-Les captures d’écran, les enregistrements et les écrans partagés n’incluent pas les paroles, que vous continuez de voir. Les paroles flottantes, l’encoche et la fenêtre des paroles mini ont chacune leur option.
+Les captures d’écran, les enregistrements et les écrans partagés n’incluent pas les paroles, que vous continuez de voir. Les paroles flottantes et l’encoche ont chacune leur option.
 
 - Désactivée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Comportement › Masquer dans les captures
+- Réglages : Affichage des paroles › Paroles flottantes › Masquage auto › Masquer dans les captures
 - Réglages : Affichage des paroles › Encoche › Comportement › Masquer dans les captures
-- Réglages : Affichage des paroles › Fenêtre des paroles › Comportement › Masquer dans les captures
 
 <a id="feature-hide-when-paused"></a>
 
@@ -507,7 +494,7 @@ Les captures d’écran, les enregistrements et les écrans partagés n’inclue
 Les paroles flottantes et l’encoche disparaissent en pause ou à l’arrêt ; l’encoche peut plutôt se réduire à la taille de l’encoche.
 
 - Désactivée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Comportement › Masquer en pause
+- Réglages : Affichage des paroles › Paroles flottantes › Masquage auto › Masquer en pause
 - Réglages : Affichage des paroles › Encoche › Comportement › Masquer en pause
 - Réglages : Affichage des paroles › Encoche › Comportement › Réduire en pause
 
@@ -515,11 +502,10 @@ Les paroles flottantes et l’encoche disparaissent en pause ou à l’arrêt ;
 
 ### Masquer si instrumental ou sans paroles
 
-Quand un morceau est instrumental, ou que la recherche est terminée sans trouver de paroles, les paroles flottantes et la fenêtre des paroles mini peuvent se masquer, et l’encoche et la Touch Bar peuvent replier leur ligne de paroles. Rien ne se masque tant que la recherche est en cours. Chacune a sa propre option.
+Quand un morceau est instrumental, ou que la recherche est terminée sans trouver de paroles, les paroles flottantes peuvent se masquer, et l’encoche et la Touch Bar peuvent replier leur ligne de paroles. Rien ne se masque tant que la recherche est en cours. Chacune a sa propre option.
 
 - Désactivée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Comportement › Masquer sans paroles
-- Réglages : Affichage des paroles › Fenêtre des paroles › Comportement › Masquer sans paroles
+- Réglages : Affichage des paroles › Paroles flottantes › Masquage auto › Masquer sans paroles
 - Réglages : Affichage des paroles › Encoche › Comportement › Réduire si instrumental ou sans paroles
 - Réglages : Affichage des paroles › Touch Bar › Comportement › Réduire si instrumental ou sans paroles
 
@@ -527,22 +513,20 @@ Quand un morceau est instrumental, ou que la recherche est terminée sans trouve
 
 ### Titre du morceau quand il n’y a pas de paroles
 
-Quand un morceau est instrumental ou que la recherche ne trouve pas de paroles, les paroles flottantes affichent le titre et l’artiste à la place d’un message d’état. La barre des menus affiche le titre quand il n’y a pas de paroles ou que la recherche est en cours. Chacune a sa propre option ; celle de la barre des menus est activée par défaut.
+Quand il n’y a pas de paroles ou que la recherche est encore en cours, la barre des menus affiche le titre du morceau. Activé par défaut.
 
-- Désactivée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Comportement › Afficher le titre sans paroles
+- Activée par défaut
 - Réglages : Affichage des paroles › Barre des menus › Comportement › Afficher le titre sans paroles
 
 <a id="feature-hide-during-ads"></a>
 
 ### S’effacer pendant les pubs
 
-Pendant que le lecteur diffuse une pub, les paroles flottantes et la fenêtre des paroles mini peuvent se masquer et l’encoche se réduire à sa bande du haut ; le survol de l’encoche la développe toujours. Chacune a sa propre option.
+Pendant que le lecteur diffuse une pub, les paroles flottantes peuvent se masquer et l’encoche se réduire à sa bande du haut ; le survol de l’encoche la développe toujours. Chacune a sa propre option.
 
 - Désactivée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Comportement › Masquer pendant les pubs
+- Réglages : Affichage des paroles › Paroles flottantes › Masquage auto › Masquer pendant les pubs
 - Réglages : Affichage des paroles › Encoche › Comportement › Réduire pendant les pubs
-- Réglages : Affichage des paroles › Fenêtre des paroles › Comportement › Masquer pendant les pubs
 
 <a id="feature-hide-in-full-screen"></a>
 
@@ -569,7 +553,7 @@ L’encoche continue d’afficher le morceau en cours et ses paroles sur l’éc
 Les paroles flottantes restent normalement au-dessus des apps en plein écran. Activez cette option pour qu’elles se masquent pendant qu’une vidéo, un jeu ou n’importe quelle app est en plein écran, puis reviennent quand vous en sortez.
 
 - Désactivée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Comportement › Masquer en plein écran
+- Réglages : Affichage des paroles › Paroles flottantes › Masquage auto › Masquer en plein écran
 
 <a id="feature-title-on-change"></a>
 
@@ -626,12 +610,13 @@ L’onde audio de l’encoche suit le son réellement joué par le lecteur, rép
 
 - Désactivée par défaut
 - Réglages : Affichage des paroles › Encoche › Gauche › Suivre la musique
+- Réglages : Lecteur › Autorisations et services › Enregistrement de l’audio système
 
 <a id="feature-web-lyrics"></a>
 
 ### Paroles web : un téléphone ou une tablette en second écran, ou une source navigateur OBS
 
-Les paroles dans un navigateur web. « Paroles web » affiche exactement ce qu’affiche la fenêtre des paroles ; « Sortie OBS » a un fond transparent et les mêmes polices et couleurs que les paroles flottantes, plus une carte de titre (titre, artiste et pochette) dans le coin supérieur gauche, affichée en permanence, aux changements de morceau ou jamais. Chacune a son propre port et son propre réglage de réseau local. Les deux ne sont disponibles que sur ce Mac tant que vous n’activez pas « Autoriser l’accès du réseau local » ; les appareils du même réseau peuvent alors scanner un code QR pour se connecter, via un lien avec une clé d’accès. Avec « Autoriser le contrôle à distance », la page peut aussi contrôler la lecture et sauter à une ligne.
+Les paroles dans un navigateur web. « Paroles web » affiche en pleine page l’illustration, les infos du morceau et les paroles qui défilent ; « Sortie OBS » a un fond transparent et ses propres polices et couleurs (réglées dans « Style de la sortie OBS »), plus une carte de titre (titre, artiste et pochette) dans le coin supérieur gauche, affichée en permanence, aux changements de morceau ou jamais. Chacune a son propre port et son propre réglage de réseau local. Les deux ne sont disponibles que sur ce Mac tant que vous n’activez pas « Autoriser l’accès du réseau local » ; les appareils du même réseau peuvent alors scanner un code QR pour se connecter, via un lien avec une clé d’accès. Avec « Autoriser le contrôle à distance », la page peut aussi contrôler la lecture et sauter à une ligne.
 
 - Désactivée par défaut
 - Réglages : Affichage des paroles › Fenêtre des paroles › Paroles web
@@ -695,7 +680,7 @@ Apple Music, Spotify, Kaset, VOX, Swinsian et Audirvana ont besoin de l’autori
 
 ### Commandes de lecture et navigation dans le morceau
 
-Lancez la lecture, mettez en pause, changez de morceau et faites glisser la barre de progression depuis la fenêtre des paroles ou l’encoche développée. Aléatoire, Répéter, Favori et le volume dépendent du lecteur : Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop et YouTube Music dans un navigateur en prennent en charge une partie ou la totalité, et NetEase Cloud Music, Kugou Music, Soda Music, LX Music et MyGo Music ont Favori, LX Music ayant aussi le volume une fois Open API activé dans ses réglages. Lecture, pause, morceau suivant ou précédent et Favori peuvent avoir des raccourcis globaux. Quand quelque chose comme une vidéo dans le navigateur détient « À l’écoute », la lecture, la pause et le changement de morceau pour QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog et MyGo Music passent par leurs propres menus ou barre de lecture, et la navigation dans le morceau n’est pas disponible.
+Lancez la lecture, mettez en pause, changez de morceau et faites glisser la barre de progression depuis l’encoche développée, le panneau de la barre des menus ou le côté gauche de la fenêtre des paroles. Dans la fenêtre des paroles, vous pouvez aussi appuyer sur Espace pour lire ou mettre en pause, sur les flèches gauche et droite pour changer de morceau, et cliquer sur une ligne pour y aller. Aléatoire, Répéter, Favori et le volume dépendent du lecteur : Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop et YouTube Music dans un navigateur en prennent en charge une partie ou la totalité, et NetEase Cloud Music, Kugou Music, Soda Music, LX Music et MyGo Music ont Favori, LX Music ayant aussi le volume une fois Open API activé dans ses réglages. Lecture, pause, morceau suivant ou précédent et Favori peuvent avoir des raccourcis globaux. Quand quelque chose comme une vidéo dans le navigateur détient « À l’écoute », la lecture, la pause et le changement de morceau pour QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog et MyGo Music passent par leurs propres menus ou barre de lecture, et la navigation dans le morceau n’est pas disponible.
 
 - Réglages : Affichage des paroles › Encoche › Développé › Commandes de lecture
 - Réglages : Raccourcis clavier › Lecture/Pause
@@ -714,7 +699,7 @@ Un clic dans le menu ⋯ ouvre le morceau, son album ou son artiste sur la plate
 
 ### Notes sur le morceau, l’album et l’artiste
 
-Cliquez sur le titre, l’artiste ou l’album dans la fenêtre des paroles ou l’encoche développée pour en savoir plus. Les notes d’album et la bio de l’artiste viennent d’abord d’Apple Music ; à défaut, de Soda Music, Kugou Music et NetEase Cloud Music (interface en chinois uniquement), puis de Wikipédia via YouTube Music, puis de Last.fm. Les notes du morceau viennent de QQ Music (interface en chinois uniquement) ou de Last.fm. Last.fm nécessite votre compte connecté.
+Cliquez sur le titre, l’artiste ou l’album dans l’encoche développée, ou utilisez le menu ⋯ de Paroles web, pour en savoir plus. Les notes d’album et la bio de l’artiste viennent d’abord d’Apple Music ; à défaut, de Soda Music, Kugou Music et NetEase Cloud Music (interface en chinois uniquement), puis de Wikipédia via YouTube Music, puis de Last.fm. Les notes du morceau viennent de QQ Music (interface en chinois uniquement) ou de Last.fm. Last.fm nécessite votre compte connecté.
 
 <a id="feature-player-linkage"></a>
 
@@ -830,7 +815,7 @@ Suit votre système par défaut, et passe en anglais quand la langue du système
 
 ### Clair, sombre ou automatique
 
-Les Réglages, la fenêtre des paroles, le Gestionnaire de paroles et le panneau de la barre des menus peuvent rester en clair ou en sombre ; par défaut, ils suivent votre système. Les paroles flottantes suivent toujours le système, et l’encoche est toujours sombre.
+Les Réglages, le Gestionnaire de paroles et le panneau de la barre des menus peuvent rester en clair ou en sombre ; par défaut, ils suivent votre système. Les paroles flottantes sont toujours en blanc sur un halo sombre et doux, et la fenêtre des paroles et l’encoche sont toujours sombres.
 
 - Réglages : Général › Apparence et langue › Apparence
 
@@ -957,12 +942,12 @@ Au plus une fois par jour, envoie la version, macOS, les fonctions activées et 
 
 ## Tous les réglages
 
-Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au total. Tapez un nom dans le champ de recherche en haut de la barre latérale des Réglages pour y aller directement.
+Tous les réglages de la fenêtre Réglages, classés par emplacement : 320 au total. Tapez un nom dans le champ de recherche en haut de la barre latérale des Réglages pour y aller directement.
 
 ### Paroles › Source
 
 - **Sources de paroles**
-- **Algorithme de correspondance**
+- **Toutes les sources sont interrogées en même temps et fusionnées dans un ordre fixe** : Le texte, le minutage par ligne et par mot, la traduction et la prononciation viennent chacun de la source la mieux classée qui concorde avec les autres, puis sont alignés sur une même chronologie et combinés
 - **Privilégier les paroles du fichier** : Pour un fichier local, utiliser d’abord le .lrc du même nom ou les paroles intégrées
 - **Rechoisir après mise à jour de l’algorithme** : Réévaluées en arrière-plan ; peuvent passer à une meilleure version
 - **Partager les paroles entre entrées d’un morceau** : Une seule copie par enregistrement, quels que soient le lecteur et l’édition de l’album ; les modifications suivent
@@ -982,6 +967,12 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 
 - **Couper les lignes longues** : Les lignes trop longues sont coupées et affichées en plusieurs parties
 - **Fusionner les lignes courtes** : Les lignes courtes voisines sont fusionnées si elles tiennent sur une ligne
+- **Alignement audio** : Corrige le minutage des paroles d’après le son réellement joué par le lecteur
+- **Corriger le minutage d’après l’audio** : Les premières lignes recalent le minutage de tout le morceau, réutilisé à la prochaine écoute
+- **Recalage sur les premières lignes** : L’écart mesuré sur les premières lignes du morceau en cours, réutilisé à la prochaine écoute
+- **Calculer le minutage mot à mot complet** : À la fin d’un morceau, le minutage mot à mot est généré en arrière-plan, puis vérifié et enregistré par le moteur de paroles
+- **Calculer le minutage mot à mot aussi sur batterie** : Par défaut, calculé uniquement sur secteur
+- **Modèles d’alignement**
 - **Décalage du minutage** : Une valeur positive avance les paroles, une valeur négative les retarde
 
 ### Paroles › Bibliothèque de paroles
@@ -1014,6 +1005,8 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 - **Autorisation d’automatisation**
 - **Accès complet au disque**
 - **Accessibilité**
+- **Enregistrement de l’audio système**
+- **Enregistrement de l’écran**
 - **Open API de LX Music** : Lyrimuse lit la position de lecture de LX Music et règle son volume via cette API
 - **API de Pear Desktop** : Lyrimuse lit dans Pear Desktop l’identifiant et le type du morceau en cours et la file d’attente via cette API
 - **Moteur de paroles** : Lit l’état de lecture et récupère paroles et illustrations
@@ -1028,11 +1021,44 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 ### Affichage des paroles › Paroles flottantes
 
 - **Paroles flottantes**
+- **Afficher/masquer les paroles flottantes** : Raccourci global, ⇧⌘F par défaut
 - **OBS**
-- **Thème**
-- **Largeur**
-- **Position**
-- **Par défaut** : Réinitialise uniquement le thème, la police et les couleurs
+
+### Affichage des paroles › Paroles flottantes › Texte
+
+- **Taille**
+- **Interligne**
+- **Opacité du non chanté** : Luminosité des mots pas encore chantés pendant le karaoké
+- **Ombre** : Un halo sombre et doux est placé sous le texte. Presque invisible sur du noir, il garde le texte lisible sur du blanc ou des fonds chargés ; choisissez Forte si la lecture reste difficile
+- **S’adapter à l’arrière-plan** : Ajuste l’ombre en temps réel selon la clarté et la complexité de l’image derrière les paroles flottantes : plus légère sur un fond sombre et uni, plus forte sur un fond clair ou chargé. Votre choix d’Ombre s’applique toujours par-dessus. Nécessite l’autorisation d’enregistrement de l’écran : seule la petite zone derrière les paroles flottantes est lue, et sa luminosité est calculée en mémoire, sans être enregistrée ni envoyée. Tant que l’option est activée, macOS peut afficher son indicateur d’enregistrement de l’écran
+
+### Affichage des paroles › Paroles flottantes › Disposition
+
+- **Largeur limite**
+- **Rangées max. par ligne** : Au-delà, la ligne entière rétrécit jusqu'à tenir ; rien n'est coupé
+- **Alignement**
+- **Duos** : Gauche et droite place les deux chanteurs de part et d'autre. Par couleur suit l'alignement et donne une autre couleur au second chanteur
+
+### Affichage des paroles › Paroles flottantes › Contenu
+
+- **Romanisation**
+- **Traduction**
+- **Ligne suivante**
+
+### Affichage des paroles › Paroles flottantes › Position
+
+- **Verrouiller la position** : Verrouillées, les clics traversent les paroles flottantes ; déverrouillées, maintenez les paroles pour les déplacer
+- **Aimanter au centre de l'écran** : Glissé près de l'axe central vertical de l'écran ou de la hauteur par défaut, il s'aligne tout seul et affiche un repère
+- **Fenêtre active** : Passe sur l'écran de la fenêtre que vous utilisez ; chaque écran garde sa propre position
+- **Rétablir l’emplacement par défaut** : Centré horizontalement, près du bas de l'écran
+
+### Affichage des paroles › Paroles flottantes › Masquage auto
+
+- **Masquer dans les captures**
+- **Masquer en pause**
+- **Masquer sans paroles**
+- **Masquer pendant les pubs**
+- **Masquer en plein écran**
 
 ### Affichage des paroles › Paroles flottantes › OBS
 
@@ -1044,65 +1070,32 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 - **Lien de secours (adresse IP)**
 - **Réinitialiser la clé d’accès** : Les liens déjà partagés cesseront de fonctionner
 - **Port** : Après modification, mettez à jour l’URL dans OBS
+- **Style de la sortie OBS**
 
-### Affichage des paroles › Paroles flottantes › Thème
+### Affichage des paroles › Paroles flottantes › Style de la sortie OBS
 
+- **Thème**
 - **Mes thèmes**
-
-### Affichage des paroles › Paroles flottantes › Police
-
 - **Police**
 - **Graisse**
-- **Taille**
 - **Taille romanisation**
 - **Taille traduction**
 - **Taille ligne suivante**
-
-### Affichage des paroles › Paroles flottantes › Couleur
-
 - **Effet karaoké**
 - **Couleur du texte**
 - **Contour du texte**
 - **Couleur du contour**
 - **Épaisseur du contour**
-- **Opacité du texte**
 - **Couleur non chantée**
 - **Couleur de fond**
 - **Fond dépoli**
 - **Densité du verre**
-
-### Affichage des paroles › Paroles flottantes › Contenu
-
-- **Romanisation**
-- **Traduction**
-- **Ligne suivante**
-- **Disposition de la ligne suivante** : Décalé : deux lignes de même taille, l’une à gauche, l’autre à droite ; la ligne chantée laisse place à celle d’après
-
-### Affichage des paroles › Paroles flottantes › Disposition
-
-- **Alignement**
-- **Lignes longues**
+- **Lignes longues** : À la ligne (par défaut) : les lignes longues passent à la ligne et la fenêtre s’agrandit Défiler : chaque ligne tient sur une ligne et le surplus défile horizontalement, au rythme du chant si la ligne a un minutage mot à mot
 - **Transition des lignes** : Au changement de ligne, la suivante monte en place. Désactivé : les lignes changent instantanément
 - **Romanisation**
 - **Traduction**
 - **Ligne suivante**
-
-### Affichage des paroles › Paroles flottantes › Comportement
-
-- **Verrouiller la position**
-- **Maintenir pour déplacer**
-- **Estomper au survol**
-- **Commandes au survol**
-- **Masquer dans les captures**
-- **Masquer en pause**
-- **Masquer sans paroles**
-- **Masquer pendant les pubs**
-- **Masquer en plein écran**
-- **Afficher le titre sans paroles**
-
-### Affichage des paroles › Paroles flottantes › Position
-
-- **Afficher sur**
+- **Largeur**
 
 ### Affichage des paroles › Encoche
 
@@ -1136,7 +1129,7 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 - **Sans traduction**
 - **Sans romanisation**
 - **Aperçu de la ligne suivante (développé)**
-- **Hauteur**
+- **Hauteur** : Hauteur de la ligne de paroles, identique au repos et une fois développée. Par défaut, elle s’ajuste au texte (plus haute avec la seconde ligne) ; vous pouvez l’augmenter
 - **Effet karaoké**
 - **Afficher l’illustration**
 - **Position de l’illustration**
@@ -1196,7 +1189,7 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 - **Effet karaoké**
 - **Arc-en-ciel** : Les paroles défilent de gauche à droite aux couleurs de l’arc-en-ciel, assombries sur une barre des menus claire ; les couleurs du système reviennent quand le menu est ouvert
 - **Couleur du texte**
-- **Couleur chantée**
+- **Couleur chantée** : Couleur de la partie chantée, et de la partie remplie de l’icône de progression à côté des paroles. Suit par défaut la couleur d’accentuation du système (éclaircie sur une barre des menus sombre) ; une couleur personnalisée est utilisée telle quelle, sans éclaircissement
 
 ### Affichage des paroles › Barre des menus › Police
 
@@ -1210,8 +1203,8 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 
 ### Affichage des paroles › Barre des menus › Comportement
 
-- **Commandes au survol**
-- **Afficher le titre sans paroles**
+- **Commandes au survol** : Affiche Précédent, Lecture/Pause et Suivant au survol des paroles
+- **Afficher le titre sans paroles** : Affiche le titre du morceau à la place des paroles s’il n’y en a pas ou pendant leur recherche
 - **Garder les paroles en pause** : En pause, reste sur la ligne en cours au lieu de se réduire en icône
 
 ### Affichage des paroles › Touch Bar
@@ -1256,6 +1249,32 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 - **Paroles web** : Afficher la fenêtre des paroles dans un navigateur web
 - **Par défaut**
 
+### Affichage des paroles › Fenêtre des paroles › Texte
+
+- **Police** : Police des paroles de la fenêtre des paroles (texte, traduction, romanisation)
+- **Graisse**
+- **Taille** : S’adapte automatiquement à la largeur de la fenêtre ; ce réglage l’agrandit ou le réduit à partir de là
+
+### Affichage des paroles › Fenêtre des paroles › Disposition
+
+- **Afficher l’illustration** : L’illustration de l’album et le titre à gauche des paroles ; une fenêtre étroite n’affiche que les paroles
+- **Commandes de lecture** : Barre de progression, boutons de lecture et volume (selon le lecteur)
+- **Masquer en cas d’inactivité** : Disparaît en fondu quand le pointeur reste immobile 3 secondes ou quitte la fenêtre ; bougez le pointeur pour le faire revenir
+- **Alignement** : Aligné à gauche, les deux chanteurs d’un duo sont placés à gauche et à droite
+- **Interligne**
+- **Flou de profondeur** : Les lignes autres que la ligne en cours se floutent à mesure qu’elles s’éloignent
+
+### Affichage des paroles › Fenêtre des paroles › Contenu
+
+- **Traduction**
+- **Romanisation**
+
+### Affichage des paroles › Fenêtre des paroles › Fond
+
+- **Fond dynamique** : Un fond qui s’anime lentement à partir de l’illustration de l’album ; désactivé, un fond uni sombre
+- **Luminosité du fond**
+- **Pulser avec la musique** : Le fond pulse doucement au rythme de la batterie et de la basse que joue le lecteur. Nécessite l’autorisation Enregistrement de l’audio système ; le son est analysé uniquement sur ce Mac, sans jamais être enregistré, conservé ni envoyé
+
 ### Affichage des paroles › Fenêtre des paroles › Paroles web
 
 - **Adresse locale**
@@ -1265,67 +1284,9 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 - **Lien de secours (adresse IP)**
 - **Réinitialiser la clé d’accès** : Les liens déjà partagés cesseront de fonctionner
 - **Port** : Après modification, scannez à nouveau le code QR pour vous reconnecter
-
-### Affichage des paroles › Fenêtre des paroles › Fond
-
-- **Fond** : Fond de la fenêtre des paroles : illustration, uni, dégradé ou dépoli
-- **Direction**
-- **Spotify Canvas** (taille complète uniquement) : Utilise la vidéo en boucle du morceau sur Spotify comme fond ; uniquement pour les morceaux lus dans Spotify
-- **Densité du verre** : Densité du verre dépoli (cinq niveaux)
-- **Couleur du bas**
-
-### Affichage des paroles › Fenêtre des paroles › Police
-
-- **Taille** (taille mini uniquement) : Taille maximale des paroles en taille mini
-- **Police** : Police des paroles de la fenêtre des paroles (texte, traduction, romanisation)
-- **Graisse**
-
-### Affichage des paroles › Fenêtre des paroles › Disposition
-
-- **Lignes longues** (taille mini uniquement) : Retour à la ligne ou défilement des lignes longues en taille Mini
-- **Disposition des paroles** (taille mini uniquement) : Une ligne : ligne actuelle uniquement Deux lignes : ligne actuelle et suivante Multiligne : page de paroles défilante, comme en taille complète
-- **Alignement** (taille complète uniquement) : Alignement des paroles en taille complète ; « Auto » suit les voix du duo
-- **Taille des commandes** (taille complète uniquement) : Agrandit les commandes de lecture et les autres boutons, y compris dans les paroles web
-
-### Affichage des paroles › Fenêtre des paroles › Comportement
-
-- **Estomper au survol** (taille mini uniquement)
-- **Clics traversants si estompé** (taille mini uniquement) : Une fois estompé, les clics passent à la fenêtre du dessous. Maintenez ⌥ pour le rendre opaque et interagir
-- **Masquer dans les captures** (taille mini uniquement)
-- **Masquer en pause** (taille mini uniquement)
-- **Masquer sans paroles** (taille mini uniquement)
-- **Masquer pendant les pubs** (taille mini uniquement)
-- **Masquer en plein écran** (taille mini uniquement)
-
-### Affichage des paroles › Fenêtre des paroles › Couleur
-
-- **Effet karaoké**
-- **Couleur du texte** : Couleur du texte de la fenêtre des paroles. « Auto » alterne entre clair et sombre selon la luminosité du fond
-- **Personnalisée**
-- **Couleur chantée**
-- **Surbrillance HDR** (taille complète uniquement) : Éclaircit la partie chantée sur les écrans HDR. Consomme plus d’énergie
-
-### Affichage des paroles › Fenêtre des paroles › Contenu
-
-- **Romanisation**
-- **Traduction**
-- **Barre de progression** (taille mini uniquement) : Si désactivée, n’apparaît qu’avec les commandes de lecture au survol
-
-### Affichage des paroles › Fenêtre des paroles › En-tête
-
-- **Titre** (taille mini uniquement) : Affiche le titre, l’artiste et l’album en haut, en taille Mini
-- **Artiste** (taille mini uniquement)
-- **Album** (taille mini uniquement)
-- **Illustration** (taille mini uniquement) : Miniature de l’illustration à côté des infos du haut, en taille Mini
-- **Temps** (taille mini uniquement) : Affiche le temps écoulé et la durée en haut, en taille Mini
-- **Largeur** (taille mini uniquement) : Part de la largeur de la fenêtre occupée par l’en-tête en taille Mini
-- **Hauteur** (taille mini uniquement) : Part de la hauteur de la fenêtre occupée par l’en-tête en taille Mini ; le texte et l’illustration suivent
-
-### Affichage des paroles › Fenêtre des paroles › Illustration
-
-- **Illustration animée** (taille complète uniquement) : Sur certains albums seulement ; en pause en mode Économie d’énergie ou avec « Réduire les animations »
-- **Source** (taille complète uniquement)
-- **Cache des illustrations animées** (taille complète uniquement) : Espace disque des illustrations animées téléchargées ; ce qui est effacé sera retéléchargé au prochain affichage
+- **Illustration animée** : Sur certains albums seulement ; en pause en mode Économie d’énergie ou avec « Réduire les animations »
+- **Source**
+- **Cache des illustrations animées** : Espace disque des illustrations animées téléchargées ; ce qui est effacé sera retéléchargé au prochain affichage
 
 ### Raccourcis clavier
 
@@ -1343,7 +1304,6 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 - **Réduire les paroles flottantes**
 - **Ouvrir le gestionnaire de paroles**
 - **Ouvrir la fenêtre des paroles**
-- **Alterner taille Mini/complète**
 - **Rechercher les paroles**
 - **Ouvrir les réglages**
 - **Basculer vers le lecteur**
@@ -1367,7 +1327,7 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 
 ### Général › Apparence et langue
 
-- **Apparence** : Couleurs des Réglages, de la fenêtre des paroles, du gestionnaire de paroles et du panneau de la barre des menus
+- **Apparence** : Couleurs des Réglages, du gestionnaire de paroles et du panneau de la barre des menus
 - **Langue**
 
 ### Général › Démarrage et notifications
@@ -1433,8 +1393,8 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 330 au 
 
 - **Règles de scrobble**
 - **Mode de correspondance** : L’artiste et le titre envoyés à Last.fm Intelligent : utilise la graphie la plus écoutée sur Last.fm, ou l’envoie tel quel faute de correspondance. Pour les albums, « - Single » / « - EP » est retiré Personnalisé : titre et artiste réglés séparément Brut : envoie exactement ce que le lecteur indique
-- **Titre**
-- **Artiste**
+- **Titre** : Correspondance : utilise la graphie de Last.fm, p. ex. 那个女孩 → 那個女孩, ou l’envoie tel quel si elle n’est pas répertoriée. Pour les albums, « - Single » / « - EP » est aussi retiré Brut : envoie exactement ce que le lecteur indique
+- **Artiste** : Correspondance : utilise la graphie de Last.fm, p. ex. Wang Leehom → 王力宏, ou l’envoie tel quel si elle n’est pas répertoriée Premier seulement : n’envoie que le premier artiste crédité, p. ex. 陶喆, 卢广仲 → 陶喆. Pas de coupe si « Titre » est sur « Correspondance » et que Last.fm connaît le morceau Brut : envoie exactement ce que le lecteur indique
 - **Moment du scrobble**
 - **Scrobbler les morceaux de moins de 30 s** : Si activé, ces morceaux sont scrobblés à mi-lecture. Les règles officielles de Last.fm les ignorent
 - **Lecteurs à scrobbler**

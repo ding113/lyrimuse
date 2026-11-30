@@ -7,7 +7,7 @@ import SystemConfiguration
 // 导入路径里每一步(JSON 解析/写 config.json/写 features.json)失败都只记日志、不
 // 中断后续步骤(见下面 importData 内部注释)——这样才能区分"整个没解析出来"和"部分
 // 文件写失败"。日志里绝不记文件内容本身(config.json 里就是原始 token)。
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "config-portability")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "config-portability")
 
 // 导入/导出配置——方便换电脑:导出打包引擎的 config.json(账号 token/密钥原文都在
 // 里面)+ features.json(功能开关/歌词源排序等)+ App 自己的 UserDefaults(np: 前缀 +
@@ -99,7 +99,6 @@ enum ConfigPortability {
         ReportLanguage.debugPinKey,
         "np:hasShownAutomationOnboarding",
         "np:hasOfferedICloudImport",
-        "np:hasShownOverlayDragHint",
         "np:hasShownMenuBarPositionHint",
         NotchQuickActionsTip.shownKey,
         // 「这台机器上哪些 App 已经提示过新播放器」—— 跟上面几条是同一类机器状态。
@@ -115,9 +114,20 @@ enum ConfigPortability {
         "np:automationLastStatus",
         // 音浪「跟随音乐跳动」:开着就要这台机器给过「仅系统录音」授权,带去新机器会在第一次播放时突然弹框。
         "np:notchEqualizerFollowsAudio",
+        // 歌词窗口背景「随音乐律动」:同上一条。
+        "np:lyricsWindowBackgroundFollowsMusic",
+        // 音频对齐的几个开关:要这台机器的「仅系统录音」授权和装在这台机器上的模型,同上一条。
+        "np:audioAlignmentEnabled",
+        "np:audioAlignmentOnBattery",
+        "np:audioAlignmentFullSong",
         // 「完全磁盘访问」「辅助功能」在这台机器上授权成功过没有(PermissionGrantMemory),同上一条。
         "np:fullDiskAccessEverGranted",
         "np:accessibilityEverGranted",
+        "np:systemAudioRecordingEverGranted",
+        // 屏幕录制在这台机器上授权成功过没有、请求过没有(ScreenRecordingPermission):TCC 授权是每台机器各自的。
+        // 「随背景自动调整」开关本身随配置走:它不会自己请求授权,新机器上没授权时就是固定强度。
+        "np:screenRecordingEverGranted",
+        ScreenRecordingPermission.requestedKey,
         // 收听里程碑报过哪几档、累计数上次看到多少(ListenMilestoneCenter)—— 跟上面
         // np:unknownPlayerNotices 同一类「这台机器报过没有」。
         "np:listenMilestoneLedger",
@@ -126,8 +136,11 @@ enum ConfigPortability {
         "np:obsLyricsToken",
         "np:overlayStyle",
         "np:overlayPositionTop",
-        "np:overlayPositionOrigin",
-        "np:overlayControlsBelowCard",
+        // 新悬浮歌词每块屏幕记住的位置(屏幕 UUID → 中点 / 锚边比例)、放在哪块屏、旧位置迁没迁、拖动提示出过没有:都是这台机器的。
+        FloatingLyricsController.placementsKey,
+        FloatingLyricsController.homeScreenKey,
+        FloatingLyricsController.migratedKey,
+        FloatingLyricsController.dragHintShownKey,
         "np:notchScreenID",
         "np:menuBarCenterScreen",
         // 歌词窗口的位置/尺寸与它所在的那块屏幕。判据跟上面
@@ -135,14 +148,9 @@ enum ConfigPortability {
         // 新机器的显示器尺寸/排布/UUID 全不一样,搬过去只会把窗口摆到看不见的地方。
         "np:lyricsWindowFrame",
         "np:lyricsWindowScreenID",
-        // 迷你窗的位置与所在屏幕,同上。迷你**尺寸**(np:lyricsWindowMiniSize)不在这里:
-        // 它只是一个大小,换台机器照样是用户想要的样子。
-        "np:lyricsWindowMiniOrigin",
-        "np:lyricsWindowMiniScreenID",
-        // 歌词窗口退出时开着没有、是不是迷你(LyricsWindowSession):这台机器上次用到哪一步的状态,
+        // 歌词窗口退出时开着没有(LyricsWindowSession):这台机器上次用到哪一步的状态,
         // 不是偏好。带去新机器等于一导入完重启就弹出一扇窗。
         "np:lyricsWindowOpen",
-        "np:lyricsWindowMiniMode",
         // Discord「暂时隐藏」到几点(DiscordPresenceController.hiddenUntilKey):眼下这一段的状态,不是偏好。
         "np:discordHiddenUntil",
         "np:launchAtLoginEnabled",
@@ -234,6 +242,73 @@ enum ConfigPortability {
         // 「标注读音的语言」的两个一次性标记:新加的语言要不要默认打开,由 np:romanizationScriptsKnown 判。
         "np:romanizationWorldMigrated",
         "np:romanizationScriptsWorldAware",
+        // 旧悬浮歌词(SwiftUI 那扇)退役、换成歌词舞台的悬浮歌词以后没人读的几项:悬停淡化、长按拖动、悬停控制排、位置预设、
+        // 无歌词时显示歌名、下一句交替排、文字不透明度,以及旧控制器自己记的翻面状态、旧版位置键、拖动提示。
+        // 旧位置 `np:overlayPositionTop` 不在这里:新悬浮歌词第一次启动时要读它迁位置(FloatingLyricsController),读完自己删。
+        "np:overlayFadeOnHover",
+        "np:overlayDragNeedsLongPress",
+        "np:overlayShowHoverControls",
+        "np:overlayPlacementMode",
+        "np:overlayShowsTitleWhenNoLyrics",
+        "np:overlayNextLineArrangement",
+        "np:overlayTextOpacity",
+        "np:overlayControlsBelowCard",
+        "np:overlayPositionOrigin",
+        "np:hasShownOverlayDragHint",
+        // 旧歌词窗口(SwiftUI 场景 + 迷你面板)换成歌词舞台以后没人读的几项。位置尺寸(np:lyricsWindowFrame / np:lyricsWindowScreenID)、
+        // 开着没有(np:lyricsWindowOpen)、字体 / 粗细 / 对齐、网页歌词副屏还读的背景与文字色照旧;下面这些新窗口不认:卡拉OK开关与
+        // 已唱颜色、HDR 高亮、玻璃浓淡、Spotify Canvas 背景,迷你尺寸的全部外观与行为,设置页预览停在哪个尺寸,
+        // 「切换迷你/完整尺寸」快捷键,以及 SwiftUI 场景自己存的那份 frame。
+        "np:lyricsWindowLyricsKaraoke",
+        "np:lyricsWindowKaraokeFill",
+        "np:lyricsWindowKaraokeFillColorHex",
+        "np:lyricsWindowHDRHighlight",
+        "np:lyricsWindowGlassIntensity",
+        "np:spotifyCanvasEnabled",
+        "np:lyricsWindowMiniMode",
+        "np:lyricsWindowMiniSize",
+        "np:lyricsWindowMiniOrigin",
+        "np:lyricsWindowMiniScreenID",
+        "np:lyricsWindowMiniHeaderFields",
+        "np:lyricsWindowMiniShowsTime",
+        "np:lyricsWindowMiniShowsCover",
+        "np:lyricsWindowMiniLineOverflow",
+        "np:lyricsWindowMiniLyricsLayout",
+        "np:lyricsWindowMiniLyricsKaraoke",
+        "np:lyricsWindowMiniFontWeight",
+        "np:lyricsWindowMiniKaraokeFill",
+        "np:lyricsWindowMiniKaraokeFillColorHex",
+        "np:lyricsWindowMiniShowsControls",
+        "np:lyricsWindowMiniShowsProgress",
+        "np:lyricsWindowMiniFadeOnHover",
+        "np:lyricsWindowMiniFadeClickThrough",
+        "np:lyricsWindowMiniHideWhenNotPlaying",
+        "np:lyricsWindowMiniHideInFullScreen",
+        "np:lyricsWindowMiniHideWhenNoLyrics",
+        "np:lyricsWindowMiniHideDuringScreenCapture",
+        "np:lyricsWindowMiniHideDuringAds",
+        "np:lyricsWindowMiniTextColorMode",
+        "np:lyricsWindowMiniTextColorHex",
+        "np:lyricsWindowMiniBackgroundMode",
+        "np:lyricsWindowMiniBackgroundColorHex",
+        "np:lyricsWindowMiniBackgroundColorEndHex",
+        "np:lyricsWindowMiniGradientDirection",
+        "np:lyricsWindowMiniFontFamily",
+        "np:lyricsWindowMiniGlassIntensity",
+        "np:lyricsWindowMiniFontSize",
+        "np:lyricsWindowMiniHeaderWidthPercent",
+        "np:lyricsWindowMiniHeaderHeightPercent",
+        "settings:lyricsWindowPreviewMini",
+        "KeyboardShortcuts_toggleLyricsWindowMiniHotkey",
+        "NSWindow Frame lyrics-window",
+        // 旧歌词窗口留给网页歌词副屏的几项外观设置:副屏改跟歌词窗口(歌词舞台)的设置走(`WindowPlayback`),这几项没人读了。
+        "np:lyricsWindowBackgroundMode",
+        "np:lyricsWindowBackgroundColorHex",
+        "np:lyricsWindowBackgroundColorEndHex",
+        "np:lyricsWindowGradientDirection",
+        "np:lyricsWindowControlScalePercent",
+        "np:lyricsWindowTextColorMode",
+        "np:lyricsWindowTextColorHex",
     ]
 
     /// 导出/导入都要跳过的键 = 机器专属的 + 已经死掉的。

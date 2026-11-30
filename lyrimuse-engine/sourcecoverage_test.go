@@ -33,6 +33,8 @@ func TestEveryLyricSourceHasAHostMapping(t *testing.T) {
 		"soda":        {sodaSeoTrackHost, sodaSearchHost},
 		"zing":        {"zingmp3.vn", "static-zmp3.zmdcdn.me"},
 		"megalobiz":   {"api.megalobiz.com"},
+		"musixmatch":  {"apic-appmobile.musixmatch.com", "apic.musixmatch.com"},
+		"lrcmux":      {"api.lrcmux.dev"},
 	}
 	for _, source := range lyricSourceNames {
 		hs, ok := hosts[source]

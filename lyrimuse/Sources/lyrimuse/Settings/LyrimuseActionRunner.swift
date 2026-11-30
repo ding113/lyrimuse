@@ -7,40 +7,23 @@ import LyrimuseCore
 enum LyrimuseActionRunner {
     static func perform(_ action: LyrimuseAction, on: Bool? = nil, stepMs: Int? = nil) {
         switch action {
-        // 必须先判断 settings.classicOverlayEnabled 再碰 LyricsOverlayWindowController.shared:真正引用到 `.shared`
-        // 才会执行 init() 建窗口,而 init() 订阅 PlaybackCoordinator 的 Combine sink 在订阅瞬间就会用当下的 isVisible
-        // 触发一次显示 / 隐藏 —— 下面「锁定位置」因此必须先判断 classicOverlayEnabled:用户只开了灵动岛、关掉桌面悬浮
-        // 歌词时,那个动作仍然可以被触发,按下后会把从未构造过的经典悬浮窗凭空建出来并常驻显示。
-        //
-        // 但「显示/隐藏悬浮歌词」**不能**加同一个判断:它切换的就是 classicOverlayEnabled 本身,再 guard 一次就变成
-        // 「只能关、不能开」。这里碰 .shared 是用户主动要求打开 / 关闭它,不是被动误触构造。
+        // 悬浮歌词(`FloatingLyricsController`)的开关、锁定都走它自己的入口;碰它的 `.shared` 不会凭空建窗口(开着才建)。
         case .toggleOverlay:
-            LyricsOverlayWindowController.shared.setVisible(on ?? !AppSettings.shared.classicOverlayEnabled)
+            FloatingLyricsController.shared.setVisible(on ?? !AppSettings.shared.classicOverlayEnabled)
         case .toggleLockPosition:
             // 只对桌面悬浮歌词有意义(灵动岛贴着刘海,没有「位置」可锁);不适用时说一句,全局动作最忌讳「按了没动静」。
             guard AppSettings.shared.classicOverlayEnabled else {
                 GlobalHotkeys.flashHint(icon: "lock.slash", text: L10n.t("锁定位置仅对悬浮歌词有效"))
                 return
             }
-            let overlay = LyricsOverlayWindowController.shared
-            let newValue = on ?? !overlay.isPositionLocked
-            // 跟 MenuBarStatusMenu.swift 的「锁定位置」Toggle 绑定逻辑一致:持久化偏好 + 让窗口真正生效,两步都要做。
-            AppSettings.shared.lockPosition = newValue
-            overlay.setLocked(newValue)
+            let newValue = on ?? !AppSettings.shared.lockPosition
+            FloatingLyricsController.shared.setLocked(newValue)
             GlobalHotkeys.flashHint(icon: newValue ? "lock" : "lock.open",
                                     text: newValue ? L10n.t("已锁定位置") : L10n.t("已解锁位置"))
         case .openLyricsManagerHotkey:
             AppActions.shared.openLyricsManager?()
         case .openLyricsWindowHotkey:
             AppActions.shared.openLyricsWindow?()
-        case .toggleLyricsWindowMiniHotkey:
-            // 开着就切到另一种形态,没开就直接开成迷你(07 章决策 117);`on` 给了就是「要不要迷你」。
-            // 开着时窗口控制器收 requestForm 的通知当场切,那时不再 open(不激活 App)。
-            let defaults = UserDefaults.standard
-            let mini = on ?? LyricsWindowMiniToggle.targetIsMini(
-                windowOpen: defaults.bool(forKey: LyricsWindowSession.openKey),
-                isMini: defaults.bool(forKey: LyricsWindowSession.miniModeKey))
-            if !LyricsWindowSession.requestForm(mini: mini) { AppActions.shared.openLyricsWindow?() }
         case .openSettingsHotkey:
             AppActions.shared.openSettings?()
         // 播放控制三个动作:先校验自动化权限 —— 没问过就顺手弹一次系统授权对话框,已经拒绝过就不弹窗、只用
@@ -135,7 +118,7 @@ enum LyrimuseActionRunner {
             case .collapse: text = L10n.t("已收起触控栏歌词")
             }
             GlobalHotkeys.flashHint(icon: SurfaceGlyph.touchBar.rawValue, text: text)
-        // 悬浮歌词主字号一档档调,跟 ⚙ 菜单「字号」同一个步长和范围;悬浮歌词关着时不改,只说一句(同「锁定位置」)。
+        // 悬浮歌词字号一档档调(2pt 一档,范围同设置页那根滑杆);悬浮歌词关着时不改,只说一句(同「锁定位置」)。
         // 到了上下限照样回声当前字号,不然分不清是没按中还是调不动了。
         case .overlayFontLargerHotkey, .overlayFontSmallerHotkey:
             let settings = AppSettings.shared
@@ -144,8 +127,8 @@ enum LyrimuseActionRunner {
                 return
             }
             let larger = action == .overlayFontLargerHotkey
-            let next = AppSettings.steppedOverlayFontSize(from: settings.fontSize, direction: larger ? 1 : -1)
-            if next != settings.fontSize { settings.fontSize = next }
+            let next = FloatingLyricsStyle.steppedFontSize(from: settings.floatingLyricsFontSize, direction: larger ? 1 : -1)
+            if next != settings.floatingLyricsFontSize { settings.floatingLyricsFontSize = next }
             GlobalHotkeys.flashHint(icon: larger ? "textformat.size.larger" : "textformat.size.smaller",
                                     text: String(format: L10n.t("字号 %@pt"), "\(Int(next))"))
         // 一键收起悬浮歌词、灵动岛、菜单栏歌词(开会、共享屏幕),再按一下照收起前的样子恢复。
@@ -175,7 +158,7 @@ enum LyrimuseActionRunner {
     static let hiddenSurfacesKey = "hotkey:hiddenLyricsSurfaces"
 
     /// 有面开着就全收起、记下是哪几个;都关着就按记下的打开,没记下就说一句。`on` = 要不要显示(0 收起、1 恢复)。
-    /// 开关都走各自的唯一入口(同单独那几个快捷键),碰悬浮歌词的 `.shared` 前先看它开没开(见 `perform` 头上那段)。
+    /// 开关都走各自的唯一入口(同单独那几个快捷键)。
     private static func toggleAllLyrics(on: Bool?) {
         let settings = AppSettings.shared
         let shown = [("overlay", settings.classicOverlayEnabled), ("notch", settings.notchOverlayEnabled),
@@ -184,7 +167,7 @@ enum LyrimuseActionRunner {
         if on.map({ !$0 }) ?? !shown.isEmpty {
             guard !shown.isEmpty else { return }
             defaults.set(shown, forKey: hiddenSurfacesKey)
-            if shown.contains("overlay") { LyricsOverlayWindowController.shared.setVisible(false) }
+            if shown.contains("overlay") { FloatingLyricsController.shared.setVisible(false) }
             if shown.contains("notch") { NotchLyricsWindowController.shared.setVisible(false) }
             if shown.contains("menuBar") { settings.showLyricsInMenuBar = false }
             GlobalHotkeys.flashHint(icon: "eye.slash", text: L10n.t("已隐藏全部歌词"))
@@ -196,7 +179,7 @@ enum LyrimuseActionRunner {
             return
         }
         defaults.removeObject(forKey: hiddenSurfacesKey)
-        if saved.contains("overlay") { LyricsOverlayWindowController.shared.setVisible(true) }
+        if saved.contains("overlay") { FloatingLyricsController.shared.setVisible(true) }
         if saved.contains("notch") { NotchLyricsWindowController.shared.setVisible(true) }
         if saved.contains("menuBar") { settings.showLyricsInMenuBar = true }
         GlobalHotkeys.flashHint(icon: "eye", text: L10n.t("已恢复歌词显示"))

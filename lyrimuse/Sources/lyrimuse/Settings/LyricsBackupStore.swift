@@ -9,7 +9,7 @@ import OSLog
 /// 为什么是 sidecar、为什么备份文件族而不是 enrich 缓存,见 `LyricsBackupArchive` 的注释。
 @MainActor
 enum LyricsBackupStore {
-    private static let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics-backup")
+    private static let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lyrics-backup")
 
     /// enrich 缓存(打包 `meta` 时**只读**它)。
     ///

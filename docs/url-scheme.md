@@ -23,7 +23,7 @@ The common ones can be copied from **Deep Links** at the bottom of Settings › 
 | `lyrimuse://lyrics-manager` | Opens the Lyrics Manager |
 | `lyrimuse://lyrics-search` | Opens the Search Lyrics window for the current song |
 | `lyrimuse://menubar-panel` | Opens or closes the menu bar panel |
-| `lyrimuse://menubar-panel?quick=overlay` | Opens the menu bar panel on one tile's quick settings (only opens, never closes). `quick` is one of `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `mini-window`, `volume` |
+| `lyrimuse://menubar-panel?quick=overlay` | Opens the menu bar panel on one tile's quick settings (only opens, never closes). `quick` is one of `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `volume` |
 | `lyrimuse://menubar-menu` | Pops up the menu bar icon's menu |
 | `lyrimuse://onboarding` | Opens the welcome guide |
 | `lyrimuse://whats-new` | Shows what’s new in the installed version |
@@ -77,7 +77,6 @@ These are the same actions as the keyboard shortcuts in Settings › Keyboard Sh
 |---|---|---|
 | `open-lyrics-manager` | Opens the Lyrics Manager | — |
 | `open-lyrics-window` | Opens the lyrics window | — |
-| `toggle-lyrics-window-mini` | Switches the lyrics window between mini and full size; if it's closed, opens it in mini size | `on` (`1` mini, `0` full) |
 | `search-lyrics` | Opens the Search Lyrics window | — |
 | `open-settings` | Opens Settings | — |
 | `open-player` | Brings the player you're using to the front | — |

@@ -129,10 +129,9 @@ final class MenuBarStatusMenu: NSObject, NSMenuDelegate {
                                  on: settings.showLyricsInTouchBar,
                                  action: #selector(toggleTouchBarLyrics)))
         }
-        // 只有经典悬浮窗有"锁定位置"这个概念(灵动岛的位置是算出来的、贴死屏幕顶部)。
-        // 这一项是全文件唯一允许碰 .shared 的构建路径,前提就是这个 if(见文件头)。
+        // 只有悬浮歌词有"锁定位置"这个概念(灵动岛的位置是算出来的、贴死屏幕顶部)。
         if settings.classicOverlayEnabled {
-            let locked = LyricsOverlayWindowController.shared.isPositionLocked
+            let locked = settings.lockPosition
             // 图标跟着锁定状态动态换(锁上/打开),不是固定图标 —— 跟"关于"tab 里状态图标
             // 那套"用图标本身表达当前状态"的做法一致。
             quick.addItem(toggle(L10n.t("锁定位置"),
@@ -239,9 +238,8 @@ final class MenuBarStatusMenu: NSObject, NSMenuDelegate {
     // 这里可以碰 .shared:用户主动在打开/关闭某个模式,不是被动误触构造。
 
     @objc private func toggleClassicOverlay() {
-        // setVisible(_:) 是打开/关闭一种悬浮歌词的唯一入口,连"顺手把已配置好的隐藏偏好
-        // 也应用上"这一步都在里面,菜单/设置页/全局快捷键三处不各自复制一遍。
-        LyricsOverlayWindowController.shared.setVisible(!AppSettings.shared.classicOverlayEnabled)
+        // setVisible(_:) 是打开/关闭悬浮歌词的唯一入口,菜单/设置页/全局快捷键三处不各自复制一遍。
+        FloatingLyricsController.shared.setVisible(!AppSettings.shared.classicOverlayEnabled)
     }
 
     @objc private func toggleNotchOverlay() {
@@ -258,12 +256,8 @@ final class MenuBarStatusMenu: NSObject, NSMenuDelegate {
 
     @objc private func toggleLockPosition() {
         guard AppSettings.shared.classicOverlayEnabled else { return }
-        let overlay = LyricsOverlayWindowController.shared
-        let newValue = !overlay.isPositionLocked
-        // 持久化偏好 + 让窗口真正生效,两步都要做,不能只做其中一步
-        // (跟 GlobalHotkeys 里那个快捷键完全一致)。
-        AppSettings.shared.lockPosition = newValue
-        overlay.setLocked(newValue)
+        // 跟同名快捷键一样走控制器的入口(写设置、当场生效)。
+        FloatingLyricsController.shared.setLocked(!AppSettings.shared.lockPosition)
     }
 
     @objc private func toggleLaunchAtLogin() {

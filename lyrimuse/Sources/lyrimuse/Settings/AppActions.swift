@@ -13,8 +13,6 @@ final class AppActions {
     var openSettings: (() -> Void)?
     var openLyricsManager: (() -> Void)?
     var openLyricsWindow: (() -> Void)?
-    /// 只开场景那扇完整尺寸的歌词窗口(激活 App),不按形态分流:出迷你时用(07 章决策 133)。别的地方一律走 `openLyricsWindow`。
-    var openLyricsWindowScene: (() -> Void)?
     var openOnboarding: (() -> Void)?
     /// 把「搜索歌词…」独立窗口叫出来(`Window(id: "lyrics-quick-search")`,见 App.swift),不用先开歌词窗口。跟上面三个 open*
     /// 同一个理由,在 MenuBarSceneActions.swift 的锚点视图里捕获 `openWindow(id:)` 这个环境 action。只经下面两个入口调,

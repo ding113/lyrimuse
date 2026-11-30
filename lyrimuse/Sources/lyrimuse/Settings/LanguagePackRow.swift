@@ -7,7 +7,7 @@ import os
 
 /// 走统一 subsystem 的 Logger 不走 NSLog(日志规范):诊断导出按 subsystem 查 OSLogStore,
 /// NSLog 打出来的两行此前永远进不了导出——而这两行正是排"语言包读数全零"要看的。
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "language-packs")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "language-packs")
 
 /// 语言包清单 + 可用性的共享缓存。
 ///

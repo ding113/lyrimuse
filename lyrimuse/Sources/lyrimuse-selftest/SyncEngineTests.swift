@@ -522,12 +522,6 @@ func runSyncEngineTests() {
         expectEqual(tipped, [], "对唱留白: 合唱行行宽 150~355pt,内容宽对齐到像素少 1pt 也放得下")
         expectEqual(chorusWrapWidth(natural: 32.21 * 8 + overlayStroke * 2) - 1 >= 32.21 * 8, true,
                     "对唱留白: 402pt 窗 / 34pt 字号下 8 个字的合唱行不再把末尾的词折下去")
-        let overlayViewSrc = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("lyrimuse/UI/LyricsOverlayView.swift"),
-            encoding: .utf8)) ?? ""
-        expectEqual(overlayViewSrc.contains("widest = max(widest, LyricsSegmenter.mainWidth(")
-                    && overlayViewSrc.contains("return widest + strokeInset * 2\n"),
-                    true, "对唱留白契约: 卡片「不换行要多宽」按断句同一个主行量法,并加上描边预留")
 
         // 主行一个字切不开、译文放不下:主行整句一段,译文截断到放得下。
         let oneChar = LyricsSyncEngine()

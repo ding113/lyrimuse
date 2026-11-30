@@ -14,7 +14,8 @@
         "歌词",
         "来源"
       ],
-      "title" : "匹配算法"
+      "subtitle" : "正文、逐句时间、逐字时间、翻译和读音，各取排名最靠前且与其他来源一致的那一份，对齐到同一时间轴后合成",
+      "title" : "同时查询全部来源，按固定顺序聚合"
     },
     {
       "dest" : "tab:lyrics",
@@ -129,6 +130,59 @@
       ],
       "subtitle" : "相邻短句可容纳于一行时合并显示",
       "title" : "短句合并"
+    },
+    {
+      "dest" : "tab:lyrics",
+      "path" : [
+        "歌词",
+        "时间与断句"
+      ],
+      "subtitle" : "按播放器放出的声音校正歌词时间",
+      "title" : "音频对齐"
+    },
+    {
+      "dest" : "tab:lyrics",
+      "path" : [
+        "歌词",
+        "时间与断句"
+      ],
+      "subtitle" : "开头几句校正整首的时间，下次播放直接沿用",
+      "title" : "用声音校正歌词时间"
+    },
+    {
+      "dest" : "tab:lyrics",
+      "path" : [
+        "歌词",
+        "时间与断句"
+      ],
+      "subtitle" : "当前这首开头几句测出的时间差，下次播放直接沿用",
+      "title" : "开头几句校正"
+    },
+    {
+      "dest" : "tab:lyrics",
+      "path" : [
+        "歌词",
+        "时间与断句"
+      ],
+      "subtitle" : "播完后在后台生成逐字时间，交给歌词引擎比对后写回",
+      "title" : "计算完整逐字时间"
+    },
+    {
+      "dest" : "tab:lyrics",
+      "path" : [
+        "歌词",
+        "时间与断句"
+      ],
+      "subtitle" : "默认只在接通电源时计算",
+      "title" : "使用电池时也计算逐字时间"
+    },
+    {
+      "dest" : "tab:lyrics",
+      "path" : [
+        "歌词",
+        "时间与断句"
+      ],
+      "title" : "对齐模型"
     },
     {
       "dest" : "tab:lyrics",
@@ -302,6 +356,22 @@
         "播放器",
         "权限与服务"
       ],
+      "title" : "系统录音权限"
+    },
+    {
+      "dest" : "tab:player",
+      "path" : [
+        "播放器",
+        "权限与服务"
+      ],
+      "title" : "屏幕录制权限"
+    },
+    {
+      "dest" : "tab:player",
+      "path" : [
+        "播放器",
+        "权限与服务"
+      ],
       "title" : "洛雪音乐开放 API"
     },
     {
@@ -359,6 +429,205 @@
         "悬浮歌词"
       ],
       "title" : "悬浮歌词"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词"
+      ],
+      "subtitle" : "全局快捷键，默认 ⇧⌘F",
+      "title" : "显示/隐藏悬浮歌词"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "文字"
+      ],
+      "title" : "字号"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "文字"
+      ],
+      "title" : "行距"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "文字"
+      ],
+      "title" : "未唱部分不透明度"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "文字"
+      ],
+      "title" : "阴影"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "文字"
+      ],
+      "title" : "随背景自动调整"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "排版"
+      ],
+      "title" : "最大宽度"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "排版"
+      ],
+      "title" : "每句最多折行"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "排版"
+      ],
+      "title" : "对齐方式"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "排版"
+      ],
+      "title" : "对唱"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "内容"
+      ],
+      "title" : "读音"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "内容"
+      ],
+      "title" : "译文"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "内容"
+      ],
+      "title" : "下一句"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "位置"
+      ],
+      "title" : "锁定位置"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "位置"
+      ],
+      "title" : "吸附到屏幕中线"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "位置"
+      ],
+      "title" : "跟随当前窗口"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "位置"
+      ],
+      "subtitle" : "水平居中、靠近屏幕底部",
+      "title" : "恢复默认位置"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "自动隐藏"
+      ],
+      "title" : "截屏时隐藏"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "自动隐藏"
+      ],
+      "title" : "暂停时隐藏"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "自动隐藏"
+      ],
+      "title" : "纯音乐/无歌词时隐藏"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "自动隐藏"
+      ],
+      "title" : "广告时隐藏"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "自动隐藏"
+      ],
+      "title" : "全屏时隐藏"
     },
     {
       "dest" : "tab:appearance",
@@ -449,7 +718,17 @@
       "dest" : "tab:appearance",
       "path" : [
         "歌词显示",
-        "悬浮歌词"
+        "悬浮歌词",
+        "OBS"
+      ],
+      "title" : "OBS 输出样式"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "OBS 输出样式"
       ],
       "title" : "主题"
     },
@@ -458,7 +737,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "主题"
+        "OBS 输出样式"
       ],
       "title" : "我的主题"
     },
@@ -467,7 +746,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "字体"
+        "OBS 输出样式"
       ],
       "title" : "字体"
     },
@@ -476,7 +755,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "字体"
+        "OBS 输出样式"
       ],
       "title" : "粗细"
     },
@@ -485,16 +764,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "字体"
-      ],
-      "title" : "字号"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "字体"
+        "OBS 输出样式"
       ],
       "title" : "读音大小"
     },
@@ -503,7 +773,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "字体"
+        "OBS 输出样式"
       ],
       "title" : "译文大小"
     },
@@ -512,7 +782,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "字体"
+        "OBS 输出样式"
       ],
       "title" : "下一句大小"
     },
@@ -521,7 +791,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "颜色"
+        "OBS 输出样式"
       ],
       "title" : "卡拉OK效果"
     },
@@ -530,7 +800,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "颜色"
+        "OBS 输出样式"
       ],
       "title" : "文字颜色"
     },
@@ -539,7 +809,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "颜色"
+        "OBS 输出样式"
       ],
       "title" : "文字描边"
     },
@@ -548,7 +818,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "颜色"
+        "OBS 输出样式"
       ],
       "title" : "描边颜色"
     },
@@ -557,7 +827,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "颜色"
+        "OBS 输出样式"
       ],
       "title" : "描边粗细"
     },
@@ -566,16 +836,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "颜色"
-      ],
-      "title" : "文字不透明度"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "颜色"
+        "OBS 输出样式"
       ],
       "title" : "未唱颜色"
     },
@@ -584,7 +845,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "颜色"
+        "OBS 输出样式"
       ],
       "title" : "背景颜色"
     },
@@ -593,7 +854,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "颜色"
+        "OBS 输出样式"
       ],
       "title" : "毛玻璃背景"
     },
@@ -602,7 +863,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "颜色"
+        "OBS 输出样式"
       ],
       "title" : "玻璃浓淡"
     },
@@ -611,52 +872,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "内容"
-      ],
-      "title" : "读音"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "内容"
-      ],
-      "title" : "译文"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "内容"
-      ],
-      "title" : "下一句"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "内容"
-      ],
-      "title" : "下一句排法"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "排版"
-      ],
-      "title" : "对齐方式"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "排版"
+        "OBS 输出样式"
       ],
       "title" : "长句处理"
     },
@@ -665,7 +881,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "排版"
+        "OBS 输出样式"
       ],
       "title" : "换句动画"
     },
@@ -674,7 +890,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "排版"
+        "OBS 输出样式"
       ],
       "title" : "读音间距"
     },
@@ -683,7 +899,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "排版"
+        "OBS 输出样式"
       ],
       "title" : "译文间距"
     },
@@ -692,7 +908,7 @@
       "path" : [
         "歌词显示",
         "悬浮歌词",
-        "排版"
+        "OBS 输出样式"
       ],
       "title" : "下一句间距"
     },
@@ -700,125 +916,10 @@
       "dest" : "tab:appearance",
       "path" : [
         "歌词显示",
-        "悬浮歌词"
+        "悬浮歌词",
+        "OBS 输出样式"
       ],
       "title" : "宽度"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "行为"
-      ],
-      "title" : "锁定位置"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "行为"
-      ],
-      "title" : "长按拖动"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "行为"
-      ],
-      "title" : "悬停时淡化"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "行为"
-      ],
-      "title" : "悬停时显示播放控制"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "行为"
-      ],
-      "title" : "截屏时隐藏"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "行为"
-      ],
-      "title" : "暂停时隐藏"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "行为"
-      ],
-      "title" : "纯音乐/无歌词时隐藏"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "行为"
-      ],
-      "title" : "广告时隐藏"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "行为"
-      ],
-      "title" : "全屏时隐藏"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "行为"
-      ],
-      "title" : "无歌词时显示歌名"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词"
-      ],
-      "title" : "位置"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "位置"
-      ],
-      "title" : "显示在"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词"
-      ],
-      "subtitle" : "仅恢复主题、字体和颜色",
-      "title" : "恢复默认"
     },
     {
       "dest" : "tab:appearance",
@@ -1631,6 +1732,141 @@
       "dest" : "tab:appearance",
       "path" : [
         "歌词显示",
+        "歌词窗口",
+        "文字"
+      ],
+      "subtitle" : "歌词窗口的歌词字体（正文、译文、读音）",
+      "title" : "字体"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "文字"
+      ],
+      "title" : "粗细"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "文字"
+      ],
+      "subtitle" : "随窗口宽度自动调整，在此基础上放大或缩小",
+      "title" : "字号"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "布局"
+      ],
+      "subtitle" : "在歌词左侧显示专辑封面和歌名；窗口较窄时只显示歌词",
+      "title" : "显示封面"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "布局"
+      ],
+      "subtitle" : "进度条、播放键和音量（视播放器而定）",
+      "title" : "显示播放控制"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "布局"
+      ],
+      "subtitle" : "指针静止 3 秒或移出窗口后淡出，移动指针即可恢复",
+      "title" : "闲置时隐藏"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "布局"
+      ],
+      "subtitle" : "居左时对唱的两位演唱者分左右排",
+      "title" : "对齐方式"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "布局"
+      ],
+      "title" : "行距"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "布局"
+      ],
+      "subtitle" : "当前句以外的歌词按远近逐渐模糊",
+      "title" : "景深模糊"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "内容"
+      ],
+      "title" : "译文"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "内容"
+      ],
+      "title" : "读音"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "背景"
+      ],
+      "subtitle" : "以专辑封面生成缓慢流动的背景；关闭后为深色纯色背景",
+      "title" : "动态背景"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "背景"
+      ],
+      "title" : "背景亮度"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
+        "背景"
+      ],
+      "subtitle" : "背景随播放器正在播放的鼓点和低音轻轻起伏。需要「系统录音权限」；声音只在本机分析，不录制、不保存、不上传",
+      "title" : "随音乐律动"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
         "歌词窗口"
       ],
       "subtitle" : "在浏览器中显示歌词窗口",
@@ -1708,336 +1944,29 @@
       "path" : [
         "歌词显示",
         "歌词窗口",
-        "背景"
+        "网页歌词"
       ],
-      "subtitle" : "歌词窗口的背景：跟随封面、纯色、渐变或毛玻璃",
-      "title" : "背景"
+      "subtitle" : "仅部分专辑提供；低电量或「减弱动态效果」时自动暂停",
+      "title" : "动态封面"
     },
     {
       "dest" : "tab:appearance",
       "path" : [
         "歌词显示",
         "歌词窗口",
-        "背景"
+        "网页歌词"
       ],
-      "title" : "方向"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : false,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "背景"
-      ],
-      "subtitle" : "用这首歌在 Spotify 上的循环短片当背景；仅限在 Spotify 中放过的歌曲",
-      "title" : "Spotify Canvas"
+      "title" : "来源"
     },
     {
       "dest" : "tab:appearance",
       "path" : [
         "歌词显示",
         "歌词窗口",
-        "背景"
+        "网页歌词"
       ],
-      "subtitle" : "毛玻璃的材质浓淡（五档）",
-      "title" : "玻璃浓淡"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "字体"
-      ],
-      "subtitle" : "迷你尺寸的歌词字号上限",
-      "title" : "字号"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "布局"
-      ],
-      "subtitle" : "迷你尺寸中一行显示不下时换行或滚动",
-      "title" : "长句处理"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "布局"
-      ],
-      "subtitle" : "迷你尺寸仅显示当前句、显示当前句与下一句，或与完整尺寸相同整页滚动",
-      "title" : "歌词布局"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "行为"
-      ],
-      "title" : "悬停时淡化"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "行为"
-      ],
-      "subtitle" : "淡化时点按将穿透到下层窗口；按住 ⌥ 可恢复不透明并进行操作",
-      "title" : "淡化时点按穿透"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "行为"
-      ],
-      "title" : "截屏时隐藏"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "行为"
-      ],
-      "title" : "暂停时隐藏"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "行为"
-      ],
-      "title" : "纯音乐/无歌词时隐藏"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "行为"
-      ],
-      "title" : "广告时隐藏"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "行为"
-      ],
-      "title" : "全屏时隐藏"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "颜色"
-      ],
-      "title" : "卡拉OK效果"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "颜色"
-      ],
-      "subtitle" : "歌词窗口的文字颜色；「自动」根据背景亮度在浅色与深色之间切换",
-      "title" : "文字颜色"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "颜色"
-      ],
-      "title" : "指定颜色"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "字体"
-      ],
-      "subtitle" : "歌词窗口的歌词字体（正文、译文、读音）",
-      "title" : "字体"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "字体"
-      ],
-      "title" : "粗细"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "颜色"
-      ],
-      "title" : "已唱颜色"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : false,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "颜色"
-      ],
-      "title" : "HDR 高亮"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : false,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "布局"
-      ],
-      "subtitle" : "完整尺寸歌词的对齐；「自动」按对唱声部对齐",
-      "title" : "对齐方式"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : false,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "布局"
-      ],
-      "subtitle" : "放大播放控制和其他按钮，网页歌词同样生效",
-      "title" : "控件大小"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "内容"
-      ],
-      "title" : "读音"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "内容"
-      ],
-      "title" : "译文"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "内容"
-      ],
-      "subtitle" : "关闭后，仅在悬停显示播放控制时出现",
-      "title" : "进度条"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "顶部信息"
-      ],
-      "subtitle" : "迷你尺寸顶部显示歌名、歌手和专辑",
-      "title" : "歌名"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "顶部信息"
-      ],
-      "title" : "歌手"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "顶部信息"
-      ],
-      "title" : "专辑"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "顶部信息"
-      ],
-      "subtitle" : "迷你尺寸顶部信息左侧的封面缩略图",
-      "title" : "封面"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "顶部信息"
-      ],
-      "subtitle" : "迷你尺寸顶部显示已播放时间与歌曲时长",
-      "title" : "时间"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "顶部信息"
-      ],
-      "subtitle" : "迷你尺寸顶部信息占窗口宽度的百分比",
-      "title" : "宽度"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : true,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "顶部信息"
-      ],
-      "subtitle" : "迷你尺寸顶部信息占窗口高度的百分比，字号与封面随之缩放",
-      "title" : "高度"
+      "subtitle" : "已下载的动态封面占用的磁盘空间；清除后再次显示时会重新下载",
+      "title" : "动态封面缓存"
     },
     {
       "dest" : "tab:appearance",
@@ -2046,47 +1975,6 @@
         "歌词窗口"
       ],
       "title" : "恢复默认"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "背景"
-      ],
-      "title" : "底部颜色"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : false,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "封面"
-      ],
-      "subtitle" : "仅部分专辑提供；低电量或「减弱动态效果」时自动暂停",
-      "title" : "动态封面"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : false,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "封面"
-      ],
-      "title" : "来源"
-    },
-    {
-      "dest" : "tab:appearance",
-      "lyricsWindowMini" : false,
-      "path" : [
-        "歌词显示",
-        "歌词窗口",
-        "封面"
-      ],
-      "subtitle" : "已下载的动态封面占用的磁盘空间；清除后再次显示时会重新下载",
-      "title" : "动态封面缓存"
     },
     {
       "dest" : "tab:shortcuts",
@@ -2186,13 +2074,6 @@
         "快捷键"
       ],
       "title" : "打开歌词窗口"
-    },
-    {
-      "dest" : "tab:shortcuts",
-      "path" : [
-        "快捷键"
-      ],
-      "title" : "切换迷你/完整尺寸"
     },
     {
       "dest" : "tab:shortcuts",
@@ -2325,7 +2206,7 @@
         "通用",
         "外观与语言"
       ],
-      "subtitle" : "设置、歌词窗口、歌词管理与菜单栏面板的配色",
+      "subtitle" : "设置、歌词管理与菜单栏面板的配色",
       "title" : "外观"
     },
     {

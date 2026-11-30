@@ -37,6 +37,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")" # lyrimuse/
 ROOT="$PWD"
+# Fork 的名字:跟 build.sh 的 APP_NAME / ENGINE_NAME、LyrimuseIdentity.swift 逐字一致。
+APP_NAME="Cantilena"
+ENGINE_NAME="cantilena-engine"
 DIST="dist"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
@@ -59,11 +62,11 @@ case "${LYRIMUSE_PACKAGE_VARIANTS:-}" in
   *) echo "LYRIMUSE_PACKAGE_VARIANTS 只认 arm,收到: $LYRIMUSE_PACKAGE_VARIANTS" >&2; exit 1 ;;
 esac
 
-# 发布包里必须有的组件,路径相对 Lyrimuse.app/Contents/。下面的架构闸和签名校验只看包里**已有**的文件,
+# 发布包里必须有的组件,路径相对 ${APP_NAME}.app/Contents/。下面的架构闸和签名校验只看包里**已有**的文件,
 # 整件没打进包时一道都不会响;media-control 在 build.sh 里找不到只警告、照常出包(给本地构建用),缺了它
 # 只剩 Apple Music 和 Spotify 读得到。build.sh 往包里加新的必备组件时,这里一起加。
 REQUIRED_EXECUTABLES=(
-  "Resources/lyrimuse-engine"
+  "Resources/$ENGINE_NAME"
   "Resources/lyrics-translate"
   "Resources/lyrics-romanize"
   "Resources/media-control/bin/media-control"
@@ -109,7 +112,7 @@ for v in "${VARIANTS[@]}"; do
   suffix="${v%%|*}"; rest="${v#*|}"; flags="${rest%%|*}"; want="${rest##*|}"
   label="${suffix:-(主包)}"
   echo "--> $label [$want]"
-  app="$STAGE/${suffix:-primary}/Lyrimuse.app"
+  app="$STAGE/${suffix:-primary}/${APP_NAME}.app"
   # shellcheck disable=SC2086 # flags 需要按空格拆成多个参数
   ./build.sh $flags "$app" > "$STAGE/build${suffix}.log" 2>&1 || {
     echo "!! build.sh 失败,日志尾部:" >&2; tail -20 "$STAGE/build${suffix}.log" >&2; exit 1
@@ -181,10 +184,10 @@ for v in "${VARIANTS[@]}"; do
   # LYRIMUSE_REQUIRE_STABLE_SIGNATURE=1 时硬失败(release.yml 打 tag 时设),否则只警告。
   # App 本体和引擎都查,两者的签名要求保持一致:引擎读播放器容器用的完全磁盘访问记在 App 名下
   # (系统按它所在的 App 包认)。
-  for signed in "$app" "$app/Contents/Resources/lyrimuse-engine"; do
-    req="$(codesign -d -r- "$signed" 2>&1 | awk '/designated =>/{sub(/.*designated => /,""); print; exit}')"
+  for signed in "$app" "$app/Contents/Resources/$ENGINE_NAME"; do
+    req_out="$(codesign -d -r- "$signed" 2>&1 || true)"; req="$(printf '%s\n' "$req_out" | awk '/designated =>/ && !found {sub(/.*designated => /,""); print; found = 1}')"
     case "$req" in
-      *"certificate root"*) ;;
+      *"certificate root"*|*"anchor apple generic"*) ;; # 自签名证书 / Apple 签发的证书(Fork 绑定团队 OU)都是稳定要求
       *)
         if [ "${LYRIMUSE_REQUIRE_STABLE_SIGNATURE:-}" = 1 ]; then
           echo "!! $label ${signed#"$STAGE"/} 的签名要求不是固定证书(拿到「${req}」),拒绝打包" >&2
@@ -216,17 +219,17 @@ verify_archive() {
     *.zip) ditto -x -k "$archive" "$out" ;;
     *) echo "!! verify_archive 不认识的归档格式:$archive" >&2; return 1 ;;
   esac
-  if [ ! -d "$out/Lyrimuse.app" ]; then
-    echo "!! $label $(basename "$archive") 解开后没有 Lyrimuse.app" >&2; return 1
+  if [ ! -d "$out/${APP_NAME}.app" ]; then
+    echo "!! $label $(basename "$archive") 解开后没有 ${APP_NAME}.app" >&2; return 1
   fi
-  if ! codesign -v --deep --strict "$out/Lyrimuse.app"; then
+  if ! codesign -v --deep --strict "$out/${APP_NAME}.app"; then
     echo "!! $label $(basename "$archive") 解开后签名校验不过" >&2; return 1
   fi
-  archs="$(lipo -archs "$out/Lyrimuse.app/Contents/MacOS/lyrimuse" 2>/dev/null || true)"
+  archs="$(lipo -archs "$out/${APP_NAME}.app/Contents/MacOS/lyrimuse" 2>/dev/null || true)"
   for a in $want; do
     case " $archs " in *" $a "*) ;; *) echo "!! $label $(basename "$archive") 解开后主执行文件缺 $a(拿到「${archs}」)" >&2; return 1 ;; esac
   done
-  if [ ! -L "$out/Lyrimuse.app/Contents/Resources/collector" ]; then
+  if [ ! -L "$out/${APP_NAME}.app/Contents/Resources/collector" ]; then
     echo "!! $label $(basename "$archive") 解开后 Resources/collector 不是符号链接" >&2; return 1
   fi
   rm -rf "$out"
@@ -254,14 +257,14 @@ for v in "${VARIANTS[@]}"; do
   suffix="${v%%|*}"
   rest="${v#*|}"; want="${rest##*|}"
   label="${suffix:-(主包)}"
-  app="$STAGE/${suffix:-primary}/Lyrimuse.app"
-  base="Lyrimuse-v$VERSION-macos$suffix"
+  app="$STAGE/${suffix:-primary}/${APP_NAME}.app"
+  base="${APP_NAME}-v$VERSION-macos$suffix"
   if [ -n "$suffix" ]; then dsym_zip="symbols-for-crash-reports-v$VERSION-intel.zip"; else dsym_zip="symbols-for-crash-reports-v$VERSION-arm64.zip"; fi
 
   # zip 用 ditto 而不是 zip(1) —— Sparkle 的文档和它自己的打包脚本都用 ditto,因为它保留
   # 资源分叉、扩展属性和符号链接;zip(1) 会把 framework 里的符号链接拆成实体拷贝,进而破坏
   # 代码签名(build.sh 里嵌 Sparkle 时踩的是同一个坑)。--keepParent 让解压出来是
-  # Lyrimuse.app 而不是散落的 Contents/。
+  # ${APP_NAME}.app 而不是散落的 Contents/。
   ditto -c -k --sequesterRsrc --keepParent "$app" "$DIST/$base.zip"
   # sha256 文件里只放基名不放绝对路径,跟已发布的那几个资产格式保持一致
   # (`shasum -a 256 <basename>` 的原样输出),这样用户在同一目录里 `shasum -c` 能直接过。
@@ -272,7 +275,7 @@ for v in "${VARIANTS[@]}"; do
   # 包内的符号链接(Sparkle.framework 的 Versions/Current、Resources/collector)按链接原样保留。
   # 不出 .sha256:Sparkle 验的是 EdDSA 签名,没有别的消费者。见 15 章决策 34。
   /usr/bin/tar --no-mac-metadata --options xz:compression-level=9 \
-    -cJf "$DIST/$base.tar.xz" -C "$(dirname "$app")" Lyrimuse.app
+    -cJf "$DIST/$base.tar.xz" -C "$(dirname "$app")" ${APP_NAME}.app
   verify_archive "$label" "$DIST/$base.zip" "$want"
   verify_archive "$label" "$DIST/$base.tar.xz" "$want"
   pack_dsyms "$label" "$app" "$want" "$DIST/$dsym_zip"
@@ -298,17 +301,17 @@ for v in "${VARIANTS[@]}"; do
   # app 会继承这个标记,还是要做 README 里那一次 xattr。与其造成"这个 dmg 是签过的"的错觉,
   # 不如保持跟 zip 一致的诚实状态。
   # 卷名区分开:两份镜像同名时,同时挂载会被系统加后缀成 "Lyrimuse 1",看不出哪份是哪份。
-  volname="Lyrimuse${suffix:+ (Intel)}"
+  volname="${APP_NAME}${suffix:+ (Intel)}"
   dmgstage="$STAGE/dmg$suffix"
   rm -rf "$dmgstage"; mkdir -p "$dmgstage"
-  ditto "$app" "$dmgstage/Lyrimuse.app"
+  ditto "$app" "$dmgstage/${APP_NAME}.app"
 
   if "$PYTHON_BIN" -c "import dmgbuild" >/dev/null 2>&1; then
     if [ ! -f "$DMG_BACKGROUND" ]; then
       # 背景图现生成(见那个脚本开头:图形用代码描述比塞一张二进制设计稿进仓库更好审阅)。
       swift "$ROOT/scripts/make_dmg_background.swift" "$DMG_BACKGROUND"
     fi
-    LYRIMUSE_DMG_APP="$dmgstage/Lyrimuse.app" \
+    LYRIMUSE_DMG_APP="$dmgstage/${APP_NAME}.app" \
     LYRIMUSE_DMG_VOLNAME="$volname" \
     LYRIMUSE_DMG_BACKGROUND="$DMG_BACKGROUND" \
       "$PYTHON_BIN" -m dmgbuild -s "$ROOT/scripts/dmg_settings.py" \
@@ -319,6 +322,25 @@ for v in "${VARIANTS[@]}"; do
     hdiutil create -volname "$volname" -srcfolder "$dmgstage" \
       -fs HFS+ -format ULMO -ov -quiet "$DIST/$base.dmg"
   fi
+  # Fork:.app 用 Apple 签发的证书签过时,dmg 用同一张证书签;是 Developer ID 且给了公证档案
+  # (LYRIMUSE_NOTARY_PROFILE,`xcrun notarytool store-credentials` 存的名字)时再公证、钉票。
+  # 公证还要求包里每个可执行文件开 hardened runtime(--options runtime)并带时间戳,build.sh 目前没开,见
+  # docs/research/lyrics-rewrite/05-fork-identity.md。
+  # 不在管道里提前退出(awk 不 exit):set -o pipefail 下上游会吃 SIGPIPE、整条管道算失败。
+  sig_info="$(codesign -dv --verbose=2 "$app" 2>&1 || true)"
+  leaf="$(printf '%s\n' "$sig_info" | awk -F= '/^Authority=/ && !found {print $2; found = 1}')"
+  case "$leaf" in
+    "Apple Development: "*|"Developer ID Application: "*)
+      ids="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+      dmg_sig="$(printf '%s\n' "$ids" | awk -v n="\"$leaf\"" 'index($0, n) && !found {print $2; found = 1}')"
+      codesign --force --sign "$dmg_sig" "$DIST/$base.dmg"
+      codesign -v "$DIST/$base.dmg"
+      echo "    dmg signed by: $leaf"
+      if [ -n "${LYRIMUSE_NOTARY_PROFILE:-}" ] && [ "${leaf#Developer ID Application: }" != "$leaf" ]; then
+        xcrun notarytool submit "$DIST/$base.dmg" --keychain-profile "$LYRIMUSE_NOTARY_PROFILE" --wait
+        xcrun stapler staple "$DIST/$base.dmg"
+      fi ;;
+  esac
 
   printf "    %-40s %s\n" "$base.zip" "$(human_size "$DIST/$base.zip")"
   printf "    %-40s %s\n" "$base.zip.sha256" "$(human_size "$DIST/$base.zip.sha256")"

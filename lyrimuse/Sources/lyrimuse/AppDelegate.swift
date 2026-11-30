@@ -131,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tag = window?.identifier.flatMap { TelemetryHang.windowTag(identifier: $0.rawValue) }
             ?? (event.windowClass.hasSuffix("MenuBarPanelWindow") ? "menubar-panel" : nil)
         if loggedLayoutLimits.insert(event.windowClass + "|" + event.pass).inserted {
-            Logger(subsystem: "me.yudaotor.lyrimuse", category: "layout")
+            Logger(subsystem: "io.github.ding113.cantilena", category: "layout")
                 .error("window layout limit reached: \(event.pass, privacy: .public) in \(event.windowClass, privacy: .public) (\(tag ?? "-", privacy: .public))")
         }
         TelemetryActivity.shared.noteLayoutLimit(window: tag, windowClass: event.windowClass, pass: event.pass)
@@ -347,11 +347,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 就会按恢复出来的 isVisible 显示/隐藏一次;再无条件调 setVisible(true) 会把"用户上次关掉了"覆盖成
         // true 并重新持久化 —— 关掉的灵动岛/悬浮歌词下次打开 App 又自己出现,菜单里的勾选也被悄悄改回。
         // 下面几行 setLocked/setHiddenFromCapture/setHideWhenNotPlaying 本身已经足够触发 .shared 的构造。
-        if settings.classicOverlayEnabled {
-            LyricsOverlayWindowController.shared.setLocked(settings.lockPosition)
-            LyricsOverlayWindowController.shared.setHiddenFromCapture(settings.hideDuringScreenCapture)
-            LyricsOverlayWindowController.shared.setHideWhenNotPlaying(settings.hideWhenNotPlaying)
-        }
+        // 悬浮歌词(新歌词引擎):控制器自己订阅开关、锁定、自动隐藏这几项,开着才建窗口(碰 `.shared` 不会凭空建窗)。
+        FloatingLyricsController.shared.start()
         if settings.notchOverlayEnabled {
             // 读 `notchHide*` 而不是上面悬浮歌词那两个 —— 两个形态各有一份
             // 独立的「自动隐藏」设置,见 AppSettings 里那两段注释。
@@ -372,6 +369,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotchLockScreenPresenter.start()
         // 触控栏歌词(默认关,设置 › 歌词显示 › 触控栏)。开着就把图标放进功能栏。
         TouchBarLyricsController.shared.start()
+        // 音频对齐(设置 › 歌词 › 时间与断句):按播放器放出的声音校正歌词时间。没装模型、没授权时只是每秒看一眼,不建 tap。
+        AudioAlignmentService.shared.start()
         // PlaybackCoordinator.shared.start() / MenuBarStatusItem.shared.start() 在上面 BrowserAutomationPermission
         // .manuallyAddedFamilies 那一行之后(状态栏项的创建时机要尽量靠前,见那边的注释)。
         // 「发现新播放器」的系统通知。
@@ -485,7 +484,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var becameActiveAt = Date.distantPast
     /// 见 applicationShouldHandleReopen —— 延后开歌词窗口的那个任务。
     private var reopenLyricsTask: Task<Void, Never>?
-    private let reopenLogger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "reopen")
+    private let reopenLogger = Logger(subsystem: "io.github.ding113.cantilena", category: "reopen")
 
     func applicationDidBecomeActive(_ notification: Notification) {
         isActiveForReopen = true
@@ -621,7 +620,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     private static let scrollForwardLog = Logger(
-        subsystem: "me.yudaotor.lyrimuse", category: "scroll-forward")
+        subsystem: "io.github.ding113.cantilena", category: "scroll-forward")
     private static var lastForwardLogAt = Date.distantPast
 
     /// 上一次判定的结果,给同一次滚动手势复用。存 `NSScrollView?` 而不是 Bool:

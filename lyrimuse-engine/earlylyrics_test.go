@@ -150,29 +150,15 @@ func TestEarlyLyricsVerdict(t *testing.T) {
 	featuresRef().LyricsSources = nil
 	setNativeLyricSourcesForPlayer("")
 
-	// 顺序优先:只看排在前面的源回话了没有,不看分数,也不看宽限。
+	// 设置里的「匹配算法」(顺序优先)不再起作用:设成 priority、排了顺序,先上屏照旧按上面那几条判(显示哪一份由聚合定,
+	// 见 06-engine-integration.md)。原先这里断言「顺序优先只看排在前面的源回话了没有」,那条规则随设置一起退役。
 	featuresRef().LyricsSourceMode = lyricsModePriority
 	featuresRef().LyricsSourceOrder = []string{"kugou", "netease", "qq"}
-	if got := verdict(lineOnly, answered("netease"), true); got != earlyLyricsWait {
-		t.Errorf("排在前面的酷狗还没回话: %q", got)
+	if got := verdict(lineOnly, answered("netease"), true); got != earlyLyricsGraced {
+		t.Errorf("顺序优先的设置不该再让先上屏去等排在前面的源: %q", got)
 	}
-	if got := verdict(lineOnly, answered("netease", "kugou"), false); got != earlyLyricsInOrder {
-		t.Errorf("排在前面的都回话了: %q", got)
-	}
-	wrongLanguage := scoredLyricCandidateResult{Source: "kugou", Score: -1, ScoreTerms: []scoreTerm{{Kind: scoreRejectWrongLanguage}}}
-	if got := earlyLyricsVerdict([]scoredLyricCandidateResult{lineOnly, wrongLanguage}, &lineOnly, answered("netease", "kugou"), true, 0); got != earlyLyricsWait {
-		t.Errorf("排在前面的那份因语言判废,后到的源可能解除它: %q", got)
-	}
-	featuresRef().LyricsSources = map[string]bool{"netease": true, "qq": true}
-	if got := verdict(lineOnly, answered("netease"), false); got != earlyLyricsInOrder {
-		t.Errorf("排在前面的酷狗关掉了,不用等它: %q", got)
-	}
-	local := earlyCand(kkboxLocalLyricsSource, earlyTermTitle, earlyTermDur, earlyTermLines)
-	if got := verdict(local, answered("netease"), true); got != earlyLyricsWait {
-		t.Errorf("本地歌词不在顺序里,要顺序里开着的源全部回话: %q", got)
-	}
-	if got := verdict(local, answered("netease", "qq"), false); got != earlyLyricsInOrder {
-		t.Errorf("顺序里开着的源都回话了: %q", got)
+	if got := verdict(trusted, answered("kugou"), false); got != earlyLyricsTrust {
+		t.Errorf("顺序优先的设置不该再改变「靠得住就立刻上」: %q", got)
 	}
 }
 

@@ -57,10 +57,11 @@ func storefrontArtistAliasesCached(artist string) []string {
 	return out
 }
 
-// enrichLyricsWinnerArtists 取这首歌歌词解析时胜出候选报的署名(决策留痕里的 WinnerArtist),按歌手 + 曲名
-// 在缓存里找(不管专辑)。pending = 这首歌的歌词还没解析完 —— 开播那一刻就判的话多半如此,调用方据此只记
-// 一条短期结论,等到打卡时再判一次。缓存里还没有这首歌也算 pending:新歌开播时条目往往还没建好,这时当成「没有
-// 这一路名字」会在缺歌词署名的情况下下长期结论。没加载歌词缓存的进程(回填子命令)不算 pending,也没有名字。
+// enrichLyricsWinnerArtists 取这首歌歌词解析时胜出候选报的署名(决策留痕里的 WinnerArtist;聚合出来的歌词是
+// lyrics_aggregation.matched.artist),按歌手 + 曲名在缓存里找(不管专辑)。pending = 这首歌的歌词还没解析完 —— 开播那一刻
+// 就判的话多半如此,调用方据此只记一条短期结论,等到打卡时再判一次。缓存里还没有这首歌也算 pending:新歌开播时条目往往还
+// 没建好,这时当成「没有这一路名字」会在缺歌词署名的情况下下长期结论。自动解析不再写判决:既没有判决也没有聚合结果、却记着
+// 这一轮有源回了话的(没搜到词、文件自带的词)算解析完了,没有名字。没加载歌词缓存的进程(回填子命令)不算 pending,也没有名字。
 // 按前缀扫一遍缓存,8000 条约 0.2 ms,只在编目匹配时调用。
 func enrichLyricsWinnerArtists(artist, title string) (names []string, pending bool) {
 	if enrichPath == "" {
@@ -75,12 +76,14 @@ func enrichLyricsWinnerArtists(artist, title string) (names []string, pending bo
 			continue
 		}
 		found = true
-		d := e.LyricsDecisionApplied
+		d := e.matchedOrAppliedDecision()
 		if d == nil {
 			d = e.LyricsDecision
 		}
 		if d == nil {
-			pending = true
+			if len(e.LyricsSourcesResponded) == 0 {
+				pending = true
+			}
 			continue
 		}
 		if w := strings.TrimSpace(d.WinnerArtist); w != "" {

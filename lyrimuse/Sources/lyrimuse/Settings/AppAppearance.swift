@@ -2,11 +2,11 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// 设置 › 通用 › 外观:App 的普通窗口(设置、歌词窗口、歌词管理、菜单栏面板、首启引导,以及从它们弹出的
+/// 设置 › 通用 › 外观:App 的普通窗口(设置、歌词管理、菜单栏面板、首启引导,以及从它们弹出的
 /// 菜单与对话框)用浅色、深色还是跟随系统。做法是设 `NSApp.appearance`,没有单独设过外观的窗口都跟着它。
 ///
 /// 不跟它的展示面:悬浮歌词跟随系统(`SystemAppearanceStore.surfaceAppearance`,它的毛玻璃底压在桌面上,
-/// 该和桌面一致),灵动岛固定深色,菜单栏歌词跟着真实菜单栏(`MenuBarAppearanceStore`)。
+/// 该和桌面一致),歌词窗口(歌词舞台,`LyricsStageWindow`)和灵动岛固定深色,菜单栏歌词跟着真实菜单栏(`MenuBarAppearanceStore`)。
 /// 存储为 rawValue(`np:appearanceMode`),认不出的值按 `.system`。见 14 章决策 103。
 enum AppAppearanceMode: String, CaseIterable, Identifiable {
     case system

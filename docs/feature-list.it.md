@@ -34,24 +34,21 @@ Queste funzioni restano disattivate dopo l’installazione. Attivale prima nelle
 | [Blocca testi scelti a mano](#feature-lock-hand-picked) | Impostazioni › Testo › Fonte › Blocca testi scelti a mano |
 | [Traduci se manca](#feature-machine-translation) | Impostazioni › Testo › Lingua › Traduci se manca |
 | [Dividi le righe lunghe, unisci quelle brevi](#feature-split-join-lines) | Impostazioni › Testo › Timing e a capo › Dividi righe lunghe |
+| [Timing parola per parola dell’intero brano dall’audio](#feature-audio-alignment-word-timing) | Impostazioni › Testo › Timing e a capo › Calcola il timing completo parola per parola |
 | [Testo nel notch](#feature-notch-lyrics) | Impostazioni › Visualizzazione testo › Notch › Testo nel notch |
 | [Testo nella barra dei menu](#feature-menu-bar-lyrics) | Impostazioni › Visualizzazione testo › Barra dei menu › Testo nella barra dei menu |
 | [Testo sulla Touch Bar](#feature-touch-bar-lyrics) | Impostazioni › Visualizzazione testo › Touch Bar › Testo Touch Bar |
 | [La Touch Bar si fa da parte mentre scrivi](#feature-touch-bar-collapse-while-typing) | Impostazioni › Visualizzazione testo › Touch Bar › Comportamento › Comprimi durante la digitazione |
-| [Evidenziazione HDR nella finestra testo](#feature-lyrics-window-hdr) | Impostazioni › Visualizzazione testo › Finestra testo › Colore › Evidenziazione HDR |
-| [La finestra Mini si nasconde in pausa o a tutto schermo](#feature-mini-window-auto-hide) | Impostazioni › Visualizzazione testo › Finestra testo › Comportamento › Nascondi in pausa |
-| [Sfondo Spotify Canvas](#feature-spotify-canvas) | Impostazioni › Visualizzazione testo › Finestra testo › Sfondo › Spotify Canvas |
-| [Transizione righe](#feature-line-transition) | Impostazioni › Visualizzazione testo › Testo fluttuante › Layout › Transizione righe |
-| [Due righe alternate](#feature-alternate-next-line) | Impostazioni › Visualizzazione testo › Testo fluttuante › Contenuto › Disposizione riga successiva |
-| [Sfuma al passaggio del mouse](#feature-fade-on-hover) | Impostazioni › Visualizzazione testo › Testo fluttuante › Comportamento › Sfuma al passaggio del mouse |
-| [Blocca la posizione, tieni premuto per trascinare](#feature-lock-position) | Impostazioni › Visualizzazione testo › Testo fluttuante › Comportamento › Blocca posizione |
-| [Nascosto negli screenshot e nella condivisione dello schermo](#feature-hide-in-screenshots) | Impostazioni › Visualizzazione testo › Testo fluttuante › Comportamento › Nascondi negli screenshot |
-| [Nascondi o riduci in pausa](#feature-hide-when-paused) | Impostazioni › Visualizzazione testo › Testo fluttuante › Comportamento › Nascondi in pausa |
-| [Nascondi se non c’è testo](#feature-hide-when-no-lyrics) | Impostazioni › Visualizzazione testo › Testo fluttuante › Comportamento › Nascondi se non c’è testo |
-| [Titolo del brano quando manca il testo](#feature-title-when-no-lyrics) | Impostazioni › Visualizzazione testo › Testo fluttuante › Comportamento › Mostra titolo senza testo |
-| [Si fa da parte durante la pubblicità](#feature-hide-during-ads) | Impostazioni › Visualizzazione testo › Testo fluttuante › Comportamento › Nascondi durante la pubblicità |
+| [Sfondo della finestra testo che pulsa con la musica](#feature-lyrics-window-music-pulse) | Impostazioni › Visualizzazione testo › Finestra testo › Sfondo › Pulsa con la musica |
+| [Transizione righe](#feature-line-transition) | Impostazioni › Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Transizione righe |
+| [Blocca la posizione](#feature-lock-position) | Impostazioni › Visualizzazione testo › Testo fluttuante › Posizione › Blocca posizione |
+| [Controlli al passaggio del mouse](#feature-hover-controls) | Impostazioni › Visualizzazione testo › Barra dei menu › Comportamento › Mostra controlli al passaggio |
+| [Nascosto negli screenshot e nella condivisione dello schermo](#feature-hide-in-screenshots) | Impostazioni › Visualizzazione testo › Testo fluttuante › Nascondi automaticamente › Nascondi negli screenshot |
+| [Nascondi o riduci in pausa](#feature-hide-when-paused) | Impostazioni › Visualizzazione testo › Testo fluttuante › Nascondi automaticamente › Nascondi in pausa |
+| [Nascondi se non c’è testo](#feature-hide-when-no-lyrics) | Impostazioni › Visualizzazione testo › Testo fluttuante › Nascondi automaticamente › Nascondi se non c’è testo |
+| [Si fa da parte durante la pubblicità](#feature-hide-during-ads) | Impostazioni › Visualizzazione testo › Testo fluttuante › Nascondi automaticamente › Nascondi durante la pubblicità |
 | [Notch sulla schermata di blocco](#feature-notch-show-on-lock-screen) | Impostazioni › Visualizzazione testo › Notch › Comportamento › Mostra in schermata di blocco |
-| [Il testo fluttuante si fa da parte a tutto schermo](#feature-overlay-hide-in-full-screen) | Impostazioni › Visualizzazione testo › Testo fluttuante › Comportamento › Nascondi a tutto schermo |
+| [Il testo fluttuante si fa da parte a tutto schermo](#feature-overlay-hide-in-full-screen) | Impostazioni › Visualizzazione testo › Testo fluttuante › Nascondi automaticamente › Nascondi a tutto schermo |
 | [Sfuma la riga del testo del notch al passaggio del mouse](#feature-notch-lyric-row-fade) | Impostazioni › Visualizzazione testo › Notch › Riga del testo › Sfuma al passaggio del mouse |
 | [Onda audio che segue la musica](#feature-notch-wave-follows-music) | Impostazioni › Visualizzazione testo › Notch › Sinistra › Segui la musica |
 | [Testo web: un telefono o un tablet come secondo schermo, o una sorgente browser di OBS](#feature-web-lyrics) | Impostazioni › Visualizzazione testo › Finestra testo › Testo web |
@@ -73,7 +70,7 @@ Queste funzioni restano disattivate dopo l’installazione. Attivale prima nelle
 
 <a id="feature-lyric-sources"></a>
 
-### 16 fonti dei testi, consultate automaticamente
+### 18 fonti dei testi, consultate automaticamente
 
 NetEase Cloud Music, QQ Music, Kugou, Kuwo, Migu, LRCLIB, LyricFind, Deezer, AMLL, Soda Music, VIBE, Genie, PetitLyrics, Zing MP3, Megalobiz e Apple Music. Ogni fonte si può disattivare, spostare nell’ordine o testare per vedere se è raggiungibile in questo momento.
 
@@ -100,11 +97,11 @@ Collega il tuo account Apple Music in “Fonti dei testi” per usare i testi di
 
 <a id="feature-matching"></a>
 
-### Associazione intelligente
+### Aggregazione in ordine fisso
 
-Per impostazione predefinita ogni risultato riceve un punteggio in base a titolo, artista, durata e versione (live, strumentale e così via), e vince quello più adatto al brano in riproduzione. In alternativa puoi seguire l’ordine delle fonti: nessun punteggio, si usa la prima fonte del tuo elenco che ha il testo.
+Tutte le fonti vengono interrogate insieme. I risultati che non corrispondono al brano (durata, versione o testo) vengono scartati, gli altri allineati su un’unica linea temporale; testo, tempi per riga e per parola, traduzione e pronuncia vengono ciascuno dalla fonte meglio classificata che concorda con le altre: Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, poi le altre.
 
-- Impostazioni: Testo › Fonte › Algoritmo di associazione
+- Impostazioni: Testo › Fonte › Tutte le fonti vengono interrogate insieme e unite in un ordine fisso
 
 <a id="feature-auto-upgrade"></a>
 
@@ -187,7 +184,7 @@ Lo stesso brano riprodotto in player diversi o da edizioni diverse viene riconos
 
 ### Cambia o correggi il testo al volo
 
-Dal menu ⋯ della finestra testo cerca un altro testo, ripeti l’associazione o modificalo nel tuo editor di testo. Modificare un testo parola per parola cambia solo le parole, mai il loro timing.
+Fai clic con il tasto destro nella finestra testo per cercare un altro testo, ripetere l’associazione o modificarlo nel tuo editor di testo. Modificare un testo parola per parola cambia solo le parole, mai il loro timing.
 
 - Impostazioni: Scorciatoie da tastiera › Cerca testo
 
@@ -276,6 +273,29 @@ Anticipa o ritarda tutti i testi, anche solo per un player. I singoli brani hann
 - Impostazioni: Scorciatoie da tastiera › Ritarda testo
 - Impostazioni: Scorciatoie da tastiera › Azzera offset testo
 
+<a id="feature-audio-alignment"></a>
+
+### Tempi del testo corretti in base all’audio
+
+Corregge i tempi del testo in base al suono effettivamente riprodotto dal player (servono macOS 14.2 o successivo, il permesso Registrazione audio di sistema e i modelli di allineamento). All’inizio di un brano, la voce delle prime righe indica quanto il testo è in anticipo o in ritardo e, quando quelle righe concordano, l’intero brano viene spostato. La differenza misurata viene ricordata per ogni brano e applicata subito al prossimo ascolto, mentre viene rimisurata in background e cambiata solo se il risultato è diverso. L’audio viene analizzato solo su questo Mac, mai salvato né caricato. Supporta cinese, cantonese, giapponese, coreano e inglese.
+
+- Attiva di default
+- Impostazioni: Testo › Timing e a capo › Allineamento audio
+- Impostazioni: Testo › Timing e a capo › Correggi i tempi in base all’audio
+- Impostazioni: Testo › Timing e a capo › Correzione dalle prime righe
+- Impostazioni: Testo › Timing e a capo › Modelli di allineamento
+- Impostazioni: Player › Permessi e servizi › Registrazione audio di sistema
+
+<a id="feature-audio-alignment-word-timing"></a>
+
+### Timing parola per parola dell’intero brano dall’audio
+
+Con «Calcola il timing completo parola per parola» attivo, alla fine di ogni brano il timing parola per parola viene calcolato dall’audio in background e confrontato con le fonti del testo prima di aggiornare il testo salvato. Mettere in pausa o saltare una parte non è un problema: ciò che è stato ascoltato viene conservato (solo i tempi) e il resto viene completato quando quelle parti vengono riascoltate; poi tutto viene passato insieme. Per impostazione predefinita viene calcolato solo con l’alimentatore collegato, perché la voce dell’intero brano viene separata durante l’ascolto, usando un po’ di CPU.
+
+- Disattivata di default
+- Impostazioni: Testo › Timing e a capo › Calcola il timing completo parola per parola
+- Impostazioni: Testo › Timing e a capo › Calcola il timing parola per parola anche a batteria
+
 <a id="section-display"></a>
 
 ## Dove compare il testo e che aspetto ha
@@ -284,14 +304,29 @@ Anticipa o ritarda tutti i testi, anche solo per un player. I singoli brani hann
 
 ### Testo fluttuante
 
-Testo che fluttua sopra tutte le finestre, sempre in primo piano, e si illumina parola per parola. Lascialo dove lo trascini, oppure fissalo in alto al centro dello schermo o appena sopra il Dock. Con più schermi può restare su uno solo o seguire lo schermo della finestra che stai usando. Pronuncia, traduzione e riga successiva possono comparire insieme.
+Testo che fluttua sopra tutte le finestre, sempre in primo piano, e si illumina parola per parola su un alone scuro e morbido che lo rende leggibile su sfondi chiari, scuri e fotografie. Compare centrato vicino al bordo inferiore dello schermo; tienilo premuto e trascinalo per spostarlo, e si aggancia alla linea centrale quando ci passi sopra. Ogni schermo ricorda la propria posizione, oppure il testo può seguire lo schermo della finestra che stai usando. Le righe lunghe prima vanno a capo e poi si rimpiccioliscono per intero, senza mai essere tagliate; nei duetti le due voci stanno a sinistra e a destra o hanno colori diversi. Pronuncia, traduzione e riga successiva possono comparire insieme, e la scorciatoia globale ⇧⌘F lo mostra o lo nasconde in qualsiasi momento.
 
 - Attiva di default
 - Impostazioni: Visualizzazione testo › Testo fluttuante › Testo fluttuante
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Posizione
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Mostra/nascondi testo fluttuante
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Posizione › Aggancia al centro dello schermo
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Posizione › Finestra attiva
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Posizione › Ripristina posizione default
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Layout › Righe max per verso
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Layout › Duetti
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Testo › Ombra
 - Impostazioni: Visualizzazione testo › Testo fluttuante › Contenuto › Riga successiva
 - Impostazioni: Scorciatoie da tastiera › Mostra/nascondi testo fluttuante
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Posizione › Mostra su
+
+<a id="feature-floating-lyrics-adaptive-shadow"></a>
+
+### Ombra del testo fluttuante che si adatta allo sfondo
+
+L’ombra del testo fluttuante segue in tempo reale ciò che ha dietro: più leggera su sfondi scuri e uniformi per un testo più pulito, più forte su sfondi chiari o movimentati perché resti leggibile su documenti bianchi e foto. La scelta Morbido / Standard / Forte continua ad applicarsi in aggiunta. Richiede il permesso di registrazione dello schermo: viene letta solo la piccola area dietro al testo fluttuante, ridotta a poche decine di pixel e misurata in memoria, senza mai salvarla o caricarla; mentre funziona, macOS può mostrare il suo indicatore di registrazione. Senza permesso l’ombra resta a intensità fissa, e Lyrimuse non chiede mai il permesso da solo.
+
+- Attiva di default
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Testo › Adatta allo sfondo
+- Impostazioni: Player › Permessi e servizi › Registrazione schermo
 
 <a id="feature-notch-lyrics"></a>
 
@@ -347,82 +382,58 @@ Mentre il cursore è in un campo di testo, il testo sulla Touch Bar può comprim
 
 ### Finestra testo
 
-Testo a tutta pagina ispirato alla vista del testo di Apple Music: illustrazione sfocata sullo sfondo, l’intero brano che scorre fino alla riga attuale, duetti divisi per cantante, cori su una riga a parte, note tenute che si gonfiano e brillano. Lo sfondo può seguire l’illustrazione o essere uniforme, a gradiente o smerigliato, e puoi cambiare spessore del testo, colore cantato e allineamento. Aprila dall’icona nella barra dei menu o con una scorciatoia.
+Testo a tutta pagina ispirato alla vista del testo di Apple Music: a sinistra l’illustrazione dell’album, il titolo, la barra di avanzamento e i controlli di riproduzione, a destra l’intero brano che scorre fino alla riga attuale su uno sfondo che scorre lento, ricavato dall’illustrazione, con le altre righe che si sfocano con la distanza. Il testo sincronizzato parola per parola si illumina mentre viene cantato, le note tenute si gonfiano e brillano, i cori si aprono sotto la riga attuale e, con l’allineamento a sinistra, i due cantanti di un duetto stanno ai lati opposti. Fai clic su una riga per saltarci; se scorri per guardarti intorno, dopo un attimo torna alla riga attuale. L’illustrazione e i controlli di riproduzione si possono nascondere separatamente, i controlli possono sparire quando sei inattivo e una finestra stretta mostra solo il testo. Puoi cambiare font, spessore, dimensione, interlinea, allineamento e luminosità dello sfondo; fai clic con il tasto destro nella finestra per tenerla in primo piano o passare a tutto schermo. Aprila dall’icona nella barra dei menu o con una scorciatoia.
 
 - Impostazioni: Visualizzazione testo › Finestra testo › Finestra testo
-- Impostazioni: Visualizzazione testo › Finestra testo › Sfondo › Sfondo
 - Impostazioni: Scorciatoie da tastiera › Apri finestra testo
+- Impostazioni: Visualizzazione testo › Finestra testo › Sfondo › Sfondo dinamico
+- Impostazioni: Visualizzazione testo › Finestra testo › Layout › Sfocatura di profondità
 - Impostazioni: Visualizzazione testo › Finestra testo › Layout › Allineamento
-- Impostazioni: Visualizzazione testo › Finestra testo › Layout › Dimensioni dei controlli
+- Impostazioni: Visualizzazione testo › Finestra testo › Testo › Corpo
+- Impostazioni: Visualizzazione testo › Finestra testo › Layout › Mostra illustrazione
+- Impostazioni: Visualizzazione testo › Finestra testo › Layout › Mostra controlli
+- Impostazioni: Visualizzazione testo › Finestra testo › Layout › Nascondi se inattivo
 
-<a id="feature-lyrics-window-hdr"></a>
+<a id="feature-lyrics-window-music-pulse"></a>
 
-### Evidenziazione HDR nella finestra testo
+### Sfondo della finestra testo che pulsa con la musica
 
-Su uno schermo HDR, la parte cantata della riga attuale nella finestra testo diventa più luminosa del bianco normale. Disattivata per impostazione predefinita, consuma più energia quando è attiva. Solo nella dimensione Completa.
-
-- Disattivata di default
-- Impostazioni: Visualizzazione testo › Finestra testo › Colore › Evidenziazione HDR
-
-<a id="feature-mini-lyrics-window"></a>
-
-### Finestra testo Mini
-
-La finestra testo ridotta a una piccola scheda: solo la riga attuale, la riga attuale e la successiva, oppure un’intera pagina che scorre. Sfondo, colore del testo, font, spessore, colore cantato e titolo, illustrazione e tempo in alto si impostano tutti separatamente.
-
-- Impostazioni: Visualizzazione testo › Finestra testo › Layout › Layout testo
-- Impostazioni: Scorciatoie da tastiera › Alterna dimensione Mini/Completa
-
-<a id="feature-mini-window-auto-hide"></a>
-
-### La finestra Mini si nasconde in pausa o a tutto schermo
-
-La finestra Mini può sparire in pausa o quando non c’è riproduzione e tornare quando la riproduzione riparte, e farsi da parte quando un’app è a tutto schermo sul suo schermo (un video, un gioco). Ciascuna è un’opzione separata.
+Lo sfondo dinamico della finestra testo si espande e si ritrae dolcemente con la batteria e il basso che il player sta riproducendo, a tempo con il ritmo (servono macOS 14.2 o successivo e il permesso Registrazione audio di sistema). Il suono viene letto solo mentre la finestra è visibile, lo sfondo dinamico è attivo e c’è musica in riproduzione, con la stessa lettura dell’onda audio del notch; si ferma dolcemente quando metti in pausa, quando la finestra è coperta o con “Riduci movimento” attivo. L’audio viene analizzato solo su questo Mac: mai registrato, salvato o caricato. Ciò che non suona su questo Mac, come la riproduzione su un iPhone, non pulsa. L’anteprima nelle impostazioni mostra l’effetto con un ritmo sintetico.
 
 - Disattivata di default
-- Impostazioni: Visualizzazione testo › Finestra testo › Comportamento › Nascondi in pausa
-- Impostazioni: Visualizzazione testo › Finestra testo › Comportamento › Nascondi a tutto schermo
+- Impostazioni: Visualizzazione testo › Finestra testo › Sfondo › Pulsa con la musica
+- Impostazioni: Player › Permessi e servizi › Registrazione audio di sistema
 
 <a id="feature-animated-artwork"></a>
 
 ### Illustrazione animata
 
-Gli album con illustrazione animata su Apple Music, QQ Music o NetEase Cloud Music si animano anche nella finestra testo in dimensione Completa, così come gli album di cui Kugou Music ha salvato l’illustrazione animata quando li hai ascoltati lì. Va in pausa con Risparmio energetico o con “Riduci movimento” attivo. Puoi vedere quanto spazio occupano le animazioni scaricate ed eliminarle. Puoi scegliere più fonti: Apple Music e altre piattaforme.
+Gli album con illustrazione animata su Apple Music, QQ Music o NetEase Cloud Music si animano anche in Testo web, così come gli album di cui Kugou Music ha salvato l’illustrazione animata quando li hai ascoltati lì. Va in pausa con Risparmio energetico o con “Riduci movimento” attivo. Puoi vedere quanto spazio occupano le animazioni scaricate ed eliminarle. Puoi scegliere più fonti: Apple Music e altre piattaforme.
 
 - Attiva di default
-- Impostazioni: Visualizzazione testo › Finestra testo › Illustrazione › Illustrazione animata
-- Impostazioni: Visualizzazione testo › Finestra testo › Illustrazione › Fonte
-- Impostazioni: Visualizzazione testo › Finestra testo › Illustrazione › Cache illustrazioni animate
-
-<a id="feature-spotify-canvas"></a>
-
-### Sfondo Spotify Canvas
-
-Quando un brano ha un video Canvas in loop su Spotify, la finestra testo in dimensione Completa lo riproduce come sfondo al posto dell’illustrazione sfocata. Si usano solo i video che Spotify ha già salvato su questo Mac, quindi ne hanno uno i brani che hai ascoltato in Spotify, anche quando li riproduci in un altro player. Va in pausa con Risparmio energetico o con “Riduci movimento” attivo.
-
-- Disattivata di default
-- Impostazioni: Visualizzazione testo › Finestra testo › Sfondo › Spotify Canvas
+- Impostazioni: Visualizzazione testo › Finestra testo › Testo web › Illustrazione animata
+- Impostazioni: Visualizzazione testo › Finestra testo › Testo web › Fonte
+- Impostazioni: Visualizzazione testo › Finestra testo › Testo web › Cache illustrazioni animate
 
 <a id="feature-idle-overview"></a>
 
-### Panoramica degli ascolti tra un brano e l’altro
+### L’ultimo brano quando non suona niente
 
-Quando non c’è niente in riproduzione, la finestra testo mostra l’ultimo brano con una riga del suo testo e un pulsante “Riprendi”. Con Last.fm collegato mostra anche quanto hai ascoltato oggi, negli ultimi 7 giorni e in totale, l’andamento degli ultimi 30 giorni, “Accadde oggi” e i tuoi ascolti recenti con le illustrazioni.
+Quando non suona niente, il pannello della barra dei menu e il notch espanso mostrano l’ultimo brano ascoltato, con una riga del testo e un pulsante per riprendere.
 
 <a id="feature-look"></a>
 
 ### Aspetto
 
-Font (quello di sistema o un tuo .ttf / .otf), dimensione, spessore, colori del testo e dello sfondo, opacità del testo, contorno ed effetto smerigliato. Il testo fluttuante ha dei temi di colore e può salvare i tuoi; il colore del testo può seguire l’illustrazione dell’album, e testo fluttuante, notch, barra dei menu e Touch Bar possono anche scorrere come un arcobaleno. Con le scorciatoie, o scorrendo sul testo tenendo premuto ⌘ (rotella del mouse o scorrimento con due dita), puoi anche ingrandire o rimpicciolire al volo il testo fluttuante.
+Font (quello di sistema o un tuo .ttf / .otf), dimensione, spessore, colori del testo e dello sfondo, contorno ed effetto smerigliato. L’uscita OBS ha dei temi di colore e può salvare i tuoi; il colore del testo può seguire l’illustrazione dell’album, e uscita OBS, notch, barra dei menu e Touch Bar possono anche scorrere come un arcobaleno. Con le scorciatoie puoi anche ingrandire o rimpicciolire al volo il testo fluttuante.
 
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Tema
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Tema › I miei temi
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Tema
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › I miei temi
 - Impostazioni: Visualizzazione testo › Notch › Riga del testo › Colore testo
 - Impostazioni: Visualizzazione testo › Barra dei menu › Colore › Arcobaleno
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Font › Font
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Colore › Sfondo smerigliato
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Colore › Opacità testo
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Colore › Spessore contorno
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Font
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Sfondo smerigliato
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Spessore contorno
 - Impostazioni: Scorciatoie da tastiera › Ingrandisci testo fluttuante
 - Impostazioni: Scorciatoie da tastiera › Rimpicciolisci testo fluttuante
 
@@ -430,75 +441,51 @@ Font (quello di sistema o un tuo .ttf / .otf), dimensione, spessore, colori del 
 
 ### Effetto karaoke parola per parola
 
-Ogni parola si illumina mentre viene cantata. Testo fluttuante, notch, barra dei menu, Touch Bar ed entrambe le dimensioni della finestra testo hanno ciascuno la propria opzione; se è disattivata, l’intera riga si illumina in una volta.
+Ogni parola si illumina mentre viene cantata. Il testo fluttuante e la finestra testo si illuminano sempre parola per parola; uscita OBS, notch, barra dei menu e Touch Bar hanno ciascuno la propria opzione e, se è disattivata, l’intera riga si illumina in una volta.
 
 - Attiva di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Colore › Effetto karaoke
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Effetto karaoke
 - Impostazioni: Visualizzazione testo › Notch › Riga del testo › Effetto karaoke
 - Impostazioni: Visualizzazione testo › Barra dei menu › Colore › Effetto karaoke
 - Impostazioni: Visualizzazione testo › Touch Bar › Colore › Effetto karaoke
-- Impostazioni: Visualizzazione testo › Finestra testo › Colore › Effetto karaoke
 
 <a id="feature-line-transition"></a>
 
 ### Transizione righe
 
-Quando il testo fluttuante passa alla riga successiva, la vecchia riga scorre verso l’alto e la nuova la segue, invece di sostituirla sul posto.
+Quando l’uscita OBS passa alla riga successiva, la riga precedente scorre verso l’alto e la nuova la segue, invece di sostituirla sul posto.
 
 - Disattivata di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Layout › Transizione righe
-
-<a id="feature-alternate-next-line"></a>
-
-### Due righe alternate
-
-Il testo fluttuante può mostrare anche la riga successiva a grandezza piena, una a sinistra e una a destra, a turno come il classico karaoke da desktop: la riga appena cantata viene sostituita da quella dopo la successiva e quella in corso resta ferma.
-
-- Disattivata di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Contenuto › Disposizione riga successiva
-
-<a id="feature-fade-on-hover"></a>
-
-### Sfuma al passaggio del mouse
-
-Il testo fluttuante diventa trasparente quando ci passi sopra con il puntatore, così non copre mai ciò che c’è sotto. La finestra testo Mini ha una sua opzione e, mentre è sfumata, può anche lasciar passare i clic alla finestra sottostante; tieni premuto ⌥ per usare la finestra Mini.
-
-- Disattivata di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Sfuma al passaggio del mouse
-- Impostazioni: Visualizzazione testo › Finestra testo › Comportamento › Sfuma al passaggio del mouse
-- Impostazioni: Visualizzazione testo › Finestra testo › Comportamento › Clic passante se sfumato
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Transizione righe
 
 <a id="feature-lock-position"></a>
 
-### Blocca la posizione, tieni premuto per trascinare
+### Blocca la posizione
 
-Blocca il testo fluttuante dov’è, o richiedi una pressione prolungata prima di trascinarlo, così non si sposta mai per errore.
+Blocca il testo fluttuante dov’è, così i clic passano direttamente alle finestre sottostanti; sbloccato, tienilo premuto e trascinalo per spostarlo.
 
 - Disattivata di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Blocca posizione
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Tieni premuto per trascinare
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Posizione › Blocca posizione
 - Impostazioni: Scorciatoie da tastiera › Blocca/sblocca posizione
 
 <a id="feature-hover-controls"></a>
 
 ### Controlli al passaggio del mouse
 
-Quando punti il testo fluttuante compare una fila di pulsanti rapidi. Anche il testo nella barra dei menu può mostrare i controlli di riproduzione al passaggio del mouse.
+Passando il puntatore sul testo nella barra dei menu compaiono i controlli di riproduzione.
 
-- Attiva di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Mostra controlli al passaggio
+- Disattivata di default
 - Impostazioni: Visualizzazione testo › Barra dei menu › Comportamento › Mostra controlli al passaggio
 
 <a id="feature-hide-in-screenshots"></a>
 
 ### Nascosto negli screenshot e nella condivisione dello schermo
 
-Screenshot, registrazioni e schermi condivisi non includono il testo, mentre tu continui a vederlo. Testo fluttuante, notch e finestra testo Mini hanno ciascuno un’opzione.
+Screenshot, registrazioni e schermi condivisi non includono il testo, mentre tu continui a vederlo. Testo fluttuante e notch hanno ciascuno un’opzione.
 
 - Disattivata di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Nascondi negli screenshot
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Nascondi automaticamente › Nascondi negli screenshot
 - Impostazioni: Visualizzazione testo › Notch › Comportamento › Nascondi negli screenshot
-- Impostazioni: Visualizzazione testo › Finestra testo › Comportamento › Nascondi negli screenshot
 
 <a id="feature-hide-when-paused"></a>
 
@@ -507,7 +494,7 @@ Screenshot, registrazioni e schermi condivisi non includono il testo, mentre tu 
 Testo fluttuante e notch spariscono in pausa o quando non c’è riproduzione; il notch può invece ridursi alle dimensioni del notch fisico.
 
 - Disattivata di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Nascondi in pausa
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Nascondi automaticamente › Nascondi in pausa
 - Impostazioni: Visualizzazione testo › Notch › Comportamento › Nascondi in pausa
 - Impostazioni: Visualizzazione testo › Notch › Comportamento › Comprimi in pausa
 
@@ -515,11 +502,10 @@ Testo fluttuante e notch spariscono in pausa o quando non c’è riproduzione; i
 
 ### Nascondi se non c’è testo
 
-Quando un brano è strumentale, o la ricerca è finita senza trovare un testo, il testo fluttuante e la finestra testo Mini possono nascondersi, e notch e Touch Bar possono comprimere la loro riga del testo. Niente si nasconde mentre la ricerca è ancora in corso. Ciascuno ha la propria opzione.
+Quando un brano è strumentale, o la ricerca è finita senza trovare un testo, il testo fluttuante può nascondersi, e notch e Touch Bar possono comprimere la loro riga del testo. Niente si nasconde mentre la ricerca è ancora in corso. Ciascuno ha la propria opzione.
 
 - Disattivata di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Nascondi se non c’è testo
-- Impostazioni: Visualizzazione testo › Finestra testo › Comportamento › Nascondi se non c’è testo
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Nascondi automaticamente › Nascondi se non c’è testo
 - Impostazioni: Visualizzazione testo › Notch › Comportamento › Comprimi riga se non c’è testo
 - Impostazioni: Visualizzazione testo › Touch Bar › Comportamento › Comprimi per strumentali e senza testo
 
@@ -527,22 +513,20 @@ Quando un brano è strumentale, o la ricerca è finita senza trovare un testo, i
 
 ### Titolo del brano quando manca il testo
 
-Quando un brano è strumentale o la ricerca non trova un testo, il testo fluttuante mostra titolo e artista al posto di un messaggio di stato. La barra dei menu mostra il titolo quando manca il testo o la ricerca è ancora in corso. Ciascuno ha la propria opzione; quella della barra dei menu è attiva per impostazione predefinita.
+Quando manca il testo o la ricerca è ancora in corso, la barra dei menu mostra il titolo del brano. Attivo per impostazione predefinita.
 
-- Disattivata di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Mostra titolo senza testo
+- Attiva di default
 - Impostazioni: Visualizzazione testo › Barra dei menu › Comportamento › Mostra titolo senza testo
 
 <a id="feature-hide-during-ads"></a>
 
 ### Si fa da parte durante la pubblicità
 
-Mentre il player riproduce una pubblicità, il testo fluttuante e la finestra testo Mini possono nascondersi e il notch può ridursi alla striscia superiore; passandoci sopra con il puntatore il notch si espande comunque. Ciascuno ha la propria opzione.
+Mentre il player riproduce una pubblicità, il testo fluttuante può nascondersi e il notch può ridursi alla striscia superiore; passandoci sopra con il puntatore il notch si espande comunque. Ciascuno ha la propria opzione.
 
 - Disattivata di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Nascondi durante la pubblicità
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Nascondi automaticamente › Nascondi durante la pubblicità
 - Impostazioni: Visualizzazione testo › Notch › Comportamento › Comprimi durante la pubblicità
-- Impostazioni: Visualizzazione testo › Finestra testo › Comportamento › Nascondi durante la pubblicità
 
 <a id="feature-hide-in-full-screen"></a>
 
@@ -569,7 +553,7 @@ Il notch continua a mostrare il brano in riproduzione e il suo testo sulla scher
 Normalmente il testo fluttuante resta sopra le app a tutto schermo. Attiva questa opzione per nasconderlo mentre un video, un gioco o qualsiasi app è a tutto schermo; ricompare quando esci dal tutto schermo.
 
 - Disattivata di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Comportamento › Nascondi a tutto schermo
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Nascondi automaticamente › Nascondi a tutto schermo
 
 <a id="feature-title-on-change"></a>
 
@@ -626,12 +610,13 @@ L’onda audio del notch segue il suono effettivamente riprodotto dal player, di
 
 - Disattivata di default
 - Impostazioni: Visualizzazione testo › Notch › Sinistra › Segui la musica
+- Impostazioni: Player › Permessi e servizi › Registrazione audio di sistema
 
 <a id="feature-web-lyrics"></a>
 
 ### Testo web: un telefono o un tablet come secondo schermo, o una sorgente browser di OBS
 
-Il testo in un browser web. “Testo web” mostra esattamente ciò che mostra la finestra testo; “Uscita OBS” ha uno sfondo trasparente e gli stessi font e colori del testo fluttuante, più una scheda del titolo (titolo, artista e illustrazione) nell’angolo in alto a sinistra che può comparire sempre, al cambio brano o mai. Ciascuno ha la propria porta e la propria impostazione di rete locale. Entrambi sono disponibili solo su questo Mac finché non attivi “Consenti accesso dalla rete locale”; a quel punto i dispositivi della stessa rete possono scansionare un codice QR per connettersi, tramite un link con una chiave di accesso. Con “Consenti controllo remoto” attivo, la pagina può anche controllare la riproduzione e saltare a una riga.
+Il testo in un browser web. “Testo web” mostra a tutta pagina l’illustrazione, le informazioni del brano e il testo che scorre; “Uscita OBS” ha uno sfondo trasparente e font e colori propri (in “Stile dell'uscita OBS”), più una scheda del titolo (titolo, artista e illustrazione) nell’angolo in alto a sinistra che può comparire sempre, al cambio brano o mai. Ciascuno ha la propria porta e la propria impostazione di rete locale. Entrambi sono disponibili solo su questo Mac finché non attivi “Consenti accesso dalla rete locale”; a quel punto i dispositivi della stessa rete possono scansionare un codice QR per connettersi, tramite un link con una chiave di accesso. Con “Consenti controllo remoto” attivo, la pagina può anche controllare la riproduzione e saltare a una riga.
 
 - Disattivata di default
 - Impostazioni: Visualizzazione testo › Finestra testo › Testo web
@@ -695,7 +680,7 @@ Apple Music, Spotify, Kaset, VOX, Swinsian e Audirvana richiedono il permesso �
 
 ### Controlli di riproduzione e spostamento nel brano
 
-Riproduci, metti in pausa, passa a un altro brano e trascina la barra di avanzamento dalla finestra testo o dal notch espanso. Casuale, Ripeti, Preferito e volume dipendono dal player: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop e YouTube Music nel browser ne supportano alcuni o tutti, mentre NetEase Cloud Music, Kugou Music, Soda Music, LX Music e MyGo Music hanno Preferito, e LX Music anche il volume dopo aver attivato Open API nelle sue impostazioni. Riproduzione, pausa, cambio brano e Preferito possono avere scorciatoie globali. Quando qualcosa come un video nel browser occupa “In riproduzione”, riproduzione, pausa e cambio brano per QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog e MyGo Music passano dai loro menu o dalla loro barra di riproduzione, e non è possibile spostarsi nel brano.
+Riproduci, metti in pausa, passa a un altro brano e trascina la barra di avanzamento dal notch espanso, dal pannello della barra dei menu o dal lato sinistro della finestra testo. Nella finestra testo puoi anche premere Spazio per riprodurre o mettere in pausa, le frecce sinistra e destra per cambiare brano, e fare clic su una riga per saltarci. Casuale, Ripeti, Preferito e volume dipendono dal player: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop e YouTube Music nel browser ne supportano alcuni o tutti, mentre NetEase Cloud Music, Kugou Music, Soda Music, LX Music e MyGo Music hanno Preferito, e LX Music anche il volume dopo aver attivato Open API nelle sue impostazioni. Riproduzione, pausa, cambio brano e Preferito possono avere scorciatoie globali. Quando qualcosa come un video nel browser occupa “In riproduzione”, riproduzione, pausa e cambio brano per QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog e MyGo Music passano dai loro menu o dalla loro barra di riproduzione, e non è possibile spostarsi nel brano.
 
 - Impostazioni: Visualizzazione testo › Notch › Espanso › Mostra controlli
 - Impostazioni: Scorciatoie da tastiera › Riproduci/Pausa
@@ -714,7 +699,7 @@ Un clic nel menu ⋯ apre il brano, il suo album o il suo artista sulla piattafo
 
 ### Note su brano, album e artista
 
-Fai clic su titolo, artista o album nella finestra testo o nel notch espanso per saperne di più. Le note dell’album e dell’artista arrivano prima da Apple Music; in mancanza, da Soda Music, Kugou Music e NetEase Cloud Music (solo con l’interfaccia in cinese), poi da Wikipedia tramite YouTube Music, infine da Last.fm. Le note del brano arrivano da QQ Music (solo con l’interfaccia in cinese) o da Last.fm. Last.fm richiede il tuo account collegato.
+Fai clic su titolo, artista o album nel notch espanso, o usa il menu ⋯ di Testo web, per saperne di più. Le note dell’album e dell’artista arrivano prima da Apple Music; in mancanza, da Soda Music, Kugou Music e NetEase Cloud Music (solo con l’interfaccia in cinese), poi da Wikipedia tramite YouTube Music, infine da Last.fm. Le note del brano arrivano da QQ Music (solo con l’interfaccia in cinese) o da Last.fm. Last.fm richiede il tuo account collegato.
 
 <a id="feature-player-linkage"></a>
 
@@ -830,7 +815,7 @@ Per impostazione predefinita segue la lingua di sistema, e usa l’inglese quand
 
 ### Chiaro, scuro o automatico
 
-Impostazioni, finestra testo, Gestione testi e pannello della barra dei menu possono restare chiari o scuri; per impostazione predefinita seguono il sistema. Il testo fluttuante segue comunque il sistema, e il notch è sempre scuro.
+Impostazioni, Gestione testi e pannello della barra dei menu possono restare chiari o scuri; per impostazione predefinita seguono il sistema. Il testo fluttuante è sempre bianco su un alone scuro e morbido, e la finestra testo e il notch sono sempre scuri.
 
 - Impostazioni: Generali › Aspetto e lingua › Aspetto
 
@@ -957,12 +942,12 @@ Al massimo una volta al giorno invia versione, macOS, funzioni attive e riepilog
 
 ## Tutte le impostazioni
 
-Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. Scrivi un nome nel campo di ricerca in cima alla barra laterale delle Impostazioni per andarci direttamente.
+Tutte le impostazioni della finestra Impostazioni, per posizione: 320 in tutto. Scrivi un nome nel campo di ricerca in cima alla barra laterale delle Impostazioni per andarci direttamente.
 
 ### Testo › Fonte
 
 - **Fonti dei testi**
-- **Algoritmo di associazione**
+- **Tutte le fonti vengono interrogate insieme e unite in un ordine fisso**: Testo, tempi per riga e per parola, traduzione e pronuncia vengono ciascuno dalla fonte meglio classificata che concorda con le altre, poi sono allineati su un’unica linea temporale e combinati
 - **Preferisci il testo del file del brano**: Riproducendo un file locale, usa prima il .lrc con lo stesso nome o il testo incorporato
 - **Riscegli dopo aggiornamento algoritmo**: Rivalutato in background; può passare a una versione migliore
 - **Condividi testo tra voci dello stesso brano**: Una copia per la stessa registrazione tra player e versioni dell’album; anche le modifiche si sincronizzano
@@ -982,6 +967,12 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 
 - **Dividi righe lunghe**: Le righe troppo lunghe vengono divise e mostrate in più parti
 - **Unisci righe brevi**: Le righe brevi vicine vengono unite se stanno su una riga
+- **Allineamento audio**: Corregge i tempi del testo in base al suono effettivamente riprodotto dal player
+- **Correggi i tempi in base all’audio**: Le prime righe correggono i tempi dell’intero brano, riutilizzati al prossimo ascolto
+- **Correzione dalle prime righe**: La differenza di tempo misurata sulle prime righe del brano attuale, riutilizzata al prossimo ascolto
+- **Calcola il timing completo parola per parola**: Alla fine di un brano il timing parola per parola viene generato in background, poi il motore dei testi lo verifica e lo salva
+- **Calcola il timing parola per parola anche a batteria**: Per impostazione predefinita solo con l’alimentatore collegato
+- **Modelli di allineamento**
 - **Offset del timing**: Valori positivi anticipano il testo, valori negativi lo ritardano
 
 ### Testo › Libreria testi
@@ -1014,6 +1005,8 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 - **Permesso Automazione**
 - **Accesso completo al disco**
 - **Accessibilità**
+- **Registrazione audio di sistema**
+- **Registrazione schermo**
 - **Open API di LX Music**: Lyrimuse legge la posizione di riproduzione di LX Music e ne regola il volume tramite questa API
 - **API di Pear Desktop**: Lyrimuse legge da Pear Desktop l’ID e il tipo del brano in riproduzione e la coda tramite questa API
 - **Motore dei testi**: Legge lo stato di riproduzione e recupera testi e illustrazioni
@@ -1028,11 +1021,44 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 ### Visualizzazione testo › Testo fluttuante
 
 - **Testo fluttuante**
+- **Mostra/nascondi testo fluttuante**: Scorciatoia globale, ⇧⌘F per impostazione predefinita
 - **OBS**
-- **Tema**
-- **Larghezza**
-- **Posizione**
-- **Ripristina default**: Reimposta solo tema, font e colori
+
+### Visualizzazione testo › Testo fluttuante › Testo
+
+- **Corpo**
+- **Interlinea**
+- **Opacità non cantato**: Quanto sono luminose le parole non ancora cantate nel karaoke
+- **Ombra**: Sotto il testo c'è un alone scuro e morbido. Sul nero quasi non si vede e mantiene il testo leggibile su sfondi bianchi o movimentati; scegli Forte se è ancora difficile da leggere
+- **Adatta allo sfondo**: Regola l’ombra in tempo reale in base a quanto è chiara e movimentata l’immagine dietro al testo fluttuante: più leggera su sfondi scuri e uniformi, più forte su sfondi chiari o movimentati. La scelta in Ombra continua ad applicarsi in aggiunta. Richiede il permesso di registrazione dello schermo: viene letta solo la piccola area dietro al testo fluttuante e la luminosità viene calcolata in memoria, senza mai salvarla o caricarla. Finché è attivo, macOS può mostrare il suo indicatore di registrazione dello schermo
+
+### Visualizzazione testo › Testo fluttuante › Layout
+
+- **Larghezza max**
+- **Righe max per verso**: Oltre questo, l'intera riga si rimpicciolisce finché ci sta; nulla viene tagliato
+- **Allineamento**
+- **Duetti**: Sinistra e destra mette i due cantanti ai lati opposti. Per colore segue l'allineamento e dà un altro colore al secondo cantante
+
+### Visualizzazione testo › Testo fluttuante › Contenuto
+
+- **Pronuncia**
+- **Traduzione**
+- **Riga successiva**
+
+### Visualizzazione testo › Testo fluttuante › Posizione
+
+- **Blocca posizione**: Bloccato, i clic attraversano il testo fluttuante; sbloccato, tieni premuto il testo per trascinarlo
+- **Aggancia al centro dello schermo**: Trascinato vicino alla linea centrale verticale o all'altezza predefinita, si allinea da solo e mostra una guida
+- **Finestra attiva**: Passa allo schermo della finestra che stai usando; ogni schermo ricorda la propria posizione
+- **Ripristina posizione default**: Centrato in orizzontale, vicino al bordo inferiore dello schermo
+
+### Visualizzazione testo › Testo fluttuante › Nascondi automaticamente
+
+- **Nascondi negli screenshot**
+- **Nascondi in pausa**
+- **Nascondi se non c’è testo**
+- **Nascondi durante la pubblicità**
+- **Nascondi a tutto schermo**
 
 ### Visualizzazione testo › Testo fluttuante › OBS
 
@@ -1044,65 +1070,32 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 - **Link alternativo (indirizzo IP)**
 - **Reimposta chiave di accesso**: I link già condivisi smetteranno di funzionare
 - **Porta**: Dopo la modifica, aggiorna l’URL in OBS
+- **Stile dell'uscita OBS**
 
-### Visualizzazione testo › Testo fluttuante › Tema
+### Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS
 
+- **Tema**
 - **I miei temi**
-
-### Visualizzazione testo › Testo fluttuante › Font
-
 - **Font**
 - **Spessore**
-- **Corpo**
 - **Corpo pronuncia**
 - **Corpo traduzione**
 - **Corpo riga seguente**
-
-### Visualizzazione testo › Testo fluttuante › Colore
-
 - **Effetto karaoke**
 - **Colore testo**
 - **Contorno testo**
 - **Colore contorno**
 - **Spessore contorno**
-- **Opacità testo**
 - **Colore non cantato**
 - **Colore di sfondo**
 - **Sfondo smerigliato**
 - **Densità vetro**
-
-### Visualizzazione testo › Testo fluttuante › Contenuto
-
-- **Pronuncia**
-- **Traduzione**
-- **Riga successiva**
-- **Disposizione riga successiva**: Sfalsato: due righe della stessa dimensione, una a sinistra e una a destra; la riga appena cantata lascia il posto a quella dopo la successiva
-
-### Visualizzazione testo › Testo fluttuante › Layout
-
-- **Allineamento**
-- **Righe lunghe**
+- **Righe lunghe**: A capo (default): le righe lunghe vanno a capo e la finestra si allunga Scorri: ogni riga resta su una sola riga e l’eccedenza scorre in orizzontale, seguendo il canto se la riga ha il timing parola per parola
 - **Transizione righe**: Al cambio di riga, la successiva sale in posizione. Se disattivata, le righe cambiano all’istante
 - **Pronuncia**
 - **Traduzione**
 - **Riga successiva**
-
-### Visualizzazione testo › Testo fluttuante › Comportamento
-
-- **Blocca posizione**
-- **Tieni premuto per trascinare**
-- **Sfuma al passaggio del mouse**
-- **Mostra controlli al passaggio**
-- **Nascondi negli screenshot**
-- **Nascondi in pausa**
-- **Nascondi se non c’è testo**
-- **Nascondi durante la pubblicità**
-- **Nascondi a tutto schermo**
-- **Mostra titolo senza testo**
-
-### Visualizzazione testo › Testo fluttuante › Posizione
-
-- **Mostra su**
+- **Larghezza**
 
 ### Visualizzazione testo › Notch
 
@@ -1136,7 +1129,7 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 - **Senza traduzione**
 - **Senza pronuncia**
 - **Anteprima riga successiva da espanso**
-- **Altezza**
+- **Altezza**: Altezza della riga di testo, uguale a riposo e da espansa. Di default si adatta al testo (più alta con la seconda riga attiva); puoi aumentarla
 - **Effetto karaoke**
 - **Mostra illustrazione**
 - **Posizione illustrazione**
@@ -1196,7 +1189,7 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 - **Effetto karaoke**
 - **Arcobaleno**: Il testo scorre da sinistra a destra nei colori dell’arcobaleno, scurito su una barra dei menu chiara; i colori di sistema tornano mentre il menu è aperto
 - **Colore testo**
-- **Colore cantato**
+- **Colore cantato**: Il colore della parte cantata e della parte piena dell’icona di avanzamento accanto al testo. Per default segue il colore dettagli del sistema (schiarito su una barra dei menu scura); un colore personalizzato viene usato così com’è, senza schiarirlo
 
 ### Visualizzazione testo › Barra dei menu › Font
 
@@ -1210,8 +1203,8 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 
 ### Visualizzazione testo › Barra dei menu › Comportamento
 
-- **Mostra controlli al passaggio**
-- **Mostra titolo senza testo**
+- **Mostra controlli al passaggio**: Mostra Precedente, Riproduci/Pausa e Successivo al passaggio del puntatore sul testo
+- **Mostra titolo senza testo**: Mostra il titolo del brano al posto del testo quando non c’è o è ancora in ricerca
 - **Mantieni testo in pausa**: In pausa resta sulla riga corrente invece di ridursi all’icona
 
 ### Visualizzazione testo › Touch Bar
@@ -1256,6 +1249,32 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 - **Testo web**: Mostra la finestra testo in un browser web
 - **Ripristina default**
 
+### Visualizzazione testo › Finestra testo › Testo
+
+- **Font**: Font della finestra testo (testo principale, traduzione, pronuncia)
+- **Spessore**
+- **Corpo**: Si adatta automaticamente alla larghezza della finestra; da qui la ingrandisci o la riduci
+
+### Visualizzazione testo › Finestra testo › Layout
+
+- **Mostra illustrazione**: L’illustrazione dell’album e il titolo a sinistra del testo; una finestra stretta mostra solo il testo
+- **Mostra controlli**: Barra di avanzamento, tasti di riproduzione e volume (a seconda del lettore)
+- **Nascondi se inattivo**: Scompare quando il puntatore resta fermo per 3 secondi o esce dalla finestra; muovi il puntatore per farlo tornare
+- **Allineamento**: Con l’allineamento a sinistra, i due cantanti di un duetto vanno a sinistra e a destra
+- **Interlinea**
+- **Sfocatura di profondità**: Le righe diverse da quella corrente si sfocano man mano che si allontanano
+
+### Visualizzazione testo › Finestra testo › Contenuto
+
+- **Traduzione**
+- **Pronuncia**
+
+### Visualizzazione testo › Finestra testo › Sfondo
+
+- **Sfondo dinamico**: Uno sfondo che scorre lentamente, creato dall’illustrazione dell’album; se disattivato, uno sfondo scuro a tinta unita
+- **Luminosità dello sfondo**
+- **Pulsa con la musica**: Lo sfondo pulsa delicatamente con la batteria e il basso che il player sta riproducendo. Richiede il permesso Registrazione audio di sistema; l’audio viene analizzato solo su questo Mac, mai registrato, salvato o caricato
+
 ### Visualizzazione testo › Finestra testo › Testo web
 
 - **Indirizzo locale**
@@ -1265,67 +1284,9 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 - **Link alternativo (indirizzo IP)**
 - **Reimposta chiave di accesso**: I link già condivisi smetteranno di funzionare
 - **Porta**: Dopo la modifica, scansiona di nuovo il codice QR per riconnetterti
-
-### Visualizzazione testo › Finestra testo › Sfondo
-
-- **Sfondo**: Sfondo della finestra testo: illustrazione, uniforme, gradiente o smerigliato
-- **Direzione**
-- **Spotify Canvas** (solo Completa): Usa il video in loop del brano su Spotify come sfondo; solo per brani riprodotti in Spotify
-- **Densità vetro**: Densità del vetro smerigliato (cinque livelli)
-- **Colore in basso**
-
-### Visualizzazione testo › Finestra testo › Font
-
-- **Corpo** (solo Mini): Dimensione massima del testo in formato Mini
-- **Font**: Font della finestra testo (testo principale, traduzione, pronuncia)
-- **Spessore**
-
-### Visualizzazione testo › Finestra testo › Layout
-
-- **Righe lunghe** (solo Mini): Se nella vista Mini le righe lunghe vanno a capo o scorrono
-- **Layout testo** (solo Mini): Una riga: solo la riga attuale Due righe: la riga attuale e la successiva Multiriga: una pagina di testo che scorre, come nella vista Completa
-- **Allineamento** (solo Completa): Allineamento del testo nella dimensione Completa; “Auto” segue le parti del duetto
-- **Dimensioni dei controlli** (solo Completa): Ingrandisce i controlli di riproduzione e gli altri pulsanti, anche nel testo web
-
-### Visualizzazione testo › Finestra testo › Comportamento
-
-- **Sfuma al passaggio del mouse** (solo Mini)
-- **Clic passante se sfumato** (solo Mini): Quando è sfumato, i clic passano alla finestra sottostante. Tieni premuto ⌥ per renderlo opaco e interagire
-- **Nascondi negli screenshot** (solo Mini)
-- **Nascondi in pausa** (solo Mini)
-- **Nascondi se non c’è testo** (solo Mini)
-- **Nascondi durante la pubblicità** (solo Mini)
-- **Nascondi a tutto schermo** (solo Mini)
-
-### Visualizzazione testo › Finestra testo › Colore
-
-- **Effetto karaoke**
-- **Colore testo**: Colore del testo della finestra testo. “Auto” passa da chiaro a scuro in base alla luminosità dello sfondo
-- **Colore personalizzato**
-- **Colore cantato**
-- **Evidenziazione HDR** (solo Completa): Illumina la parte cantata sugli schermi HDR. Consuma più energia se attiva
-
-### Visualizzazione testo › Finestra testo › Contenuto
-
-- **Pronuncia**
-- **Traduzione**
-- **Barra di avanzamento** (solo Mini): Se disattivata, appare solo quando compaiono i controlli di riproduzione al passaggio del mouse
-
-### Visualizzazione testo › Finestra testo › Intestazione
-
-- **Titolo** (solo Mini): Mostra titolo, artista e album in alto nella vista Mini
-- **Artista** (solo Mini)
-- **Album** (solo Mini)
-- **Illustrazione** (solo Mini): Miniatura dell’illustrazione accanto all’intestazione della vista Mini
-- **Tempo** (solo Mini): Mostra il tempo trascorso e la durata del brano in alto nella vista Mini
-- **Larghezza** (solo Mini): Quanta larghezza della finestra occupa l’intestazione della vista Mini
-- **Altezza** (solo Mini): Quanta altezza della finestra occupa l’intestazione della vista Mini; testo e illustrazione si ridimensionano di conseguenza
-
-### Visualizzazione testo › Finestra testo › Illustrazione
-
-- **Illustrazione animata** (solo Completa): Solo su alcuni album; in pausa con Risparmio energetico o con “Riduci movimento” attivo
-- **Fonte** (solo Completa)
-- **Cache illustrazioni animate** (solo Completa): Spazio su disco delle illustrazioni animate scaricate; ciò che viene cancellato si riscarica alla prossima visualizzazione
+- **Illustrazione animata**: Solo su alcuni album; in pausa con Risparmio energetico o con “Riduci movimento” attivo
+- **Fonte**
+- **Cache illustrazioni animate**: Spazio su disco delle illustrazioni animate scaricate; ciò che viene cancellato si riscarica alla prossima visualizzazione
 
 ### Scorciatoie da tastiera
 
@@ -1343,7 +1304,6 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 - **Rimpicciolisci testo fluttuante**
 - **Apri Gestione testi**
 - **Apri finestra testo**
-- **Alterna dimensione Mini/Completa**
 - **Cerca testo**
 - **Apri Impostazioni**
 - **Passa al player**
@@ -1367,7 +1327,7 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 
 ### Generali › Aspetto e lingua
 
-- **Aspetto**: Colori di Impostazioni, Finestra testo, Gestione testi e pannello della barra dei menu
+- **Aspetto**: Colori di Impostazioni, Gestione testi e pannello della barra dei menu
 - **Lingua**
 
 ### Generali › Avvio e notifiche
@@ -1433,8 +1393,8 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 330 in tutto. 
 
 - **Regole scrobble**
 - **Modalità di associazione**: Artista e titolo inviati a Last.fm Smart: usa la grafia più ascoltata su Last.fm, oppure li invia così come sono se non c’è corrispondenza. Dagli album vengono tolti “ - Single” / “ - EP” Personalizzato: imposta titolo e artista separatamente Originale: invia esattamente ciò che riporta il player
-- **Titolo**
-- **Artista**
+- **Titolo**: Corrispondenza: usa la grafia di Last.fm, es. 那个女孩 → 那個女孩, oppure lo invia così com’è se non è presente. Dagli album vengono tolti anche “ - Single” / “ - EP” Originale: invia esattamente ciò che riporta il player
+- **Artista**: Corrispondenza: usa la grafia di Last.fm, es. Wang Leehom → 王力宏, oppure lo invia così com’è se non è presente Solo il primo: invia solo il primo artista accreditato, es. 陶喆, 卢广仲 → 陶喆. Non viene troncato se Titolo è su “Corrispondenza” e Last.fm conosce il brano Originale: invia esattamente ciò che riporta il player
 - **Momento scrobble**
 - **Scrobble dei brani sotto i 30 secondi**: Se attiva, questi brani vengono scrobblati a metà ascolto. Le regole ufficiali di Last.fm li escludono
 - **Player da scrobblare**

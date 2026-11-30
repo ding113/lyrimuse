@@ -407,7 +407,8 @@ func coverSweepUpgradeCandidates(now time.Time) []string {
 }
 
 // coverSweepFillFromDecisions:没封面、或封面明确是另一张专辑的(coverOfAnotherAlbum)条目里,存着的歌词判决胜出的那个源
-// 自带封面、专辑对得上的,直接补上 / 换上(winnerCandidateCover;判决明细在旁路文件里,在锁外读)。换掉旧封面时主色一起清空,
+// 自带封面、专辑对得上的,直接补上 / 换上(winnerCandidateCover;判决明细在旁路文件里,在锁外读)。聚合出来的歌词读
+// lyrics_aggregation 的 matched / covers(matchedOrLatestDecision),老条目读存着的判决。换掉旧封面时主色一起清空,
 // 不留新封面配旧主色,配了中继的下次外围补全会重算。返回补上 / 换上几条。
 func coverSweepFillFromDecisions() int {
 	type pending struct {
@@ -417,11 +418,12 @@ func coverSweepFillFromDecisions() int {
 	var list []pending
 	enrichMu.Lock()
 	for key, e := range enrichCache {
-		if e.LyricsDecision == nil || enrichInflight[key] || enrichProvisional[key] {
+		d := e.matchedOrLatestDecision()
+		if d == nil || enrichInflight[key] || enrichProvisional[key] {
 			continue
 		}
 		if album := entryListedAlbum(key, e); e.CoverURL == "" || coverOfAnotherAlbum(e, album) {
-			list = append(list, pending{key, e.CoverURL, album, e.LyricsDecision})
+			list = append(list, pending{key, e.CoverURL, album, d})
 		}
 	}
 	enrichMu.Unlock()

@@ -2,7 +2,7 @@ import Foundation
 import LyrimuseCore
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "config-store")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "config-store")
 
 // 推送提醒支持的平台——绝大多数都是"群机器人 webhook"这个模子,一个 URL、POST
 // 一份 JSON 就能收到消息(Server酱是个例外,走表单编码,见 lyrimuse-engine/notify.go 顶部

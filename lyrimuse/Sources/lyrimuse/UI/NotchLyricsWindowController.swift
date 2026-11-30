@@ -297,7 +297,7 @@ final class NotchLyricsWindowController: NSWindowController, ObservableObject, N
     /// 判成要掉、正等着封面的那一首;揭晓时掉它。
     private var pendingDrop: (title: String, artist: String, since: Date)?
     /// 掉歌名的判定日志:换了一首、判成要掉时写一行(掉了,或卡片此刻不显示没掉)。
-    private static let trackDropLog = Logger(subsystem: "me.yudaotor.lyrimuse", category: "notch-track-drop")
+    private static let trackDropLog = Logger(subsystem: "io.github.ding113.cantilena", category: "notch-track-drop")
     private var screenParamsObserver: NSObjectProtocol?
     private var occlusionObserver: NSObjectProtocol?
     // recomputeGeometry 里要把 hostingView 的 frame 也显式设一遍,别只信 autoresizingMask:那条隐式路径下
@@ -889,7 +889,7 @@ final class NotchLyricsWindowController: NSWindowController, ObservableObject, N
     }
 
     /// 悬停展开 / 窗口显隐的边沿日志:只在边沿上写,不跟每次指针移动。
-    static let hoverLog = Logger(subsystem: "me.yudaotor.lyrimuse", category: "notch-hover")
+    static let hoverLog = Logger(subsystem: "io.github.ding113.cantilena", category: "notch-hover")
     // hover 意图判定的两个延迟。
     //
     // 光标从刘海底下横穿而过(去点菜单栏、去够右上角控制中心)会连着触发 enter+exit,

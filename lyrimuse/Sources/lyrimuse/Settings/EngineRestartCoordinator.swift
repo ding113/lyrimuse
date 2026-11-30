@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "engine-restart")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "engine-restart")
 
 /// 全 App **唯一**的引擎重启入口(带去抖)。
 ///

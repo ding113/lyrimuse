@@ -53,7 +53,6 @@ enum PanelQuickTarget: Hashable {
     /// 歌词提前 / 延后 / 归零三格共用。
     case lyricsOffset
     case lockPosition
-    case miniWindow
     /// 「声音」那一格:背面是输出设备。
     case volume
 
@@ -71,7 +70,6 @@ enum PanelQuickTarget: Hashable {
         case "overlay-font": self = .overlayFont
         case "lyrics-offset": self = .lyricsOffset
         case "lock-position": self = .lockPosition
-        case "mini-window": self = .miniWindow
         case "volume": self = .volume
         default: return nil
         }
@@ -91,7 +89,6 @@ enum PanelQuickTarget: Hashable {
         case .overlayFont: return "overlay-font"
         case .lyricsOffset: return "lyrics-offset"
         case .lockPosition: return "lock-position"
-        case .miniWindow: return "mini-window"
         case .volume: return "volume"
         }
     }
@@ -112,7 +109,6 @@ extension PanelQuickTarget {
         case .overlayFont: return "textformat.size"
         case .lyricsOffset: return "timer"
         case .lockPosition: return "lock"
-        case .miniWindow: return "pip"
         case .volume: return "speaker.wave.2.fill"
         }
     }
@@ -128,7 +124,6 @@ extension PanelQuickTarget {
         case .overlayFont: return L10n.t("字号")
         case .lyricsOffset: return L10n.t("时间轴偏移")
         case .lockPosition: return L10n.t("锁定位置")
-        case .miniWindow: return L10n.t("迷你窗口")
         case .volume: return L10n.t("输出设备")
         }
     }
@@ -144,9 +139,6 @@ extension PanelQuickTarget {
         case .translation: return AppSettings.shared.overlayShowTranslation || AppSettings.shared.showTranslation
         case .romanization: return AppSettings.shared.overlayShowRomanization || AppSettings.shared.showRomanization
         case .lockPosition: return AppSettings.shared.classicOverlayEnabled && AppSettings.shared.lockPosition
-        case .miniWindow:
-            return UserDefaults.standard.bool(forKey: LyricsWindowSession.openKey)
-                && UserDefaults.standard.bool(forKey: LyricsWindowSession.miniModeKey)
         }
     }
 
@@ -154,7 +146,7 @@ extension PanelQuickTarget {
     var appearanceSectionValue: String? {
         switch self {
         case .surface(let surface): return surface.appearanceSectionRawValue
-        case .lyricsWindow, .miniWindow: return SettingsSearchCatalog.lyricsWindowSectionValue
+        case .lyricsWindow: return SettingsSearchCatalog.lyricsWindowSectionValue
         case .touchBar: return SettingsSearchCatalog.touchBarSectionValue
         case .overlayFont, .lockPosition: return LyricsSurface.overlay.appearanceSectionRawValue
         case .lyricsManager, .translation, .romanization, .lyricsOffset, .volume: return nil
@@ -395,7 +387,6 @@ struct PanelQuickSettings: View {
     @State private var notchRowHeightThrottle = SliderCommitThrottle()
     @State private var menuBarWidthThrottle = SliderCommitThrottle()
     @State private var menuBarFontSizeThrottle = SliderCommitThrottle()
-    @State private var miniFontSizeThrottle = SliderCommitThrottle()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -475,7 +466,7 @@ struct PanelQuickSettings: View {
             .help(L10n.t("打开歌词管理"))
         // 后加的几格:正面是开关的,头部这颗就是同一个开关(set 一律转给 action(),同上);字号、歌词偏移正面是一下一下的
         // 动作,没有开关可摆。
-        case .translation, .romanization, .lockPosition, .miniWindow:
+        case .translation, .romanization, .lockPosition:
             Toggle("", isOn: Binding(get: { target.isEnabled }, set: { _ in action() }))
                 .labelsHidden()
                 .toggleStyle(.switch)
@@ -490,36 +481,28 @@ struct PanelQuickSettings: View {
     @ViewBuilder private var rows: some View {
         switch target {
         case .surface(.overlay):
-            // 「主题」排第一,同设置页那一段:整块画廊放不下,用下拉(`PanelThemeMenu`)。各格补了哪几行见 06 章决策 100。
-            row(L10n.t("主题")) { PanelThemeMenu() }
+            // 新悬浮歌词(歌词舞台)最常调的几项,同设置页「歌词显示 › 悬浮歌词」同一组设置、同一个范围;
             // 写入走节流 + 相等守卫(commitOverlayFontSize / commitOverlayWidth)。
             sliderRow(L10n.t("字号"), value: Binding(
-                get: { overlayFontSizeThrottle.value(or: settings.fontSize) },
+                get: { overlayFontSizeThrottle.value(or: settings.floatingLyricsFontSize) },
                 set: { overlayFontSizeThrottle.update($0, commit: commitOverlayFontSize) }
-            ), range: AppSettings.overlayFontSizeRange,
+            ), range: FloatingLyricsStyle.fontSizeRange,
                onEditingChanged: { overlayFontSizeThrottle.editingChanged($0, commit: commitOverlayFontSize) })
-            sliderRow(L10n.t("宽度"), value: Binding(
-                get: { overlayWidthThrottle.value(or: settings.overlayWidth) },
+            sliderRow(L10n.t("最大宽度"), value: Binding(
+                get: { overlayWidthThrottle.value(or: settings.floatingLyricsMaxWidth * 100) },
                 set: { overlayWidthThrottle.update($0, commit: commitOverlayWidth) }
-            ), range: OverlayEditorStage.widthRange, step: 10,
+            ), range: (FloatingLyricsStyle.maxWidthRange.lowerBound * 100)...(FloatingLyricsStyle.maxWidthRange.upperBound * 100),
+               unit: "%",
                onEditingChanged: { overlayWidthThrottle.editingChanged($0, commit: commitOverlayWidth) })
-            // 「对齐方式」摆在宽度之后、锁定位置之前:它跟字号/宽度同属
-            // "看一眼再决定"的排版旋钮,而锁定位置是窗口行为,归到最后。
-            alignmentRow(selection: $settings.overlayDuetAlignmentOverride,
-                         options: Array(OverlayDuetAlignmentOverride.allCases),
-                         label: OverlayAlignmentSegmentedControl.label(for:))
-            // 同设置页「内容 › 下一句」那一格,同一个属性。
-            toggleRow(L10n.t("下一句"), isOn: $settings.showNextLinePreview)
+            alignmentRow(selection: $settings.floatingLyricsAlignment, options: [.start, .center, .end],
+                         label: FloatingLyricsLabels.alignment)
+            row(L10n.t("下一句")) {
+                PanelGlassMenuPicker(selection: $settings.floatingLyricsNextLine, options: FloatingLyricsNextLine.allCases,
+                                     label: FloatingLyricsLabels.nextLine)
+            }
             toggleRow(L10n.t("锁定位置"),
-                      help: L10n.t("解锁后点按将穿透到桌面；拖动方式见设置中的「长按拖动」"),
-                      isOn: Binding(
-                        get: { settings.lockPosition },
-                        set: { newValue in
-                            settings.lockPosition = newValue
-                            if settings.classicOverlayEnabled {
-                                LyricsOverlayWindowController.shared.setLocked(newValue)
-                            }
-                        }))
+                      help: L10n.t("锁定后整个悬浮歌词点击穿透；解锁后按住歌词即可拖动"),
+                      isOn: Binding(get: { settings.lockPosition }, set: { FloatingLyricsController.shared.setLocked($0) }))
         case .surface(.notch):
             row(L10n.t("风格")) {
                 PanelGlassMenuPicker(selection: $settings.notchCardStyle,
@@ -646,41 +629,21 @@ struct PanelQuickSettings: View {
             }
             touchBarFontSizeRow
         case .lyricsWindow:
-            // 「背景」两行跟设置页那一段同序、同判据:方向只在渐变档出现(纯色没有方向可言),
-            // 跟菜单栏「对齐方式」是同一条规矩 —— **藏一个旋钮的前提是把"为什么"摆在它上面**,
-            // 这里"为什么"就是正上方那一行「样式」。
-            row(L10n.t("样式")) {
-                PanelGlassMenuPicker(
-                    selection: $settings.lyricsWindowBackgroundMode,
-                    options: [.artwork, .solid, .gradient],
-                    label: { mode in
-                        switch mode {
-                        case .artwork: L10n.t("跟随封面")
-                        case .solid: L10n.t("纯色")
-                        case .gradient: L10n.t("渐变")
-                        case .glass: L10n.t("毛玻璃")
-                        }
-                    })
-            }
-            if settings.lyricsWindowBackgroundMode == .gradient {
-                row(L10n.t("方向")) {
-                    PanelGlassMenuPicker(
-                        selection: $settings.lyricsWindowGradientDirection,
-                        options: [.vertical, .horizontal],
-                        label: { $0 == .vertical ? L10n.t("从上到下") : L10n.t("从左到右") })
-                }
-            }
-            // 动态封面**当场生效**:PlaybackCoordinator 订阅着这个值、拨一下就重算一次
-            // (见那边 `settings.$motionCoverEnabled` 那条 sink),不用等下一首。说明文字跟设置页
-            // 那一行同一句词条。
-            toggleRow(L10n.t("动态封面"),
-                      help: L10n.t("仅部分专辑提供；低电量或「减弱动态效果」时自动暂停"),
-                      isOn: $settings.motionCoverEnabled)
-            // 同设置页「布局 › 对齐方式」(完整尺寸)。完整尺寸没有字号可调(字号随窗口大小推出),迷你的字号在「迷你窗口」那一格。
-            alignmentRow(selection: $settings.lyricsWindowLyricsAlignment,
-                         options: LyricsRestingAlignment.notchOptions,
+            // 同设置页「歌词显示 › 歌词窗口」那几项里最常调的:左栏的封面和播放控制(都关掉只剩歌词)、动态背景、景深模糊、
+            // 对齐方式(歌词舞台,改了窗口当场变)。
+            toggleRow(L10n.t("显示封面"), help: L10n.t("在歌词左侧显示专辑封面和歌名；窗口较窄时只显示歌词"),
+                      isOn: $settings.lyricsWindowShowsArtwork)
+            toggleRow(L10n.t("显示播放控制"), help: L10n.t("进度条、播放键和音量（视播放器而定）"),
+                      isOn: $settings.lyricsWindowShowsControls)
+            toggleRow(L10n.t("动态背景"), help: L10n.t("以专辑封面生成缓慢流动的背景；关闭后为深色纯色背景"),
+                      isOn: $settings.lyricsWindowDynamicBackground)
+            toggleRow(L10n.t("景深模糊"), help: L10n.t("当前句以外的歌词按远近逐渐模糊"), isOn: $settings.lyricsWindowDepthBlur)
+            alignmentRow(selection: Binding(
+                get: { settings.lyricsWindowLyricsAlignment == .center ? LyricsRestingAlignment.center : .leading },
+                set: { settings.lyricsWindowLyricsAlignment = $0 }),
+                         options: [LyricsRestingAlignment.leading, .center],
                          label: LyricsAlignmentSegmentedControl.label(for:),
-                         help: L10n.t("「自动」按对唱声部对齐，合唱居中，无对唱信息时靠左"))
+                         help: L10n.t("居左时对唱的两位演唱者分左右排"))
         case .lyricsManager:
             // 行在 PanelLyricsManagerRows(带自己的小标题和分组框),body 里单独摆。
             EmptyView()
@@ -725,9 +688,9 @@ struct PanelQuickSettings: View {
         case .overlayFont:
             // 同悬浮歌词那一格背面的「字号」,一根滑杆直接拖到想要的大小。
             sliderRow(L10n.t("字号"), value: Binding(
-                get: { overlayFontSizeThrottle.value(or: settings.fontSize) },
+                get: { overlayFontSizeThrottle.value(or: settings.floatingLyricsFontSize) },
                 set: { overlayFontSizeThrottle.update($0, commit: commitOverlayFontSize) }
-            ), range: AppSettings.overlayFontSizeRange,
+            ), range: FloatingLyricsStyle.fontSizeRange,
                onEditingChanged: { overlayFontSizeThrottle.editingChanged($0, commit: commitOverlayFontSize) })
         case .lyricsOffset:
             // 步长同设置「快捷键 › 歌词时间轴 › 步长」(快捷键、卡片上的 ± 和面板 ↑ ↓ 都按它走);下面一行把这一首调回 0。
@@ -750,28 +713,13 @@ struct PanelQuickSettings: View {
                     .controlSize(.mini)
             }
         case .lockPosition:
-            // 悬浮歌词的摆法(同设置页「位置」:控制器订阅着这个值自己落位,直接写设置就行),自由摆放时再给「长按拖动」。
-            row(L10n.t("位置")) {
-                PanelGlassMenuPicker(selection: $settings.overlayPlacementMode,
-                                     options: OverlayPlacementMode.allCases,
-                                     label: OverlayPlacementSegmentedControl.label(for:))
+            // 悬浮歌词的摆法(同设置页「位置」组):拖动时吸附到屏幕中线,一键回到默认位置。
+            toggleRow(L10n.t("吸附到屏幕中线"), isOn: $settings.floatingLyricsSnapsToCenter)
+            row(L10n.t("恢复默认位置")) {
+                Button(L10n.t("恢复")) { FloatingLyricsController.shared.resetPosition(allScreens: false) }
+                    .settingsGlassButtons()
+                    .controlSize(.mini)
             }
-            if settings.overlayPlacementMode == .free {
-                toggleRow(L10n.t("长按拖动"), isOn: $settings.overlayDragNeedsLongPress)
-            }
-        case .miniWindow:
-            // 迷你窗口顶部显示哪几样,同设置页歌词窗口那一段迷你那几格。
-            toggleRow(L10n.t("封面"), isOn: $settings.lyricsWindowMiniShowsCover)
-            toggleRow(L10n.t("时间"), isOn: $settings.lyricsWindowMiniShowsTime)
-            toggleRow(L10n.t("进度条"), help: L10n.t("关闭后，仅在悬停显示播放控制时出现"),
-                      isOn: $settings.lyricsWindowMiniShowsProgress)
-            // 同设置页迷你那一段「字体 › 字号」(上限,窗口小了文字跟着缩),同一个属性、同一个区间。
-            sliderRow(L10n.t("字号"), value: Binding(
-                get: { miniFontSizeThrottle.value(or: settings.lyricsWindowMiniFontSize) },
-                set: { miniFontSizeThrottle.update($0, commit: commitMiniFontSize) }
-            ), range: AppSettings.lyricsWindowMiniFontSizeRange,
-               help: L10n.t("此为上限：窗口足够大时使用此字号，窗口缩小时文字随之缩小，以免超出窗口"),
-               onEditingChanged: { miniFontSizeThrottle.editingChanged($0, commit: commitMiniFontSize) })
         case .volume:
             // 点哪台切到哪台,当前那台打勾;同灵动岛、歌词窗口的输出面板(`AudioOutputMonitor.select`)。
             ForEach(outputs.devices, id: \.id) { device in
@@ -849,28 +797,20 @@ struct PanelQuickSettings: View {
     // 「值没变就不写」(SteppedSlider 把守卫留给调用点):拖动中量化后多半是同一个值,字号每写一次重建一轮字体,
     // 宽度每写一次重启窗口的 frame 动画,还都整对象广播一次 AppSettings。
     private func commitOverlayFontSize(_ value: Double) {
-        guard value != settings.fontSize else { return }
-        settings.fontSize = value
+        guard value != settings.floatingLyricsFontSize else { return }
+        settings.floatingLyricsFontSize = value
     }
 
+    /// 最大宽度:滑杆是百分数,存的是比例。悬浮歌词控制器订阅着它,当场换面板宽度。
     private func commitOverlayWidth(_ value: Double) {
-        guard value != settings.overlayWidth else { return }
-        settings.overlayWidth = value
-        // 关着的时候不碰控制器:没必要为一个看不见的窗口把它建出来(窗口本身不存在时 setWidth 也只是空转)。
-        // 重新打开时 setVisible 会按持久化值把几何一并应用上。
-        if settings.classicOverlayEnabled {
-            LyricsOverlayWindowController.shared.setWidth(value)
-        }
+        let fraction = value.rounded() / 100
+        guard fraction != settings.floatingLyricsMaxWidth else { return }
+        settings.floatingLyricsMaxWidth = fraction
     }
 
     private func commitNotchFontSize(_ value: Double) {
         guard value != settings.notchFontSize else { return }
         settings.notchFontSize = value
-    }
-
-    private func commitMiniFontSize(_ value: Double) {
-        guard value != settings.lyricsWindowMiniFontSize else { return }
-        settings.lyricsWindowMiniFontSize = value
     }
 
     /// 「日语读音」:罗马字 / 假名两档,说明随选中那档(同设置页那一行的副标题)。写法同设置页:存盘,再让本地播放源当场按新写法重载这一首。
@@ -904,6 +844,7 @@ struct PanelQuickSettings: View {
     private func sliderRow(_ title: String, value: Binding<Double>,
                            range: ClosedRange<Double>, step: Double = 1,
                            displayValue: ((Double) -> Double)? = nil,
+                           unit: String = "pt",
                            help: String? = nil,
                            onEditingChanged: @escaping (Bool) -> Void = { _ in }) -> some View {
         row(title, help: help) {
@@ -914,8 +855,9 @@ struct PanelQuickSettings: View {
                 SteppedSlider(value: value, in: range, step: step, onEditingChanged: onEditingChanged)
                     .controlSize(.mini)
                     .frame(width: 128)
-                StableReadout(text: String(format: L10n.t("%@pt"),
-                                           "\(Int(displayValue?(value.wrappedValue) ?? value.wrappedValue))"),
+                StableReadout(text: unit == "pt"
+                                  ? String(format: L10n.t("%@pt"), "\(Int(displayValue?(value.wrappedValue) ?? value.wrappedValue))")
+                                  : "\(Int(displayValue?(value.wrappedValue) ?? value.wrappedValue))\(unit)",
                               widest: Self.readoutWidest, font: .system(size: 10))
                     .foregroundStyle(.tertiary)
             }
@@ -1212,26 +1154,6 @@ private struct PanelMenuCapsule: ViewModifier {
             .padding(.horizontal, 9)
             .frame(height: 22)
             .settingsGlassMenuCapsule()
-    }
-}
-
-/// 悬浮歌词「主题」的下拉:内置几套,再是自存的,跟设置页那块画廊、⚙ 菜单的主题子菜单同一份列表。
-/// 当前配色对得上哪套就勾哪套,标题同工具栏摘要(`currentThemeLabel`,都对不上写「自定义」);选了走 `applyKeepingUnsaved`
-/// (手调没存的那套留着能恢复)。系统菜单而不是画廊:296pt 放不下预览卡,理由同 `PanelGlassMenuPicker`。
-/// 条目只用 `PanelGlassMenuPicker` 那种纯文字 Picker:SwiftUI `Menu` 里放 `Toggle` 条目或 `Image(nsImage:)` 图标,
-/// 实测整份菜单画不出条目,见 04 章决策 21。
-private struct PanelThemeMenu: View {
-    @ObservedObject private var settings = AppSettings.shared
-
-    var body: some View {
-        let themes = ColorTheme.builtInPresets + settings.customColorThemes
-        let current = ColorTheme.current(settings)
-        let selected = themes.first { $0.hasSameColors(as: current) }?.id
-        PanelGlassMenuPicker(
-            selection: Binding(get: { selected },
-                               set: { id in themes.first(where: { $0.id == id })?.applyKeepingUnsaved(to: settings) }),
-            options: themes.map { Optional($0.id) },
-            label: { id in themes.first(where: { $0.id == id })?.name ?? OverlayThemeSettingsRows.currentThemeLabel })
     }
 }
 

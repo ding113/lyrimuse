@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/Yudaotor/lyrimuse/lyrimuse-engine/lyricsagg"
 )
 
 // 阶段 3「歌词共享」开启前的空跑(`song-entities -share-plan <文件>`):只读、不联网、不写缓存。按方案 §5.1 算出每首歌该用
@@ -269,14 +271,14 @@ func (b *songEntityBuild) writeSharePlanFile(path string, picked map[string]bool
 	return f.Close()
 }
 
+// songEvalDescribe:一份歌词的来源和形态。自动解析改按聚合之后分数不再决定显示哪份(06-engine-integration.md),不再写分数。
 func songEvalDescribe(c *scoredLyricCandidateResult) string {
-	return fmt.Sprintf("%s %d 分 %s", c.Source, c.Score, songEvalKind(c.Lyrics, c.LyricsYRC))
+	return fmt.Sprintf("%s %s", c.Source, songEvalKind(c.Lyrics, c.LyricsYRC))
 }
 
 type songEvalTally struct {
 	groups, searched, noWinner, changed, notFound, contradicted, filled, gainedWords int
 	kept                                                                             map[string]int
-	stableChanged                                                                    int
 }
 
 func songEvalChanges(lines []songEvalLine) int {
@@ -315,11 +317,11 @@ func readShareEvalRounds(path string) (map[string]shareEvalRound, error) {
 	}
 }
 
-// runShareEvaluation:正式空跑(`song-entities -share-eval <文件>`):shareEvalGroups 挑出的共享组,以整首歌重搜一轮、按当前打分
-// 版本比(方案 §5.1 的 evaluated)。这一轮的冠军是整组那一份,去留见 shareEvalPlan;另算一个参照:冠军只比组里多数那份高不到
-// lyricsUpgradeMinGain 时,留多数那份要换几条。只读,不写缓存;联网的两组之间隔 pace,每组写完落一次盘,中途停下已经写出的
-// 照样能看。archive 非空时每组这一轮的候选追加进这个文件,文件里已有的组(搜的写法和时长都对得上)不再联网。limit 大于 0 时
-// 只搜前这么多组。见 18 章决策 25。
+// runShareEvaluation:正式空跑(`song-entities -share-eval <文件>`):shareEvalGroups 挑出的共享组,以整首歌重搜一轮、按聚合
+// 合成整组那一份(autoLyricsFor,方案 §5.1 的 evaluated),去留见 shareEvalPlan。原来另算的那个参照(冠军只比组里多数那份高不到
+// lyricsUpgradeMinGain 分时留多数那份)按分数比,随打分退出自动解析一起去掉(06-engine-integration.md)。只读,不写缓存;联网的
+// 两组之间隔 pace,每组写完落一次盘,中途停下已经写出的照样能看。archive 非空时每组这一轮的候选追加进这个文件,文件里已有的组
+// (搜的写法和时长都对得上)不再联网。limit 大于 0 时只搜前这么多组。见 18 章决策 25。
 func (b *songEntityBuild) runShareEvaluation(ctx context.Context, w *bufio.Writer, picked map[string]bool, limit int, pace time.Duration, archive string) error {
 	own := make([]*songPlanLyrics, len(b.variants))
 	for i := range b.variants {
@@ -341,8 +343,8 @@ func (b *songEntityBuild) runShareEvaluation(ctx context.Context, w *bufio.Write
 		}
 		defer save.Close()
 	}
-	fmt.Fprintf(w, "正式空跑:以整首歌重搜一轮、按打分版本 v%d 比;要搜的共享组 %d 个,这次搜 %d 个,联网的两组之间隔 %v\n\n",
-		lyricsScoringVersion, total, len(groups), pace)
+	fmt.Fprintf(w, "正式空跑:以整首歌重搜一轮、按聚合合成整组那一份(管线 v%d);要搜的共享组 %d 个,这次搜 %d 个,联网的两组之间隔 %v\n\n",
+		lyricsagg.PipelineVersion, total, len(groups), pace)
 	if err := w.Flush(); err != nil {
 		return err
 	}
@@ -381,13 +383,11 @@ func (b *songEntityBuild) runShareEvaluation(ctx context.Context, w *bufio.Write
 	keptTotal := 0
 	var kept []string
 	for _, k := range [][2]string{{songKeepNative, "在放播放器自家的词"}, {songKeepUndecidable, "这一轮比不了"},
-		{songKeepUnscored, "没搜到而冠军不比它存的分高"}, {songKeepWords, "有逐字"}, {songKeepShown, "屏上看不出差别"}, {songKeepTimed, "有时间轴"}} {
+		{songKeepShown, "屏上看不出差别"}, {songKeepTimed, "有时间轴"}} {
 		keptTotal += t.kept[k[0]]
 		kept = append(kept, fmt.Sprintf("%s %d", k[1], t.kept[k[0]]))
 	}
 	fmt.Fprintf(w, "按不变式 6 留着自己那份的 %d 条:%s\n", keptTotal, strings.Join(kept, "、"))
-	fmt.Fprintf(w, "参照:冠军只比多数那份高不到 %d 分时留多数那份,换词和补词合计 %d 条(按冠军是 %d 条)\n",
-		lyricsUpgradeMinGain, t.stableChanged, t.changed+t.filled)
 	return w.Flush()
 }
 
@@ -410,14 +410,16 @@ func (b *songEntityBuild) evaluateShareGroup(w io.Writer, ms []int, own []*songP
 	enrichMu.Unlock()
 	scored := round.Scored
 	head := fmt.Sprintf("== %s(共享组 %d 条)\n  搜的是 %s|%s|%s,时长 %.1f 秒;", round.Key, len(ms), round.Artist, round.Title, round.Album, round.Duration)
-	top := pickLyricCandidatePreferring(scored, "")
+	qa, qt, qal := searchQueryFields(round.Artist, round.Title, round.Album)
+	al := autoLyricsFor(qa, qt, qal, round.Duration, scored, "")
+	top := al.picked()
 	if top == nil {
 		t.noWinner++
 		fmt.Fprintln(w, head+"这一轮没有可用候选,整组不动")
 		return
 	}
-	fmt.Fprintln(w, head+"这一轮冠军 "+songEvalDescribe(top))
-	lines := shareEvalPlan(keys, entries, groupOwn, scored, top, features().LyricsAutoUpgrade)
+	fmt.Fprintln(w, head+"这一轮聚合 "+songEvalDescribe(top))
+	lines := shareEvalPlan(keys, entries, groupOwn, scored, al, features().LyricsAutoUpgrade)
 	for _, l := range lines {
 		switch l.action {
 		case "补":
@@ -442,27 +444,4 @@ func (b *songEntityBuild) evaluateShareGroup(w io.Writer, ms []int, own []*songP
 			fmt.Fprintf(w, "    换  %s  %s  →  %s%s\n", l.key, l.before, songEvalDescribe(top), mark)
 		}
 	}
-	strict := songEvalChanges(lines)
-	votes := map[string]int{}
-	var stable *scoredLyricCandidateResult
-	for _, e := range entries {
-		for j := range scored {
-			if scored[j].Source != e.LyricsSource || !e.Lyrics.EqualString(scored[j].Lyrics) {
-				continue
-			}
-			c := &scored[j]
-			votes[c.Lyrics]++
-			if stable == nil || votes[c.Lyrics] > votes[stable.Lyrics] || (votes[c.Lyrics] == votes[stable.Lyrics] && c.Score > stable.Score) {
-				stable = c
-			}
-			break
-		}
-	}
-	if stable == nil || stable.Lyrics == top.Lyrics || stable.Score < top.Score-lyricsUpgradeMinGain {
-		t.stableChanged += strict
-		return
-	}
-	n := songEvalChanges(shareEvalPlan(keys, entries, groupOwn, scored, stable, features().LyricsAutoUpgrade))
-	t.stableChanged += n
-	fmt.Fprintf(w, "  参照:冠军只比组里多数那份(%s)高 %d 分,留多数那份要动 %d 条(按冠军动 %d 条)\n", songEvalDescribe(stable), top.Score-stable.Score, n, strict)
 }

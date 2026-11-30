@@ -5,11 +5,14 @@ import LyrimuseCore
 // 每个动作见 Core `LyrimuseAction`:快捷键的内部名就是它的 rawValue(存在用户偏好里,不能改),名字、图标、在快捷键页的
 // 哪张卡也在那边,这里只把它们接到 KeyboardShortcuts 上。
 //
-// 默认不预置任何按键组合 —— 录制框不预注册默认值时就是空的「点按录制」状态,所有快捷键都要用户自己在设置里录了
-// 才生效,不会有按键在用户不知情下被这个 App 抢占。
+// 出厂只预置一个组合:「显示/隐藏悬浮歌词」= ⇧⌘F(`LyrimuseAction.defaultShortcut`)。其余仍是空的「点按录制」,要用户自己录了
+// 才生效。预置的这一个也能改、能清:清掉以后库会记成「用户清过」(存 false),不会再自己长回来。
+//
+// `Name` 的相等判断带着默认组合(`defaultShortcut` 也是存储属性):整个 App 只经 `init(_ action:)` 造 Name,别再写
+// `Name(action.rawValue)`,不然撞键检查(`ShortcutConflict`)会把同一个动作当成两个、跟自己撞上。
 extension KeyboardShortcuts.Name {
     init(_ action: LyrimuseAction) {
-        self.init(action.rawValue)
+        self.init(action.rawValue, default: action.defaultShortcut)
     }
 
     /// 全部全局快捷键,撞键检查(ShortcutConflict)遍历它。
@@ -21,13 +24,24 @@ extension KeyboardShortcuts.Name {
     }
 }
 
+extension LyrimuseAction {
+    /// 出厂快捷键。只有「显示/隐藏悬浮歌词」有一个(⇧⌘F);App 自己的菜单里没有 ⇧⌘F,系统也不占它。
+    /// 前台 App 里 ⇧⌘F 有用处的(访达「最近使用」、Xcode / VS Code 的「在文件中查找」)会被全局快捷键盖住,不想要就在设置里改掉或清掉。
+    var defaultShortcut: KeyboardShortcuts.Shortcut? {
+        switch self {
+        case .toggleOverlay: return KeyboardShortcuts.Shortcut(.f, modifiers: [.command, .shift])
+        default: return nil
+        }
+    }
+}
+
 @MainActor
 enum GlobalHotkeys {
     static func registerAll() {
         // 每个快捷键执行的都是 LyrimuseActionRunner.perform,跟 lyrimuse://action/… 同一份逻辑(各动作的约束写在那边)。
         // LyrimuseAction 的 rawValue 就是这里的快捷键名,selftest deep-links 组逐个核对。
         for action in LyrimuseAction.allCases {
-            KeyboardShortcuts.onKeyUp(for: KeyboardShortcuts.Name(action.rawValue)) {
+            KeyboardShortcuts.onKeyUp(for: KeyboardShortcuts.Name(action)) {
                 LyrimuseActionRunner.perform(action)
             }
         }
@@ -81,28 +95,24 @@ enum GlobalHotkeys {
     /// 把一条操作回声送到**用户实际开着的那个展示形态**上。
     ///
     /// 灵动岛(`NotchTransientCenter`,消费者是 `NotchLyricsView` 里的 `NotchTransientHost`)和悬浮歌词两边都发,
-    /// 各自按自己开没开决定显不显示,这里不判断"该给谁"。两个都没开时交给触控栏(展开着时)、菜单栏歌词(槽里正显示
-    /// 歌词时)和歌词窗口(开着、看得见时,07 章决策 132);这几处都没在显示,这条回声就没有地方出现(14 章决策 60)。
+    /// 各自按自己开没开决定显不显示,这里不判断"该给谁"。两个都没开时交给触控栏(展开着时)和菜单栏歌词(槽里正显示
+    /// 歌词时);这几处都没在显示,这条回声就没有地方出现(14 章决策 60)。
     ///
-    /// 碰 `LyricsOverlayWindowController.shared` 之前**必须**先判
-    /// `classicOverlayEnabled`:那是个 static let,光读一下属性就会 init() 把窗口建出来
-    /// 并常驻显示(这个坑本文件顶部 registerAll 的注释里已经记过一次,这里是同一条)。
+    /// 悬浮歌词那一份只在它此刻真在屏上时才显示(`FloatingLyricsController.isOnScreen`;碰它的 `.shared` 不会建窗)。
     static func flashHint(icon: String, text: String) {
         NotchTransientCenter.shared.show(.init(icon: icon, text: text, progress: nil), for: hintSeconds)
         let settings = AppSettings.shared
-        if settings.classicOverlayEnabled {
-            LyricsOverlayWindowController.shared.flashTransientHint(text)
+        let overlayShowsHint = FloatingLyricsController.shared.isOnScreen
+        if overlayShowsHint {
+            FloatingLyricsController.shared.flashTransientHint(text)
         }
         // 灵动岛显示不了横幅(没开,或开着但此刻无处显示,见 showsTransientBanner)、悬浮歌词也没开时,同一条提示交给触控栏
         // (展开着时)和菜单栏歌词;有一处显示得了就不发,那两处是回声的主场,别的面再闪一遍是噪音(14 章决策 60、130)。
         // 先判开关再碰 NotchLyricsWindowController.shared:灵动岛关着时引用它会把窗口建出来。
         let notchShowsHint = settings.notchOverlayEnabled && NotchLyricsWindowController.shared.showsTransientBanner
-        guard !notchShowsHint, !settings.classicOverlayEnabled else { return }
+        guard !notchShowsHint, !overlayShowsHint else { return }
         TouchBarLyricsController.shared.flashHint(text, seconds: hintSeconds)
         MenuBarStatusItem.shared.flashHint(text, seconds: hintSeconds)
-        if LyricsWindowHintSurface.visible {
-            LyricsWindowActionNotes.shared.flashHint(text, symbol: icon, seconds: hintSeconds)
-        }
     }
 
     /// 快捷键回声显示多久:灵动岛横幅、触控栏、菜单栏歌词同一个数。

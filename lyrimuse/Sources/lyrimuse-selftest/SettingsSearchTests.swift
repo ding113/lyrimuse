@@ -9,7 +9,7 @@ import Foundation
 //   2. 目录里每个 L10n 键都在 Localizable.xcstrings 里(表里的键是裸字符串,contracts 组那条
 //      「源码里的 L10n.t 字面量都在 catalog 里」扫不到它们);
 //   3. 覆盖:源码里每一处 `SettingsRow(` / `SettingsSubRow(` / `SettingsCardHeader(` / `PlayerBundleChipsRow(` 的字面量标题、
-//      三个"标题在枚举里"的行族(OverlayBehaviorItem / AutoHideItem / NotchBehaviorItem),都得在目录里,
+//      两个"标题在枚举里"的行族(AutoHideItem / NotchBehaviorItem),都得在目录里,
 //      刻意不登记的写进下面的白名单——白名单里的项反过来也必须真的被扫到,免得成了死条目;
 //   4. 匹配器:等级、多词、大小写、排序稳定。
 // 跟 contracts 组一样是纯文本扫描,注释里若出现 `SettingsRow(title: L10n.t("…"))` 这种完整写法会被当成
@@ -180,13 +180,9 @@ func runSettingsSearchTests() {
     let indexedTitles = Set(entries.map(\.titleKey) + entries.flatMap(\.alternateTitleKeys))
     /// 刻意不登记的标题:纯分组标题(其下每一行都登记了)与只读状态行。
     let intentionallyUnindexed: Set<String> = [
-        // 「背景」不在这儿:歌词窗口那一段有一行真的叫这个名字、已登记在目录里,而这张白名单
-        // 跟目录必须不相交(下面那条断言)。悬浮歌词抽屉里同名的那个组标题因此顺带被目录覆盖 ——
-        // 搜「背景」会落到歌词窗口那一行,不再是查无此项。
-        "颜色", "内容", "排版", "行为",                              // 悬浮歌词抽屉的组标题(「内容」也是歌词窗口抽屉的卡头,「颜色」也是菜单栏抽屉的卡头;「主题」组按标题登记了)
-        // 「封面」同「背景」:迷你「顶部信息」里有一行真的叫这个名字、已登记在目录里,
-        // 所以完整尺寸那张同名卡头顺带被目录覆盖,不能再留在白名单里(两者必须不相交)。
-        "顶部信息", "布局",                                       // 歌词显示 › 歌词窗口 的卡头
+        "颜色", "内容", "排版", "行为",                              // 组标题(「内容」也是歌词窗口那一段的组卡头,「颜色」也是菜单栏抽屉的卡头;「主题」组按标题登记了)
+        "文字", "位置", "自动隐藏",                                  // 悬浮歌词(UI/FloatingLyricsSettings.swift)的组卡头;「文字」也是歌词窗口那一段的组卡头
+        "布局", "背景",                                           // 歌词显示 › 歌词窗口 的组卡头(那一段的行叫「动态背景」「背景亮度」,已登记)
         "断句",                                                   // 歌词 › 时间与断句 的卡头
         "繁简",                                                   // 歌词 › 语言 的卡头(「读音」卡头跟悬浮歌词「内容」里那一行同名,已登记)
         "批量匹配", "存储",                                 // 歌词 › 歌词库 的卡头
@@ -210,11 +206,11 @@ func runSettingsSearchTests() {
     ]
     let scannedFiles = [
         "SettingsView.swift", "AccountLinkingTab.swift",
-        "UI/OverlayEditorStage.swift", "UI/NotchEditorStage.swift", "UI/MenuBarEditorStage.swift",
-        "UI/OverlayStyleSettingsRows.swift", "UI/OverlayBehaviorSettingsRows.swift", "UI/AutoHideSettingsRows.swift",
-        "UI/OverlayAllSettingsDrawer.swift", "UI/TouchBarSettingsRows.swift",
+        "UI/FloatingLyricsSettings.swift", "UI/LyricsWindowSettings.swift", "UI/NotchEditorStage.swift", "UI/MenuBarEditorStage.swift",
+        "UI/OverlayStyleSettingsRows.swift", "UI/AutoHideSettingsRows.swift",
+        "UI/TouchBarSettingsRows.swift",
         "Settings/LanguagePackRow.swift", "Settings/PlayerLinkageRow.swift", "Settings/LyricsLibraryStats.swift",
-        "Settings/SoftwareUpdatePage.swift",
+        "Settings/SoftwareUpdatePage.swift", "AudioAlign/AudioAlignSettingsCard.swift",
     ]
     let titlePattern = #/title:\s*L10n\.t\("((?:[^"\\]|\\.)*)"\)/#
     var scannedTitles: [String: [String]] = [:]   // 标题 → 出现的文件
@@ -242,7 +238,6 @@ func runSettingsSearchTests() {
     }
     // 标题住在枚举里的三族行:标题块(`var title: String {`,按形态分文案的是 `func title(for:)`)里的 return L10n.t("…")。
     let enumTitleBlocks: [(file: String, marker: String, header: String)] = [
-        ("UI/OverlayBehaviorSettingsRows.swift", "enum OverlayBehaviorItem", "var title: String {"),
         ("UI/AutoHideSettingsRows.swift", "enum AutoHideItem", "func title(for surface: AutoHideSurface) -> String {"),
         ("SettingsView.swift", "enum NotchBehaviorItem", "var title: String {"),
     ]
@@ -276,7 +271,7 @@ func runSettingsSearchTests() {
     }
     let contentRows = [
         memberBody(source("UI/OverlayStyleSettingsRows.swift"), after: "struct OverlayContentSettingsRows: View {"),
-        memberBody(source("SettingsView.swift"), after: "private var lyricsWindowContentRows: some View {"),
+        memberBody(source("UI/LyricsWindowSettings.swift"), after: "@ViewBuilder private var contentRows: some View {"),
     ]
     expectEqual(contentRows.map { $0.contains("L10n.t(\"读音\")") && !$0.localizedCaseInsensitiveContains("romanizationScripts") && !$0.contains("标注") },
                 [true, true], "设置搜索: 两处「内容」浮层不放「标注读音的语言」")
@@ -284,10 +279,10 @@ func runSettingsSearchTests() {
     func contentGroupTitles(_ section: String) -> Set<String> {
         Set(entries.filter { $0.sectionValue == section && $0.pathKeys.last == "内容" }.map(\.titleKey))
     }
-    expectEqual(contentGroupTitles(LyricsSurface.overlay.appearanceSectionRawValue), ["读音", "译文", "下一句", "下一句排法"],
+    expectEqual(contentGroupTitles(LyricsSurface.overlay.appearanceSectionRawValue), ["读音", "译文", "下一句"],
                 "设置搜索: 悬浮歌词「内容」几行都登记在悬浮歌词那一段")
-    expectEqual(contentGroupTitles(SettingsSearchCatalog.lyricsWindowSectionValue), ["读音", "进度条", "译文"],
-                "设置搜索: 歌词窗口「内容」三行都登记在歌词窗口那一段(进度条只在迷你)")
+    expectEqual(contentGroupTitles(SettingsSearchCatalog.lyricsWindowSectionValue), ["读音", "译文"],
+                "设置搜索: 歌词窗口「内容」两行都登记在歌词窗口那一段")
     let allowlistedButIndexed = intentionallyUnindexed.filter { indexedTitles.contains($0) }.sorted()
     expectEqual(allowlistedButIndexed, [], "设置搜索: 白名单与目录不重叠")
 
@@ -306,7 +301,6 @@ func runSettingsSearchTests() {
         }
         var row: [String: Any] = ["dest": dest, "path": entry.pathKeys, "title": entry.titleKey]
         if let subtitle = entry.subtitleKey { row["subtitle"] = subtitle }
-        if let mini = entry.lyricsWindowMini { row["lyricsWindowMini"] = mini }
         return row
     }
     var exported = (try? JSONSerialization.data(withJSONObject: ["entries": exportedRows],
@@ -379,9 +373,6 @@ func runSettingsSearchTests() {
     let qqHits = SettingsSearchMatcher.ranked(entries, query: "QQ", title: { $0.titleKey }, secondary: { $0.keywords + $0.pathKeys })
     expectEqual(qqHits.map(\.titleKey).contains("歌词来源"), true, "目录: 搜「QQ」能落到「歌词来源」卡")
     expectEqual(qqHits.map(\.titleKey).contains("音乐 App"), true, "目录: 搜「QQ」也能落到「音乐 App」卡")
-    let progressEntry = entries.first { $0.titleKey == "进度条" && $0.sectionValue == SettingsSearchCatalog.lyricsWindowSectionValue }
-    expectEqual(progressEntry != nil && SettingsSearchCatalog.lyricsWindowMiniOnlyTitles.contains("进度条"), true,
-                "目录: 迷你「进度条」登记在歌词窗口那一段,命中时预览切到迷你")
     for query in ["自定义", "自定义颜色", "取色"] {
         let hits = SettingsSearchMatcher.ranked(entries, query: query, title: { $0.titleKey }, secondary: { $0.keywords + $0.pathKeys })
         expectEqual(hits.contains { $0.sectionValue == "notch" && $0.titleKey == "歌词颜色" }, true,
@@ -393,55 +384,23 @@ func runSettingsSearchTests() {
         expectEqual(hits.first?.titleKey, "时间轴偏移", "目录: 搜「\(query)」第一条是时间轴偏移")
     }
 
-    // 「歌词窗口」那一段只在一种尺寸的预览下才有的行(14 章决策 56):命中时预览先切过去。
+    // 「歌词窗口」那一段(歌词舞台,行在 UI/LyricsWindowSettings.swift):设置页上每一行都登记在这一段,目录里这一段的行也都
+    // 真在那个文件里(网页歌词那几行在 Settings/WebLyricsSettingsCard.swift)。
     let lyricsWindowEntries = entries.filter { $0.sectionValue == SettingsSearchCatalog.lyricsWindowSectionValue }
-    let miniOnly = SettingsSearchCatalog.lyricsWindowMiniOnlyTitles
-    let fullOnly = SettingsSearchCatalog.lyricsWindowFullOnlyTitles
-    expectEqual(Set(lyricsWindowEntries.filter { $0.lyricsWindowMini == true }.map(\.titleKey)), miniOnly,
-                "歌词窗口尺寸: 只有迷你的那几行在目录里标了迷你")
-    expectEqual(Set(lyricsWindowEntries.filter { $0.lyricsWindowMini == false }.map(\.titleKey)), fullOnly,
-                "歌词窗口尺寸: 只有完整的那几行在目录里标了完整")
-    expectEqual(entries.filter { $0.sectionValue != SettingsSearchCatalog.lyricsWindowSectionValue && $0.lyricsWindowMini != nil }.count,
-                0, "歌词窗口尺寸: 别的段不带这个标记")
-    let lyricsWindowTitles = Set(lyricsWindowEntries.map(\.titleKey))
-    expectEqual(miniOnly.union(fullOnly).subtracting(lyricsWindowTitles).sorted(), [],
-                "歌词窗口尺寸: 两份名单里的标题都在目录的歌词窗口那一段(改了名名单会落空)")
-    expectEqual(miniOnly.intersection(fullOnly).sorted(), [], "歌词窗口尺寸: 两份名单不重叠")
-    // 设置页里只在一种尺寸下才画的几组,行标题都得在对应名单里:新加一行忘了登记会红。
-    let settingsSource = source("SettingsView.swift")
-    func block(from start: String, to end: String) -> String {
-        guard let s = settingsSource.range(of: start),
-              let e = settingsSource.range(of: end, range: s.upperBound..<settingsSource.endIndex) else { return "" }
-        return String(settingsSource[s.upperBound..<e.lowerBound])
+    let windowSettingsSource = source("UI/LyricsWindowSettings.swift") + source("Settings/WebLyricsSettingsCard.swift")
+    let windowRowTitles = Set(windowSettingsSource.matches(of: titlePattern).map { String($0.1) })
+    let windowCatalogTitles = Set(lyricsWindowEntries.map(\.titleKey))
+    expectEqual(windowCatalogTitles.subtracting(windowRowTitles).sorted(), [],
+                "歌词窗口: 目录里这一段的每一行都在设置页上(旧窗口的行退役了,目录跟着删)")
+    for title in ["歌词窗口", "字体", "粗细", "字号", "对齐方式", "行距", "景深模糊", "译文", "读音", "动态背景", "背景亮度", "恢复默认"] {
+        expectEqual(windowRowTitles.contains(title) && windowCatalogTitles.contains(title), true,
+                    "歌词窗口: 「\(title)」在设置页上、也登记在目录的歌词窗口那一段")
     }
-    func rowTitles(_ text: String) -> Set<String> { Set(text.matches(of: titlePattern).map { String($0.1) }) }
-    let miniBlocks = [
-        block(from: "    private var lyricsWindowMiniHeaderRows: some View {", to: "\n    }\n"),
-        block(from: "    private var lyricsWindowMiniHeaderSizeRows: some View {", to: "\n    }\n"),
-        block(from: "        case .layout:\n            if let miniLyricsLayout {", to: "            if let alignment {"),
-        block(from: "    private var lyricsWindowBehaviorRows: some View {", to: "\n    }\n"),
-    ]
-    let fullBlocks = [
-        block(from: "    private var lyricsWindowCoverRows: some View {", to: "\n    }\n"),
-        block(from: "private struct MotionCoverCacheRow: View {", to: "\n}\n"),
-        block(from: "    private func lyricsWindowAlignmentRows(", to: "\n    }\n"),
-    ]
-    expectEqual(miniBlocks.allSatisfy { !$0.isEmpty } && fullBlocks.allSatisfy { !$0.isEmpty }, true,
-                "歌词窗口尺寸(契约): 认得出设置页里只在一种尺寸下才画的几组(认不出 = 改名了,先改这里)")
-    let miniBlockTitles = miniBlocks.reduce(into: Set<String>()) { $0.formUnion(rowTitles($1)) }
-    let fullBlockTitles = fullBlocks.reduce(into: Set<String>()) { $0.formUnion(rowTitles($1)) }
-    expectEqual(miniBlockTitles.isEmpty || fullBlockTitles.isEmpty, false, "歌词窗口尺寸(契约): 那几组里扫得到行标题")
-    expectEqual(miniBlockTitles.subtracting(miniOnly).sorted(), [], "歌词窗口尺寸: 顶部信息、迷你布局、行为三组的行都登记为只有迷你")
-    expectEqual(fullBlockTitles.subtracting(fullOnly).sorted(), [], "歌词窗口尺寸: 封面那一组和对齐方式都登记为只有完整")
-    // 迷你独有的字号、长句处理、歌词布局,靠完整尺寸那一支不传它们的绑定:真要让完整尺寸也有,名单得跟着改。
-    let fullBranch = block(from: "        } else {\n            lyricsWindowAppearanceRowsImpl(", to: "\n        }\n")
-    expectEqual(!fullBranch.isEmpty && ["fontSize:", "lineOverflow:", "miniLyricsLayout:"]
-                    .allSatisfy { !fullBranch.contains($0) }, true,
-                "歌词窗口尺寸: 完整尺寸那一支外观行不传迷你独有的那几样绑定")
-    // 跳转那一段:写完分段键、翻面板之前,把预览切到这一行所在的尺寸。
-    let jump = block(from: "    private func openSettingsSearchHit(_ hit: SettingsSearchHit) {", to: "        searchRouter.reveal(hit)")
-    expectEqual(sourceHas(jump, "if let mini = entry.lyricsWindowMini {\n            UserDefaults.standard.set(mini, forKey: LyricsWindowPreviewStage.showsMiniStorageKey)\n        }\n        switch entry.destination {"),
-                true, "歌词窗口尺寸: 命中时先切预览尺寸,再翻面板")
+    for retired in ["卡拉OK效果", "已唱颜色", "HDR 高亮", "Spotify Canvas", "玻璃浓淡", "控件大小", "歌词布局", "长句处理", "悬停时淡化"] {
+        expectEqual(windowCatalogTitles.contains(retired), false, "歌词窗口: 旧窗口的「\(retired)」不再登记")
+    }
+    expectEqual(SettingsSearchCatalog.gateTitle(path: ["歌词显示", "歌词窗口", "背景"], title: "背景亮度") { $0 != "lyricsWindow.dynamicBackground" },
+                "动态背景", "搜索门: 动态背景关着时「背景亮度」落到「动态背景」那一行")
 
     // 随设置显隐的行:搜到时它不在页面上,一起点亮决定它出不出现的那一行(不替用户改设置,14 章决策 133)。
     do {

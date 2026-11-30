@@ -44,8 +44,8 @@ func TestLyricsCandidateAddsNothingShown(t *testing.T) {
 	}
 }
 
-// 重评(打分版本落后):冠军跟当前这份原文不同、上屏看不出差别时留着当前这份,打分版本照常追平、决策记录标成没采用;
-// 看得出差别的照换;手动重新匹配照换(用户要的就是这一轮的结论)。
+// 重评(打分版本落后):聚合结果跟当前这份原文不同、上屏看不出差别时留着当前这份,打分版本照常追平、出处记成这一轮的聚合
+// (判决不再写进条目,06-engine-integration.md);看得出差别的照换;手动重新匹配照换(用户要的就是这一轮的结论)。
 func TestRescoreKeepsSameShownLyrics(t *testing.T) {
 	setupRescoreTest(t, []string{"deezer"}, nil)
 	const artist, album = rescoreTestArtist, "Some Album"
@@ -73,8 +73,8 @@ func TestRescoreKeepsSameShownLyrics(t *testing.T) {
 	if e.lyricsScoring() != currentLyricsScoring {
 		t.Error("留着也算这一版规则评过,打分版本要追平")
 	}
-	if e.LyricsDecision == nil || e.LyricsDecision.Applied {
-		t.Errorf("决策记录照写、标成没采用: %+v", e.LyricsDecision)
+	if e.LyricsDecision != nil || e.LyricsAggregation == nil || e.LyricsAggregation.TextSource != "deezer" || e.LyricsScore != 0 {
+		t.Errorf("不写判决;出处记成这一轮的聚合、旧分数不留: decision=%+v agg=%+v score=%d", e.LyricsDecision, e.LyricsAggregation, e.LyricsScore)
 	}
 	if e := run("Shown Changed", strings.Replace(shownSameBody, "first line", "first lane", 1), false); !e.Lyrics.EqualString(rescoreTestNewBody) {
 		t.Errorf("看得出差别照换: %q", e.Lyrics)

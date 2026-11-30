@@ -2,7 +2,7 @@ import Foundation
 import LyrimuseCore
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "engine-control")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "engine-control")
 
 // 统一收敛"踢一脚重启引擎让它重新读盘"这件事,调用方是 EngineRestartCoordinator(各处要重启引擎都经它合并);
 // 歌词管理的保存、删除走 EnrichEditChannel,不重启引擎。

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 合成夹具(原创文字):逐字 CJK、一个 span 管多个字(按词给时间)并带 lm:charTimes、避头尾标点、超长中文句折行、
+     日文假名、逐音节音译、译文(iTunesMetadata)。 -->
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" xmlns:lm="https://github.com/Yudaotor/lyrimuse/ns/ttml/1" itunes:timing="Word" xml:lang="zh-Hans">
+<head>
+<metadata>
+<ttm:agent type="person" xml:id="v1"/>
+<iTunesMetadata xmlns="http://music.apple.com/lyric-ttml-internal">
+<translations>
+<translation type="subtitle" xml:lang="en" lm:source="synthetic" lm:auto="false">
+<text for="L1">The night breeze carries the lamplight home</text>
+<text for="L2">Write tomorrow into a letter</text>
+<text for="L4">Remember this stretch of road</text>
+</translation>
+</translations>
+<transliterations>
+<transliteration xml:lang="zh-Latn" lm:source="synthetic" lm:auto="false">
+<text for="L1"><span begin="0:01.000" end="0:01.400">ye</span> <span begin="0:01.400" end="0:01.800">feng</span> <span begin="0:01.800" end="0:02.200">ba</span> <span begin="0:02.200" end="0:02.700">deng</span> <span begin="0:02.700" end="0:03.200">huo</span> <span begin="0:03.200" end="0:03.700">dai</span> <span begin="0:03.700" end="0:04.200">hui</span> <span begin="0:04.200" end="0:05.000">jia</span></text>
+<text for="L2">ba ming tian xie jin yi feng xin</text>
+</transliteration>
+</transliterations>
+<songwriters><songwriter>合成作者</songwriter></songwriters>
+</iTunesMetadata>
+</metadata>
+</head>
+<body dur="0:40.000">
+<div begin="0:01.000" end="0:30.000">
+<p begin="0:01.000" end="0:05.000" itunes:key="L1" ttm:agent="v1"><span begin="0:01.000" end="0:01.400">夜</span><span begin="0:01.400" end="0:01.800">风</span><span begin="0:01.800" end="0:02.200">把</span><span begin="0:02.200" end="0:02.700">灯</span><span begin="0:02.700" end="0:03.200">火</span><span begin="0:03.200" end="0:03.700">带</span><span begin="0:03.700" end="0:04.200">回</span><span begin="0:04.200" end="0:05.000">家</span></p>
+<p begin="0:05.400" end="0:09.400" itunes:key="L2" ttm:agent="v1"><span begin="0:05.400" end="0:06.900" lm:charTimes="0,500,1000">把明天</span><span begin="0:06.900" end="0:07.700">写</span><span begin="0:07.700" end="0:08.200">进</span><span begin="0:08.200" end="0:09.400">一封信</span></p>
+<p begin="0:09.800" end="0:16.000" itunes:key="L3" ttm:agent="v1"><span begin="0:09.800" end="0:10.200">这</span><span begin="0:10.200" end="0:10.600">是</span><span begin="0:10.600" end="0:11.000">一</span><span begin="0:11.000" end="0:11.400">句</span><span begin="0:11.400" end="0:11.800">很</span><span begin="0:11.800" end="0:12.200">长</span><span begin="0:12.200" end="0:12.600">很</span><span begin="0:12.600" end="0:13.000">长</span><span begin="0:13.000" end="0:13.300">，</span><span begin="0:13.300" end="0:13.700">长</span><span begin="0:13.700" end="0:14.100">到</span><span begin="0:14.100" end="0:14.500">要</span><span begin="0:14.500" end="0:14.900">折</span><span begin="0:14.900" end="0:15.300">行</span><span begin="0:15.300" end="0:15.600">的</span><span begin="0:15.600" end="0:16.000">歌</span><span begin="0:16.000" end="0:16.400">词</span><span begin="0:16.400" end="0:16.700">。</span></p>
+<p begin="0:17.000" end="0:21.000" itunes:key="L4" ttm:agent="v1"><span begin="0:17.000" end="0:17.800">记住</span><span begin="0:17.800" end="0:18.600">这段</span><span begin="0:18.600" end="0:21.000">路</span></p>
+<p begin="0:21.400" end="0:25.000" itunes:key="L5" ttm:agent="v1"><span begin="0:21.400" end="0:21.800">き</span><span begin="0:21.800" end="0:22.200">み</span><span begin="0:22.200" end="0:22.600">の</span><span begin="0:22.600" end="0:23.400">夢</span><span begin="0:23.400" end="0:25.000">を</span></p>
+</div>
+</body>
+</tt>

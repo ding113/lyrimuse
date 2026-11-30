@@ -240,11 +240,12 @@ func TestImportedLyricsCandidateInRanking(t *testing.T) {
 	if len(scored) < 2 || scored[0].Source != "qq" {
 		t.Errorf("别家带逐字时应换成那一份: %+v", scored)
 	}
-	// 顺序优先:导入的排在各源前面。
-	netease := scoredLyricCandidateResult{Source: "netease", Score: 900}
-	imported := scoredLyricCandidateResult{Source: importLyricsSource, Score: 100}
-	if p := priorityPick([]scoredLyricCandidateResult{netease, imported}, func(scoredLyricCandidateResult) bool { return true }); p == nil || p.Source != importLyricsSource {
-		t.Errorf("顺序优先里导入的应排在各源前面: %+v", p)
+	// 自动解析按聚合定显示哪份(06-engine-integration.md):导入的排在各源前面当正文,分数低也一样(旧管线「顺序优先」那条
+	// 口径,现在不看设置、恒成立)。
+	netease := scoredLyricCandidateResult{Source: "netease", Score: 900, Lyrics: lyr}
+	imported := scoredLyricCandidateResult{Source: importLyricsSource, Score: 100, Lyrics: lyr}
+	if al := autoLyricsFor("A", "Song", "Album", 200, []scoredLyricCandidateResult{netease, imported}, ""); al == nil || al.pick.Source != importLyricsSource {
+		t.Errorf("聚合里导入的应排在各源前面当正文: %+v", al)
 	}
 	dropImportedLyrics(enrichKey("A", "Song", "Album"))
 	if _, ok := importedLyricsFor("A", "Song", "Album", 0); ok {

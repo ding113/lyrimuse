@@ -226,6 +226,11 @@ func runTestLyricSourcesCLI(args []string) {
 				reason = deezerLastFailureReasonNow()
 			case "zing":
 				reason = zingLastFailureReasonNow()
+			case "musixmatch":
+				// 同 searchcli.go:这一轮数据接口答过 200 就不报早先记下的被拒。
+				if !musixmatchSawSuccessNow() {
+					reason = musixmatchLastFailureReasonNow()
+				}
 			case "netease":
 				// 同 lyricSourceFailureReasons:这一轮网易云只要成功答过
 				// 一次,就不把限流当成"这个源没给出候选"的原因 —— 吃过一次 405 跟"这个源

@@ -326,6 +326,17 @@ type enrichEntry struct {
 	// LyricsDecisionAppliedSame 只在盘上出现:两槽相同时 applied 那一槽不写、写这个标记,解码时还原成跟
 	// LyricsDecision 共用一个对象,内存里恒为 false(见 enrichjson.go)。
 	LyricsDecisionAppliedSame bool `json:"lyrics_decision_applied_same,omitempty"`
+	// 自动解析改用聚合管线之后(lyricsaggresolve.go),上面两槽判决不再为自动解析写新的;老条目上已有的原样留着、不清。
+	//
+	// LyricsAggregation:当前这份歌词是自动聚合出来的时,它的出处(哪一轮、各项特性取自哪个来源、每个候选的结局、TTML 路径),
+	// 形状是跟 App 约定的契约(lyricsAggregation)。歌词不再是那一份聚合结果(手改、采纳候选、歌词文件夹里改过、清空、文件自带
+	// 歌词优先……)时清掉。
+	LyricsAggregation *lyricsAggregation `json:"lyrics_aggregation,omitempty"`
+	// lyricsTTMLPending:这份聚合结果的 TTML,还没写盘;下一次保存写进 lyrimuse-lyrics-ttml/ 之后清掉(lyricsttmlstore.go)。不落盘。
+	lyricsTTMLPending *string `json:"-"`
+	// lyricsTimingPending:跟 lyricsTTMLPending 同一次写的时间材料(并音频之前的合成结果、各文本来源的逐字时间、并进来的音频
+	// 对齐结果),写进 TTML 旁边的 <名字>.timings.json.gz(lyricsaudioalign.go)。不落盘。
+	lyricsTimingPending *lyricsTimingSidecar `json:"-"`
 	// 升级重试的节流与上限,见 needsLyricsRetry。
 	LyricsRetryTS    int64 `json:"lyrics_retry_ts,omitempty"`
 	LyricsRetryCount int   `json:"lyrics_retry_count,omitempty"`
@@ -335,6 +346,10 @@ type enrichEntry struct {
 	// 以后真需要升级时无从判断。
 	LyricsFillTS    int64 `json:"lyrics_fill_ts,omitempty"`
 	LyricsFillCount int   `json:"lyrics_fill_count,omitempty"`
+	// LyricsSearchedDurationSecs:首次解析落成「没歌词」时,那一轮是按多少秒的曲长搜的(0 = 不知道)。补空「时长改了马上补」
+	// 那条捷径拿它跟条目现在的曲长比(needsLyricsFirstFillFor)。原来看的是那一轮判决记的 duration_secs,自动解析不再写判决;
+	// 没歌词就没有聚合结果,lyrics_aggregation.matched 也顶不了。第一次补空之后就不再读,补空那一步清掉。
+	LyricsSearchedDurationSecs float64 `json:"lyrics_searched_duration_secs,omitempty"`
 	// 这份歌词是按多少秒的曲目时长校验选出来的(0 = 旧条目/当时不知道时长)。专辑预取(albumprefetch.go)拿的是
 	// 网易云版本的时长,跟实际播放的可能不是同一版:按短版时长校验会选到给短版对轴的歌词,唱到一半就放完了。
 	// 真播放时长跟这个值对不上 → 按真实时长重选一次。
@@ -1771,14 +1786,28 @@ func lyricsFirstFillOnly(e enrichEntry) []string {
 	return out
 }
 
+// emptyLyricsRoundDurationSecs:落成「没歌词」的那一轮按多少秒的曲长搜的:新条目记在 LyricsSearchedDurationSecs,老条目看那一轮的
+// 判决;都不知道为 0。
+func emptyLyricsRoundDurationSecs(e enrichEntry) float64 {
+	if e.LyricsSearchedDurationSecs > 0 {
+		return e.LyricsSearchedDurationSecs
+	}
+	if e.LyricsDecision != nil {
+		return e.LyricsDecision.DurationSecs
+	}
+	return 0
+}
+
 // needsLyricsFirstFillFor:bulk 为真时是补空扫描在问,「新开的源」不算只在播放那一侧问的源(lyricSourceEnabledSinceFor)。
 func needsLyricsFirstFillFor(e enrichEntry, bulk bool) bool {
 	if !e.Lyrics.IsZero() || e.ManualLyrics || e.Instrumental {
 		return false
 	}
 	// 落成"没歌词"的那一轮是按别的时长搜的(开播那一拍播放器报错了时长、同一次播放里才改正):那一轮的结论不作数,
-	// 不等退避、这一拍就按现在的时长补一次。只认还没补过空的;补完决策记录记的是现在的时长,不会反复触发。见 09 章决策 236。
-	if e.LyricsFillCount == 0 && e.LyricsDecision != nil && durationMismatch(e.LyricsDecision.DurationSecs, e.DurationSecs) {
+	// 不等退避、这一拍就按现在的时长补一次。只认还一次都没补过空的(补空计数、补空时刻都是 0):补过一次,不管连没连上源
+	// 都照常退避 —— 自动解析不再写判决,老条目判决里那个时长补完也不会更新,不这样拦着断网时会每拍重搜。那一轮的时长
+	// 新条目记在 LyricsSearchedDurationSecs,老条目看判决记录。见 09 章决策 236。
+	if e.LyricsFillCount == 0 && e.LyricsFillTS == 0 && durationMismatch(emptyLyricsRoundDurationSecs(e), e.DurationSecs) {
 		return true
 	}
 	// 设置里新开了歌词源、上一轮搜的时候它还没开:不等退避,按现在开着的源补一次。补完名单跟着更新,不会反复触发;
@@ -1857,9 +1886,9 @@ func lyricsUpgradeBaseline(e enrichEntry, scored []scoredLyricCandidateResult) (
 // 门槛要高过这类零头、低于最小的一项实质加分(带译文 +50)。见 09 章决策 212。
 const lyricsUpgradeMinGain = 30
 
-// lyricsUpgradeApplies 升级重试这一轮的胜者够不够格换掉现存那份(没歌词时分数严格更高就填;有歌词时要高出
-// lyricsUpgradeMinGain;换上去屏上看不出差别的不换,见 keepsShownLyricsOver)。锁内正式判一次、锁外按快照预判一次
-// (prepareSwapTranslation),两处必须调这一个函数。
+// lyricsUpgradeApplies 是旧打分管线的升级判据:升级重试这一轮的胜者够不够格换掉现存那份(没歌词时分数严格更高就填;有歌词时
+// 要高出 lyricsUpgradeMinGain;换上去屏上看不出差别的不换,见 keepsShownLyricsOver)。自动解析改按聚合之后升级重试用的是
+// autoLyricsUpgradeApplies(不比分数),这个只剩单测在读。
 func lyricsUpgradeApplies(e enrichEntry, scored []scoredLyricCandidateResult, picked *scoredLyricCandidateResult, durationSecs float64) bool {
 	baseline, comparable := lyricsUpgradeBaseline(e, scored)
 	// 这一轮按「时长未知」打分(MV),现存那份的分数却带着时长那一项:换成它在这一轮里的分再比。
@@ -1875,12 +1904,7 @@ func lyricsUpgradeApplies(e enrichEntry, scored []scoredLyricCandidateResult, pi
 	if lyricsChosenForShorterCut(e, durationSecs) {
 		baseline, comparable = lyricsBaselineForUnknownDuration(e, scored)
 	}
-	if picked != nil && !e.Lyrics.IsZero() && features().LyricsSourceMode == lyricsModePriority {
-		if applies, decided := priorityUpgradeVerdict(e, scored, picked, durationSecs); decided {
-			return applies
-		}
-	}
-	if picked != nil && !e.Lyrics.IsZero() && features().LyricsSourceMode != lyricsModePriority {
+	if picked != nil && !e.Lyrics.IsZero() {
 		if applies, decided := preferLocalFileUpgradeVerdict(e, picked, durationSecs, false); decided {
 			return applies
 		}
@@ -1892,24 +1916,6 @@ func lyricsUpgradeApplies(e enrichEntry, scored []scoredLyricCandidateResult, pi
 		return picked.Score > baseline
 	}
 	return picked.Score >= baseline+lyricsUpgradeMinGain && !keepsShownLyricsOver(e, picked)
-}
-
-// priorityUpgradeVerdict:「顺序优先」下升级重试换不换按名次定,不比分数(decided 为 false 时照分数门槛判):
-//   - 这一轮的冠军排在现存那份的来源前面:换(排前面的源上次没回话、这次回来了);
-//   - 排在后面:现存那份的来源这一轮回了话、却没给出能挑的(它给的都带扣分项或不能用),或者现存那份是给另一版选的
-//     (lyricsFitAnotherCut),才换;它这一轮没回话就不动 —— 不然排第一的源一次超时,词就被排后面的换走;
-//   - 同一个来源、来源关掉了或认不出:不归这里管。
-//
-// 换上去屏上看不出差别的照样不换(keepsShownLyricsOver)。见 09 章决策 296。
-func priorityUpgradeVerdict(e enrichEntry, scored []scoredLyricCandidateResult, picked *scoredLyricCandidateResult, durationSecs float64) (applies, decided bool) {
-	cur, next := priorityRank(e.LyricsSource), priorityRank(picked.Source)
-	if cur < 0 || next < 0 || cur == next {
-		return false, false
-	}
-	if next > cur && !containsString(lyricSourcesResponded(scored), e.LyricsSource) && !lyricsFitAnotherCut(e, durationSecs) {
-		return false, true
-	}
-	return !keepsShownLyricsOver(e, picked), true
 }
 
 // preferLocalFileUpgradeVerdict:智能算法下开着「优先用歌曲文件自带的歌词」时换不换(decided 为 false 时照原来的规则判):
@@ -2088,8 +2094,7 @@ func needsLyricsRetry(e enrichEntry, wrongDuration, pinned, autoUpgrade bool) bo
 	// observeWrongDuration 的稳定性确认 —— 换曲/预载窗口里 media-control 会把下一首的
 	// 时长和当前曲目的标题拼进同一份快照,一次性的脏观察值不能直接当真(这个函数保持
 	// 纯函数,时间态的去抖状态留在调用方那层,单测才不用碰包级状态)。
-	// 「顺序优先」下排在当前来源前面的源上一轮没回话:同样越过这道闸,它回来了就该轮到它(见 lyricsAheadSourceAbsent)。
-	if !e.LyricsYRC.IsZero() && !nativeMissedOut && !wrongDuration && !lyricsAheadSourceAbsent(e) {
+	if !e.LyricsYRC.IsZero() && !nativeMissedOut && !wrongDuration {
 		return false
 	}
 	// 用户手改过的绝不自动重搜,理由见 ManualLyrics 字段的注释。这道闸不能省:saveEdit 只写
@@ -2145,30 +2150,6 @@ func needsLyricsRetry(e enrichEntry, wrongDuration, pinned, autoUpgrade bool) bo
 		base = e.TS
 	}
 	return time.Now().Unix()-base >= int64(lyricsRetryInterval/time.Second)
-}
-
-// lyricsAheadSourceAbsent:「顺序优先」模式下,顺序里排在当前来源前面、开着的源上一轮没回话(应答名单同 needsLyricsRetry)。
-// 现存那份带逐字时 needsLyricsRetry 本来不重试,排第一的源一次超时、排后面的填上之后,它就再也轮不到。见 09 章决策 296。
-func lyricsAheadSourceAbsent(e enrichEntry) bool {
-	if features().LyricsSourceMode != lyricsModePriority || e.LyricsSource == "" {
-		return false
-	}
-	answered := e.LyricsSourcesResponded
-	if len(answered) == 0 {
-		answered = e.LyricsSourcesSeen
-	}
-	for _, tier := range priorityTiers() {
-		if slices.Contains(tier, e.LyricsSource) {
-			return false
-		}
-		// 播放器本地歌词开搜前就读好了,不算缺席。
-		for _, s := range tier {
-			if !isPlayerLocalLyricSource(s) && !slices.Contains(answered, s) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // retryLyricsUpgrade 后台重跑一轮全源搜索,只有分数**严格更高**才替换歌词。
@@ -2230,8 +2211,10 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 	reached := round.reachedAny()
 	// 存着的是这一轮某个候选补词之前的原文:下面的比较都按补好的那份算,见 gainUnmaskedWords。
 	startLyrics = unmaskedCounterpart(startSource, startLyrics, scored)
-	// 用户选定过源就只在那个源内重选,见 LyricsSourceChoice 字段注释。
-	picked := pickLyricCandidatePreferring(scored, sourceChoice)
+	// 这一轮要显示的那一份按聚合定(autoLyricsFor),不按分数;用户选定过源就只聚合那个源的候选,见 LyricsSourceChoice 字段注释。
+	// 这条对过音频:存着的对齐结果按新的这一份再仲裁一遍(正文没变时),不悄悄丢掉(reapplyStoredAudio)。
+	al := reapplyStoredAudio(key, autoLyricsFor(qa, qt, qal, durationSecs, scored, sourceChoice))
+	picked := al.picked()
 	seen := lyricSourcesWithCandidates(scored)
 	// 罗马音兜底可能要起子进程,在上锁之前算好(见 maybeGenerateRoma);只在这一轮会换正文时才算。
 	var preparedRoma string
@@ -2241,7 +2224,7 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 	}
 	// 换上去会让正在播的这首丢掉能用的译文时,先把新正文翻好,跟正文同一次换上。
 	preparedTr := prepareSwapTranslation(ctx, key, artist, title, picked, func(e enrichEntry) bool {
-		return (opts.manual || !e.ManualLyrics) && lyricsUpgradeApplies(e, scored, picked, durationSecs)
+		return (opts.manual || !e.ManualLyrics) && autoLyricsUpgradeAppliesFor(e, key, scored, al, durationSecs, opts.manual)
 	})
 	// 播放器给的 ISRC 在上锁之前取:取它要拿 enrichMu(经 amazonCachedASIN),别挪进锁里。
 	sourceISRC := lyricSourceISRC(ctx, artist, title, album)
@@ -2322,6 +2305,7 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 			e.LyricsFillCount++
 		}
 		e.LyricsFillTS = time.Now().Unix()
+		e.LyricsSearchedDurationSecs = 0 // 只给第一次补空之前那条捷径用(needsLyricsFirstFillFor)
 	} else {
 		if reached {
 			e.LyricsRetryCount++
@@ -2347,33 +2331,24 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 		e.LyricsSongwriters = sw
 	}
 	recordISRCs(&e, recordingISRCsFromScored(sourceISRC, scored, durationSecs, title, album))
-	upgraded := lyricsUpgradeApplies(e, scored, picked, durationSecs)
+	upgraded := autoLyricsUpgradeAppliesFor(e, key, scored, al, durationSecs, opts.manual)
 	path := lyricsDecisionPathUpgrade
 	if firstFill {
 		path = lyricsDecisionPathRefill
 	}
 	path = opts.decisionPath(path)
-	// 无论换没换,这一轮完整评估都值得留证(Applied 区分两种含义,见 decision.go)。只补问几个源、什么都没选出来的那一轮
-	// 不算完整评估,留着上一次全源那轮的记录。
+	// 这一轮的判决只进各源近况统计和日志,不再写进条目(lyrics_decision / lyrics_decision_applied 退役,老条目上的原样留着)。
+	// 只补问几个源、什么都没选出来的那一轮不算完整评估,不记。
 	if len(opts.onlySources) == 0 || picked != nil {
-		e.LyricsDecision = buildLyricsDecision(
-			path, artist, title, searchAlbum, durationSecs, scored, picked, upgraded, opts.logAttrs()...)
-		e.LyricsDecision.SourcesSkipped = roundSkipped
-		e.LyricsDecision.statsSkips = round.statsSkips()
-		e.LyricsDecision.QueriesTried = queries.queries()
-		traceLyricsDecision(key, e.LyricsDecision)
-	}
-	// 换上了新的、或胜者就是现存这份(分数没严格更高所以没"升级",但等于再次确认了当前
-	// 选择):两种都算"当前歌词的出处"(分槽语义见 LyricsDecisionApplied)。注意此刻
-	// e.Lyrics/e.LyricsSource 还是旧值,判的是"胜者=现存"。刻意源+正文双比(跟
-	// lyricsUpgradeBaseline 同一口径):LRCLIB 镜像别家正文逐字节相同很常见,只比正文
-	// 会让出处槽的 Winner 记成另一个源、跟缓存 lyrics_source 对不上号 —— 那正是分槽
-	// 要消除的那类困惑。
-	if upgraded || (picked != nil && picked.Source == e.LyricsSource && e.Lyrics.EqualString(picked.Lyrics)) {
-		e.LyricsDecisionApplied = e.LyricsDecision
+		d := autoLyricsRoundDecision(path, artist, title, searchAlbum, durationSecs, scored, al)
+		d.SourcesSkipped = roundSkipped
+		d.statsSkips = round.statsSkips()
+		d.QueriesTried = queries.queries()
+		logLyricsAggregation(path, artist, title, searchAlbum, scored, al, false, append([]any{"applied", upgraded}, opts.logAttrs()...)...)
+		noteLyricSourceDecision(d)
 	}
 	if upgraded {
-		log.Printf("lyrics upgrade: %s  %s(%d) -> %s(%d)", key, e.LyricsSource, e.LyricsScore, picked.Source, picked.Score)
+		log.Printf("lyrics upgrade: %s  %s -> %s (aggregated)", key, e.LyricsSource, picked.Source)
 		// 换上的正文跟现在这份一字不差、新候选又没带读音:现有那份读音描述的就是这份正文,留着(锁外没为它预算)。
 		var keptRoma bodyText
 		if picked.LyricsRoma == "" && e.Lyrics.EqualString(picked.Lyrics) {
@@ -2402,11 +2377,19 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 		if opts.manual {
 			e.ManualLyrics, e.LyricsSourceChoice = false, ""
 		}
-	} else if durationSecs > 0 && keepsShownLyricsOver(e, picked) {
-		// 冠军跟现存这份上屏看不出差别时不换词(见 keepsShownLyricsOver),时长照记成这一轮的。
-		log.Printf("lyrics upgrade: %s  keeping %s(%d), %s(%d) shows the same lyrics",
-			key, e.LyricsSource, e.LyricsScore, picked.Source, picked.Score)
-		e.ResolvedDurationSecs = durationSecs
+		e.dropLyricsReuseMarker()
+		e.setLyricsAggregation(al)
+	} else if picked != nil && !e.lyricsFromUser() && autoLyricsDecidable(e, key, scored) && lyricsCandidateAddsNothingShown(e, *picked) {
+		// 聚合出来的跟现存这份上屏看不出差别:不换词,时长照记成这一轮的;出处记成这一轮的聚合(现存这份就是它)。
+		log.Printf("lyrics upgrade: %s  keeping %s, the aggregate shows the same lyrics", key, e.LyricsSource)
+		if durationSecs > 0 {
+			e.ResolvedDurationSecs = durationSecs
+		}
+		if al.agg != nil {
+			e.setLyricsAggregation(al)
+			e.LyricsScore = 0
+			e.stampLyricsScoring()
+		}
 	}
 	// 纯音乐结论也要在这条路径上落地(首次解析那边见 resolveEnrichAsync 里读 c.Instrumental 的分支):否则首轮没有
 	// 任何源给出这个信号、重搜时才给出的条目拿不到「纯音乐」标记,一直显示「无歌词」,needsLyricsFirstFill 还要按退避
@@ -2468,33 +2451,31 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 	opts.finishUndoLocked(undo)
 }
 
-// plainTextFallbackFromScored 从打分结果里挑一条可以自动兜底采纳的纯文本(无时间戳)
-// 候选——纯函数,拆出来给 rescoreLyrics/resolveEnrichAsync 两个写入点共用+单测。调用方
-// 已经确认了 picked==nil(没有分数>=0 的候选)、!e.Instrumental、e.PlainLyrics==""
-// 这三个前提,这里只负责"scored 里有没有能用的 PlainTextOnly 候选、选哪一条"——按
-// scored 原有顺序(打分环节已按固定源序排过)取第一条。正在放的文件标签里自带的(localfile)排在最前:它就是这个文件的歌词。
-// 网易云 / QQ 的纯文本排在别家后面,只在别家都没有纯文本时才用(QQ 的正文常带「歌名 - 歌手」那一行标题),
-// 有别家的时候取到的跟它们不交纯文本时一样。
+// plainTextFallbackFromScored 从这一轮结果里挑一条可以自动兜底采纳的纯文本(无时间戳)候选——纯函数,拆出来给
+// rescoreLyrics/resolveEnrichAsync 两个写入点共用+单测。调用方已经确认了这一轮没有聚合得出的带时间戳歌词(autoLyricsFor 为 nil)、
+// !e.Instrumental、e.PlainLyrics=="" 这三个前提,这里只负责"有没有能用的 PlainTextOnly 候选、选哪一条":正在放的文件标签里
+// 自带的(localfile)排在最前(它就是这个文件的歌词),其余按聚合的固定优先级(lyricsAggPriority)取最靠前的那个源,不看分数、
+// 不看到达顺序。
 func plainTextFallbackFromScored(scored []scoredLyricCandidateResult) (lyrics, source string) {
 	for _, c := range scored {
 		if c.PlainTextOnly && c.Lyrics != "" && c.Source == localFileLyricsSource {
 			return c.Lyrics, c.Source
 		}
 	}
-	var last scoredLyricCandidateResult
-	for _, c := range scored {
+	prio := lyricsAggPriority()
+	best := -1
+	for i, c := range scored {
 		if !c.PlainTextOnly || c.Lyrics == "" {
 			continue
 		}
-		if c.Source == "netease" || c.Source == "qq" {
-			if last.Lyrics == "" {
-				last = c
-			}
-			continue
+		if best < 0 || aggPriorityRank(prio, c.Source) < aggPriorityRank(prio, scored[best].Source) {
+			best = i
 		}
-		return c.Lyrics, c.Source
 	}
-	return last.Lyrics, last.Source
+	if best < 0 {
+		return "", ""
+	}
+	return scored[best].Lyrics, scored[best].Source
 }
 
 // instrumentalFromScored 回答"这一轮有没有依据说这首歌是纯音乐",给 retryLyricsUpgrade
@@ -2636,6 +2617,7 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 	enrichMu.Lock()
 	currentSource := enrichCache[key].LyricsSource
 	sourceChoice := opts.sourceChoice(enrichCache[key].LyricsSourceChoice)
+	startEntry := enrichCache[key]
 	startLyrics := enrichCache[key].Lyrics
 	startKana := enrichCache[key].LyricsKana
 	listed := enrichCache[key].YouTubeMusicAlbum
@@ -2662,15 +2644,17 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 	reached := round.reachedAny()
 	// 同 retryLyricsUpgradeWith:快照按补好的那份算。
 	startLyrics = unmaskedCounterpart(currentSource, startLyrics, scored)
-	// 用户选定过源就只在那个源内重选,见 LyricsSourceChoice 字段注释。
-	picked := pickLyricCandidatePreferring(scored, sourceChoice)
-	// 传 false:这条路只对有词的条目跑(needsLyricsRescore 第一行就要求 e.Lyrics != "",全量扫库和手动重新匹配
-	// 都先把没词的分给补空那条路),手上总有一份要保护的词。
-	decidable := rescoreDecidable(scored, currentSource, false) ||
-		rescorePlayerLocalUnreachable(currentSource, key)
+	// 这一轮要显示的那一份按聚合定(autoLyricsFor),不按分数;用户选定过源就只聚合那个源的候选,见 LyricsSourceChoice 字段注释。
+	// 这条对过音频:存着的对齐结果按新的这一份再仲裁一遍(正文没变时),不悄悄丢掉(reapplyStoredAudio)。
+	al := reapplyStoredAudio(key, autoLyricsFor(qa, qt, qal, durationSecs, scored, sourceChoice))
+	picked := al.picked()
+	// 现在这份依赖的来源这一轮都回了话才判(autoLyricsDecidable:旧管线选的看它的来源,聚合结果看它出处里的各个来源)。
+	// 这条路只对有词的条目跑(needsLyricsRescore 第一行就要求 e.Lyrics != "",全量扫库和手动重新匹配都先把没词的分给补空那条路)。
+	startEntry.Lyrics = startLyrics
+	decidable := autoLyricsDecidable(startEntry, key, scored)
 	// 当前这份跟这一轮哪一份都对不上:是另一首歌的词,当前来源没应答也可判,换不换也不再看它留不留得住
-	// (见 rescoreCurrentContradicted)。
-	contradicted := rescoreCurrentContradicted(startLyrics.String(), scored, picked)
+	// (见 rescoreCurrentContradicted;判的是正文来源那条真实候选的证据,不是分数高低)。
+	contradicted := rescoreCurrentContradicted(startLyrics.String(), scored, al.leadCandidate())
 	decidable = decidable || contradicted
 	seen := lyricSourcesWithCandidates(scored)
 	// 罗马音兜底在上锁之前算好,同 retryLyricsUpgrade。
@@ -2682,8 +2666,7 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 	// 同 retryLyricsUpgrade:换正文会让正在播的这首丢掉能用的译文时先翻好。判据对着下面 default 分支换正文那一支。
 	preparedTr := prepareSwapTranslation(ctx, key, artist, title, picked, func(e enrichEntry) bool {
 		return (opts.manual || !e.ManualLyrics) && decidable && picked != nil &&
-			!rescoreKeepsLyrics(rescoreComparedEntry(e, durationSecs), scored, picked, opts.manual, contradicted) &&
-			!e.Lyrics.EqualString(picked.Lyrics)
+			!autoLyricsKeeps(e, al, opts.manual, contradicted) && !e.Lyrics.EqualString(picked.Lyrics)
 	})
 	// 只打了纯音乐标记(rescoreTurnsInstrumental):要马上落盘、通知重推,但歌词没换,不导出、不补翻。
 	markedInstrumental := false
@@ -2791,26 +2774,20 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 	// 版本标成已追平,needsLyricsRescore 与全量扫库之后还会再选中它。
 	complete := len(skipped) == 0
 	deferred = !decidable || !complete
-	// 冠军换词之前先看当前这份该不该留着,见 rescoreKeepsLyrics。
-	compared := rescoreComparedEntry(e, durationSecs)
-	keep := decidable && picked != nil && rescoreKeepsLyrics(compared, scored, picked, opts.manual, contradicted)
+	// 换词之前先看当前这份该不该留着(不比分数,见 autoLyricsKeeps)。
+	keep := decidable && picked != nil && autoLyricsKeeps(e, al, opts.manual, contradicted)
 	if decidable {
-		e.LyricsDecision = buildLyricsDecision(
-			opts.decisionPath(lyricsDecisionPathRescore), artist, title, searchAlbum, durationSecs, scored, picked,
-			picked != nil && !keep && (!e.Lyrics.EqualString(picked.Lyrics) || gainsWordTiming(e, picked)))
-		e.LyricsDecision.SourcesSkipped = skipped
-		e.LyricsDecision.statsSkips = round.statsSkips()
-		e.LyricsDecision.QueriesTried = queries.queries()
-		traceLyricsDecision(key, e.LyricsDecision)
-		// rescore 可判且有胜者:无论内容换没换,这一轮之后当前歌词就是 picked 那份
-		// (见下面 default 分支),它就是新的出处(分槽语义见 LyricsDecisionApplied)。
-		if picked != nil && !keep {
-			e.LyricsDecisionApplied = e.LyricsDecision
-		}
+		// 这一轮的判决只进各源近况统计和日志,不再写进条目(lyrics_decision / lyrics_decision_applied 退役,老条目上的原样留着)。
+		d := autoLyricsRoundDecision(opts.decisionPath(lyricsDecisionPathRescore), artist, title, searchAlbum, durationSecs, scored, al)
+		d.SourcesSkipped = skipped
+		d.statsSkips = round.statsSkips()
+		d.QueriesTried = queries.queries()
+		logLyricsAggregation(d.Path, artist, title, searchAlbum, scored, al, false, "applied", picked != nil && !keep)
+		noteLyricSourceDecision(d)
 	}
 	if contradicted {
-		log.Printf("lyrics rescore: %s  current lyrics (%s) match none of this round's candidates; %s(%d) is title-matched and corroborated",
-			key, currentSource, picked.Source, picked.Score)
+		log.Printf("lyrics rescore: %s  current lyrics (%s) match none of this round's candidates; %s is title-matched and corroborated",
+			key, currentSource, picked.Source)
 	}
 	switch {
 	case !decidable:
@@ -2860,28 +2837,19 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 			e.ResolvedDurationSecs = durationSecs
 		}
 		switch {
-		case rescoreWouldLoseWordTiming(e, scored, picked):
-			log.Printf("lyrics rescore: %s  keeping %s(%d) with word timing, %s(%d) has none this round",
-				key, e.LyricsSource, e.LyricsScore, picked.Source, picked.Score)
-		case rescoreKeepsCurrent(compared, scored, picked):
-			if cur, gained, _ := currentLyricsRoundScore(compared, scored, false); gained {
-				log.Printf("lyrics rescore: %s  keeping %s, the same lyrics this round lack its word timing or translation (%d with them), %s(%d) is no better",
-					key, e.LyricsSource, cur, picked.Source, picked.Score)
-				break
-			}
-			log.Printf("lyrics rescore: %s  keeping %s(%d), current lyrics not among candidates and %s(%d) is no better",
-				key, e.LyricsSource, e.LyricsScore, picked.Source, picked.Score)
+		case !opts.manual && e.lyricsFromUser():
+			log.Printf("lyrics rescore: %s  keeping %s, adopted by the user", key, e.LyricsSource)
+		case al.agg != nil && lyricsCandidateAddsNothingShown(e, *picked):
+			// 现存这份就是这一轮聚合出来的样子:不换词,出处记成这一轮的;旧分数不留(分数不再决定显示哪份)。
+			e.setLyricsAggregation(al)
+			e.LyricsScore = 0
+			log.Printf("lyrics rescore: %s  keeping %s, the aggregate shows the same lyrics", key, e.LyricsSource)
 		default:
-			log.Printf("lyrics rescore: %s  keeping %s(%d), %s(%d) shows the same lyrics",
-				key, e.LyricsSource, e.LyricsScore, picked.Source, picked.Score)
+			log.Printf("lyrics rescore: %s  keeping %s (local file lyrics preferred)", key, e.LyricsSource)
 		}
 	default:
 		if !e.Lyrics.EqualString(picked.Lyrics) {
-			if !e.LyricsYRC.IsZero() && picked.LyricsYRC == "" && rescoreCurrentTimelineOff(e, scored) {
-				log.Printf("lyrics rescore: %s  current %s lyrics run off this round's timeline, not keeping them for their word timing",
-					key, e.LyricsSource)
-			}
-			log.Printf("lyrics rescore: %s  %s(v%s) -> %s(%d)", key, e.LyricsSource, e.lyricsScoring(), picked.Source, picked.Score)
+			log.Printf("lyrics rescore: %s  %s(v%s) -> %s (aggregated)", key, e.LyricsSource, e.lyricsScoring(), picked.Source)
 			e.Lyrics = bt(picked.Lyrics)
 			e.LyricsTr, e.LyricsRoma, e.LyricsYRC = bt(picked.LyricsTr), bt(picked.LyricsRoma), bt(picked.LyricsYRC)
 			e.LyricsBG, e.LyricsBGChecked = bt(picked.LyricsBG), lyricsBGParserVersion
@@ -2896,7 +2864,27 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 			e.resetTranslationAttempts()
 			preparedTr.applyLocked(&e)
 		}
-		if e.Lyrics.EqualString(picked.Lyrics) && gainsWordTiming(e, picked) {
+		if e.Lyrics.EqualString(picked.Lyrics) && al.agg != nil {
+			// 正文一字不差(这条已经是这份聚合结果的正文):逐字、背景人声、来源自带的译文和读音按这一轮的聚合跟上。
+			if !e.LyricsYRC.EqualString(picked.LyricsYRC) {
+				log.Printf("lyrics rescore: %s  %s word timing follows the aggregate", key, picked.Source)
+				e.LyricsYRC = bt(picked.LyricsYRC)
+				lyricsChanged = true
+			}
+			if !e.LyricsBG.EqualString(picked.LyricsBG) || e.LyricsBGChecked < lyricsBGParserVersion {
+				e.LyricsBG, e.LyricsBGChecked = bt(picked.LyricsBG), lyricsBGParserVersion
+			}
+			if picked.LyricsTr != "" && !e.LyricsTr.EqualString(picked.LyricsTr) {
+				e.LyricsTr = bt(picked.LyricsTr)
+				e.LyricsTrLang, e.LyricsTrSource = picked.LyricsTrLang, lyricsTrSourceFor(picked)
+				e.resetTranslationAttempts()
+				lyricsChanged = true
+			}
+			if picked.LyricsRoma != "" && !e.LyricsRoma.EqualString(picked.LyricsRoma) {
+				e.LyricsRoma = bt(picked.LyricsRoma)
+				lyricsChanged = true
+			}
+		} else if e.Lyrics.EqualString(picked.Lyrics) && gainsWordTiming(e, picked) {
 			log.Printf("lyrics rescore: %s  %s gained word timing", key, picked.Source)
 			e.LyricsYRC = bt(picked.LyricsYRC)
 			lyricsChanged = true
@@ -2925,6 +2913,8 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 			e.stampLyricsScoring()
 		}
 		e.ResolvedDurationSecs = durationSecs
+		e.dropLyricsReuseMarker()
+		e.setLyricsAggregation(al)
 	}
 	// 跟首次解析同一条「同一段录音、评分高的兄弟赢」(判据见 crossalbum.go),不挂的话
 	// cross-album-reuse 对齐过的组会在这两条路径上各自重选、又长出分歧。刚按纯音乐处理的不换词。
@@ -2941,7 +2931,7 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 		e.Instrumental = false
 	}
 	opts.finish(lyricsRematchFacts{before: before, after: e, picked: picked, reached: reached, decidable: decidable,
-		keptWordTiming: keep && rescoreWouldLoseWordTiming(before, scored, picked)})
+		keptWordTiming: false}) // 聚合不为保住逐字留旧词(autoLyricsKeeps),这一档不再出现
 	undo := opts.beginUndoLocked(key)
 	enrichCache[key] = e
 	enrichDirty = true
@@ -3054,17 +3044,16 @@ func rescoreKeeps(e enrichEntry, scored []scoredLyricCandidateResult, picked *sc
 	return rescoreKeepsCurrent(e, scored, picked) || rescoreWouldLoseWordTiming(e, scored, picked)
 }
 
-// rescoreKeepsLyrics:重评可判、有冠军时当前这份留不留 —— rescoreKeeps,外加冠军换上去屏上看不出差别(keepsShownLyricsOver,
+// rescoreKeepsLyrics 是旧打分管线的留词判据(自动重评、按组重搜改按聚合之后用的是 autoLyricsKeeps,不比分数;这个只剩单测与
+// 开发用的命令行在读):重评可判、有冠军时当前这份留不留 —— rescoreKeeps,外加冠军换上去屏上看不出差别(keepsShownLyricsOver,
 // 手动重新匹配不算)。只有署名的当前这份一律不留(09 章决策 209),跟这一轮哪份都对不上的(contradicted,见
 // rescoreCurrentContradicted)也不留。锁内正式判一次、锁外按快照预判一次(prepareSwapTranslation),两处必须调这一个函数。
 func rescoreKeepsLyrics(e enrichEntry, scored []scoredLyricCandidateResult, picked *scoredLyricCandidateResult, manual, contradicted bool) bool {
 	if picked == nil || contradicted || lyricsAreCreditsOnly(e.Lyrics.String()) {
 		return false
 	}
-	if features().LyricsSourceMode != lyricsModePriority {
-		if applies, decided := preferLocalFileUpgradeVerdict(e, picked, 0, manual); decided {
-			return !applies
-		}
+	if applies, decided := preferLocalFileUpgradeVerdict(e, picked, 0, manual); decided {
+		return !applies
 	}
 	return rescoreKeeps(e, scored, picked) || (!manual && keepsShownLyricsOver(e, picked))
 }
@@ -3625,11 +3614,11 @@ func backfillPeripheralFields(ctx context.Context, key, artist, title, album str
 	enrichMu.Lock()
 	pre := enrichCache[key]
 	enrichMu.Unlock()
-	// 这一轮还是没封面:拿存着的歌词判决里胜出的那个源自带的封面兜底(见 winnerCandidateCover)。要读旁路文件,在拿
-	// enrichMu 之前做。
+	// 这一轮还是没封面:拿存着的歌词判决里胜出的那个源自带的封面兜底(见 winnerCandidateCover;聚合出来的歌词读
+	// lyrics_aggregation 的 matched / covers)。要读旁路文件,在拿 enrichMu 之前做。
 	winnerCover, winnerSource, winnerAlbum := "", "", ""
 	if pre.CoverURL == "" && fresh.CoverURL == "" {
-		winnerCover, winnerSource, winnerAlbum = winnerCandidateCover(withDecisionDetails(key, pre.LyricsDecision), album)
+		winnerCover, winnerSource, winnerAlbum = winnerCandidateCover(withDecisionDetails(key, pre.matchedOrLatestDecision()), album)
 	}
 	preDeviceURL, preUpgradable := "", false
 	if pre.CoverSource == "device" && fresh.CoverURL != "" {
@@ -3824,17 +3813,19 @@ func resolveTrackEnrichment(ctx context.Context, artist, title, album string, du
 	roundCtx, round := withLyricSourceRound(ctx)
 	roundCtx, queries := withLyricQueryLog(roundCtx)
 	// 首轮先上屏(见 provisionallyrics.go):首轮挑得出歌词、还要接着跑补查轮时,先把首轮的结果提交一份;正在播的这首
-	// 还可能在首轮中途就先上屏(见 earlylyrics.go),回调最多来两次。
-	// shownFirst:最早上屏的那一份用的是哪个源,给最终定案那行决策日志用;onScreen:最近一次上屏的那一份,
-	// 最终定案跟它看不出差别时留着它(见 lyricsEntryFromScored)。
+	// 还可能在首轮中途就先上屏(见 earlylyrics.go),回调最多来两次。每个发布点都按那一刻到手的候选重新聚合一遍
+	// (autoLyricsFor),最终定案再按收齐的全部候选聚合一次,整条覆盖。
+	// shownFirst:最早上屏的那一份的正文来源,给最终定案那行日志用。
 	var shownMu sync.Mutex
 	var shownFirst string
-	var onScreen *scoredLyricCandidateResult
 	if onLyrics != nil {
-		roundCtx = withProvisionalLyrics(roundCtx, func(ne neteaseInfo, scored []scoredLyricCandidateResult) {
+		pick := func(scored []scoredLyricCandidateResult) *autoLyrics {
+			return autoLyricsFor(artist, title, searchAlbum, durationSecs, scored, "")
+		}
+		roundCtx = withProvisionalLyricsPicking(roundCtx, pick, func(ne neteaseInfo, scored []scoredLyricCandidateResult) {
 			timer := newStepTimer()
-			if p, picked := lyricsEntryFromScored(decisionPath, artist, title, searchAlbum, durationSecs, ne, scored,
-				round.skippedSources(), queries.queries(), true, "", nil); picked != nil {
+			if p, picked, _ := lyricsEntryFromScored(decisionPath, artist, title, searchAlbum, durationSecs, ne, scored,
+				round.skippedSources(), queries.queries(), true, ""); picked != nil {
 				p.LyricsListedAlbum = listedAlbum
 				p.LyricsNativeVideoID = kasetNativeLyricsVideoID(ctx, round, scored)
 				timer.mark("build")
@@ -3842,8 +3833,6 @@ func resolveTrackEnrichment(ctx context.Context, artist, title, album string, du
 				if shownFirst == "" {
 					shownFirst = picked.Source
 				}
-				shown := *picked
-				onScreen = &shown
 				shownMu.Unlock()
 				onLyrics(p)
 				timer.mark("commit")
@@ -3868,23 +3857,20 @@ func resolveTrackEnrichment(ctx context.Context, artist, title, album string, du
 	// 决策固化(见 decision.go):首次解析是最要紧的一份 —— 缓存永久保留,这一刻的运气
 	// 就是这首歌以后一直显示的东西,不记下来事后无从复盘。
 	shownMu.Lock()
-	provisionalSource, lastShown := shownFirst, onScreen
+	provisionalSource := shownFirst
 	shownMu.Unlock()
-	e, picked := lyricsEntryFromScored(decisionPath, artist, title, searchAlbum, durationSecs, ne, scored,
-		round.skippedSources(), queries.queries(), false, provisionalSource, lastShown)
-	if e.LyricsDecision != nil {
-		// 跟重试、重评那几条路径同一个口径(statsSkips):排队、额度、后台暂停跳过的不算这个源的这一轮,原名那一轮问到过的
-		// 不算跳过。不带的话导入清单、首次解析里被额度挡下的几千轮全记成跳过,设置页报这个源「连续出错」。
-		e.LyricsDecision.statsSkips = round.statsSkips()
-		e.LyricsDecision.skipStats = roundCtx.Err() != nil || lyricSourceStatsOff(roundCtx)
-	}
+	e, picked, decision := lyricsEntryFromScored(decisionPath, artist, title, searchAlbum, durationSecs, ne, scored,
+		round.skippedSources(), queries.queries(), false, provisionalSource)
+	// 跟重试、重评那几条路径同一个口径(statsSkips):排队、额度、后台暂停跳过的不算这个源的这一轮,原名那一轮问到过的
+	// 不算跳过。不带的话导入清单、首次解析里被额度挡下的几千轮全记成跳过,设置页报这个源「连续出错」。
+	decision.statsSkips = round.statsSkips()
+	decision.skipStats = roundCtx.Err() != nil || lyricSourceStatsOff(roundCtx)
 	e.LyricsListedAlbum = listedAlbum
 	e.LyricsSourcesEnabled = round.enabledSources()
 	recordISRCs(&e, recordingISRCsFromScored(lyricSourceISRC(ctx, artist, title, searchAlbum), scored, durationSecs, title, album))
 	e.LyricsNativeVideoID = kasetNativeLyricsVideoID(ctx, round, scored)
-	// 首次解析这里拿不到 key(它由上层 trackEnrichment 用**未转简体**的原始标签拼),
-	// 用查询词拼一个等价形状 —— trace 是流水账,要的是"能对上是哪首歌",不参与任何查找。
-	traceLyricsDecision(artist+"|"+title+"|"+album, e.LyricsDecision)
+	// 各源近况统计照记(这一轮的判决只在内存里,胜者是聚合的正文来源);判决不再写进条目,也不再写判决流水。
+	noteLyricSourceDecision(decision)
 	if picked == nil {
 		// 没有任何源给出可用歌词——查一下有没有依据说这是纯音乐(scored 里搭车带着的
 		// 联网标记,或汽水客户端的本地队列缓存;见 instrumentalFromScored 与
@@ -3892,6 +3878,9 @@ func resolveTrackEnrichment(ctx context.Context, artist, title, album string, du
 		// "真的谁都没搜到"区分开显示。
 		if ok, _ := instrumentalFromScored(scored, artist, title, album, durationSecs); ok {
 			e.Instrumental = true
+		} else {
+			// 这一轮按多少秒搜的:播放器开播那一拍报错了时长、后来改正时,补空不等退避马上按改好的再搜(needsLyricsFirstFillFor)。
+			e.LyricsSearchedDurationSecs = durationSecs
 		}
 		// 纯文本(无时间戳)兜底自动采纳——跟 rescoreLyrics 里那段同一个理由/同一条
 		// "只在为空时写、绝不覆盖"规矩(见 PlainLyrics 字段定义处的完整说明和
@@ -3996,7 +3985,7 @@ func finishTrackEnrichment(ctx context.Context, e enrichEntry, scored []scoredLy
 	}
 	if coverAlbum == "" {
 		coverAlbum = appleAlbumHintSync(ctx, coverArtist, coverTitle, coverDuration,
-			coverAlbumCorroboration(coverArtist, coverTitle, album, e.CanonicalArtist, pickLyricCandidate(scored)))
+			coverAlbumCorroboration(coverArtist, coverTitle, album, e.CanonicalArtist, scoredCandidateFor(scored, e.LyricsSource)))
 	}
 	appleMatch := appleMusicMatchCached(ctx, coverArtist, coverTitle, coverAlbum, coverDuration)
 	if e.CoverURL == "" && appleMatch.cover != "" {
@@ -4075,7 +4064,12 @@ func finishTrackEnrichment(ctx context.Context, e enrichEntry, scored []scoredLy
 	// 上面都没给出封面,或给出的那张明确是另一张专辑的:歌词胜出的那个源自带的、专辑对得上的那张(见 winnerCandidateCover、
 	// coverOfAnotherAlbum)。
 	if e.CoverURL == "" || coverOfAnotherAlbum(e, album) {
-		if cover, source, coverAlbum := winnerCandidateCover(e.LyricsDecision, album); cover != "" {
+		// 自动解析不再把判决写进条目:按这一轮的候选现拼一份,胜者是歌词的正文来源(scoredWinnerDecision)。
+		decision := e.LyricsDecision
+		if decision == nil {
+			decision = scoredWinnerDecision(scored, e.LyricsSource)
+		}
+		if cover, source, coverAlbum := winnerCandidateCover(decision, album); cover != "" {
 			e.CoverURL, e.CoverSource, e.CoverAlbum = cover, source, coverAlbum
 		}
 	}
@@ -4227,18 +4221,11 @@ func pickLyricCandidatePreferring(scored []scoredLyricCandidateResult, sourceCho
 	return pickLyricCandidate(filtered)
 }
 
-// pickLyricCandidate 从 scoredLyricCandidates 返回的全量候选里,按设置里的"启用哪些源"+"挑选算法"选出最终采用的一条,
-// 只用于自动解析路径(resolveTrackEnrichment)。手动搜索(`search-lyrics`)要保留完整排序列表给用户挑,不复用这个函数,
-// 但"启用哪些源"口径一致(searchcli.go 的 filterEnabledLyricSources)。
+// pickLyricCandidate 是旧打分管线的「冠军」:能用的候选里分数最高的那一条(开着「优先用歌曲文件自带的歌词」时文件自带的、
+// 干净的那份先)。自动解析已经不用它决定显示哪份歌词(改按聚合,autoLyricsFor),只剩开发用的命令行、金标对照和单测在读;
+// 手动搜索(`search-lyrics`)本来就保留完整排序列表给用户挑。设置里的「匹配算法」(顺序优先)与源顺序不再起作用。
 func pickLyricCandidate(scored []scoredLyricCandidateResult) *scoredLyricCandidateResult {
 	usable := lyricCandidateUsable(scored)
-	if features().LyricsSourceMode == lyricsModePriority {
-		// 先找顺序里第一个给出干净候选的源;各源给的都带扣分项时,退回顺序里第一个能用的。见 09 章决策 296。
-		if p := priorityPick(scored, func(c scoredLyricCandidateResult) bool { return usable(c) && priorityCandidateClean(c) }); p != nil {
-			return p
-		}
-		return priorityPick(scored, usable)
-	}
 	// 开着「优先用歌曲文件自带的歌词」:文件自带的那份干净(没带说明是别的版本、时间轴不对的扣分项)、能用就直接用它。
 	if features().PreferLocalFileLyrics {
 		if c := preferredLocalFileCandidate(scored, usable); c != nil {
@@ -4271,63 +4258,6 @@ func preferredLocalFileCandidate(scored []scoredLyricCandidateResult, usable fun
 	return nil
 }
 
-// priorityPick:「顺序优先」按 priorityTiers 的先后,取第一个有 ok 候选的名次里分数最高的那条(scored 已按分数从高到低排)。
-func priorityPick(scored []scoredLyricCandidateResult, ok func(scoredLyricCandidateResult) bool) *scoredLyricCandidateResult {
-	// 用户导入的歌词(importstore.go)排在各源前面。别把它做成 priorityTiers 里的一个名次:它不像各源那样「回话」,
-	// 早定和重试会一直等它。
-	for i := range scored {
-		if scored[i].Source == importLyricsSource && ok(scored[i]) {
-			return &scored[i]
-		}
-	}
-	for _, tier := range priorityTiers() {
-		for i := range scored {
-			if slices.Contains(tier, scored[i].Source) && ok(scored[i]) {
-				return &scored[i]
-			}
-		}
-	}
-	return nil
-}
-
-// priorityTiers:「顺序优先」实际的取用先后,每一项是占同一个名次的几个来源。开着「优先用歌曲文件自带的歌词」时文件自带的
-// 歌词(localfile)排最前,关着时并进「播放器自带歌词」那一项;用户顺序里的歌词源各占一个名次,关掉的跳过;「播放器自带歌词」
-// (lyricsPriorityPlayerLocal)展开成 priorityPlayerLocalTier,顺序表里没有那一项时(没经过 resolveLyricsSourceOrder 的数据)
-// 排在最后。见 09 章决策 297、346。
-func priorityTiers() [][]string {
-	var tiers [][]string
-	prefer := features().PreferLocalFileLyrics
-	if prefer {
-		tiers = append(tiers, []string{localFileLyricsSource})
-	}
-	playerLocal := priorityPlayerLocalTier(prefer)
-	placed := false
-	for _, entry := range features().LyricsSourceOrder {
-		switch {
-		case entry == lyricsPriorityPlayerLocal:
-			tiers, placed = append(tiers, playerLocal), true
-		case lyricSourceEnabled(entry):
-			tiers = append(tiers, []string{entry})
-		}
-	}
-	if !placed {
-		tiers = append(tiers, playerLocal)
-	}
-	return tiers
-}
-
-// priorityPlayerLocalTier:「播放器自带歌词」那一个名次包括哪些来源;文件自带的歌词不优先时也在这里。
-func priorityPlayerLocalTier(preferLocalFile bool) []string {
-	if preferLocalFile {
-		return priorityPlayerCacheSources
-	}
-	return append(slices.Clone(priorityPlayerCacheSources), localFileLyricsSource)
-}
-
-// priorityPlayerCacheSources:「播放器自带歌词」那一项包括的播放器本地歌词,同一个名次里按分数挑。
-var priorityPlayerCacheSources = []string{kkboxLocalLyricsSource, spotifyLocalLyricsSource, amazonLocalLyricsSource,
-	lxMusicLocalLyricsSource}
-
 // priorityCandidateClean:这一条没带说明它可能是别的版本、别的录音或时间轴不对的扣分项(earlyLyricsPenaltyTerms;逐字加分
 // 撤销那一项不算,它只是把逐字那份加分退回去)。智能算法里这些扣分让它比分落后;「顺序优先」不比分,得在挑源时直接跳过它。
 func priorityCandidateClean(c scoredLyricCandidateResult) bool {
@@ -4337,11 +4267,6 @@ func priorityCandidateClean(c scoredLyricCandidateResult) bool {
 		}
 	}
 	return true
-}
-
-// priorityRank:「顺序优先」里这个来源排第几(priorityTiers 的下标,0 起);关掉了的、不认得的返回 -1。
-func priorityRank(source string) int {
-	return slices.IndexFunc(priorityTiers(), func(tier []string) bool { return slices.Contains(tier, source) })
 }
 
 // lyricCandidateUsable 给出「这一条能不能当冠军」的判定:分数不为负;这一轮有纯音乐标记时,吃过版本不符扣分的
@@ -4479,6 +4404,9 @@ type scoredLyricCandidateResult struct {
 	// SourceURL:这份歌词在源网站上的页面(只有 megalobiz、amll 给),选中后写进条目的 lyrics_source_url,App 在来源处做成链接。
 	// 不参与打分。
 	SourceURL string `json:"source_url,omitempty"`
+	// ViaSource:经聚合接口转来的这份歌词在上游是哪个源的(只有 lrcmux 给,见 lrcmuxUpstreamSource)。跨源共识里它跟上游算一家
+	// (lyricCandidate.viaSource);不参与别的打分。
+	ViaSource string `json:"via_source,omitempty"`
 	// RetryMethod/RetriedTitle:这条候选是**标题反查改写标题之后**那一轮搜出来的。
 	// RetryMethod 是 "title-from-album" / "title-from-artist-search",RetriedTitle 是改写后
 	// 实际拿去搜的标题。两者都空 = 这条来自按本地标题的正常那一轮。
@@ -5059,6 +4987,14 @@ func lyricSourcesWorthRetry(ctx context.Context, scored []scoredLyricCandidateRe
 			if zingLastFailureReasonNow() != "" {
 				continue
 			}
+		case "musixmatch":
+			// token.get 被拒 / 数据接口被反爬拦下(musixmatch_rate_limited)时换个别名照样被拒,还会把封禁拖得更久。
+			if musixmatchLastFailureReasonNow() != "" {
+				continue
+			}
+		case "lrcmux":
+			// 只在首轮问(lrcmux.go 头注):公共实例的额度紧,换名重查不问它。
+			continue
 		}
 		out = append(out, s)
 	}
@@ -5138,6 +5074,7 @@ func lyricCandidateFromScored(r scoredLyricCandidateResult) lyricCandidate {
 		plainTextOnly:              r.PlainTextOnly,
 		identityFromLocalClient:    r.IdentityFromLocalClient,
 		parenBG:                    r.LyricsBG,
+		viaSource:                  r.ViaSource,
 	}
 }
 
@@ -5346,7 +5283,7 @@ func keepShownRoundUpdate(onUpdate lyricSearchUpdateFunc, base []scoredLyricCand
 
 // lyricSourceNames 是全部歌词源的名字,每个源一个并发 goroutine。顺序只决定「有歌没词」标记、日志和设置项里的源序;
 // 同分候选谁赢看 lyricCandidateTieOrder,不看这里。
-var lyricSourceNames = []string{"netease", "qq", "kugou", "lrclib", "amll", "lyricfind", "kuwo", "migu", "deezer", "applemusic", "soda", "vibe", "genie", "petitlyrics", "zing", "megalobiz"}
+var lyricSourceNames = []string{"netease", "qq", "kugou", "lrclib", "amll", "lyricfind", "kuwo", "migu", "deezer", "applemusic", "soda", "vibe", "genie", "petitlyrics", "zing", "megalobiz", "musixmatch", "lrcmux"}
 
 // lyricCandidateTieOrder:同分候选按这个源序决胜,就是 rankLyricSourceResults 构造候选的顺序(本机几家的歌词夹在
 // 汽水和 AMLL 之间)。合并几轮结果的 mergeLyricCandidateRounds 按它重建顺序,两边才是同一个口径:不然同一首歌走没走
@@ -5354,6 +5291,7 @@ var lyricSourceNames = []string{"netease", "qq", "kugou", "lrclib", "amll", "lyr
 // 跟着改(lyrictieorder_test.go 用源码扫描钉着两边一致)。
 var lyricCandidateTieOrder = []string{
 	"netease", "qq", "kugou", "lrclib", "lyricfind", "kuwo", "migu", "deezer", "applemusic", "soda", "vibe", "genie", "petitlyrics", "zing", "megalobiz",
+	"musixmatch", "lrcmux",
 	kkboxLocalLyricsSource, amazonLocalLyricsSource, lxMusicLocalLyricsSource, localFileLyricsSource, importLyricsSource,
 	spotifyLocalLyricsSource,
 	"amll",
@@ -5389,6 +5327,8 @@ type lyricSourceResult struct {
 	isrc                    string  // 源报的这条录音的 ISRC,applemusic、deezer、petitlyrics 填,见 isrcretry.go
 	// sourceURL:这份歌词在源网站上的页面,显示时做成来源链接。只有 megalobiz、amll 填,见 lyricCandidate.sourceURL。
 	sourceURL string
+	// via:经聚合接口转来的这份歌词在上游是哪个源的(lrcmuxUpstreamSource)。只有 lrcmux 填,见 lyricCandidate.viaSource。
+	via string
 	// trackIDs:这一路匹配到的曲目在该平台上的 ID。只有 qq 走这里(songmid 与数字 ID,见 qqTrackIDs),amll 借封面时
 	// 跟 TTML 登记的 ID 比(amllCandidateCover);网易云的在 ne.SongID。
 	trackIDs []string
@@ -5483,6 +5423,8 @@ func rankLyricSourceResults(artist, title, album string, durationSecs float64, r
 	petit := raw["petitlyrics"]
 	zing := raw["zing"]
 	mgz := raw["megalobiz"]
+	mx := raw["musixmatch"]
+	mux := raw["lrcmux"]
 	kk := raw[kkboxLocalLyricsSource]
 	spl := raw[spotifyLocalLyricsSource]
 	amz := raw[amazonLocalLyricsSource]
@@ -5504,6 +5446,7 @@ func rankLyricSourceResults(artist, title, album string, durationSecs float64, r
 	qqLyr, qqTr, qqYRC, bakedLines["qq"] = adoptBakedTranslation(qqLyr, qqTr, qqYRC, foreignSong, true)
 	kugouLyr, kugouTr, kugouYRC, bakedLines["kugou"] = adoptBakedTranslation(kugouLyr, kugouTr, kugouYRC, foreignSong, true)
 	lrclibLyr, _, lrclibYRC, bakedLines["lrclib"] = adoptBakedTranslation(lrclibLyr, "", lrclibYRC, foreignSong, false)
+	mx.lyr, _, mx.yrc, bakedLines["musixmatch"] = adoptBakedTranslation(mx.lyr, "", mx.yrc, foreignSong, false)
 	lfLyr, _, _, bakedLines["lyricfind"] = adoptBakedTranslation(lfLyr, "", "", foreignSong, false)
 	// 酷我对外文歌**系统性**地把中文译文烘在正文里(金标 ko-fallen-angel / latin-purple-rain 里的酷我候选
 	// 128→67 行、71→37 行),摘出来的译文照 qq/kugou 的口径接到译文轨(中文)。
@@ -5641,6 +5584,26 @@ func rankLyricSourceResults(artist, title, album string, durationSecs float64, r
 		candidates = append(candidates, lyricCandidate{source: "megalobiz", lyrics: mgz.lyr,
 			sourceReportedDurationSecs: mgz.srcDur, title: mgz.matchTitle, artist: mgz.matchArtist, sourceURL: mgz.sourceURL})
 	}
+	if mx.lyr != "" {
+		// 逐行 + 词级逐字(richsync)+ 按译文语言设置取的社区译文 + 日文 / 韩文的社区罗马音;只有纯文本时 plainOnly
+		// 直通打分层那道恒 -1 的闸,口径同 lrclib / deezer(见 musixmatch.go 头注)。译文语言就是取词时请求的那个(mx.trLang)。
+		mxUsableTr, mxUsableRoma := usableValueAdd(mx.lyr, mx.tr, mx.trLang, mx.roma, features().LyricsTranslationLanguage)
+		candidates = append(candidates, lyricCandidate{source: "musixmatch", lyrics: mx.lyr,
+			wordTimingYRC: usableYRC(mx.lyr, mx.yrc), hasWordTiming: usableWordTiming(mx.lyr, mx.yrc),
+			hasUsableTranslation: mxUsableTr, hasUsableRomanization: mxUsableRoma,
+			sourceReportedDurationSecs: mx.srcDur, isrc: mx.isrc,
+			title: mx.matchTitle, artist: mx.matchArtist, album: mx.matchAlbum, cover: mx.matchCover,
+			plainTextOnly: mx.plainOnly})
+	}
+	if mux.lyr != "" && !lrcmuxDuplicatesDirect(raw, mux) {
+		// 聚合接口转来的那一家的词(见 lrcmux.go 头注):跟上游这一轮直取的那份对得上的整条不要,留下的在跨源共识里算上游那一家
+		// (viaSource)。逐字是上游自己的逐字(有时),没有译文、罗马音。
+		candidates = append(candidates, lyricCandidate{source: "lrcmux", lyrics: mux.lyr,
+			wordTimingYRC: usableYRC(mux.lyr, mux.yrc), hasWordTiming: usableWordTiming(mux.lyr, mux.yrc),
+			sourceReportedDurationSecs: mux.srcDur, isrc: mux.isrc,
+			title: mux.matchTitle, artist: mux.matchArtist, album: mux.matchAlbum, cover: mux.matchCover,
+			plainTextOnly: mux.plainOnly, viaSource: mux.via})
+	}
 	if kk.lyr != "" {
 		// KKBOX 本地歌词(用 KKBOX 放歌时读它自己缓存里的那份,逐行,见 kkboxlyrics.go)。只精确到整秒的那类不置
 		// identityFromLocalClient,不享受同源加权。
@@ -5766,6 +5729,10 @@ func rankLyricSourceResults(artist, title, album string, durationSecs float64, r
 		// (封面/单曲链接都给了)、歌词接口也明确回了 pureMusic=true。lrclib 优先只是因为
 		// 它的标记是结构化字段、语义最干净。
 		instrumentalMarker = &scoredLyricCandidateResult{Source: "netease", Score: -1, Instrumental: true}
+	} else if mx.lyr == "" && mx.instrumental {
+		// Musixmatch 那一路:matcher 认出的那一行 instrumental=1、既没有字幕也没有词(结构化字段,同 lrclib 一档)。
+		// 补的是西方器乐这一块,lrclib 往往没收、网易云 / QQ 也不一定匹配得上。
+		instrumentalMarker = &scoredLyricCandidateResult{Source: "musixmatch", Score: -1, Instrumental: true}
 	} else if isInstrumentalPlaceholderLyric(miguLyr) {
 		// 咪咕对纯音乐回的歌词文件就是一句「此歌曲为纯音乐,请欣赏」,判定同 QQ 的占位。
 		instrumentalMarker = &scoredLyricCandidateResult{Source: "migu", Score: -1, Instrumental: true}
@@ -5787,6 +5754,7 @@ func rankLyricSourceResults(artist, title, album string, durationSecs float64, r
 			Album:                      c.album,
 			CoverURL:                   c.cover,
 			SourceURL:                  c.sourceURL,
+			ViaSource:                  c.viaSource,
 			Language:                   c.language,
 			PlainTextOnly:              c.plainTextOnly,
 			IdentityFromLocalClient:    c.identityFromLocalClient,
@@ -5935,6 +5903,17 @@ func rankLyricSourceResults(artist, title, album string, durationSecs float64, r
 				r.LyricsTrLang = features().LyricsTranslationLanguage
 			}
 			r.Songwriters = dz.songwriters
+		case "musixmatch":
+			// 社区译文的语言是取词时请求的那个(mx.trLang,当时设置里的译文语言)。之后用户改了设置,记下的旧语言就跟新目标
+			// 对不上 —— 那正是要的:对不上就重翻。可用性由候选装配时的 usableValueAdd 把关(同语言不同文字的假翻译不算)。
+			if c.hasUsableTranslation {
+				r.LyricsTr = mx.tr
+				r.LyricsTrLang = mx.trLang
+			}
+			if usableRomaForResult(c.lyrics, mx.roma) {
+				r.LyricsRoma = mx.roma
+			}
+			r.Songwriters = mx.songwriters
 		}
 		// 括号里拆出来的背景人声(bgparen.go):写进结果,译文 / 罗马音同一行的括号段去掉。时间戳是重挂之前的,所以排在搬时间轴之前。
 		if len(c.parenBGStamps) > 0 {
@@ -6420,6 +6399,37 @@ func fetchScoredLyricCandidatesStreaming(ctx context.Context, artist, title, alb
 		r := megalobizLyric(ctx, artist, srcTitle, album, durationSecs)
 		resultsCh <- lyricSourceResult{source: "megalobiz", lyr: r.lyrics, matchTitle: r.title, matchArtist: r.artist, srcDur: r.durationSecs, sourceURL: r.url}
 	}()
+	go func() {
+		if skipSource("musixmatch") {
+			resultsCh <- lyricSourceResult{source: "musixmatch"}
+			return
+		}
+		// 独立检索,一首歌一次 macro.subtitles.get(musixmatch.go)。isrc 同 deezer 那路:有值时按录音级身份直取。Apple / Spotify
+		// 的曲目 ID 同理:播放器这一拍给的优先,没有就取缓存里存的。只在首轮带 ID:补查轮换的是歌手别名,按 ID 那一次首轮已经试过。
+		mxCtx := ctx
+		if lyricQueryReasonFrom(ctx) == lyricQueryReasonPrimary {
+			appleID, spotifyID := musixmatchTrackIDsFor(ctx, idArtist, idTitle, idAlbum)
+			mxCtx = withMusixmatchPlaybackIDs(ctx, appleID, spotifyID)
+		}
+		r := musixmatchLyric(mxCtx, artist, srcTitle, durationSecs, features().LyricsTranslationLanguage, lyricSourceISRC(ctx, artist, title, album))
+		resultsCh <- lyricSourceResult{source: "musixmatch", lyr: r.lrc, yrc: r.yrc, tr: r.tr, trLang: r.trLang, roma: r.roma, songwriters: r.songwriters,
+			matchTitle: r.title, matchArtist: r.artist, matchAlbum: r.album, matchCover: r.cover, srcDur: r.durationSecs, isrc: r.isrc,
+			plainOnly: r.plainOnly, instrumental: r.instrumental}
+	}()
+	go func() {
+		if skipSource("lrcmux") {
+			resultsCh <- lyricSourceResult{source: "lrcmux"}
+			return
+		}
+		// 只在首轮问(lrcmux.go 头注):公共实例的额度紧,补查轮换的检索词它服务端那一圈多半也已经试过。
+		if lyricQueryReasonFrom(ctx) != lyricQueryReasonPrimary {
+			resultsCh <- lyricSourceResult{source: "lrcmux"}
+			return
+		}
+		r := lrcmuxLyric(ctx, artist, srcTitle, album, durationSecs, lyricSourceISRC(ctx, artist, title, album))
+		resultsCh <- lyricSourceResult{source: "lrcmux", lyr: r.lyrics, yrc: r.yrc, matchTitle: r.title, matchArtist: r.artist,
+			matchAlbum: r.album, matchCover: r.cover, srcDur: r.durationSecs, isrc: r.isrc, plainOnly: r.plainOnly, via: r.via}
+	}()
 
 	// raw:目前为止到手的各源原始应答,按源名存。打分/排序全部下放给
 	// rankLyricSourceResults(包级纯函数,回归金标集与生产共用),这里只负责收结果、喂进去。
@@ -6671,18 +6681,28 @@ func saveEnrichCacheChecked() error {
 	// 判决记录的候选明细不进主缓存:还带着明细的条目在这里拆开,明细先写旁路文件、内存里换成去掉
 	// 明细的那一份(见 decisionstore.go)。整条替换,不原地改 —— 下面锁外 marshal 的前提不变。
 	var sidecars []decisionSidecarJob
+	// 聚合结果的 TTML 同理:待写的那份在这里摘下、出处里的路径改成这条自己的,锁外写(见 lyricsttmlstore.go)。
+	var ttmlJobs []lyricsTTMLJob
+	seedTTML := beginLyricsTTMLSaveLocked()
 	for k, v := range enrichCache {
 		if stripped, job, ok := splitDecisionDetails(k, v); ok {
 			enrichCache[k] = stripped
 			v = stripped
 			sidecars = append(sidecars, job)
 		}
+		if nv, changed := prepareLyricsTTMLLocked(k, v, seedTTML, &ttmlJobs); changed {
+			enrichCache[k] = nv
+			v = nv
+		}
 		snapshot[k] = v
 	}
+	ttmlJobs = append(ttmlJobs, lyricsTTMLOrphanJobsLocked(snapshot)...)
 	enrichDirty = false
 	enrichMu.Unlock()
 	// 先写旁路文件、再写主缓存:主缓存里那一槽一旦落盘,读的一方就会去找它的明细。
 	writeDecisionSidecars(sidecars)
+	// TTML 同样排在主缓存之前;没写成的那几条出处里的路径清空,下一次保存落盘。
+	clearFailedLyricsTTMLPaths(runLyricsTTMLJobs(ttmlJobs))
 	// 正文小文件也在主缓存之前(只写变了的那几首):主缓存里正文已经写好的条目只存精简那一条,正文只在
 	// 小文件里(见 enrichbodyload.go)。索引在主缓存之后、最后落盘,是指向主缓存的硬链接(见 enrichindex.go)。
 	bodyCRCs := writeEnrichBodies(snapshot)

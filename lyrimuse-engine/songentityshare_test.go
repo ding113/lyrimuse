@@ -380,24 +380,33 @@ func TestApplyShareRound(t *testing.T) {
 	}
 	for i, k := range []string{keys[0], keys[2]} {
 		got, _ := cacheEntry(t, k)
-		if !got.Lyrics.EqualString(champ) || !got.LyricsYRC.EqualString("[0,500]c") || got.LyricsSource != "netease" || got.LyricsScore != 1200 ||
+		// 整组用这一轮的聚合结果(06-engine-integration.md):正文是网易云那份(优先级在 QQ 前面,QQ 那份对不上、是离群的);
+		// fixture 里那段不成形的逐字("[0,500]c",一个词都没有)聚合不收;不记分数。
+		if !got.Lyrics.EqualString(champ) || !got.LyricsYRC.IsZero() || got.LyricsSource != "netease" || got.LyricsScore != 0 ||
 			got.lyricsScoring() != currentLyricsScoring || got.ResolvedDurationSecs != 200 {
 			t.Errorf("%s: %+v", k, got)
+		}
+		// 出处写进 lyrics_aggregation。lyrics_decision_applied 只留「按组重搜同步来的」那条标记(搜的不是这一条时记上搜的那条):
+		// songShareFollower / songShareAutoCopyOf / songOwnLyricsEntry 认它。标记不带候选、不带胜者(这一轮不再写判决);
+		// 最近一次评估那一槽留着各自原来那一份。
+		if a := got.LyricsAggregation; a == nil || a.TextSource != "netease" {
+			t.Errorf("%s 的出处: %+v", k, a)
 		}
 		wantFrom := ""
 		if i == 1 {
 			wantFrom = keys[0]
 		}
-		if ap := got.LyricsDecisionApplied; ap == nil || ap.Path != lyricsDecisionPathSongEntityShare || ap.ReusedFrom != wantFrom {
-			t.Errorf("%s 的出处: %+v", k, ap)
+		if ap := got.LyricsDecisionApplied; ap == nil || ap.Path != lyricsDecisionPathSongEntityShare || ap.ReusedFrom != wantFrom ||
+			ap.DecidedAt != now.Unix() || ap.Winner != "" || len(ap.Candidates) != 0 {
+			t.Errorf("%s 的同步标记: %+v", k, ap)
 		}
-		// 搜的那条:这一轮也是它最近一次评估;跟着用的那条留着自己那一份。
-		if ld := got.LyricsDecision; i == 0 && ld != got.LyricsDecisionApplied {
-			t.Errorf("%s 搜的就是它,最近一次评估要是这一轮: %+v", k, ld)
-		} else if i == 1 && (ld == nil || ld.Path != lyricsDecisionPathFirstResolve || ld.DecidedAt != 100) {
-			t.Errorf("%s 跟着用的,最近一次评估留着自己的: %+v", k, ld)
+		if !songShareFollower(got) || songShareAutoCopyOf(got) != wantFrom {
+			t.Errorf("%s 要认得出是按组重搜同步来的(跟的是 %q)", k, wantFrom)
 		}
-		if p, _ := readPreEntry(t, k); p.Synced != songOffsetFingerprint(champ, "[0,500]c") {
+		if ld := got.LyricsDecision; ld == nil || ld.Path != lyricsDecisionPathFirstResolve || ld.DecidedAt != 100 {
+			t.Errorf("%s 最近一次评估留着自己原来那一份: %+v", k, ld)
+		}
+		if p, _ := readPreEntry(t, k); p.Synced != songOffsetFingerprint(champ, "") {
 			t.Errorf("%s 的留底: %+v", k, p)
 		}
 	}
@@ -406,7 +415,7 @@ func TestApplyShareRound(t *testing.T) {
 			t.Errorf("%s 留着: %+v", k, got)
 		}
 	}
-	if out.state.Members[keys[0]] != songOffsetFingerprint(champ, "[0,500]c") || out.state.Members[keys[1]] != songOffsetFingerprint(songShareLRC("n"), "") {
+	if out.state.Members[keys[0]] != songOffsetFingerprint(champ, "") || out.state.Members[keys[1]] != songOffsetFingerprint(songShareLRC("n"), "") {
 		t.Errorf("组的记录要是改完之后的: %+v", out.state.Members)
 	}
 

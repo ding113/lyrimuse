@@ -27,7 +27,7 @@ public enum EngineServiceManager {
     }
     private static let configDir = LyrimusePaths.configDir
 
-    private static let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "engine-service")
+    private static let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "engine-service")
 
     /// 上一次 install() 成功时,装进 launchd 的那个引擎二进制的身份。
     ///

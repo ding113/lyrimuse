@@ -34,24 +34,21 @@ These features stay off after you install. Turn them on in Settings first (some 
 | [Lock hand-picked lyrics](#feature-lock-hand-picked) | Settings › Lyrics › Source › Lock Hand-Picked Lyrics |
 | [Translate when none is provided](#feature-machine-translation) | Settings › Lyrics › Language › Translate When None Is Provided |
 | [Split long lines, join short ones](#feature-split-join-lines) | Settings › Lyrics › Timing & Breaks › Split Long Lines |
+| [Word timing for the whole song from the audio](#feature-audio-alignment-word-timing) | Settings › Lyrics › Timing & Breaks › Compute Full Word Timing |
 | [Notch lyrics](#feature-notch-lyrics) | Settings › Lyrics Display › Notch › Notch Lyrics |
 | [Menu bar lyrics](#feature-menu-bar-lyrics) | Settings › Lyrics Display › Menu Bar › Menu Bar Lyrics |
 | [Touch Bar lyrics](#feature-touch-bar-lyrics) | Settings › Lyrics Display › Touch Bar › Touch Bar Lyrics |
 | [Touch Bar steps aside while typing](#feature-touch-bar-collapse-while-typing) | Settings › Lyrics Display › Touch Bar › Behavior › Collapse While Typing |
-| [Lyrics window HDR highlight](#feature-lyrics-window-hdr) | Settings › Lyrics Display › Lyrics Window › Color › HDR Highlight |
-| [Mini window hides when paused or in full screen](#feature-mini-window-auto-hide) | Settings › Lyrics Display › Lyrics Window › Behavior › Hide When Paused |
-| [Spotify Canvas background](#feature-spotify-canvas) | Settings › Lyrics Display › Lyrics Window › Background › Spotify Canvas |
-| [Line transition](#feature-line-transition) | Settings › Lyrics Display › Floating Lyrics › Layout › Line Transition |
-| [Alternating two-line layout](#feature-alternate-next-line) | Settings › Lyrics Display › Floating Lyrics › Content › Next Line Layout |
-| [Fade when the pointer is over it](#feature-fade-on-hover) | Settings › Lyrics Display › Floating Lyrics › Behavior › Fade on Hover |
-| [Lock position, long-press to drag](#feature-lock-position) | Settings › Lyrics Display › Floating Lyrics › Behavior › Lock Position |
-| [Hidden from screenshots and screen sharing](#feature-hide-in-screenshots) | Settings › Lyrics Display › Floating Lyrics › Behavior › Hide in Screenshots |
-| [Hide or shrink when paused](#feature-hide-when-paused) | Settings › Lyrics Display › Floating Lyrics › Behavior › Hide When Paused |
-| [Hide for instrumentals and songs without lyrics](#feature-hide-when-no-lyrics) | Settings › Lyrics Display › Floating Lyrics › Behavior › Hide When No Lyrics |
-| [Song title when there are no lyrics](#feature-title-when-no-lyrics) | Settings › Lyrics Display › Floating Lyrics › Behavior › Show Title When No Lyrics |
-| [Step aside during ads](#feature-hide-during-ads) | Settings › Lyrics Display › Floating Lyrics › Behavior › Hide During Ads |
+| [Lyrics window background that pulses with the music](#feature-lyrics-window-music-pulse) | Settings › Lyrics Display › Lyrics Window › Background › Pulse with the Music |
+| [Line transition](#feature-line-transition) | Settings › Lyrics Display › Floating Lyrics › OBS Output Style › Line Transition |
+| [Lock position](#feature-lock-position) | Settings › Lyrics Display › Floating Lyrics › Position › Lock Position |
+| [Controls on hover](#feature-hover-controls) | Settings › Lyrics Display › Menu Bar › Behavior › Show Controls on Hover |
+| [Hidden from screenshots and screen sharing](#feature-hide-in-screenshots) | Settings › Lyrics Display › Floating Lyrics › Auto-Hide › Hide in Screenshots |
+| [Hide or shrink when paused](#feature-hide-when-paused) | Settings › Lyrics Display › Floating Lyrics › Auto-Hide › Hide When Paused |
+| [Hide for instrumentals and songs without lyrics](#feature-hide-when-no-lyrics) | Settings › Lyrics Display › Floating Lyrics › Auto-Hide › Hide When No Lyrics |
+| [Step aside during ads](#feature-hide-during-ads) | Settings › Lyrics Display › Floating Lyrics › Auto-Hide › Hide During Ads |
 | [Notch on the Lock Screen](#feature-notch-show-on-lock-screen) | Settings › Lyrics Display › Notch › Behavior › Show on Lock Screen |
-| [Floating lyrics step aside in full screen](#feature-overlay-hide-in-full-screen) | Settings › Lyrics Display › Floating Lyrics › Behavior › Hide in Full Screen |
+| [Floating lyrics step aside in full screen](#feature-overlay-hide-in-full-screen) | Settings › Lyrics Display › Floating Lyrics › Auto-Hide › Hide in Full Screen |
 | [Fade the notch lyric row on hover](#feature-notch-lyric-row-fade) | Settings › Lyrics Display › Notch › Lyric Row › Fade on Hover |
 | [Audio wave that follows the music](#feature-notch-wave-follows-music) | Settings › Lyrics Display › Notch › Left Ear › Move with the Music |
 | [Web lyrics: a phone or tablet as a second screen, or an OBS browser source](#feature-web-lyrics) | Settings › Lyrics Display › Lyrics Window › Web Lyrics |
@@ -73,7 +70,7 @@ These features stay off after you install. Turn them on in Settings first (some 
 
 <a id="feature-lyric-sources"></a>
 
-### Sixteen lyric sources, searched automatically
+### Eighteen lyric sources, searched automatically
 
 NetEase Cloud Music, QQ Music, Kugou, Kuwo, Migu, LRCLIB, LyricFind, Deezer, AMLL, Soda Music, VIBE, Genie, PetitLyrics, Zing MP3, Megalobiz and Apple Music. Each source can be turned off, reordered, or tested to see whether it is reachable right now.
 
@@ -100,11 +97,11 @@ Connect your Apple Music account under Lyrics Sources to use Apple Music's own l
 
 <a id="feature-matching"></a>
 
-### Smart matching
+### Fixed-order aggregation
 
-By default every result is scored on title, artist, length and version (live, instrumental and so on), and the best fit for the song that is playing wins. You can switch to source order instead: no scoring, the first source in your order that has lyrics is used.
+Every source is queried at once. Results that don’t fit the song (length, version or text) are dropped, the rest are aligned to one timeline, and the text, line timing, word timing, translation and pronunciation each come from the highest-ranked source that agrees with the others: Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, then the rest.
 
-- Settings: Lyrics › Source › Matching Algorithm
+- Settings: Lyrics › Source › All sources queried at once, merged in a fixed order
 
 <a id="feature-auto-upgrade"></a>
 
@@ -187,7 +184,7 @@ The same song played in different players or from different releases is recogniz
 
 ### Swap or fix lyrics on the spot
 
-From the lyrics window's ⋯ menu, search for other lyrics, run matching again, or edit them in your own text editor. Editing word-timed lyrics changes only the words, never their timing.
+Right-click the lyrics window to search for other lyrics, run matching again, or edit them in your own text editor. Editing word-timed lyrics changes only the words, never their timing.
 
 - Settings: Keyboard Shortcuts › Search Lyrics
 
@@ -276,6 +273,29 @@ Move all lyrics earlier or later, optionally for one player only. Single songs g
 - Settings: Keyboard Shortcuts › Delay Lyrics
 - Settings: Keyboard Shortcuts › Reset Lyrics Offset
 
+<a id="feature-audio-alignment"></a>
+
+### Lyric timing corrected from the audio
+
+Corrects lyric timing using the sound the player is actually playing (macOS 14.2 or later, the System Audio Recording permission and the alignment models are required). When a song starts, the vocals of the first few lines show how early or late the lyrics are, and the whole song is shifted once those lines agree. The measured difference is remembered per song and applied right away the next time it plays, while it’s measured again in the background and only changed if the result differs. Audio is analyzed on this Mac only, never saved or uploaded. Supports Chinese, Cantonese, Japanese, Korean and English.
+
+- On by default
+- Settings: Lyrics › Timing & Breaks › Audio Alignment
+- Settings: Lyrics › Timing & Breaks › Correct Lyric Timing from Audio
+- Settings: Lyrics › Timing & Breaks › First-Lines Correction
+- Settings: Lyrics › Timing & Breaks › Alignment Models
+- Settings: Player › Permissions & Services › System Audio Recording
+
+<a id="feature-audio-alignment-word-timing"></a>
+
+### Word timing for the whole song from the audio
+
+With “Compute Full Word Timing” on, word-by-word timing is computed from the audio in the background after each song finishes, and checked against the text sources before the saved lyrics are updated. Pausing or skipping part of a song is fine: what was heard is kept (timing only) and the rest is filled in the next time those parts play, then everything is handed over at once. By default it only runs while connected to power, because the vocals of the whole song are separated as it plays, which takes some CPU.
+
+- Off by default
+- Settings: Lyrics › Timing & Breaks › Compute Full Word Timing
+- Settings: Lyrics › Timing & Breaks › Compute Word Timing on Battery
+
 <a id="section-display"></a>
 
 ## Where lyrics appear and how they look
@@ -284,14 +304,29 @@ Move all lyrics earlier or later, optionally for one player only. Single songs g
 
 ### Desktop floating lyrics
 
-Lyrics floating above every window, always on top, lit up word by word. Leave them wherever you drag them, or pin them to the top centre of the screen or just above the Dock. With several displays they can stay on one screen or follow the screen of the window you are using. Romanization, translation and the next line can show alongside.
+Lyrics floating above every window, always on top, lit up word by word, on a soft dark halo that keeps them readable over light, dark and photo backgrounds. They start centred near the bottom of the screen; press and drag to move them, and they snap to the centre line as you pass it. Each screen remembers its own position, or the lyrics can follow the screen of the window you are using. Long lines wrap first and then shrink as a whole, never cut off; in duets the two singers sit left and right or take different colours. Romanization, translation and the next line can show alongside, and the global shortcut ⇧⌘F shows or hides them at any time.
 
 - On by default
 - Settings: Lyrics Display › Floating Lyrics › Floating Lyrics
-- Settings: Lyrics Display › Floating Lyrics › Position
+- Settings: Lyrics Display › Floating Lyrics › Show/Hide Floating Lyrics
+- Settings: Lyrics Display › Floating Lyrics › Position › Snap to Screen Centre
+- Settings: Lyrics Display › Floating Lyrics › Position › Follow Active Window
+- Settings: Lyrics Display › Floating Lyrics › Position › Restore Default Location
+- Settings: Lyrics Display › Floating Lyrics › Layout › Max Rows per Line
+- Settings: Lyrics Display › Floating Lyrics › Layout › Duets
+- Settings: Lyrics Display › Floating Lyrics › Text › Shadow
 - Settings: Lyrics Display › Floating Lyrics › Content › Next Line
 - Settings: Keyboard Shortcuts › Show/Hide Floating Lyrics
-- Settings: Lyrics Display › Floating Lyrics › Position › Show On
+
+<a id="feature-floating-lyrics-adaptive-shadow"></a>
+
+### Floating lyrics shadow that adapts to the background
+
+The floating lyrics’ shadow follows what’s behind them in real time: lighter on dark, plain backgrounds so the text looks cleaner, stronger on bright or busy ones so it stays readable over white documents and photos. Your Soft / Standard / Strong choice still applies on top. Needs Screen Recording permission: only the small area behind the floating lyrics is read, scaled down to a few dozen pixels and measured in memory, never saved or uploaded; macOS may show its screen recording indicator while it runs. Without permission the shadow keeps a fixed strength, and Lyrimuse never asks for the permission on its own.
+
+- On by default
+- Settings: Lyrics Display › Floating Lyrics › Text › Adapt to Background
+- Settings: Player › Permissions & Services › Screen Recording
 
 <a id="feature-notch-lyrics"></a>
 
@@ -347,82 +382,58 @@ While the cursor is in a text field, the Touch Bar lyrics can collapse so input 
 
 ### Lyrics window
 
-Full-page lyrics modelled on Apple Music's lyrics view: blurred artwork behind, the whole song scrolling to the current line, duets split by singer, background vocals on their own line, held notes that swell and glow. The background can follow the artwork or be solid, a gradient or frosted glass, and the text weight, sung color and alignment can be changed. Open it from the menu bar icon or a shortcut.
+Full-page lyrics modelled on Apple Music's lyrics view: the album artwork, title, progress bar and playback controls on the left, and on the right the whole song scrolling to the current line over a slowly flowing background made from the artwork, with the other lines blurring with distance. Word-timed lyrics light up as they're sung, held notes swell and glow, background vocals open up under the current line, and with left alignment the two singers of a duet sit on opposite sides. Click any line to jump to it; scroll to look around and it comes back to the current line a moment later. The artwork and the playback controls can each be hidden, the controls can fade out while you're idle, and a narrow window shows only the lyrics. Font, weight, size, line spacing, alignment and background brightness can all be changed; right-click the window to keep it on top or go full screen. Open it from the menu bar icon or a shortcut.
 
 - Settings: Lyrics Display › Lyrics Window › Lyrics Window
-- Settings: Lyrics Display › Lyrics Window › Background › Background
 - Settings: Keyboard Shortcuts › Open Lyrics Window
+- Settings: Lyrics Display › Lyrics Window › Background › Dynamic Background
+- Settings: Lyrics Display › Lyrics Window › Layout › Depth Blur
 - Settings: Lyrics Display › Lyrics Window › Layout › Alignment
-- Settings: Lyrics Display › Lyrics Window › Layout › Control Size
+- Settings: Lyrics Display › Lyrics Window › Text › Font Size
+- Settings: Lyrics Display › Lyrics Window › Layout › Show Artwork
+- Settings: Lyrics Display › Lyrics Window › Layout › Show Playback Controls
+- Settings: Lyrics Display › Lyrics Window › Layout › Hide When Idle
 
-<a id="feature-lyrics-window-hdr"></a>
+<a id="feature-lyrics-window-music-pulse"></a>
 
-### Lyrics window HDR highlight
+### Lyrics window background that pulses with the music
 
-On an HDR display, the sung part of the current line in the lyrics window is brightened past normal white. Off by default and uses more power when on. Full size only.
-
-- Off by default
-- Settings: Lyrics Display › Lyrics Window › Color › HDR Highlight
-
-<a id="feature-mini-lyrics-window"></a>
-
-### Mini lyrics window
-
-The lyrics window shrunk to a small card: just the current line, the current and next line, or a full scrolling page. Background, text colour, font, weight, sung colour and the title, artwork and time at the top are all set separately.
-
-- Settings: Lyrics Display › Lyrics Window › Layout › Lyrics Layout
-- Settings: Keyboard Shortcuts › Toggle Mini/Full Size
-
-<a id="feature-mini-window-auto-hide"></a>
-
-### Mini window hides when paused or in full screen
-
-The mini window can disappear while paused or idle and come back when playback starts, and step aside while an app is full screen on its display (a video, a game). Each is a separate switch.
+The lyrics window's dynamic background gently swells and settles with the drums and bass the player is actually playing, in time with the beat (macOS 14.2 or later and the System Audio Recording permission are required). Sound is read only while the window is visible, the dynamic background is on and music is playing, through the same reading as the notch audio wave; it eases to a stop when you pause, when the window is covered or with Reduce Motion on. Audio is analyzed on this Mac only — never recorded, saved or uploaded. Music that isn't playing on this Mac, such as playback on an iPhone, doesn't pulse. The settings preview shows the effect with a synthetic beat.
 
 - Off by default
-- Settings: Lyrics Display › Lyrics Window › Behavior › Hide When Paused
-- Settings: Lyrics Display › Lyrics Window › Behavior › Hide in Full Screen
+- Settings: Lyrics Display › Lyrics Window › Background › Pulse with the Music
+- Settings: Player › Permissions & Services › System Audio Recording
 
 <a id="feature-animated-artwork"></a>
 
 ### Animated artwork
 
-Albums with animated artwork on Apple Music, QQ Music or NetEase Cloud Music move in the full-size lyrics window too, as do albums whose animated artwork Kugou Music saved when you played them there. It pauses in Low Power Mode or with Reduce Motion on. You can see how much space the downloaded animations take and clear them. Sources can be mixed: Apple Music, other platforms.
+Albums with animated artwork on Apple Music, QQ Music or NetEase Cloud Music move in Web Lyrics too, as do albums whose animated artwork Kugou Music saved when you played them there. It pauses in Low Power Mode or with Reduce Motion on. You can see how much space the downloaded animations take and clear them. Sources can be mixed: Apple Music, other platforms.
 
 - On by default
-- Settings: Lyrics Display › Lyrics Window › Artwork › Animated Artwork
-- Settings: Lyrics Display › Lyrics Window › Artwork › Source
-- Settings: Lyrics Display › Lyrics Window › Artwork › Animated Artwork Cache
-
-<a id="feature-spotify-canvas"></a>
-
-### Spotify Canvas background
-
-When a song has a looping Canvas video on Spotify, the full-size lyrics window plays it as the background instead of the artwork blur. Only videos Spotify has already saved on this Mac are used, so songs you have played in Spotify get one, also when you play them in another player. It pauses in Low Power Mode or with Reduce Motion on.
-
-- Off by default
-- Settings: Lyrics Display › Lyrics Window › Background › Spotify Canvas
+- Settings: Lyrics Display › Lyrics Window › Web Lyrics › Animated Artwork
+- Settings: Lyrics Display › Lyrics Window › Web Lyrics › Source
+- Settings: Lyrics Display › Lyrics Window › Web Lyrics › Animated Artwork Cache
 
 <a id="feature-idle-overview"></a>
 
-### Listening overview between songs
+### The last song, while nothing plays
 
-When nothing is playing, the lyrics window shows the last song with a line from its lyrics and a Resume button. With Last.fm connected it also shows how much you listened today, in the last 7 days and in total, a 30-day trend, On This Day and your recent plays with artwork.
+When nothing is playing, the menu bar panel and the expanded notch show the last song you played, with a line from its lyrics and a button to resume.
 
 <a id="feature-look"></a>
 
 ### Appearance
 
-Font (the system's, or your own .ttf / .otf), size, weight, text and background colours, text opacity, outline and frosted glass. Floating lyrics come with colour themes and can save your own; text colour can follow the album artwork, and floating lyrics, the notch, the menu bar and the Touch Bar can also flow as a rainbow. Shortcuts, or scrolling over the lyrics with ⌘ held (mouse wheel or two-finger swipe), can also make floating lyrics bigger or smaller on the fly.
+Font (the system's, or your own .ttf / .otf), size, weight, text and background colours, outline and frosted glass. The OBS output comes with colour themes and can save your own; text colour can follow the album artwork, and the OBS output, the notch, the menu bar and the Touch Bar can also flow as a rainbow. Shortcuts can also make floating lyrics bigger or smaller on the fly.
 
-- Settings: Lyrics Display › Floating Lyrics › Theme
-- Settings: Lyrics Display › Floating Lyrics › Theme › My Themes
+- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Theme
+- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › My Themes
 - Settings: Lyrics Display › Notch › Lyric Row › Lyrics Color
 - Settings: Lyrics Display › Menu Bar › Color › Rainbow
-- Settings: Lyrics Display › Floating Lyrics › Font › Font
-- Settings: Lyrics Display › Floating Lyrics › Color › Frosted Glass Background
-- Settings: Lyrics Display › Floating Lyrics › Color › Text Opacity
-- Settings: Lyrics Display › Floating Lyrics › Color › Outline Width
+- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Font
+- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Frosted Glass Background
+- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Outline Width
 - Settings: Keyboard Shortcuts › Increase Floating Lyrics Font Size
 - Settings: Keyboard Shortcuts › Decrease Floating Lyrics Font Size
 
@@ -430,75 +441,51 @@ Font (the system's, or your own .ttf / .otf), size, weight, text and background 
 
 ### Word-by-word karaoke fill
 
-Each word lights up as it is sung. Floating lyrics, the notch, the menu bar, the Touch Bar and both sizes of the lyrics window each have their own switch; off means the whole line lights at once.
+Each word lights up as it is sung. Floating lyrics and the lyrics window always light word by word; the OBS output, the notch, the menu bar and the Touch Bar each have their own switch, and off means the whole line lights at once.
 
 - On by default
-- Settings: Lyrics Display › Floating Lyrics › Color › Karaoke Effect
+- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Karaoke Effect
 - Settings: Lyrics Display › Notch › Lyric Row › Karaoke Effect
 - Settings: Lyrics Display › Menu Bar › Color › Karaoke Effect
 - Settings: Lyrics Display › Touch Bar › Color › Karaoke Effect
-- Settings: Lyrics Display › Lyrics Window › Color › Karaoke Effect
 
 <a id="feature-line-transition"></a>
 
 ### Line transition
 
-When floating lyrics move to the next line, the old line slides up and the new one follows, instead of swapping in place.
+When the OBS output moves to the next line, the old line slides up and the new one follows, instead of swapping in place.
 
 - Off by default
-- Settings: Lyrics Display › Floating Lyrics › Layout › Line Transition
-
-<a id="feature-alternate-next-line"></a>
-
-### Alternating two-line layout
-
-Floating lyrics can show the next line at full size, one line on the left and one on the right, taking turns like classic desktop karaoke lyrics: the line just sung is replaced by the one after next, and the line being sung stays put.
-
-- Off by default
-- Settings: Lyrics Display › Floating Lyrics › Content › Next Line Layout
-
-<a id="feature-fade-on-hover"></a>
-
-### Fade when the pointer is over it
-
-Floating lyrics turn see-through while the pointer is over them, so they never block what is underneath. The mini lyrics window has its own switch, and can also let clicks through to the window underneath while faded; hold ⌥ to use the mini window.
-
-- Off by default
-- Settings: Lyrics Display › Floating Lyrics › Behavior › Fade on Hover
-- Settings: Lyrics Display › Lyrics Window › Behavior › Fade on Hover
-- Settings: Lyrics Display › Lyrics Window › Behavior › Click Through While Faded
+- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Line Transition
 
 <a id="feature-lock-position"></a>
 
-### Lock position, long-press to drag
+### Lock position
 
-Lock floating lyrics in place, or require a long press before dragging so they never move by accident.
+Lock floating lyrics in place so clicks pass straight through to the windows below; unlocked, press and drag the lyrics to move them.
 
 - Off by default
-- Settings: Lyrics Display › Floating Lyrics › Behavior › Lock Position
-- Settings: Lyrics Display › Floating Lyrics › Behavior › Click and Hold to Drag
+- Settings: Lyrics Display › Floating Lyrics › Position › Lock Position
 - Settings: Keyboard Shortcuts › Lock/Unlock Position
 
 <a id="feature-hover-controls"></a>
 
 ### Controls on hover
 
-Pointing at floating lyrics brings up a row of quick buttons. Menu bar lyrics can show playback controls on hover too.
+Pointing at menu bar lyrics brings up playback controls.
 
-- On by default
-- Settings: Lyrics Display › Floating Lyrics › Behavior › Show Controls on Hover
+- Off by default
 - Settings: Lyrics Display › Menu Bar › Behavior › Show Controls on Hover
 
 <a id="feature-hide-in-screenshots"></a>
 
 ### Hidden from screenshots and screen sharing
 
-Screenshots, recordings and shared screens leave the lyrics out while you still see them. Floating lyrics, the notch and the mini lyrics window each have a switch.
+Screenshots, recordings and shared screens leave the lyrics out while you still see them. Floating lyrics and the notch each have a switch.
 
 - Off by default
-- Settings: Lyrics Display › Floating Lyrics › Behavior › Hide in Screenshots
+- Settings: Lyrics Display › Floating Lyrics › Auto-Hide › Hide in Screenshots
 - Settings: Lyrics Display › Notch › Behavior › Hide in Screenshots
-- Settings: Lyrics Display › Lyrics Window › Behavior › Hide in Screenshots
 
 <a id="feature-hide-when-paused"></a>
 
@@ -507,7 +494,7 @@ Screenshots, recordings and shared screens leave the lyrics out while you still 
 Floating lyrics and the notch disappear while paused or idle; the notch can instead shrink back to the size of the notch.
 
 - Off by default
-- Settings: Lyrics Display › Floating Lyrics › Behavior › Hide When Paused
+- Settings: Lyrics Display › Floating Lyrics › Auto-Hide › Hide When Paused
 - Settings: Lyrics Display › Notch › Behavior › Hide When Paused
 - Settings: Lyrics Display › Notch › Behavior › Collapse When Paused
 
@@ -515,11 +502,10 @@ Floating lyrics and the notch disappear while paused or idle; the notch can inst
 
 ### Hide for instrumentals and songs without lyrics
 
-When a song is instrumental, or the search is done and found no lyrics, floating lyrics and the mini lyrics window can hide, and the notch and the Touch Bar can fold their lyric row away. Nothing hides while the search is still running. Each has its own switch.
+When a song is instrumental, or the search is done and found no lyrics, floating lyrics can hide, and the notch and the Touch Bar can fold their lyric row away. Nothing hides while the search is still running. Each has its own switch.
 
 - Off by default
-- Settings: Lyrics Display › Floating Lyrics › Behavior › Hide When No Lyrics
-- Settings: Lyrics Display › Lyrics Window › Behavior › Hide When No Lyrics
+- Settings: Lyrics Display › Floating Lyrics › Auto-Hide › Hide When No Lyrics
 - Settings: Lyrics Display › Notch › Behavior › Collapse Lyric Row for Instrumentals & No Lyrics
 - Settings: Lyrics Display › Touch Bar › Behavior › Collapse for Instrumentals & No Lyrics
 
@@ -527,22 +513,20 @@ When a song is instrumental, or the search is done and found no lyrics, floating
 
 ### Song title when there are no lyrics
 
-When a song is instrumental or the search finds no lyrics, floating lyrics show the song title and artist where the lyrics go, instead of a status line. The menu bar shows the song title when there are no lyrics or the search is still running. Each has its own switch. The menu bar one is on by default.
+When there are no lyrics or the search is still running, the menu bar shows the song title. On by default.
 
-- Off by default
-- Settings: Lyrics Display › Floating Lyrics › Behavior › Show Title When No Lyrics
+- On by default
 - Settings: Lyrics Display › Menu Bar › Behavior › Show Title When No Lyrics
 
 <a id="feature-hide-during-ads"></a>
 
 ### Step aside during ads
 
-While the player is playing an ad, floating lyrics and the mini lyrics window can hide and the notch can shrink to its top strip; hovering over the notch still expands it. Each has its own switch.
+While the player is playing an ad, floating lyrics can hide and the notch can shrink to its top strip; hovering over the notch still expands it. Each has its own switch.
 
 - Off by default
-- Settings: Lyrics Display › Floating Lyrics › Behavior › Hide During Ads
+- Settings: Lyrics Display › Floating Lyrics › Auto-Hide › Hide During Ads
 - Settings: Lyrics Display › Notch › Behavior › Collapse During Ads
-- Settings: Lyrics Display › Lyrics Window › Behavior › Hide During Ads
 
 <a id="feature-hide-in-full-screen"></a>
 
@@ -569,7 +553,7 @@ The notch keeps showing the playing song and its lyrics on the Lock Screen.
 Floating lyrics normally stay on top of full screen apps. Turn this on and they hide while a video, game or any app is full screen, then come back when you leave it.
 
 - Off by default
-- Settings: Lyrics Display › Floating Lyrics › Behavior › Hide in Full Screen
+- Settings: Lyrics Display › Floating Lyrics › Auto-Hide › Hide in Full Screen
 
 <a id="feature-title-on-change"></a>
 
@@ -626,12 +610,13 @@ The notch audio wave moves with the sound the player is actually playing, split 
 
 - Off by default
 - Settings: Lyrics Display › Notch › Left Ear › Move with the Music
+- Settings: Player › Permissions & Services › System Audio Recording
 
 <a id="feature-web-lyrics"></a>
 
 ### Web lyrics: a phone or tablet as a second screen, or an OBS browser source
 
-Lyrics in a web browser. Web Lyrics shows exactly what the lyrics window shows; OBS Output has a transparent background and the same fonts and colors as the floating lyrics, plus a title card (title, artist and cover) in the top-left corner that can show always, on song changes, or not at all. Each has its own port and local network setting. Both are available only on this Mac until you turn on "Allow Local Network Access"; then devices on the same network can scan a QR code to connect, using a link with an access key. With "Allow Remote Control" on, the page can also control playback and jump to a line.
+Lyrics in a web browser. Web Lyrics shows a full page with the artwork, song details and scrolling lyrics; OBS Output has a transparent background and fonts and colors of its own (set under OBS Output Style), plus a title card (title, artist and cover) in the top-left corner that can show always, on song changes, or not at all. Each has its own port and local network setting. Both are available only on this Mac until you turn on "Allow Local Network Access"; then devices on the same network can scan a QR code to connect, using a link with an access key. With "Allow Remote Control" on, the page can also control playback and jump to a line.
 
 - Off by default
 - Settings: Lyrics Display › Lyrics Window › Web Lyrics
@@ -695,7 +680,7 @@ Apple Music, Spotify, Kaset, VOX, Swinsian and Audirvana need Automation permiss
 
 ### Playback controls and seeking
 
-Play, pause, skip and drag the progress bar from the lyrics window or the expanded notch. Shuffle, repeat, like and volume depend on the player: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop and YouTube Music in a browser each support some or all of them, and NetEase Cloud Music, Kugou Music, Soda Music, LX Music and MyGo Music have like, with LX Music volume too once Open API is on in its settings. Play, pause, skipping and like can have global shortcuts. While something like a browser video holds Now Playing, play, pause and skipping for QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog and MyGo Music go through their own menus or play bar, and seeking isn't available.
+Play, pause, skip and drag the progress bar from the expanded notch, the menu bar panel or the left side of the lyrics window. In the lyrics window you can also press Space to play or pause, the Left and Right Arrow keys to skip, and click any line to jump to it. Shuffle, repeat, like and volume depend on the player: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop and YouTube Music in a browser each support some or all of them, and NetEase Cloud Music, Kugou Music, Soda Music, LX Music and MyGo Music have like, with LX Music volume too once Open API is on in its settings. Play, pause, skipping and like can have global shortcuts. While something like a browser video holds Now Playing, play, pause and skipping for QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog and MyGo Music go through their own menus or play bar, and seeking isn't available.
 
 - Settings: Lyrics Display › Notch › Expanded › Show Playback Controls
 - Settings: Keyboard Shortcuts › Play/Pause
@@ -714,7 +699,7 @@ One click in the ⋯ menu opens the song, its album or its artist on the platfor
 
 ### Song, album and artist notes
 
-Click the title, artist or album in the lyrics window or the expanded notch to read about it. Album and artist notes come from Apple Music first; failing that, from Soda Music, Kugou Music and NetEase Cloud Music (Chinese interface only), then Wikipedia via YouTube Music, then Last.fm. Song notes come from QQ Music (Chinese interface only) or Last.fm. Last.fm needs your account connected.
+Click the title, artist or album in the expanded notch, or use the ⋯ menu in Web Lyrics, to read about it. Album and artist notes come from Apple Music first; failing that, from Soda Music, Kugou Music and NetEase Cloud Music (Chinese interface only), then Wikipedia via YouTube Music, then Last.fm. Song notes come from QQ Music (Chinese interface only) or Last.fm. Last.fm needs your account connected.
 
 <a id="feature-player-linkage"></a>
 
@@ -830,7 +815,7 @@ Follows your system by default, and English when your system language isn't one 
 
 ### Light, dark or automatic
 
-Settings, the Lyrics Window, Lyrics Manager and the menu bar panel can stay light or dark; by default they follow your system. Floating lyrics still follow the system, and the notch is always dark.
+Settings, Lyrics Manager and the menu bar panel can stay light or dark; by default they follow your system. Floating lyrics are always white text on a soft dark halo, and the lyrics window and the notch are always dark.
 
 - Settings: General › Appearance & Language › Appearance
 
@@ -957,12 +942,12 @@ At most once a day, sends the version, macOS, which features are on and crash su
 
 ## Every setting
 
-Every setting in the Settings window, by where it lives: 330 in all. Type a name into the search field at the top of the Settings sidebar to jump straight to it.
+Every setting in the Settings window, by where it lives: 320 in all. Type a name into the search field at the top of the Settings sidebar to jump straight to it.
 
 ### Lyrics › Source
 
 - **Lyrics Sources**
-- **Matching Algorithm**
+- **All sources queried at once, merged in a fixed order**: Text, line timing, word timing, translation and pronunciation each come from the highest-ranked source that agrees with the others, then are aligned to one timeline and combined
 - **Prefer Lyrics from the Song File**: When playing a local file, use its same-name .lrc or embedded lyrics first
 - **Re-Pick After Algorithm Updates**: Re-evaluated in the background; may switch to a better version
 - **Share Lyrics Across Entries of a Song**: One copy for the same recording across players and album versions; edits sync too
@@ -982,6 +967,12 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 
 - **Split Long Lines**: Lines too long to fit are split and shown in parts
 - **Join Short Lines**: Adjacent short lines are merged when they fit on one line
+- **Audio Alignment**: Corrects lyric timing using the sound the player is actually playing
+- **Correct Lyric Timing from Audio**: The first few lines correct the whole song’s timing, and the next play reuses it
+- **First-Lines Correction**: The timing difference measured from the first few lines of the current song, reused the next time it plays
+- **Compute Full Word Timing**: After a song finishes, word timing is generated in the background and handed to the lyrics engine to check and save
+- **Compute Word Timing on Battery**: By default, only computed while connected to power
+- **Alignment Models**
 - **Timing Offset**: Positive values show lyrics earlier, negative values later
 
 ### Lyrics › Lyrics Library
@@ -1014,6 +1005,8 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 - **Automation Permission**
 - **Full Disk Access**
 - **Accessibility**
+- **System Audio Recording**
+- **Screen Recording**
 - **LX Music Open API**: Lyrimuse reads LX Music’s playback position and adjusts its volume through this API
 - **Pear Desktop API**: Lyrimuse reads the current song’s ID and type and the play queue from Pear Desktop through this API
 - **Lyrics Engine**: Reads playback state and fetches lyrics and artwork
@@ -1028,11 +1021,44 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 ### Lyrics Display › Floating Lyrics
 
 - **Floating Lyrics**
+- **Show/Hide Floating Lyrics**: Global shortcut, ⇧⌘F by default
 - **OBS**
-- **Theme**
-- **Width**
-- **Position**
-- **Reset to Defaults**: Resets theme, font and colors only
+
+### Lyrics Display › Floating Lyrics › Text
+
+- **Font Size**
+- **Line Spacing**
+- **Unsung Opacity**: How bright the words not yet sung are during karaoke
+- **Shadow**: A soft dark halo sits under the text. It is almost invisible on black and keeps the text readable on white or busy backgrounds; choose Strong if it is still hard to read
+- **Adapt to Background**: Adjusts the shadow in real time to how bright and busy the picture behind the floating lyrics is: lighter on dark, plain backgrounds, stronger on bright or busy ones. Your Shadow choice still applies on top. Needs Screen Recording permission: only the small area behind the floating lyrics is read, and its brightness is worked out in memory, never saved or uploaded. While it’s on, macOS may show its screen recording indicator
+
+### Lyrics Display › Floating Lyrics › Layout
+
+- **Max Width**
+- **Max Rows per Line**: Beyond this, the whole line shrinks until it fits; nothing is cut off
+- **Alignment**
+- **Duets**: Left & Right puts the two singers on opposite sides. By Colour follows the alignment and gives the second singer another colour
+
+### Lyrics Display › Floating Lyrics › Content
+
+- **Romanization**
+- **Translation**
+- **Next Line**
+
+### Lyrics Display › Floating Lyrics › Position
+
+- **Lock Position**: When locked, clicks pass straight through the floating lyrics; when unlocked, hold the lyrics to drag them
+- **Snap to Screen Centre**: When dragged near the screen's vertical centre line or the default height, it lines up automatically and shows a guide
+- **Follow Active Window**: Moves to the display of the window you are using; each display remembers its own position
+- **Restore Default Location**: Centred horizontally, near the bottom of the screen
+
+### Lyrics Display › Floating Lyrics › Auto-Hide
+
+- **Hide in Screenshots**
+- **Hide When Paused**
+- **Hide When No Lyrics**
+- **Hide During Ads**
+- **Hide in Full Screen**
 
 ### Lyrics Display › Floating Lyrics › OBS
 
@@ -1044,65 +1070,32 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 - **Fallback Link (IP Address)**
 - **Reset Access Key**: Links you’ve already shared will stop working
 - **Port**: After changing it, update the URL in OBS
+- **OBS Output Style**
 
-### Lyrics Display › Floating Lyrics › Theme
+### Lyrics Display › Floating Lyrics › OBS Output Style
 
+- **Theme**
 - **My Themes**
-
-### Lyrics Display › Floating Lyrics › Font
-
 - **Font**
 - **Weight**
-- **Font Size**
 - **Romanization Size**
 - **Translation Size**
 - **Next Line Size**
-
-### Lyrics Display › Floating Lyrics › Color
-
 - **Karaoke Effect**
 - **Text Color**
 - **Text Outline**
 - **Outline Color**
 - **Outline Width**
-- **Text Opacity**
 - **Unsung Color**
 - **Background Color**
 - **Frosted Glass Background**
 - **Glass Density**
-
-### Lyrics Display › Floating Lyrics › Content
-
-- **Romanization**
-- **Translation**
-- **Next Line**
-- **Next Line Layout**: Staggered: both lines at the same size, one on the left and one on the right; the line just sung becomes the one after next
-
-### Lyrics Display › Floating Lyrics › Layout
-
-- **Alignment**
-- **Long Lines**
+- **Long Lines**: Wrap (default): long lines fold onto the next line and the window grows taller Scroll: every line stays one line tall and the overflow scrolls sideways — following the singing when the line has word-level timings
 - **Line Transition**: When the lyric changes, the next line moves up into place. When off, lines switch instantly
 - **Romanization Spacing**
 - **Translation Spacing**
 - **Next Line Spacing**
-
-### Lyrics Display › Floating Lyrics › Behavior
-
-- **Lock Position**
-- **Click and Hold to Drag**
-- **Fade on Hover**
-- **Show Controls on Hover**
-- **Hide in Screenshots**
-- **Hide When Paused**
-- **Hide When No Lyrics**
-- **Hide During Ads**
-- **Hide in Full Screen**
-- **Show Title When No Lyrics**
-
-### Lyrics Display › Floating Lyrics › Position
-
-- **Show On**
+- **Width**
 
 ### Lyrics Display › Notch
 
@@ -1136,7 +1129,7 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 - **Without Translation**
 - **Without Romanization**
 - **Preview Next Line When Expanded**
-- **Height**
+- **Height**: How tall the lyric row is, the same at rest and when expanded. By default it just fits the text (taller with the second line on); you can make it taller
 - **Karaoke Effect**
 - **Show Artwork**
 - **Artwork Position**
@@ -1196,7 +1189,7 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 - **Karaoke Effect**
 - **Rainbow**: Lyrics flow left to right in rainbow colors, darkened on a light menu bar; system colors return while the menu is open
 - **Text Color**
-- **Sung Color**
+- **Sung Color**: The color of the sung part, and of the filled part of the progress icon beside the lyrics. Follows the system accent color by default (brightened on a dark menu bar); a custom color is used as-is, with no brightening
 
 ### Lyrics Display › Menu Bar › Font
 
@@ -1210,8 +1203,8 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 
 ### Lyrics Display › Menu Bar › Behavior
 
-- **Show Controls on Hover**
-- **Show Title When No Lyrics**
+- **Show Controls on Hover**: Shows Previous, Play/Pause and Next when you hover over the lyrics
+- **Show Title When No Lyrics**: Shows the song title in place of lyrics while there are none or they’re still being found
 - **Keep Lyrics When Paused**: Stays on the current line while paused instead of collapsing to the icon
 
 ### Lyrics Display › Touch Bar
@@ -1256,6 +1249,32 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 - **Web Lyrics**: Show the Lyrics Window in a web browser
 - **Reset to Defaults**
 
+### Lyrics Display › Lyrics Window › Text
+
+- **Font**: Lyrics font for the lyrics window (main text, translation, romanization)
+- **Weight**
+- **Font Size**: Follows the window width automatically; this makes it larger or smaller from there
+
+### Lyrics Display › Lyrics Window › Layout
+
+- **Show Artwork**: The album artwork and song title to the left of the lyrics; a narrow window shows only the lyrics
+- **Show Playback Controls**: Progress bar, playback buttons and volume (depending on the player)
+- **Hide When Idle**: Fades out once the pointer rests for 3 seconds or leaves the window; move the pointer to bring it back
+- **Alignment**: When left-aligned, the two singers in a duet are placed left and right
+- **Line Spacing**
+- **Depth Blur**: Lines other than the current one blur more the farther away they are
+
+### Lyrics Display › Lyrics Window › Content
+
+- **Translation**
+- **Romanization**
+
+### Lyrics Display › Lyrics Window › Background
+
+- **Dynamic Background**: A slowly flowing background made from the album artwork; when off, a dark solid background
+- **Background Brightness**
+- **Pulse with the Music**: The background gently swells with the drums and bass the player is playing. Requires the System Audio Recording permission; audio is analyzed on this Mac only — never recorded, saved or uploaded
+
 ### Lyrics Display › Lyrics Window › Web Lyrics
 
 - **Local Address**
@@ -1265,67 +1284,9 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 - **Fallback Link (IP Address)**
 - **Reset Access Key**: Links you’ve already shared will stop working
 - **Port**: After changing it, scan the QR code again to reconnect
-
-### Lyrics Display › Lyrics Window › Background
-
-- **Background**: The lyrics window’s background: follow artwork, solid, gradient, or frosted glass
-- **Direction**
-- **Spotify Canvas** (full size only): Uses the song’s looping Spotify video as the background; only for songs you’ve played in Spotify
-- **Glass Density**: Frosted glass material density (five levels)
-- **Bottom Color**
-
-### Lyrics Display › Lyrics Window › Font
-
-- **Font Size** (mini size only): Ceiling for the mini size’s lyrics font size
-- **Font**: Lyrics font for the lyrics window (main text, translation, romanization)
-- **Weight**
-
-### Lyrics Display › Lyrics Window › Layout
-
-- **Long Lines** (mini size only): Whether long lines wrap or scroll in the mini size
-- **Lyrics Layout** (mini size only): One Line: only the current line Two Lines: the current line and the next one Multi-Line: a scrolling page of lyrics, like the full size
-- **Alignment** (full size only): Lyrics alignment in the full size; Auto follows the duet parts
-- **Control Size** (full size only): Enlarges the playback controls and other buttons, Web Lyrics included
-
-### Lyrics Display › Lyrics Window › Behavior
-
-- **Fade on Hover** (mini size only)
-- **Click Through While Faded** (mini size only): While faded, clicks pass through to the window below. Hold ⌥ to make it opaque and interact with it
-- **Hide in Screenshots** (mini size only)
-- **Hide When Paused** (mini size only)
-- **Hide When No Lyrics** (mini size only)
-- **Hide During Ads** (mini size only)
-- **Hide in Full Screen** (mini size only)
-
-### Lyrics Display › Lyrics Window › Color
-
-- **Karaoke Effect**
-- **Text Color**: The lyrics window’s text color. Auto switches between light and dark based on the background’s brightness
-- **Custom Color**
-- **Sung Color**
-- **HDR Highlight** (full size only): Brightens the sung part on HDR displays. Uses more power when on
-
-### Lyrics Display › Lyrics Window › Content
-
-- **Romanization**
-- **Translation**
-- **Progress Bar** (mini size only): When off, appears only while the playback controls show on hover
-
-### Lyrics Display › Lyrics Window › Header
-
-- **Title** (mini size only): Show the title, artist, and album at the top of the mini size
-- **Artist** (mini size only)
-- **Album** (mini size only)
-- **Artwork** (mini size only): The small artwork thumbnail beside the mini size’s top info
-- **Time** (mini size only): Shows elapsed time and track length at the top of the mini size
-- **Width** (mini size only): How much of the window’s width the mini size’s header takes up
-- **Height** (mini size only): How much of the window’s height the mini size’s header takes up; the text and artwork scale with it
-
-### Lyrics Display › Lyrics Window › Artwork
-
-- **Animated Artwork** (full size only): Available on some albums only; pauses in Low Power Mode or with Reduce Motion on
-- **Source** (full size only)
-- **Animated Artwork Cache** (full size only): Disk space used by downloaded animated artwork; anything cleared downloads again the next time it’s shown
+- **Animated Artwork**: Available on some albums only; pauses in Low Power Mode or with Reduce Motion on
+- **Source**
+- **Animated Artwork Cache**: Disk space used by downloaded animated artwork; anything cleared downloads again the next time it’s shown
 
 ### Keyboard Shortcuts
 
@@ -1343,7 +1304,6 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 - **Decrease Floating Lyrics Font Size**
 - **Open Lyrics Manager**
 - **Open Lyrics Window**
-- **Toggle Mini/Full Size**
 - **Search Lyrics**
 - **Open Settings**
 - **Switch to Player**
@@ -1367,7 +1327,7 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 
 ### General › Appearance & Language
 
-- **Appearance**: Colors of Settings, the Lyrics Window, Lyrics Manager and the menu bar panel
+- **Appearance**: Colors of Settings, Lyrics Manager and the menu bar panel
 - **Language**
 
 ### General › Startup & Notifications
@@ -1433,8 +1393,8 @@ Every setting in the Settings window, by where it lives: 330 in all. Type a name
 
 - **Scrobble Rules**
 - **Matching Mode**: The artist and title sent to Last.fm Smart: uses the most-listened spelling on Last.fm, or sends it as-is when there’s no match. Albums drop “ - Single” / “ - EP” Custom: set title and artist separately Raw: sends exactly what the player reports
-- **Title**
-- **Artist**
+- **Title**: Match: uses Last.fm’s spelling, e.g. 那个女孩 → 那個女孩, or sends it as-is when it isn’t listed. Albums also drop “ - Single” / “ - EP” Raw: sends exactly what the player reports
+- **Artist**: Match: uses Last.fm’s spelling, e.g. Wang Leehom → 王力宏, or sends it as-is when it isn’t listed First Only: sends only the first credited artist, e.g. 陶喆, 卢广仲 → 陶喆. Not trimmed when Title is set to Match and Last.fm lists the track Raw: sends exactly what the player reports
 - **Scrobble At**
 - **Scrobble Tracks Under 30 Seconds**: When on, these tracks are scrobbled once half played. Last.fm’s official rules skip them
 - **Players to Scrobble**

@@ -240,29 +240,19 @@ func runLyricsExternalEditTests(yrc: String, lrc: String) {
     expectEqual(E.text(from: "歌词\n".data(using: .utf16) ?? Data()), "歌词\n", "外部编辑: 带 BOM 的 UTF-16 也认")
     expectEqual(E.text(from: Data([0xC3, 0x28])), nil, "外部编辑: 不是 UTF-8 的读不出")
 
-    // 接法:三颗图标只有图标、带悬停提示和辅助功能名称;重新匹配跟歌词管理同一个 runner、要先确认的先确认;
+    // 接法:重新匹配跟歌词管理同一个 runner、要先确认的先确认(菜单栏面板歌词管理那一格发起);
     // 外部编辑套回去之前等读取器解到盘上那一版、核对正文没变,存走改动通道,不碰引擎导出的歌词目录。
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     func read(_ rel: String) -> String { (try? String(contentsOf: root.appendingPathComponent(rel), encoding: .utf8)) ?? "" }
-    let window = read("lyrimuse/UI/LyricsWindowView.swift")
-    expectEqual(window.contains("LyricsWindowActionsCapsule(onArtwork: hasArtworkBackground, enabled: !lyricsOnHold,")
-                && window.contains("LyricsWindowActionCaption(currentTitle: playback.title, onArtwork: hasArtworkBackground)"), true,
-                "外部编辑(接法): 歌词窗口右下摆三颗图标和上方的说明条,广告 / 串场时置灰")
     let actions = read("lyrimuse/UI/LyricsWindowActions.swift")
-    expectEqual(sourceCount(actions, ".help(label)\n        .accessibilityLabel(label)") == 3
-                && actions.contains("LyricsRematchRunner.run(key: key, id: id, isCurrent: { round?.id == id })")
+    expectEqual(actions.contains("LyricsRematchRunner.run(key: key, id: id, isCurrent: { round?.id == id })")
                 && actions.contains("if stored.manualLyrics {") && actions.contains("if stored.instrumental {")
                 && actions.contains("} else if playback.trackLyricsOffsetMs != 0 {"), true,
-                "外部编辑(接法): 图标带悬停提示和辅助功能名称;重新匹配走同一个 runner,手改 / 纯音乐 / 校准过的先确认")
+                "外部编辑(接法): 重新匹配走同一个 runner,手改 / 纯音乐 / 校准过的先确认")
     let runner = read("lyrimuse/LyricsManager/LyricsRematchRunner.swift")
     expectEqual(runner.contains("do { try await Task.sleep(nanoseconds: 400_000_000) } catch { return nil }")
                 && !runner.contains("try? await Task.sleep"), true,
                 "重新匹配(接法): 等结论时任务被取消就返回,不吞掉取消、在主线程上空转")
-    expectEqual(actions.contains("Image(systemName: \"chevron.up\")")
-                && sourceHas(actions, "if menu.isOpen {\n                menuPanel")
-                && sourceHas(actions, "Button(\"\", action: openEditor)\n                .keyboardShortcut(\"e\", modifiers: .command)")
-                && actions.contains(".padding(.bottom, menu.isOpen ? 44 : 0)"), true,
-                "外部编辑(接法): 第三格是箭头,指针停上去或点一下往上弹出放着手动编辑的小菜单,说明条让开;⌘E 不用打开菜单也能用")
     let editor = read("lyrimuse/LyricsManager/LyricsExternalEditor.swift")
     expectEqual(editor.components(separatedBy: "guard EnrichCacheReader.isCurrent else {").count - 1 == 2
                 && editor.contains("guard Self.content(stored) == session.base else {")

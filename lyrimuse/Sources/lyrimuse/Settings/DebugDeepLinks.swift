@@ -35,25 +35,10 @@ enum DebugDeepLinks {
     /// `debug/onboarding-step`:object 是 `OnboardingStep`,引导窗口收到后翻到那一步。
     static let onboardingStepNotification = Notification.Name("lyrimuse.debug.onboardingStep")
 
-    /// 屏上露着的那扇歌词窗口(迷你面板或完整窗口)。`LyricsWindowSession.window` 是最近 attach 的那扇、弱引用,
-    /// 启动时直接开成迷你那次读到的是空,它不在屏上时按窗口类型找。完整窗口按场景 id 前缀认:有的系统上标识是
-    /// `lyrics-window-AppWindow-N`。
+    /// 屏上露着的那扇歌词窗口(`StageLyricsWindowController`)。
     private static var visibleLyricsWindow: NSWindow? {
-        if let window = LyricsWindowSession.window, window.isVisible { return window }
-        return NSApp.windows.first {
-            $0.isVisible && ($0 is LyricsMiniPanel || $0.identifier?.rawValue.hasPrefix("lyrics-window") == true)
-        }
-    }
-
-    /// `debug/lyrics-window-traffic-hover`:当作指针停在歌词窗口红绿灯附近 `point`(窗口坐标,左上原点;nil = 离开)。
-    private static func trafficHover(at point: CGPoint?) {
-        guard let window = visibleLyricsWindow else {
-            logger.notice("debug lyrics window traffic hover: no lyrics window")
-            return
-        }
-        let inside = TitlebarButtonPlacement.simulateGroupHover(in: window, at: point)
-        let area = TitlebarButtonPlacement.hoverGeometry(in: window)?.hoverArea.map { NSStringFromRect($0) } ?? "-"
-        logger.notice("debug lyrics window traffic hover at=\(point.map { "\($0.x),\($0.y)" } ?? "off", privacy: .public) inside=\(inside.map { String($0) } ?? "no-area", privacy: .public) area=\(area, privacy: .public)")
+        guard let window = LyricsWindowSession.window, window.isVisible else { return nil }
+        return window
     }
 
     static var outputDir: URL {
@@ -69,6 +54,25 @@ enum DebugDeepLinks {
         }
         switch command {
         case let .snapshot(window): snapshot(window)
+        case let .stageWindow(request): LyricsStageController.shared.openWindow(stageOptions(request))
+        case let .stageOverlay(request): LyricsStageController.shared.openOverlay(stageOptions(request))
+        case .stageClose: LyricsStageController.shared.close()
+        case let .stageOverlayBench(ttml, time): runStageOverlayBench(ttml: ttml, time: time)
+        case .stageReloadParams: LyricsStageController.shared.reloadParameters()
+        case let .stageCorrection(ms, confidence):
+            LyricsStageController.shared.applyExternalCorrection(offsetMs: ms, confidence: confidence)
+            logger.notice("debug stage correction ms=\(ms, privacy: .public) confidence=\(confidence, privacy: .public)")
+        case let .backdropPulse(bpm, strength):
+            StageLyricsWindowController.shared.debugPulseOverride = .synthetic(bpm: bpm, strength: strength)
+            logger.notice("debug backdrop pulse synthetic bpm=\(bpm, privacy: .public) strength=\(strength, privacy: .public)")
+        case .backdropPulseLive:
+            StageLyricsWindowController.shared.debugPulseOverride = .liveAudio
+            logger.notice("debug backdrop pulse live")
+        case .backdropPulseOff:
+            StageLyricsWindowController.shared.debugPulseOverride = nil
+            logger.notice("debug backdrop pulse off")
+        case let .audioAlign(action, audio, lyrics, out, ms):
+            audioAlign(action: action, audio: audio, lyrics: lyrics, out: out, ms: ms)
         case let .dragRegion(window): writeDragRegion(window)
         case .state: writeState()
         case .telemetryPreview: writeTelemetryPreview()
@@ -157,30 +161,47 @@ enum DebugDeepLinks {
                               height: max(height ?? window.frame.height, window.minSize.height))
             window.setFrame(NSRect(x: x, y: mainHeight - y - size.height, width: size.width, height: size.height), display: true)
             logger.notice("debug move window \(title, privacy: .public) to \(x, privacy: .public),\(y, privacy: .public) size=\(size.width, privacy: .public)x\(size.height, privacy: .public)")
-        case let .overlayLayout(width, lineChange, nextLine, overflow, arrangement):
-            if let width {
-                let snapped = OverlayEditorStage.snappedWidth(width)
-                AppSettings.shared.overlayWidth = snapped
-                // 同抽屉那根宽度滑杆:开着时窗口当场跟着变,关着时不碰 `.shared`(读一下就会建出窗口)。
-                if AppSettings.shared.classicOverlayEnabled { LyricsOverlayWindowController.shared.setWidth(snapped) }
-            }
+        case let .overlayLayout(width, lineChange, nextLine, overflow):
+            // OBS 输出样式(原悬浮歌词那一套)的几项,同设置页「OBS 输出样式 › 排版」。
+            if let width { AppSettings.shared.overlayWidth = OverlayStyleWidth.snapped(width) }
             if let lineChange { AppSettings.shared.overlayLineChangeAnimation = lineChange }
             if let nextLine {
                 AppSettings.shared.overlayNextLineScale = OverlayRowFontScale.clamped(nextLine, item: .nextLine)
             }
             if let overflow { AppSettings.shared.overlayLineOverflow = overflow }
-            if let arrangement { AppSettings.shared.overlayNextLineArrangement = arrangement }
-            logger.notice("debug overlay layout width=\(width.map { String($0) } ?? "nil", privacy: .public) lineChange=\(String(describing: lineChange), privacy: .public) nextLine=\(nextLine.map { String($0) } ?? "nil", privacy: .public) overflow=\(overflow?.rawValue ?? "nil", privacy: .public) nextArrangement=\(arrangement?.rawValue ?? "nil", privacy: .public)")
-        case let .overlayText(opacity, color, stroke, strokeWidth):
-            if let opacity { AppSettings.shared.overlayTextOpacity = OverlayTextOpacity.clamped(opacity) }
-            // 同设置页「文字颜色」那颗下拉(`OverlayColorSettingsRows.textColorSource`)。
+            logger.notice("debug overlay layout width=\(width.map { String($0) } ?? "nil", privacy: .public) lineChange=\(String(describing: lineChange), privacy: .public) nextLine=\(nextLine.map { String($0) } ?? "nil", privacy: .public) overflow=\(overflow?.rawValue ?? "nil", privacy: .public)")
+        case let .stageOverlayMove(x, y, snap):
+            FloatingLyricsController.shared.debugMove(to: CGPoint(x: x, y: y), snap: snap)
+            logger.notice("debug stage overlay move x=\(x, privacy: .public) y=\(y, privacy: .public) snap=\(snap, privacy: .public)")
+        case let .stageCapture(name, ids, bundles, wallpaper, pad):
+            StageOverlayCapture.capture(name: name, windowIDs: ids, bundleIDs: bundles, wallpaper: wallpaper, pad: pad,
+                                        outputDir: outputDir.appendingPathComponent("stage-capture"))
+        case let .overlayBackdrop(mean, bright, std, texture):
+            FloatingLyricsController.shared.backdrop.setDebugWindows(nil)
+            FloatingLyricsController.shared.debugBackdropReading(
+                StageReadability.BackdropReading(meanLuminance: mean, luminanceStdDev: std, brightLuminance: bright, texture: texture))
+            logger.notice("debug overlay backdrop fake mean=\(mean, privacy: .public) bright=\(bright, privacy: .public) std=\(std, privacy: .public) texture=\(texture, privacy: .public)")
+        case let .overlayBackdropWindows(ids):
+            FloatingLyricsController.shared.debugBackdropReading(nil)
+            FloatingLyricsController.shared.backdrop.setDebugWindows(ids.map { CGWindowID($0) })
+            logger.notice("debug overlay backdrop windows=\(ids.map(String.init).joined(separator: ","), privacy: .public)")
+        case let .overlayBackdropAdaptive(on):
+            FloatingLyricsController.shared.debugSetAdaptive(on)
+            logger.notice("debug overlay backdrop adaptive=\(on, privacy: .public)")
+        case .overlayBackdropOff:
+            FloatingLyricsController.shared.debugBackdropReading(nil)
+            FloatingLyricsController.shared.backdrop.setDebugWindows(nil)
+            FloatingLyricsController.shared.debugSetAdaptive(nil)
+            logger.notice("debug overlay backdrop off")
+        case let .overlayText(color, stroke, strokeWidth):
+            // 同设置页「OBS 输出样式 › 颜色 › 文字颜色」那颗下拉(`OverlayColorSettingsRows.textColorSource`)。
             if let color {
                 AppSettings.shared.overlayRainbow = color == "rainbow"
                 if color != "rainbow" { AppSettings.shared.followsCoverArt = color == "cover" }
             }
             if let stroke { AppSettings.shared.textStrokeEnabled = stroke }
             if let strokeWidth { AppSettings.shared.textStrokeWidth = strokeWidth }
-            logger.notice("debug overlay text opacity=\(opacity.map { String($0) } ?? "nil", privacy: .public) color=\(color ?? "nil", privacy: .public) stroke=\(stroke.map { String($0) } ?? "nil", privacy: .public) strokeWidth=\(strokeWidth?.rawValue ?? "nil", privacy: .public)")
+            logger.notice("debug overlay text color=\(color ?? "nil", privacy: .public) stroke=\(stroke.map { String($0) } ?? "nil", privacy: .public) strokeWidth=\(strokeWidth?.rawValue ?? "nil", privacy: .public)")
         case let .notchStyle(style, expanded):
             if let style, let parsed = NotchCardStyle(rawValue: style) { AppSettings.shared.notchCardStyle = parsed }
             if let expanded {
@@ -370,60 +391,35 @@ enum DebugDeepLinks {
             AppSettings.shared.japaneseReadingStyle = style
             LocalPlaybackSource.shared.japaneseReading = style
             logger.notice("debug japanese reading \(style.rawValue, privacy: .public)")
-        case let .lyricsWindowControls(percent, draft):
-            if draft {
-                LyricsWindowControlScaleDraft.shared.percent = percent
-            } else {
-                LyricsWindowControlScaleDraft.shared.percent = nil
-                AppSettings.shared.lyricsWindowControlScalePercent = percent
-            }
-            logger.notice("debug lyrics window controls \(percent, privacy: .public)% draft=\(draft, privacy: .public)")
-        case let .lyricsWindowPointer(inside):
-            LyricsWindowRemote.shared.simulatePointer(inside: inside)
-            logger.notice("debug lyrics window pointer inside=\(inside, privacy: .public)")
-        case let .lyricsWindowTrafficHover(x, y):
-            trafficHover(at: CGPoint(x: x, y: y))
-        case .lyricsWindowTrafficHoverOff:
-            trafficHover(at: nil)
-        case let .lyricsWindowTrafficHoverLegacy(on):
-            guard let window = visibleLyricsWindow else {
-                logger.notice("debug lyrics window traffic hover legacy=\(on, privacy: .public): no lyrics window")
-                return
-            }
-            let done = TitlebarButtonPlacement.rehangGroupHover(in: window, atSystemDefault: on)
-            logger.notice("debug lyrics window traffic hover legacy=\(on, privacy: .public) rehung=\(done, privacy: .public)")
-        case let .lyricsWindowKey(override):
-            LyricsWindowRemote.shared.setKeyOverride(override)
-            logger.notice("debug lyrics window key override=\(override.map { String($0) } ?? "auto", privacy: .public)")
         case let .lyricsWindowFullScreen(on):
             LyricsWindowRemote.shared.setFullScreen(on)
             logger.notice("debug lyrics window fullscreen on=\(on, privacy: .public)")
-        case let .lyricsWindowPreview(mini):
-            UserDefaults.standard.set(mini, forKey: LyricsWindowPreviewStage.showsMiniStorageKey)
-            logger.notice("debug lyrics window preview mini=\(mini, privacy: .public)")
+        case let .windowCapture(window, name):
+            StageWindowCapture.capture(window: Self.window(named: window), label: window, name: name,
+                                       outputDir: outputDir.appendingPathComponent("window-capture"))
+        case let .lyricsWindowPane(artwork, controls, autoHide):
+            let o = LyricsStageController.shared.setDebugPaneOverride(artwork: artwork, controls: controls, autoHide: autoHide)
+            logger.notice("debug stage window pane artwork=\(o.showsArtwork, privacy: .public) controls=\(o.showsControls, privacy: .public) autoHide=\(o.autoHidesControls, privacy: .public)")
         case let .rainbow(overlay, notch, menuBar):
             if let overlay { AppSettings.shared.overlayRainbow = overlay }
             if let notch { AppSettings.shared.notchLyricsColor = notch ? .rainbow : .accent }
             if let menuBar { AppSettings.shared.menuBarLyricsRainbow = menuBar }
             logger.notice("debug rainbow overlay=\(String(describing: overlay), privacy: .public) notch=\(String(describing: notch), privacy: .public) menubar=\(String(describing: menuBar), privacy: .public)")
-        case let .captureHide(overlay, notch, mini):
+        case let .captureHide(overlay, notch):
             // 悬浮歌词那颗经设置页同一个 Binding:写设置之后还要让开着的窗口生效。
             if let overlay { AutoHideItem.duringScreenCapture.binding(for: .desktopOverlay).wrappedValue = overlay }
             if let notch { AutoHideItem.duringScreenCapture.binding(for: .notch).wrappedValue = notch }
-            if let mini { AppSettings.shared.lyricsWindowMiniHideDuringScreenCapture = mini }
-            logger.notice("debug capture hide overlay=\(String(describing: overlay), privacy: .public) notch=\(String(describing: notch), privacy: .public) mini=\(String(describing: mini), privacy: .public)")
-        case let .adHide(overlay, notch, mini):
+            logger.notice("debug capture hide overlay=\(String(describing: overlay), privacy: .public) notch=\(String(describing: notch), privacy: .public)")
+        case let .adHide(overlay, notch):
             if let overlay { AutoHideItem.duringAds.binding(for: .desktopOverlay).wrappedValue = overlay }
             if let notch { AutoHideItem.duringAds.binding(for: .notch).wrappedValue = notch }
-            if let mini { AppSettings.shared.lyricsWindowMiniHideDuringAds = mini }
-            logger.notice("debug ad hide overlay=\(String(describing: overlay), privacy: .public) notch=\(String(describing: notch), privacy: .public) mini=\(String(describing: mini), privacy: .public)")
-        case let .noLyricsHide(overlay, notch, mini):
+            logger.notice("debug ad hide overlay=\(String(describing: overlay), privacy: .public) notch=\(String(describing: notch), privacy: .public)")
+        case let .noLyricsHide(overlay, notch):
             if let overlay { AutoHideItem.whenNoLyrics.binding(for: .desktopOverlay).wrappedValue = overlay }
             if let notch { AutoHideItem.whenNoLyrics.binding(for: .notch).wrappedValue = notch }
-            if let mini { AppSettings.shared.lyricsWindowMiniHideWhenNoLyrics = mini }
-            logger.notice("debug no-lyrics hide overlay=\(String(describing: overlay), privacy: .public) notch=\(String(describing: notch), privacy: .public) mini=\(String(describing: mini), privacy: .public)")
+            logger.notice("debug no-lyrics hide overlay=\(String(describing: overlay), privacy: .public) notch=\(String(describing: notch), privacy: .public)")
         case let .noLyricsTitle(overlay, menuBar):
-            if let overlay { AppSettings.shared.overlayShowsTitleWhenNoLyrics = overlay }
+            // 悬浮歌词(歌词舞台)没有「无歌词时显示歌名」这一项了,`overlay=` 只记日志。
             if let menuBar { AppSettings.shared.menuBarShowsTitleWhenNoLyrics = menuBar }
             logger.notice("debug no-lyrics title overlay=\(String(describing: overlay), privacy: .public) menubar=\(String(describing: menuBar), privacy: .public)")
         case let .touchBarDisplay(color):
@@ -482,12 +478,45 @@ enum DebugDeepLinks {
         case "notch": s.notchFontFamilyName = family
         case "menubar": s.menuBarLyricsFontFamily = family
         case "window": s.lyricsWindowFontFamily = family
-        case "mini": s.lyricsWindowMiniFontFamily = family
         default:
             logger.notice("debug font family: unknown surface \(surface, privacy: .public)")
             return
         }
         logger.notice("debug font family surface=\(surface, privacy: .public) family=\(family.isEmpty ? "system" : family, privacy: .public)")
+    }
+
+    // MARK: 歌词舞台
+
+    private static func stageOptions(_ r: LyrimuseDeepLink.StageOpenRequest) -> LyricsStageOpenOptions {
+        LyricsStageOpenOptions(ttmlPath: r.ttml, timeSeconds: r.time, paused: r.paused, width: r.width, height: r.height,
+                               artworkPath: r.artwork, invisible: r.invisible)
+    }
+
+    /// `debug/stage-overlay-bench`:悬浮窗叠在几种测试背景上各画一张,写进调试目录,对比度记日志。不给 ttml 时用当前播放的歌词。
+    private static func runStageOverlayBench(ttml: String?, time: Double?) {
+        let dir = outputDir.appendingPathComponent("stage-overlay-bench")
+        let params = LyricsStageController.shared.parameters.overlay
+        func run(_ document: StageDocument, _ ms: Double) {
+            let results = StageOffscreen.runOverlayBench(document: document, timeMs: ms, params: params, outputDir: dir)
+            logger.notice("debug stage overlay bench done count=\(results.count, privacy: .public) passed=\(results.filter(\.report.passes).count, privacy: .public) dir=\(dir.path, privacy: .public)")
+        }
+        guard let ttml else {
+            let document = StageLegacyBridge.document(from: PlaybackCoordinator.shared.allLines)
+            run(document, time.map { $0 * 1000 } ?? Double(PlaybackCoordinator.shared.lyricsTimelineMs()))
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let data = FileIO.read(URL(fileURLWithPath: ttml))
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let data, let document = try? StageTTMLParser.parse(data: data) else {
+                        logger.notice("debug stage overlay bench: unreadable ttml path=\(ttml, privacy: .public)")
+                        return
+                    }
+                    run(document, (time ?? 0) * 1000)
+                }
+            }
+        }
     }
 
     // MARK: 状态快照
@@ -524,12 +553,18 @@ enum DebugDeepLinks {
                         == ProcessInfo.processInfo.processIdentifier],
             "windows": windows,
             "previews": LyricsPreviewDebugState.snapshot,
+            // 歌词舞台(新歌词引擎)的两扇窗:窗口号(给 `screencapture -l`)、时钟、场景状态、外部修正。
+            "lyricsStage": LyricsStageController.shared.debugState,
             "menuBarCenter": MenuBarStatusItem.shared.centerDebugState,
             "notch": NotchLyricsWindowController.shared.debugState,
             "realAudio": RealAudioMeter.shared.debugState,
-            "lyricsWindowChrome": LyricsWindowRemote.shared.chromeDebugState,
-            // 悬浮歌词关着时不碰 `.shared`:读一下就会建出窗口。
-            "overlay": AppSettings.shared.classicOverlayEnabled ? LyricsOverlayWindowController.shared.debugState as Any : NSNull(),
+            // 音频对齐:开关与生效与否、模型、此刻在做什么、会话修正、采集与分离的耗时(不含歌词)。
+            "audioAlign": AudioAlignmentService.shared.debugState,
+            // 歌词窗口(歌词舞台):窗口号、置顶、全屏、动态背景、没有歌词时那一句、场景状态。
+            "lyricsWindow": StageLyricsWindowController.shared.debugState,
+            "backdropPulse": StageLyricsWindowController.shared.debugPulseState,
+            // 悬浮歌词(歌词舞台):开关、锁定、位置、面板 frame、内容框、场景状态。碰 `.shared` 不会建窗口。
+            "overlay": FloatingLyricsController.shared.debugState,
             "menuBarPanel": ["open": MenuBarStatusItem.shared.isPanelOpen,
                              "quick": MenuBarPanelDebugState.quickTarget.map { $0 as Any } ?? NSNull(),
                              "editing": MenuBarPanelDebugState.editing,
@@ -540,7 +575,7 @@ enum DebugDeepLinks {
                 "imported": CustomFontStore.shared.fonts.map { ["family": $0.familyName, "files": $0.fileNames] },
                 "available": CustomFontStore.shared.availableFamilies.map { $0.sorted() as Any } ?? NSNull(),
                 "settings": ["overlay": s.fontFamilyName, "notch": s.notchFontFamilyName, "menubar": s.menuBarLyricsFontFamily,
-                             "window": s.lyricsWindowFontFamily, "mini": s.lyricsWindowMiniFontFamily],
+                             "window": s.lyricsWindowFontFamily],
             ] as [String: Any],
             // `debug/hold-opens` 开着时点了没打开、只记下的外部链接,按点的先后。
             "heldOpens": ["holding": DebugExternalOpens.holding, "urls": DebugExternalOpens.held],
@@ -579,7 +614,6 @@ enum DebugDeepLinks {
                 "overlayTranslation": s.overlayShowTranslation, "windowTranslation": s.showTranslation,
                 "overlayRomanization": s.overlayShowRomanization, "windowRomanization": s.showRomanization,
                 "lyricsWindowOpen": defaults.bool(forKey: LyricsWindowSession.openKey),
-                "lyricsWindowMini": defaults.bool(forKey: LyricsWindowSession.miniModeKey),
             ],
             "appearance": ["mode": s.appearanceMode.rawValue, "app": NSApp.effectiveAppearance.name.rawValue,
                            "systemDark": SystemAppearanceStore.shared.isDark,
@@ -740,8 +774,9 @@ enum DebugDeepLinks {
 
     // MARK: 窗口快照
 
-    /// 名字认这几个:settings / lyrics-manager / lyrics-search / onboarding(SwiftUI 场景 id)、lyrics-window(屏上那扇歌词窗口,
-    /// 迷你面板或完整窗口)、panel(菜单栏面板)、overlay(悬浮歌词)、notch(灵动岛);都不是时按窗口标识、标题、类名里含这个名字找。
+    /// 名字认这几个:settings / lyrics-manager / lyrics-search / onboarding(SwiftUI 场景 id)、lyrics-window(屏上那扇歌词窗口)、
+    /// lyrics-stage-window(`debug/stage-window` 开的调试窗)、panel(菜单栏面板)、overlay(悬浮歌词)、notch(灵动岛);
+    /// 都不是时按窗口标识、标题、类名里含这个名字找。
     /// 只找看得见的窗口,不为了拍照把窗口建出来。
     static func window(named name: String) -> NSWindow? {
         let visible = NSApp.windows.filter(\.isVisible)
@@ -751,6 +786,14 @@ enum DebugDeepLinks {
         case "lyrics-window": return visibleLyricsWindow
         case "panel": return PanelEditBridge.shared.mainWindow.flatMap { $0.isVisible ? $0 : nil }
         case "panel-gallery": return PanelEditBridge.shared.galleryWindow.flatMap { $0.isVisible ? $0 : nil }
+        // 当前挂着的那张面板(「聚合来源」「同曲条目」这类 .sheet):面板是单独一扇窗,画父窗口画不到它。
+        case "sheet": return visible.first(where: \.isSheet)
+        // 歌词舞台的两扇窗按类找;「overlay」只认原来的悬浮歌词,不让名字里也带 overlay 的舞台悬浮窗抢走。
+        // 调试窗按标识认;没开调试窗时落到真正的歌词窗口(两扇都是歌词舞台)。
+        case "lyrics-stage-window", "stage-window", "stage":
+            return visible.first { $0.identifier?.rawValue == LyricsStageWindow.identifierName } ?? visibleLyricsWindow
+        case "lyrics-stage-overlay", "stage-overlay": return visible.first { $0 is LyricsStageOverlayPanel }
+        case "overlay": return visible.first { $0 is LyricsStageOverlayPanel }
         default: key = name
         }
         func matches(_ w: NSWindow) -> Bool {
@@ -768,9 +811,17 @@ enum DebugDeepLinks {
             logger.notice("debug snapshot: no visible window named \(name, privacy: .public)")
             return
         }
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
+        // 歌词舞台:图层树(景深模糊、加亮合成)和 Metal 背景 cacheDisplay 画不出来,离屏按同一刻再画一份。
+        let stageImage = (window as? LyricsStageWindow)?.stageSnapshot() ?? (window as? LyricsStageOverlayPanel)?.stageSnapshot()
+        if let stageImage {
+            let url = outputDir.appendingPathComponent("snapshot-\(name)-\(stamp).png")
+            let ok = StageOffscreen.writePNG(stageImage, to: url)
+            logger.notice("debug snapshot written=\(ok, privacy: .public) path=\(url.path, privacy: .public)")
+            return
+        }
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
-        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
         let url = outputDir.appendingPathComponent("snapshot-\(name)-\(stamp).png")
         do {
             try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
@@ -796,14 +847,14 @@ enum DebugDeepLinks {
         let overlayRomanization: Bool
         let windowRomanization: Bool
         let japaneseReading: JapaneseReadingStyle
-        let lyricsWindow: DebugLyricsWindowForm?
-        let lyricsWindowMini: Bool
+        /// 歌词窗口在屏上没有。
+        let lyricsWindow: Bool
     }
 
     private static var checkpointSaved: Checkpoint?
 
     /// 验证时会开、会关的那几种窗口(SwiftUI 场景)。悬浮歌词、灵动岛、菜单栏这些常驻窗口不在这里:恢复时不碰它们的窗口,
-    /// 只按开关设回去。歌词窗口也不在这里:它有迷你、完整两种形态,按形态记、按形态恢复(`restoreLyricsWindow`)。
+    /// 只按开关设回去。歌词窗口也不在这里:它是 AppKit 窗口,单独记开没开、单独恢复(`restoreLyricsWindow`)。
     private static let sceneIDs = ["settings", "lyrics-manager", "lyrics-quick-search", "lyrics-share", "whats-new", "onboarding"]
 
     private static func openSceneWindows() -> [String: NSWindow] {
@@ -824,41 +875,21 @@ enum DebugDeepLinks {
             overlayTranslation: s.overlayShowTranslation, windowTranslation: s.showTranslation,
             overlayRomanization: s.overlayShowRomanization, windowRomanization: s.showRomanization,
             japaneseReading: s.japaneseReadingStyle,
-            lyricsWindow: lyricsWindowForm(),
-            lyricsWindowMini: UserDefaults.standard.bool(forKey: LyricsWindowSession.miniModeKey))
+            lyricsWindow: visibleLyricsWindow != nil)
         logger.notice("debug checkpoint saved")
     }
 
-    /// 此刻歌词窗口的形态:迷你面板在就是迷你(被「暂停时隐藏」这类规则藏着、最小化着也算,面板关掉后才放掉),
-    /// 否则看完整那扇在不在屏上。
-    private static func lyricsWindowForm() -> DebugLyricsWindowForm? {
-        if LyricsMiniPanelHost.panel != nil { return .mini }
-        return fullLyricsWindow() != nil ? .full : nil
-    }
-
-    /// 屏上的完整歌词窗口。按场景 id 前缀认,同 `visibleLyricsWindow`。
-    private static func fullLyricsWindow() -> NSWindow? {
-        NSApp.windows.first {
-            $0.isVisible && !($0 is LyricsMiniPanel) && $0.identifier?.rawValue.hasPrefix("lyrics-window") == true
-        }
-    }
-
-    /// 歌词窗口回到记下时的形态。切回 / 开回走「切换迷你」那条动作:开着就两扇交接,「开着」(`np:lyricsWindowOpen`)照旧记着;
-    /// 别写成关窗再开。回到完整那扇时不激活 App,开好摆到最前不当 key;迷你面板自己上屏,不摆(07 章决策 213)。
+    /// 歌词窗口回到记下时开没开。记下时开着、此刻没开:后台开出来(不激活 App,摆到最前不当 key);记下时没开、此刻开着:
+    /// 关掉,「开着」(`np:lyricsWindowOpen`)照旧按用户关窗记成没开。
     private static func restoreLyricsWindow(_ saved: Checkpoint) {
-        let now = lyricsWindowForm()
-        switch DebugLyricsWindowRestore.plan(saved: saved.lyricsWindow, now: now) {
-        case .keep:
-            break
-        case .close:
-            (now == .mini ? LyricsMiniPanelHost.panel : fullLyricsWindow())?.close()
-            UserDefaults.standard.set(saved.lyricsWindowMini, forKey: LyricsWindowSession.miniModeKey)
-        case let .show(mini):
+        let now = visibleLyricsWindow != nil
+        if saved.lyricsWindow, !now {
             WindowActivation.beginBackground()
-            LyrimuseActionRunner.perform(.toggleLyricsWindowMiniHotkey, on: mini)
-            if !mini { WindowActivation.surface(identifier: "lyrics-window") }
+            StageLyricsWindowController.shared.open()
+        } else if !saved.lyricsWindow, now {
+            StageLyricsWindowController.shared.close()
         }
-        logger.notice("debug restore lyrics window saved=\(String(describing: saved.lyricsWindow), privacy: .public) now=\(String(describing: now), privacy: .public)")
+        logger.notice("debug restore lyrics window saved=\(saved.lyricsWindow, privacy: .public) now=\(now, privacy: .public)")
     }
 
     private static func endSimulation() {
@@ -875,6 +906,7 @@ enum DebugDeepLinks {
     /// 只可能是验证开的。还在等列表的 `debug/lyrics-search` 作废,悬停气泡收回。见 14 章决策 227。
     private static func restore() {
         endSimulation()
+        StageLyricsWindowController.shared.debugPulseOverride = nil
         WindowSurfaceState.setDebugScreenLocked(false)
         lyricsSearchGeneration += 1
         if !hoverNoteQuery.isEmpty {
@@ -1191,3 +1223,56 @@ enum MainThreadGapProbe {
         logger.notice("gap \(Int(gap * 1000), privacy: .public) ms after [\(label, privacy: .public)] cpu \(cpuMs, privacy: .public) ms\(note, privacy: .public)")
     }
 }
+
+extension DebugDeepLinks {
+    /// `debug/audio-align?action=…`:离线跑一首(不采集)、核对测试向量、当作实时校正给一个会话修正 / 清掉。
+    /// 离线和核对放后台队列跑,结果写进 `out`(不给时写调试目录 audio-align-<动作>.json)。
+    static func audioAlign(action: String, audio: String?, lyrics: String?, out: String?, ms: Double?) {
+        switch action {
+        case "apply":
+            AudioAlignmentService.shared.debugApply(ms: Int((ms ?? 0).rounded()))
+            logger.notice("debug audio-align apply ms=\(Int((ms ?? 0).rounded()), privacy: .public)")
+        case "reset":
+            AudioAlignmentService.shared.debugApply(ms: 0)
+            logger.notice("debug audio-align reset")
+        case "forget":
+            AudioAlignmentService.shared.forgetCurrentTrack()
+            logger.notice("debug audio-align forget")
+        case "check", "run":
+            let target = out.map { URL(fileURLWithPath: $0) } ?? outputDir.appendingPathComponent("audio-align-\(action).json")
+            let deepLinkLogger = logger
+            DispatchQueue.global(qos: .utility).async {
+                var log: [String] = []
+                var payload: [String: Any] = ["action": action]
+                if action == "check" {
+                    let checks = AudioAlignTestVectors.checkAll { log.append($0) }
+                    payload["passed"] = !checks.isEmpty && checks.allSatisfy(\.passed)
+                    payload["checks"] = checks.map { ["model": $0.model, "name": $0.name, "passed": $0.passed,
+                                                      "maxAbs": $0.maxAbs ?? -1, "snrDB": $0.snrDB ?? -1] }
+                } else if let audio, let lyrics {
+                    var o = AudioAlignHarness.Options(audio: URL(fileURLWithPath: audio), lyrics: URL(fileURLWithPath: lyrics))
+                    o.realtime = true
+                    do {
+                        let report = try AudioAlignHarness.run(o) { log.append($0) }
+                        let encoder = JSONEncoder()
+                        encoder.outputFormatting = [.sortedKeys]
+                        if let data = try? encoder.encode(report), let obj = try? JSONSerialization.jsonObject(with: data) {
+                            payload["report"] = obj
+                        }
+                    } catch {
+                        payload["error"] = "\(error)"
+                    }
+                }
+                payload["log"] = log
+                _ = FileIO.createDirectory(target.deletingLastPathComponent())
+                if let data = SafeSerialization.jsonData(payload, options: [.prettyPrinted, .sortedKeys]) {
+                    _ = FileIO.write(data, to: target)
+                }
+                deepLinkLogger.notice("debug audio-align \(action, privacy: .public) wrote \(target.path, privacy: .public)")
+            }
+        default:
+            break
+        }
+    }
+}
+

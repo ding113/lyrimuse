@@ -43,6 +43,9 @@ func runLyricShareContracts() {
                 "分享歌词: 写进剪贴板了才说「已拷贝」")
     expectEqual(sourceHas(share, "let onHold = playback.isRadioTalkBreak || playback.isCurrentTrackAdBreak"), true,
                 "分享歌词: 口白、广告期间不取上一首的歌词")
-    expectEqual(sourceHas(read("LyricsWindowView.swift"), "if !playback.allLines.isEmpty, !lyricsOnHold {\nMoreMenuRow(title: L10n.t(\"分享歌词…\")) {"), true,
-                "分享歌词: 菜单项在口白、广告期间不出现")
+    let windowController = (try? String(contentsOf: ui.deletingLastPathComponent()
+        .appendingPathComponent("LyricsStage/StageLyricsWindowController.swift"), encoding: .utf8)) ?? ""
+    expectEqual(sourceHas(windowController, "menu.addItem(item(L10n.t(\"分享歌词…\"), enabled: onSong && !p.allLines.isEmpty) {")
+                && sourceHas(windowController, "return !p.title.isEmpty && !p.isCurrentTrackAdBreak && !p.isRadioTalkBreak"), true,
+                "分享歌词: 歌词窗口右键菜单那一项在口白、广告期间点不了")
 }

@@ -1031,7 +1031,7 @@ struct LyricsSearchSheet: View {
                     if !layout.excluded.isEmpty {
                         groupHeader(L10n.t("不可用"), count: layout.excluded.count,
                                     expanded: layout.excludedForced ? nil : $showsExcludedGroup,
-                                    help: L10n.t("评分时被排除的候选（如无时间戳、语言或时长不符），自动匹配不会选用；仍可预览和采用"))
+                                    help: L10n.t("被排除的候选（如无时间戳、语言或时长不符），自动聚合不会采用；仍可预览和采用"))
                         if layout.excludedExpanded {
                             ForEach(layout.excluded) { c in
                                 candidateRow(c)
@@ -1802,7 +1802,7 @@ struct LyricsSearchSheet: View {
         } label: {
             toolbarLabel(L10n.t("重新自动匹配"), systemImage: "wand.and.stars", iconOnly: iconOnly)
         }
-        .help(L10n.t("重新联网匹配，直接采用算法选出的结果，依据设置中的「匹配算法」"))
+        .help(L10n.t("重新联网查询全部来源，按固定顺序重新聚合"))
         .disabled(autoMatching || rematchActivity.isRunning || applyingSource != nil || settingInstrumental)
         .settingsGlassButtons()
         .fixedSize()
@@ -2363,8 +2363,8 @@ struct LyricsSearchSheet: View {
         }
     }
 
-    /// 「分数 742 · 82 行」那一行,带一个悬停说明,摊开分数是怎么加出来的。被排除的候选(分数 -1)不写分数,直接写原因
-    /// (「不可用：不含时间戳」):-1 不是分很低,是这条被判定不能自动选用。
+    /// 「82 行」那一行。被排除的候选直接写原因(「不可用：不含时间戳」):这条被判定不能自动采用。聚合管线下不再报分数,
+    /// 也就没有"分数怎么加出来的"那层说明。
     @ViewBuilder
     private func scoreLine(_ c: LyricsSearchService.Candidate, font: Font) -> some View {
         let label = if c.isStored {
@@ -2374,19 +2374,17 @@ struct LyricsSearchSheet: View {
         } else if Self.isExcluded(c), let reason = c.scoreTerms.first, reason.isRejection {
             Text(String(format: L10n.t("不可用：%@"), reason.label)).foregroundStyle(.orange)
         } else {
-            Text(String(format: L10n.plural("分数 %@ · %@ 行", count: c.lineCount), "\(c.score)", "\(c.lineCount)"))
+            // 聚合管线下不再给来源打分来选用,这里只说行数;排除原因见上一支。
+            Text(String(format: L10n.t("%@ 行"), "\(c.lineCount)"))
         }
         Group {
             if c.isStored {
-                QuickHelpLabel(text: L10n.t("这首歌曲当前使用的歌词，读取自本机缓存，未参与本轮评分。搜索结果中出现相同歌词时以该结果替代")) { label }
+                QuickHelpLabel(text: L10n.t("这首歌曲当前使用的歌词，读取自本机缓存，未参与本轮聚合。搜索结果中出现相同歌词时以该结果替代")) { label }
             } else if c.isImported {
-                QuickHelpLabel(text: L10n.t("从本机文件导入，未参与评分；采用后不会被自动匹配替换")) { label }
-            } else if c.scoreTerms.isEmpty {
-                // 没有可摊开的明细就别摆一个点了什么都没有的问号。
-                label
+                QuickHelpLabel(text: L10n.t("从本机文件导入，未参与聚合；采用后不会被自动匹配替换")) { label }
             } else {
-                // 悬停(短延迟)或点问号都能弹出明细;别换成 .help():系统 tooltip 要悬停约两秒才出,点击也没反应。
-                QuickHelpLabel(text: scoreExplanation(c)) { label }
+                // 打分明细随打分选源一起退役:这里只剩行数或排除原因,没有可摊开的东西。
+                label
             }
         }
         .font(font)
@@ -2440,11 +2438,6 @@ struct LyricsSearchSheet: View {
               abs(diff) >= LyricsCandidateDuration.negligibleSecs else { return clock }
         let signed = String(format: L10n.t("%@ 秒"), (diff > 0 ? "+" : "\u{2212}") + "\(abs(diff))")
         return L10n.usesFullWidthBrackets ? "\(clock)（\(signed)）" : "\(clock) (\(signed))"
-    }
-
-    /// 分数说明文案本体在 ScoreTerm.explanation(跟「解析决策」弹窗共用),这里只是转发。
-    private func scoreExplanation(_ c: LyricsSearchService.Candidate) -> String {
-        LyricsSearchService.ScoreTerm.explanation(score: c.score, terms: c.scoreTerms)
     }
 
     /// latinIcon:图标必须画成拉丁字母才说得通(「罗马音」),理由见 LatinIconLabel。

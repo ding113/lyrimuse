@@ -2,7 +2,7 @@ import AppKit
 import LyrimuseCore
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "menubar-hover")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "menubar-hover")
 
 // 菜单栏歌词的「悬停三键」那一层(语义见 `MenuBarHoverControls` 头注)。
 // 这个文件只管两件事:**收 hover 事件**、**把三个键画出来**。排在哪、点中哪一个是纯几何,

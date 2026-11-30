@@ -163,6 +163,40 @@ func suppressEnrichResolveForTest(t *testing.T, keys ...string) {
 	})
 }
 
+// drainEnrichResolvesForTest:换共享传输、数请求次数的用例(withKugouFakeReq、withLRCLIBFake)开头调。前面的用例经
+// trackEnrichment 在后台起的首次解析(resolveEnrichAsync,在飞、登记了 enrichCancelFuncs)要是还在跑,它剩下的请求会打到
+// 这一条换上的假服务器上,数出来的次数、记下的被拒、写进的搜索缓存都不是这一条自己的。一律取消、等它们收工(最多 5 秒)
+// 再往下。正常情况下一个都没有:后台起解析的用例该自己用 suppressEnrichResolveForTest 拦着,这里只是兜底,碰上了在 -v
+// 日志里点名是哪几首,好回头去拦。
+func drainEnrichResolvesForTest(t *testing.T) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	logged := false
+	for {
+		enrichMu.Lock()
+		var live []string
+		for k, cancel := range enrichCancelFuncs {
+			if enrichInflight[k] {
+				live = append(live, k)
+				cancel()
+			}
+		}
+		enrichMu.Unlock()
+		if len(live) == 0 {
+			return
+		}
+		if !logged {
+			t.Logf("前面的用例在后台留着首次解析,取消、等它们收工: %q", live)
+			logged = true
+		}
+		if time.Now().After(deadline) {
+			t.Logf("等了 5 秒还没收工: %q", live)
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 // LB 那条在播放 / 暂停切换、重新对时这些时候都会发:Last.fm now-playing 自己节流,播放 / 暂停切换当场发,其余最多每分钟一次。
 func TestAnnounceThrottlesLastfmNowPlaying(t *testing.T) {
 	p := &poller{ctx: context.Background(), lb: &lbClient{dryRun: true}, announceDoneCh: make(chan announceOutcome, 8)}

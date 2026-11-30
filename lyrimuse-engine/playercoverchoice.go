@@ -276,7 +276,7 @@ func upgradeSmallDeviceCover(ctx context.Context, key, deviceCoverURL, artist, t
 		add(coverCandidate{url: playerCoverDisplayURL(c), source: "player", vouched: true})
 	}
 	enrichMu.Lock()
-	decision := enrichCache[key].LyricsDecision
+	decision := enrichCache[key].matchedOrLatestDecision()
 	enrichMu.Unlock()
 	for _, c := range decisionCandidateCovers(key, decision) {
 		add(c)

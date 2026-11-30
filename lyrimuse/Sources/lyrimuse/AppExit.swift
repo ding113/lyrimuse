@@ -39,7 +39,7 @@ enum AppExit {
 
     /// 生命周期日志分类。走 Logger 不走 NSLog:DiagnosticsExporter.recentAppLogLines() 按 subsystem 查,
     /// NSLog 查不到。
-    static let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lifecycle")
+    static let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lifecycle")
 
     @MainActor private static var pendingReason: Reason?
     @MainActor private static var sigtermSource: DispatchSourceSignal?

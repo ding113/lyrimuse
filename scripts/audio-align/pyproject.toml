@@ -1,0 +1,32 @@
+# Conversion / parity / install pipeline for the audio-alignment Core ML models.
+# Not a library: run the scripts with `uv run --project scripts/audio-align python -I scripts/audio-align/<script>.py`.
+# Versions are pinned exactly; uv.lock pins every transitive wheel by sha256.
+[project]
+name = "cantilena-audio-align"
+version = "1.0.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "coremltools==9.0",          # newest release; tested up to torch 2.7.0
+    "torch==2.7.0",
+    "torchaudio==2.7.0",         # wav2vec2-base model definition + forced_align (benchmark Viterbi)
+    "transformers==4.57.6",      # same as the benchmark env (wav2vec2-large)
+    "numpy==2.2.6",
+    "scipy==1.15.3",
+    "soundfile==0.13.1",
+    "librosa==0.11.0",           # mel filterbank (librosa.filters.mel is unchanged since 0.10)
+    "sentencepiece==0.2.0",
+    "torch-complex==0.4.4",      # imported by dolphin/model.py
+    "pyyaml==6.0.2",
+    "onnx==1.18.0",              # read MDX Voc_FT weights (no ONNX code is executed)
+    "onnxruntime==1.22.0",       # fp32 reference for the separator parity check
+    "dataoceanai-dolphin==20260513",  # Dolphin model definition (only dolphin/model.py is imported)
+    "pandas==2.2.3",
+]
+
+[tool.uv]
+package = false
+# dolphin's runtime deps are only needed for its transcribe() entry point, which we never import
+override-dependencies = [
+    "funasr; sys_platform == 'never'",
+    "modelscope; sys_platform == 'never'",
+]

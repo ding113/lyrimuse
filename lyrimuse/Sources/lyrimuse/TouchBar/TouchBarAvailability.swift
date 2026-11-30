@@ -3,7 +3,7 @@ import Combine
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "touchbar")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "touchbar")
 
 /// 这台 Mac 此刻有没有触控栏(真机,或者 Xcode 的触控栏模拟器开着)。没有时设置页「触控栏」那一段只放一张
 /// 「这台 Mac 没有触控栏」的说明卡、设置搜索只留总开关那一条,触控栏歌词也不启用(开关的值留着,换到有触控栏的

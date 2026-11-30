@@ -3,9 +3,9 @@ import LyrimuseCore
 import os
 import SwiftUI
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "feature-settings")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "feature-settings")
 
-// 十六个歌词源——rawValue 必须跟 lyrimuse-engine/features.go 的 lyricSourceXxx 常量逐字对应,
+// 十八个歌词源——rawValue 必须跟 lyrimuse-engine/features.go 的 lyricSourceXxx 常量逐字对应,
 // 这是两侧通过共享 json 文件交换的字符串。displayName/color 直接委托给
 // LyricsManagerView.swift 已有的 sourceDisplayName/sourceColor(那两个函数也在给
 // "歌词管理"窗口的来源筛选/列表用),不重复维护第二份名字/颜色映射。
@@ -24,13 +24,22 @@ private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "featur
 // deezer 跟 lyricfind 数据同源(都是 LyricFind 供词),但两条管道各走各的接口:接它既是
 // 给那家版权方补条后路,也因为 Deezer 的法语曲库覆盖更好,见 lyrimuse-engine/deezer.go 头注。
 public enum LyricsSource: String, CaseIterable, Identifiable, Codable, Hashable {
-    case kugou, netease, qq, lrclib, amll, lyricfind, kuwo, migu, deezer, applemusic, soda, vibe, genie, petitlyrics, zing, megalobiz
+    case kugou, netease, qq, lrclib, amll, lyricfind, kuwo, migu, deezer, applemusic, soda, vibe, genie, petitlyrics, zing, megalobiz, musixmatch, lrcmux
     public var id: Self { self }
     public var displayName: String { sourceDisplayName(rawValue) }
     public var color: Color { sourceColor(rawValue) }
 
     /// 「歌词来源」卡里的排列:中文用户中文源在前,其余用户国外源在前(规则见 `LyricsSourceRegion`)。
     /// 只是显示顺序,不影响「顺序优先」的优先级。
+    /// 聚合管线的固定名次(设置页「歌词来源」卡按它列、格子上的序号就是名次)。必须跟引擎
+    /// lyrimuse-engine/lyricsagg 的 `DefaultPriority` 逐字同序;不在那张表里的源(LRCMux:它回的是别家的词,只作后备)
+    /// 排在最后。引擎 lyricsourceregistry_test.go 钉着两边一致。
+    public static let aggregationOrder: [LyricsSource] = [
+        .applemusic, .musixmatch, .amll, .netease, .qq, .soda, .kugou,
+        .lrclib, .kuwo, .migu, .lyricfind, .deezer, .vibe, .genie, .petitlyrics, .zing, .megalobiz,
+        .lrcmux,
+    ]
+
     static var settingsDisplayOrder: [LyricsSource] {
         let chineseFirst = LyricsSourceRegion.prefersChineseSources(
             appLanguageOverride: L10n.languageOverride, preferredLanguage: Locale.preferredLanguages.first)
@@ -60,6 +69,8 @@ extension LyricsSource {
         case .petitlyrics: return L10n.t("日本 SyncPower 运营的同步歌词服务")
         case .zing: return L10n.t("越南 VNG 旗下的音乐平台")
         case .megalobiz: return L10n.t("网友上传的逐行歌词站")
+        case .musixmatch: return L10n.t("全球最大的歌词库，Spotify 的歌词也来自它")
+        case .lrcmux: return L10n.t("开源的歌词聚合接口，直连各家查不到时作后备")
         }
     }
 }
@@ -1029,69 +1040,12 @@ public final class FeatureSettingsStore: ObservableObject {
         // 已下线的源名先剔掉(RetiredLyricsSources):它们不是「更新的版本加的源」,不能当未知名字原样写回。
         let storedSources = RetiredLyricsSources.dropping(f.lyricsSources)
         let storedOrder = RetiredLyricsSources.dropping(f.lyricsSourceOrder)
-        let decodedSources = (storedSources ?? []).compactMap(LyricsSource.init(rawValue:))
         unknownLyricsSources = Self.unknownNames(storedSources) { LyricsSource(rawValue: $0) != nil }
         unknownLyricsOrder = Self.unknownNames(storedOrder) { LyricsPriorityEntry(rawValue: $0) != nil }
-        var enabled = Set(decodedSources)
-        if enabled.isEmpty {
-            enabled = Set(LyricsSource.allCases)
-        } else {
-            // amll/lyricfind/kuwo 的迁移标记各自独立判断——一份配置可能在 amll 时代之后、
-            // lyricfind 时代之前保存过(amllLyrics 非空、lyricFindLyrics 为空),这种配置
-            // 只该补 lyricfind,不该把 amll 也重新补一遍(用户可能已经手动关掉了它)。
-            //
-            // 漏掉这一支会让 lyricfind 在已经保存过设置的老用户
-            // 机器上静默不参与检索(lyrics_sources 白名单里没有它、
-            // lyricFindLyrics 又缺失,本该判定"这是老配置、要补齐"却没有对应分支)。
-            if f.amllLyrics == nil {
-                // 老配置(写的时候还没有这个源)——见 FeatureFlagsFile.amllLyrics。只补这一次。
-                enabled.insert(.amll)
-            }
-            if f.lyricFindLyrics == nil {
-                // 同上,见 FeatureFlagsFile.lyricFindLyrics。
-                enabled.insert(.lyricfind)
-            }
-            if f.kuwoLyrics == nil {
-                // 同上,见 FeatureFlagsFile.kuwoLyrics。
-                enabled.insert(.kuwo)
-            }
-            if f.miguLyrics == nil {
-                // 同上,见 FeatureFlagsFile.miguLyrics。
-                enabled.insert(.migu)
-            }
-            if f.deezerLyrics == nil {
-                // 同上,见 FeatureFlagsFile.deezerLyrics。
-                enabled.insert(.deezer)
-            }
-            if f.appleMusicLyrics == nil {
-                // 同上,见 FeatureFlagsFile.appleMusicLyrics。
-                enabled.insert(.applemusic)
-            }
-            if f.sodaLyrics == nil {
-                // 同上,见 FeatureFlagsFile.sodaLyrics。
-                enabled.insert(.soda)
-            }
-            if f.vibeLyrics == nil {
-                // 同上,见 FeatureFlagsFile.vibeLyrics。
-                enabled.insert(.vibe)
-            }
-            if f.genieLyrics == nil {
-                // 同上,见 FeatureFlagsFile.genieLyrics。
-                enabled.insert(.genie)
-            }
-            if f.petitLyrics == nil {
-                // 同上,见 FeatureFlagsFile.petitLyrics。
-                enabled.insert(.petitlyrics)
-            }
-            if f.zingLyrics == nil {
-                // 同上,见 FeatureFlagsFile.zingLyrics。
-                enabled.insert(.zing)
-            }
-            if f.megalobizLyrics == nil {
-                // 同上,见 FeatureFlagsFile.megalobizLyrics。
-                enabled.insert(.megalobiz)
-            }
-        }
+        // 聚合管线之后来源没有开关了(设置页「歌词来源」卡只读,引擎也不再按 lyrics_sources 挑源):一律全开。
+        // 文件里写的那份只用来认出更新的版本加的源名(unknownLyricsSources),写回时原样带上;老配置补新源的迁移标记
+        // (xxx_lyrics)也就不再需要读。
+        let enabled = Set(LyricsSource.allCases)
         lyricsSources = enabled
         lyricsSourceMode = f.lyricsSourceMode.flatMap(LyricsSourceMode.init(rawValue:)) ?? .smart
         preferLocalFileLyrics = f.preferLocalFileLyrics

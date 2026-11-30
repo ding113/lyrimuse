@@ -111,7 +111,7 @@ func applyTimelineIntrusionPenalty(results []scoredLyricCandidateResult, duratio
 		for j := range results {
 			if j != i && anchor[j] {
 				refs = append(refs, lines[j])
-				families[lyricSourceConsensusFamily(results[j].Source)] = true
+				families[resultConsensusFamily(results[j])] = true
 			}
 		}
 		if len(families) < 2 {

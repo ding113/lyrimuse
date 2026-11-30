@@ -38,7 +38,8 @@ func TestLyricSourcesSkippedForRetry(t *testing.T) {
 	}
 }
 
-// 补空、重新打分两处写入:条目只记很快会恢复的源,决策记录照记这一轮跳过的全部。首次解析那一处见
+// 补空、重新打分两处写入:条目只记很快会恢复的源。原来还核对决策记录里记着这一轮跳过的全部;自动解析改按聚合之后
+// (06-engine-integration.md)判决不再写进条目(只在内存里给各源近况统计用),那一项改成核对条目上没有新写的判决。首次解析那一处见
 // TestFirstResolveRecordsSkippedForRetry。
 func TestSkippedSourcesForRetryAtEveryWrite(t *testing.T) {
 	setupRescoreTest(t, []string{"deezer"}, func(ctx context.Context) {
@@ -53,8 +54,8 @@ func TestSkippedSourcesForRetryAtEveryWrite(t *testing.T) {
 		if !slices.Equal(e.LyricsSourcesSkipped, forRetry) {
 			t.Errorf("%s:条目的跳过名单 %v,want %v", name, e.LyricsSourcesSkipped, forRetry)
 		}
-		if e.LyricsDecision == nil || !slices.Equal(e.LyricsDecision.SourcesSkipped, all) {
-			t.Errorf("%s:决策记录的跳过名单要记全部 %v,got %+v", name, all, e.LyricsDecision)
+		if e.LyricsDecision != nil {
+			t.Errorf("%s:不再写判决(内存里那份的跳过名单是全部 %v),got %+v", name, all, e.LyricsDecision)
 		}
 	}
 
@@ -85,7 +86,7 @@ func TestFirstResolveRecordsSkippedForRetry(t *testing.T) {
 	src := string(mustRead(t, "provisionallyrics.go"))
 	for _, n := range []string{
 		"e.LyricsSourcesSkipped = lyricSourcesSkippedForRetry(skipped)",
-		"e.LyricsDecision.SourcesSkipped = skipped\n",
+		"d.SourcesSkipped = skipped\n",
 	} {
 		if !strings.Contains(src, n) {
 			t.Errorf("provisionallyrics.go 少了 %q", n)

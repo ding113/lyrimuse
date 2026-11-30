@@ -2,7 +2,7 @@ import Foundation
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lastfm-breakdown")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lastfm-breakdown")
 
 /// 「第 N 次听」合并明细的取数。一个弹框一个实例,弹出时建、关掉即弃,不缓存 ——
 /// 这是用户主动点开的一次性核对,每次都该看到 Last.fm 此刻的账,而不是上次点开时的快照。

@@ -25,19 +25,23 @@ import (
 //
 // 带水位(migrationRetiredLyricSources):lyrics/ 导入进来的那几条下次启动补扫,配置搬家带进来的整库重扫。只动本机数据,不联网。
 
-// retiredLyricSources:下架的歌词源名(跟当初的 lyricSourceNames 里的写法逐字一样)。
-var retiredLyricSources = []string{"musixmatch"}
+// retiredLyricSources:下架的歌词源名(跟当初的 lyricSourceNames 里的写法逐字一样)。现在没有:musixmatch 下架过一次
+// (09 章决策 370),2026-11-29 又接回来了(musixmatch.go),从名单里拿掉 —— 留着的话新抓到的它的歌词会在下一次迁移里
+// 被当成下架源清掉。迁移机制本身留着,下次再下架一个源时把名字加回来、水位加一。App 侧 RetiredLyricsSources.names 同步。
+var retiredLyricSources = []string{}
 
-// retiredLyricSourceCoverHosts:下架源的封面图床,封面在这些主机(含子域)上的清掉,交给补封面重新取。
-var retiredLyricSourceCoverHosts = []string{"mxmcdn.net"}
+// retiredLyricSourceCoverHosts:下架源的封面图床,封面在这些主机(含子域)上的清掉,交给补封面重新取。musixmatch 接回来之后
+// 它的图床 mxmcdn.net 不再清。
+var retiredLyricSourceCoverHosts = []string{}
 
 // retiredEnrichKeys:随下架源整列删掉的条目字段的 JSON 键。删掉 enrichEntry 的字段时,键加进这里、水位加一
 // (enrichjson.go 头注,09 章决策 372)。
 var retiredEnrichKeys = []string{"lyrics_speakers", "lyrics_speakers_checked"}
 
 // retiredLyricSourceFiles:下架源自己的缓存文件,去掉 clientName 前缀之后的名字。新旧两个目录(cacheFilePath /
-// configFilePath)都删。
-var retiredLyricSourceFiles = []string{"-musixmatch-token.json", "-clash-node-blocks.json"}
+// configFilePath)都删。musixmatch 接回来之后它的 token 文件(-musixmatch-token.json)又在用,不删;Clash 换节点没有接回,
+// 它的暂停记录照旧清。
+var retiredLyricSourceFiles = []string{"-clash-node-blocks.json"}
 
 const (
 	migrationRetiredLyricSources        = "retired_lyric_sources"
@@ -155,7 +159,7 @@ func resetRetiredLyrics(e *enrichEntry) {
 	e.LyricsSourceChoice = ""
 	e.LyricsDecision = nil
 	e.LyricsRetryTS, e.LyricsRetryCount = 0, 0
-	e.LyricsFillTS, e.LyricsFillCount = 0, 0
+	e.LyricsFillTS, e.LyricsFillCount, e.LyricsSearchedDurationSecs = 0, 0, 0
 	e.LyricsRescoreCount, e.LyricsRescoreTS, e.LyricsRescoreVersion, e.LyricsRescoreRevision = 0, 0, 0, 0
 	e.LyricsRomaExport, e.LyricsRomaExportSrc, e.LyricsRomaExportRules = nil, 0, 0
 }

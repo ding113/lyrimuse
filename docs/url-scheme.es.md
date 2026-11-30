@@ -23,7 +23,7 @@ Los más habituales se pueden copiar desde **Enlaces profundos**, al final de Aj
 | `lyrimuse://lyrics-manager` | Abre el gestor de letras |
 | `lyrimuse://lyrics-search` | Abre la ventana «Buscar letra» para la canción actual |
 | `lyrimuse://menubar-panel` | Abre o cierra el panel de la barra de menús |
-| `lyrimuse://menubar-panel?quick=overlay` | Abre el panel de la barra de menús en los ajustes rápidos de un mosaico (solo abre, nunca cierra). `quick` es uno de `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `mini-window`, `volume` |
+| `lyrimuse://menubar-panel?quick=overlay` | Abre el panel de la barra de menús en los ajustes rápidos de un mosaico (solo abre, nunca cierra). `quick` es uno de `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `volume` |
 | `lyrimuse://menubar-menu` | Despliega el menú del icono de la barra de menús |
 | `lyrimuse://onboarding` | Abre la guía de bienvenida |
 | `lyrimuse://whats-new` | Muestra las novedades de la versión instalada |
@@ -77,7 +77,6 @@ Son las mismas acciones que los atajos de teclado de Ajustes › Atajos de tecla
 |---|---|---|
 | `open-lyrics-manager` | Abre el gestor de letras | — |
 | `open-lyrics-window` | Abre la ventana de letra | — |
-| `toggle-lyrics-window-mini` | Cambia la ventana de letra entre el tamaño mini y el completo; si está cerrada, la abre en tamaño mini | `on` (`1` mini, `0` completo) |
 | `search-lyrics` | Abre la ventana «Buscar letra» | — |
 | `open-settings` | Abre Ajustes | — |
 | `open-player` | Pasa a primer plano el reproductor que estás usando | — |

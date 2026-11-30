@@ -27,6 +27,9 @@ enum LyricSourceFailureReason {
             return L10n.t("YouTube Music 在当前网络所在地区不可用（地区限制，并非网络故障）")
         case "netease_rate_limited":
             return L10n.t("网易云音乐接口限流（短时间内请求过多，code 405），并非网络故障")
+        case "musixmatch_rate_limited":
+            // 服务器**正经回了** 401 hint=captcha(反爬),或者换匿名 token 被拒;跟传输层的 connect_failed(一个字节都没拿到)不是一回事。
+            return L10n.t("Musixmatch 拒绝了匿名令牌请求（反爬虫限流，hint=captcha），并非网络故障，通常稍后重试即可恢复")
         case "deezer_auth_failed":
             // Deezer 取词要先从 auth.deezer.com 换一张匿名 JWT(不需要账号),这一步没换到。
             // 这是这一路目前**唯一**实测见过的失败模式——"这首歌没有歌词"是正常结果、

@@ -4,7 +4,7 @@ import Combine
 import LyrimuseCore
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "menubar-center")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "menubar-center")
 
 /// 菜单栏上两侧已经被占掉的地方:前台 App 的菜单(左边)、各家的状态栏图标(右边)。「菜单栏正中」那一档
 /// 据此让开(`MenuBarCenterLayout`)。

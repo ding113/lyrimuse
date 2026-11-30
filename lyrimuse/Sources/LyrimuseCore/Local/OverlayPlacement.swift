@@ -1,34 +1,7 @@
 import CoreGraphics
 
-/// 悬浮窗的位置模式。
-///
-/// 要的是**程序算出来的精确对齐**,不是"把窗口挪一下"—— 手动拖过去凑居中不算解决。所以做成
-/// 模式而不是一次性的"对齐到…"动作:预设模式下位置由几何推导,屏幕 / Dock 变了自动跟,
-/// 用户拖不动它(要挪就切回「自由」)。
-///
-/// 存储为字符串 rawValue(UserDefaults `np:overlayPlacementMode`);默认 `.free` = 改动前的
-/// 全部行为,老用户零迁移。
-public enum OverlayPlacementMode: String, Codable, Hashable, CaseIterable, Sendable {
-    /// 现状:位置只由用户拖动决定(见 `OverlayPlacement` 头注与 04 章「多屏」一节的不变量)。
-    case free
-    /// 贴着所在屏可见区顶边(菜单栏底边)、水平居中,见 `OverlayPlacement.presetTopMargin`。
-    case topCenter
-    /// 贴着所在屏可见区**底边**、水平居中,见 `OverlayPlacement.presetBottomMargin`。`visibleFrame`
-    /// 本来就扣掉了 Dock(Dock 在底部且未自动隐藏时),所以"Dock 之上"不用自己算 Dock 有多高;
-    /// Dock 放侧边 / 自动隐藏时退化成"屏幕底部居中",跟任何按 visibleFrame 摆的 App 一致。
-    case bottomCenter
-
-    /// 位置是不是由预设推导(而不是用户拖出来的)。
-    public var isPreset: Bool { self != .free }
-
-    /// 窗口高度变化时**守底边**、向上长(而不是守顶边向下长)。只有 `.bottomCenter`:贴着 Dock
-    /// 的窗口若照旧向下长,`updateHeight` 那条"底边不许越过可见区底边"的钳制会让它**一点都
-    /// 长不了**(顶边到 Dock 顶正好等于 120pt 地板),译文 / 罗马音 / 换行一出来直接被裁掉——
-    /// 这不是新功能的边角,是"手动拖到 Dock 上方"今天就有的坑。
-    public var anchorsBottom: Bool { self == .bottomCenter }
-}
-
-/// 悬浮窗落点的**纯几何判断**:它现在还看得见吗?看不见的话该挪到哪儿?
+/// 窗口落点的**纯几何判断**:它现在还看得见吗?看不见的话该挪到哪儿?落在哪块屏上?原来给旧悬浮歌词用,旧悬浮歌词退役后
+/// 留下的是这几样通用的判断;「跟随当前窗口」认焦点屏用 `screenIndex`。
 ///
 /// 这套判断原本只以三行 clamp 的形式存在于 `restoredOrigin` 里,而那个函数只在
 /// `convenience init()` 里跑一次 —— 它的注释写着"显示器配置可能变了(比如拔了外接屏)",
@@ -136,33 +109,6 @@ public enum OverlayPlacement {
         return target
     }
 
-    // MARK: - 位置预设(OverlayPlacementMode)
-
-    /// 「顶部居中」离可见区顶边(= 菜单栏底)的距离:0,卡片顶边贴着菜单栏底边。这一档控制排在卡片下方,
-    /// 窗口顶边就是卡片顶边。没存过位置时的默认落点 40 是另一回事,不动。见 04 章决策 49。
-    public static let presetTopMargin: CGFloat = 0
-    /// 「底部居中」离可见区底边(= Dock 顶)的距离:0,卡片底边贴着 Dock 顶。这一档控制排在卡片上方、内容在
-    /// 窗口里贴底,窗口底边就是卡片底边。见 04 章决策 49。
-    public static let presetBottomMargin: CGFloat = 0
-
-    /// 预设模式下窗口该在的 frame。`.free` 返回 nil(调用方:那就别动)。
-    ///
-    /// `visibleFrame` 是**窗口所在那块屏**的可见区域(调用方按 `hostVisibleFrame` 选,选不出来
-    /// 才退主屏)—— 预设是"在这块屏上居中",不是"搬去主屏居中"。
-    public static func presetFrame(mode: OverlayPlacementMode, size: CGSize, visibleFrame: CGRect) -> CGRect? {
-        let x = visibleFrame.midX - size.width / 2
-        switch mode {
-        case .free:
-            return nil
-        case .topCenter:
-            return CGRect(x: x, y: visibleFrame.maxY - presetTopMargin - size.height,
-                          width: size.width, height: size.height)
-        case .bottomCenter:
-            return CGRect(x: x, y: visibleFrame.minY + presetBottomMargin,
-                          width: size.width, height: size.height)
-        }
-    }
-
     /// 一扇窗口落在哪块屏上:跟它重叠面积最大的那块,返回下标;一块都不沾时 nil。`windowBounds` 是窗口服务器的坐标
     /// (`CGWindowListCopyWindowInfo` 的 `kCGWindowBounds`:原点在主屏左上角、y 往下),`screens` 是 AppKit 坐标的
     /// `NSScreen.frame`(原点在主屏左下角、y 往上),第一个是主屏,两套坐标按它的高度翻转。「跟随当前窗口」拿它认焦点屏,
@@ -179,93 +125,5 @@ public enum OverlayPlacement {
             if area > (best?.area ?? 0) { best = (index, area) }
         }
         return best?.index
-    }
-
-    /// 「跟随当前窗口」把窗口从 `from` 这块屏的可见区搬到 `to` 那块:保持在屏内的相对位置 —— 中心横坐标、顶边离可见区
-    /// 顶边的距离各按可见区宽、高的比例换算 —— 再整个夹进 `to`。所有屏共用这一份相对位置,用户在哪块屏上拖过,换屏后
-    /// 还在那块屏上的同一个相对位置。预设模式不走这里(按 `presetFrame` 在目标屏上重算)。见 04 章决策 63。
-    public static func relocated(frame: CGRect, from: CGRect, to: CGRect) -> CGRect {
-        guard from.width > 0, from.height > 0 else {
-            return CGRect(origin: clamped(frame: frame, into: to), size: frame.size)
-        }
-        let xFraction = (frame.midX - from.minX) / from.width
-        let topFraction = (from.maxY - frame.maxY) / from.height
-        let moved = CGRect(x: to.minX + xFraction * to.width - frame.width / 2,
-                           y: to.maxY - topFraction * to.height - frame.height,
-                           width: frame.width, height: frame.height)
-        return CGRect(origin: clamped(frame: moved, into: to), size: frame.size)
-    }
-
-    /// 内容高度变了之后窗口该长成什么样 —— `updateHeight` 的几何本体,抽成纯函数是为了把
-    /// "守顶边向下长"和"守底边向上长"两条路一起钉进 selftest。
-    ///
-    /// - 高度 = max(地板, ceil(内容高)),再夹到"锚边到可见区另一侧"—— 守顶边时不许底边越过
-    ///   可见区底边(修的"撑到 Dock 后面"),守底边时对称地不许顶边越过可见区顶边。
-    ///   夹取仍保证不低于地板(内容真的需要空间时优先满足地板,同原逻辑)。
-    /// - `visibleFrame` 为 nil(窗口一块屏都不沾)时不夹 —— 没有可信的边界可用。
-    /// - 返回的 frame 高度可能跟 `current` 只差亚像素,调用方按自己的阈值决定要不要真的 setFrame。
-    public static func grownFrame(
-        current: CGRect, contentHeight: CGFloat, minHeight: CGFloat,
-        anchorsBottom: Bool, visibleFrame: CGRect?
-    ) -> CGRect {
-        let rawHeight = max(minHeight, ceil(contentHeight))
-        if anchorsBottom {
-            let bottom = current.minY
-            let maxHeight = visibleFrame.map { max(minHeight, $0.maxY - bottom) }
-            let newHeight = min(rawHeight, maxHeight ?? rawHeight)
-            return CGRect(x: current.minX, y: bottom, width: current.width, height: newHeight)
-        }
-        let top = current.minY + current.height
-        let maxHeight = visibleFrame.map { max(minHeight, top - $0.minY) }
-        let newHeight = min(rawHeight, maxHeight ?? rawHeight)
-        return CGRect(x: current.minX, y: top - newHeight, width: current.width, height: newHeight)
-    }
-
-    // MARK: - 控制排在卡片上方还是下方(「自由」模式)
-
-    /// 控制排槽位的高度:胶囊 22 + 离卡片 4 + 离窗口边 4。`LyricsOverlayView.controlsSlot` 按它定高;
-    /// 槽位从卡片上方挪到下方时卡片在窗口里正好上移这么多,窗口反向挪同样的量卡片才不动,两处必须是同一个数。
-    public static let controlsSlotHeight: CGFloat = 30
-
-    /// 卡片顶边(屏幕坐标,y 向上)。槽位在上方时卡片在窗口顶边往下一个槽位。
-    public static func cardTop(windowTop: CGFloat, controlsBelow: Bool) -> CGFloat {
-        controlsBelow ? windowTop : windowTop - controlsSlotHeight
-    }
-
-    /// 卡片顶边落在 `cardTop` 时窗口顶边该在哪儿。
-    public static func windowTop(cardTop: CGFloat, controlsBelow: Bool) -> CGFloat {
-        controlsBelow ? cardTop : cardTop + controlsSlotHeight
-    }
-
-    /// 控制排该不该放到卡片下方:卡片上方放不下整个槽位(槽位会伸进可见区顶边以上、被菜单栏盖住)时放下方。
-    /// 按卡片顶边判,别按窗口顶边判:那样卡片离菜单栏不到一个槽位的位置停不住(见 04 章决策 41)。
-    public static func controlsBelowCard(cardTop: CGFloat, visibleTop: CGFloat) -> Bool {
-        cardTop + controlsSlotHeight > visibleTop + 0.5
-    }
-
-    // MARK: - 松手护位(「自由」模式拖动)
-
-    /// 拖动松手那一刻窗口的 x 和顶边。松手后系统会接着挪窗口(拖进菜单栏松手被摆到屏幕正中、拖到屏幕边缘
-    /// 被平铺,窗口行为标志关不掉),`holdSeconds` 之内被挪走就挪回这里(见 04 章决策 41)。
-    public struct ReleaseAnchor: Equatable {
-        public static let holdSeconds: CFTimeInterval = 0.8
-        public let x: CGFloat
-        public let top: CGFloat
-        public let until: CFTimeInterval
-
-        public init(frame: CGRect, now: CFTimeInterval) {
-            x = frame.minX
-            top = frame.maxY
-            until = now + Self.holdSeconds
-        }
-
-        public func expired(at now: CFTimeInterval) -> Bool { now > until }
-
-        /// 窗口被挪走了就返回该挪回去的 origin,没挪返回 nil。只比 x 和顶边:换行变高守顶边,不算挪动;
-        /// 挪回时按窗口当前的高度守顶边。
-        public func restoredOrigin(for frame: CGRect) -> CGPoint? {
-            guard abs(frame.minX - x) > 0.5 || abs(frame.maxY - top) > 0.5 else { return nil }
-            return CGPoint(x: x, y: top - frame.height)
-        }
     }
 }

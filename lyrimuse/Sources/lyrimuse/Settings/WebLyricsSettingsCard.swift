@@ -14,7 +14,7 @@ struct LyricsWindowWebSettingsRows: View {
     var body: some View {
         SettingsRowGroupStack {
             SettingsRowGroup {
-                // 行上不挂 Beta:两个宿主(工具栏浮层、抽屉组卡)的标题上已经标了。
+                // 行上不挂 Beta:宿主(歌词窗口设置里「网页歌词」那张组卡)的标题上已经标了。
                 SettingsRow(icon: "globe", title: L10n.t("网页歌词"),
                             subtitle: L10n.t("在浏览器中显示歌词窗口")) {
                     Toggle("", isOn: $settings.webLyricsEnabled)

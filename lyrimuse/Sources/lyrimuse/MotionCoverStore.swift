@@ -4,7 +4,7 @@ import Foundation
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "motion-cover")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "motion-cover")
 
 /// 动态封面的**下载与落盘**:Apple Music 的(HLS master),以及 QQ 音乐的专辑动态封面(`qqmv:<vid>`)、网易云的歌曲动态封面
 /// (`ncmv:<歌曲 id>`),后两种下载时现换 mp4 地址(见 `QQMotionCover`、`NeteaseMotionCover`);酷狗的(`kgmv:<专辑 id>`)
@@ -523,23 +523,9 @@ final class MotionCoverStore {
     }
 }
 
-/// 动态封面此刻有没有地方要显示:歌词窗口完整布局的封面卡在屏上,或副屏网页歌词有人在看。都没有就不下载、不取帧
-/// (`PlaybackCoordinator.refreshMotionCover`);有了(封面卡出现、网页开始有人看)再刷新一次。
+/// 动态封面此刻有没有地方要显示:副屏网页歌词有人在看(动态封面只在它那张封面卡上播;旧歌词窗口的封面卡随旧窗口退役)。
+/// 没人看就不下载、不取帧(`PlaybackCoordinator.refreshMotionCover`);开始有人看时协调器订阅着 `viewerCount`,再刷新一次。
 @MainActor
 enum MotionCoverDemand {
-    static let changed = Notification.Name("MotionCoverDemand.changed")
-    private static var cardsShown = 0
-
-    static var wanted: Bool { cardsShown > 0 || WebLyricsServer.screen.viewerCount > 0 }
-    /// 歌词窗口完整尺寸那张封面卡在屏上(Spotify Canvas 背景只在这时下载、播放)。
-    static var cardShown: Bool { cardsShown > 0 }
-
-    static func cardAppeared() {
-        cardsShown += 1
-        if cardsShown == 1 { NotificationCenter.default.post(name: changed, object: nil) }
-    }
-
-    static func cardDisappeared() {
-        cardsShown = max(0, cardsShown - 1)
-    }
+    static var wanted: Bool { WebLyricsServer.screen.viewerCount > 0 }
 }

@@ -33,7 +33,6 @@ public enum NotchQuickAction: String, CaseIterable, Codable, Sendable {
     case copyLine = "copy-line"
     case secondaryLine = "secondary-line"
     case karaoke
-    case lyricsWindowMini = "lyrics-window-mini"
     case lastfmLove = "lastfm-love"
     /// 分组竖线,占一整格,可以放不止一条。
     case divider
@@ -51,7 +50,7 @@ public enum NotchQuickAction: String, CaseIterable, Codable, Sendable {
         .volumeDown, .volumeUp, .mute,
         .searchLyrics, .toggleLyrics, .copyLine, .secondaryLine, .karaoke,
         .lyricsAdvance, .lyricsDelay, .lyricsOffsetReset,
-        .lyricsWindow, .lyricsWindowMini, .lyricsManager, .shareLyrics, .toggleOverlay, .lockOverlay, .menuBarLyrics,
+        .lyricsWindow, .lyricsManager, .shareLyrics, .toggleOverlay, .lockOverlay, .menuBarLyrics,
         .hideAllLyrics, .openPlayer,
         .lastfm, .lastfmLove, .settings, .close, .divider,
     ]
@@ -83,7 +82,7 @@ public enum NotchQuickAction: String, CaseIterable, Codable, Sendable {
         case .searchLyrics, .toggleLyrics, .copyLine, .secondaryLine, .karaoke,
              .lyricsAdvance, .lyricsDelay, .lyricsOffsetReset:
             return .lyrics
-        case .lyricsWindow, .lyricsWindowMini, .lyricsManager, .shareLyrics, .toggleOverlay, .lockOverlay, .menuBarLyrics,
+        case .lyricsWindow, .lyricsManager, .shareLyrics, .toggleOverlay, .lockOverlay, .menuBarLyrics,
              .hideAllLyrics, .openPlayer:
             return .surfaces
         case .lastfm, .lastfmLove, .settings, .close, .divider: return .other

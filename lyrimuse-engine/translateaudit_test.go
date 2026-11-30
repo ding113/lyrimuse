@@ -168,8 +168,9 @@ func TestLyricsSwapsResetTranslationAttempts(t *testing.T) {
 		}
 		return string(b)
 	}
-	if n := strings.Count(read("enrich.go"), "e.resetTranslationAttempts()\n"); n != 2 {
-		t.Errorf("enrich.go 升级重试、重新打分两处换正文都要清,只找到 %d 处", n)
+	// 升级重试、重新打分两处换正文;外加重新打分正文没变、聚合结果换了一份来源自带的译文那一处(06-engine-integration.md)。
+	if n := strings.Count(read("enrich.go"), "e.resetTranslationAttempts()\n"); n != 3 {
+		t.Errorf("enrich.go 升级重试、重新打分换正文、重新打分换译文三处都要清,只找到 %d 处", n)
 	}
 	if !containsCode(read("crossalbum.go"), "e.LyricsTrLang = src.LyricsTrLang\n\te.resetTranslationAttempts()") {
 		t.Error("跨专辑借词没清")

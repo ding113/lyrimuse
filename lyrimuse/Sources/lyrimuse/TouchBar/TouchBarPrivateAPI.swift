@@ -1,7 +1,7 @@
 import AppKit
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "touchbar")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "touchbar")
 
 /// 触控栏的系统级入口:功能栏(Control Strip)里那枚图标,和轻点它之后盖住整条触控栏的系统模态条。
 /// 两样都只有私有接口:公开的 `NSApp.touchBar` 只在本 App 处于前台时显示,而菜单栏 App 平时不在前台。

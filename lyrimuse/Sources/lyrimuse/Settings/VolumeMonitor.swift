@@ -28,7 +28,7 @@ import os
 // CoreAudio 的回调也派到这条队列上;主线程只往这条队列上派活、拿结果回来再碰 UI 状态。别在主线程上直接调
 // `AudioObject…`:coreaudiod 忙时这些调用会同步等几十秒(见 15 章决策 113)。
 
-private let volumeLogger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "volume")
+private let volumeLogger = Logger(subsystem: "io.github.ding113.cantilena", category: "volume")
 
 @MainActor
 final class VolumeMonitor {

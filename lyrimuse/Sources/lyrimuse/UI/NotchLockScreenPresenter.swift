@@ -19,7 +19,7 @@ enum NotchLockScreenPresenter {
     private static var unlockWatch = LockScreenUnlockWatch()
     /// 挪不进锁屏那层(私有函数没了):这次运行不再试。
     private static var spaceUnavailable = false
-    private static let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "notch-lock-screen")
+    private static let log = Logger(subsystem: "io.github.ding113.cantilena", category: "notch-lock-screen")
 
     /// 锁屏那份此刻露着。锁屏时歌词那一拍要不要接着走看它(`AppDelegate.applyScreenHidden`)。
     static var isPresenting: Bool { shownScreenID != nil }

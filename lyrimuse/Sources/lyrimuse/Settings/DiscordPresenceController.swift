@@ -3,7 +3,7 @@ import Combine
 import LyrimuseCore
 import OSLog
 
-private let discordLogger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "discord")
+private let discordLogger = Logger(subsystem: "io.github.ding113.cantilena", category: "discord")
 
 /// Discord「正在听」:把正在放的歌写进 Discord 的状态(资料卡、好友列表)。默认关。
 ///

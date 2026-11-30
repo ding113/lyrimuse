@@ -1,0 +1,5 @@
+main qwen3_pt_vad en htdemucs_ft,mdx SEG,LW,RT
+main qwen3_pt_vad zh htdemucs_ft,mdx,clean SEG,LW,RT
+main qwen3_pt zhgt clean FS,SEG,LW,RT
+mlx qwen3_mlx4 zhgt clean FS,SEG,LW,RT
+main stable_turbo zhgt clean FS,SEG,LW,RT

@@ -5,7 +5,7 @@ import OSLog
 import LyrimuseCore
 
 // 不记凭据原文(api_key / secret / session key),跟 LastfmAuthFlow 同一条纪律。
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lastfm-love")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lastfm-love")
 
 /// 当前曲目在 Last.fm 上的「喜欢」(love)。读写都走 Last.fm,跟在哪个播放器里放无关 —— 酷狗 /
 /// QQ 音乐 / 网易云这类没有脚本接口的播放器,歌词窗口里能用的「喜欢」只有这一个(12 章 §8)。

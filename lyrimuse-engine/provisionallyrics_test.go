@@ -37,32 +37,41 @@ func TestNotifyProvisionalLyrics(t *testing.T) {
 	notifyProvisionalLyrics(cancelled, neteaseInfo{}, usable)
 }
 
+// 首次解析的歌词部分按聚合合成(06-engine-integration.md):正文、逐字取自聚合,分数记 0、打分版本推到当前,出处记进
+// lyrics_aggregation、TTML 待写;判决不再写进条目(两槽都是空的),只在内存里给各源近况统计用(第三个返回值)。
 func TestLyricsEntryFromScored(t *testing.T) {
+	lrc := aggTestLRC(1000, "amber birch", "cedar dune", "elm fern", "grove heath")
 	scored := []scoredLyricCandidateResult{
-		{Source: "kugou", Score: 900, Lyrics: "[00:01.00]hi", LyricsYRC: "[1000,500](1000,500,0)hi"},
+		{Source: "kugou", Score: 900, Lyrics: lrc, LyricsYRC: aggTestYRC(1000, "amber birch", "cedar dune", "elm fern", "grove heath"),
+			HasWordTiming: true},
 		{Source: "qq", Score: -1},
 	}
 	ne := neteaseInfo{Cover: "https://example.invalid/c.jpg", Album: "A", SongURL: "https://example.invalid/s"}
 	q := []lyricQueryRecord{{Artist: "x", Title: "y"}}
-	e, picked := lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "x", "y", "A", 200, ne, scored, []string{"lrclib"}, q, false, "", nil)
+	e, picked, d := lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "x", "y", "A", 200, ne, scored, []string{"lrclib"}, q, false, "")
 	if picked == nil || picked.Source != "kugou" {
 		t.Fatalf("picked=%+v", picked)
 	}
-	if !e.Lyrics.EqualString("[00:01.00]hi") || e.LyricsSource != "kugou" || e.LyricsScore != 900 || e.LyricsYRC.IsZero() ||
+	if e.Lyrics.IsZero() || e.LyricsSource != "kugou" || e.LyricsScore != 0 || e.LyricsYRC.IsZero() ||
 		e.lyricsScoring() != currentLyricsScoring || e.ResolvedDurationSecs != 200 || e.DurationSecs != 200 {
 		t.Fatalf("歌词字段: %+v", e)
 	}
 	if e.CoverURL != ne.Cover || e.CoverSource != "netease" || e.CoverAlbum != "A" || e.NeteaseURL != ne.SongURL {
 		t.Fatalf("网易云封面与链接: %+v", e)
 	}
-	if e.LyricsDecision == nil || e.LyricsDecisionApplied != e.LyricsDecision || len(e.LyricsDecision.QueriesTried) != 1 ||
-		len(e.LyricsDecision.SourcesSkipped) != 1 || len(e.LyricsSourcesSkipped) != 1 {
-		t.Fatalf("决策存档: %+v", e.LyricsDecision)
+	if e.LyricsDecision != nil || e.LyricsDecisionApplied != nil {
+		t.Fatalf("自动解析不再写判决: %+v / %+v", e.LyricsDecision, e.LyricsDecisionApplied)
+	}
+	if e.LyricsAggregation == nil || e.LyricsAggregation.TextSource != "kugou" || e.lyricsTTMLPending == nil || len(e.LyricsSourcesSkipped) != 1 {
+		t.Fatalf("聚合出处: %+v", e.LyricsAggregation)
+	}
+	if d == nil || d.Winner != "kugou" || len(d.QueriesTried) != 1 || len(d.SourcesSkipped) != 1 {
+		t.Fatalf("内存里那份判决(各源近况统计用): %+v", d)
 	}
 
-	e, picked = lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "x", "y", "A", 200, ne, scored[1:], nil, nil, false, "", nil)
-	if picked != nil || !e.Lyrics.IsZero() || e.LyricsDecisionApplied != nil || e.LyricsDecision == nil {
-		t.Fatalf("选不出歌词:只留决策存档,不写出处 %+v", e)
+	e, picked, d = lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "x", "y", "A", 200, ne, scored[1:], nil, nil, false, "")
+	if picked != nil || !e.Lyrics.IsZero() || e.LyricsDecisionApplied != nil || e.LyricsDecision != nil || e.LyricsAggregation != nil || d == nil {
+		t.Fatalf("选不出歌词:条目里什么出处都不写 %+v", e)
 	}
 }
 
@@ -75,10 +84,10 @@ func TestProvisionalLyricsIsWired(t *testing.T) {
 	}
 	src := string(data)
 	for _, needle := range []string{
-		"roundCtx = withProvisionalLyrics(roundCtx, func(ne neteaseInfo, scored []scoredLyricCandidateResult) {",
-		"e, picked := lyricsEntryFromScored(decisionPath, artist, title, searchAlbum, durationSecs, ne, scored,",
-		"round.skippedSources(), queries.queries(), false, provisionalSource, lastShown)",
-		"shown := *picked\n\t\t\t\tonScreen = &shown\n",
+		"roundCtx = withProvisionalLyricsPicking(roundCtx, pick, func(ne neteaseInfo, scored []scoredLyricCandidateResult) {",
+		"return autoLyricsFor(artist, title, searchAlbum, durationSecs, scored, \"\")",
+		"e, picked, decision := lyricsEntryFromScored(decisionPath, artist, title, searchAlbum, durationSecs, ne, scored,",
+		"round.skippedSources(), queries.queries(), false, provisionalSource)",
 		"\tif rescue || romaRetry || len(missing) > 0 {\n\t\tnotifyProvisionalLyrics(ctx, ne, results)\n",
 		"primary != \"\" && usableLyricSourceCount(results) < targetSources {\n\t\tnotifyProvisionalLyrics(ctx, ne, results)\n",
 		"\n\tif usableLyricSourceCount(results) < targetSources {\n\t\tnotifyProvisionalLyrics(ctx, ne, results)\n",
@@ -141,39 +150,6 @@ func TestSameShownLyrics(t *testing.T) {
 	}
 }
 
-// 最终定案:挑出来的是别的源、跟屏上那份看不出差别时留在屏上那个源;看得出差别、或屏上那个源这一轮没有一样的那条,照旧换。
-func TestKeepShownLyrics(t *testing.T) {
-	setFeatureForTest(t, func(f *featureFlags) { f.LyricsSources = map[string]bool{"qq": true, "kugou": true} })
-	onScreen := scoredLyricCandidateResult{Source: "kugou", Score: 1184, Lyrics: "[00:01.00]a\n[00:02.00]b"}
-	qqSame := scoredLyricCandidateResult{Source: "qq", Score: 1185, Lyrics: "[offset:0]\n[00:01.000]a\n[00:02.000]b"}
-	scored := []scoredLyricCandidateResult{qqSame, onScreen}
-
-	var buf bytes.Buffer
-	prev := log.Writer()
-	log.SetOutput(&buf)
-	defer log.SetOutput(prev)
-	e, picked := lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "a", "t", "", 0, neteaseInfo{}, scored, nil, nil, false, "kugou", &onScreen)
-	if picked == nil || picked.Source != "kugou" || e.LyricsSource != "kugou" || e.LyricsDecision.Winner != "kugou" {
-		t.Fatalf("看不出差别该留在屏上那个源: picked=%+v source=%q", picked, e.LyricsSource)
-	}
-	if !strings.Contains(buf.String(), "kept_on_screen_over=qq") || strings.Contains(buf.String(), "provisional_winner") {
-		t.Errorf("决策日志该带 kept_on_screen_over、不带 provisional_winner: %q", buf.String())
-	}
-
-	if got := keepShownLyrics(scored, &scored[0], nil); got != &scored[0] {
-		t.Errorf("没有上屏过的,照旧用挑出来的")
-	}
-	qqDiff := scoredLyricCandidateResult{Source: "qq", Score: 1185, Lyrics: "[00:01.00]a\n[00:02.10]b"}
-	diff := []scoredLyricCandidateResult{qqDiff, onScreen}
-	if got := keepShownLyrics(diff, &diff[0], &onScreen); got != &diff[0] {
-		t.Errorf("时间不同,该换成挑出来的那份")
-	}
-	gone := []scoredLyricCandidateResult{qqSame}
-	if got := keepShownLyrics(gone, &gone[0], &onScreen); got != &gone[0] {
-		t.Errorf("屏上那个源这一轮没有候选,照旧用挑出来的")
-	}
-	changed := []scoredLyricCandidateResult{qqSame, {Source: "kugou", Score: 1100, Lyrics: "[00:01.00]a\n[00:02.00]c"}}
-	if got := keepShownLyrics(changed, &changed[0], &onScreen); got != &changed[0] {
-		t.Errorf("屏上那个源这一轮给的跟屏上不一样了,照旧用挑出来的")
-	}
-}
+// 原来这里钉「最终定案挑出来的是别的源、跟屏上那份看不出差别时留在屏上那个源」(keepShownLyrics,日志带
+// kept_on_screen_over)。自动解析改按聚合之后,每个发布点显示的都是那一刻全部候选聚合出来的那一份,没有「换了个源、内容一样」
+// 要挑的事,这条规则和 keepShownLyrics 一起删了;发布点之间看不看得出差别照旧用 sameShownLyrics(上面那个用例)。

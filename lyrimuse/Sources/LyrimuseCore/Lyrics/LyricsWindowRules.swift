@@ -154,17 +154,10 @@ public enum LyricsWindowDepth {
     }
 }
 
-/// 「切换迷你/完整尺寸」那个全局快捷键要切成哪种形态:窗口开着就换成另一种,没开就直接开成迷你(07 章决策 117)。
-public enum LyricsWindowMiniToggle {
-    public static func targetIsMini(windowOpen: Bool, isMini: Bool) -> Bool {
-        windowOpen ? !isMini : true
-    }
-}
-
-/// 迷你「单行 / 双行」那套显示哪几句。
+/// 列表歌词按「卡拉OK效果」开关取哪份行(灵动岛展开时的多行歌词用;原先也给旧歌词窗口用)。
 public enum MiniLyricsSelection {
-    /// 歌词窗口画的那份行。「卡拉OK效果」(迷你 `np:lyricsWindowMiniLyricsKaraoke`、完整 `np:lyricsWindowLyricsKaraoke`)关着时
-    /// 每行压成整行(去掉逐字和逐词读音,背景人声留着),id、时间、译文、读音不变;开着原样返回(见 07 章决策 116)。
+    /// 「卡拉OK效果」关着时每行压成整行(去掉逐字和逐词读音,背景人声留着),id、时间、译文、读音不变;开着原样返回
+    /// (见 07 章决策 116)。
     public static func lines(_ lines: [LyricsWindowLine], karaoke: Bool) -> [LyricsWindowLine] {
         karaoke ? lines : lines.map { LyricsWindowLine(id: $0.id, timeMs: $0.timeMs, line: lineLevelKeepingBackground($0.line)) }
     }
@@ -177,69 +170,6 @@ public enum MiniLyricsSelection {
         return SyncedLyricLine(romanization: flat.romanization, translation: flat.translation, mainText: flat.mainText,
                                words: nil, wordGroups: nil, side: flat.side, plainText: flat.plainText,
                                backgroundWords: background, backgroundRomanization: line.backgroundRomanization)
-    }
-
-    /// 当前行:引擎给的下标有效才有。
-    public static func currentIndex(currentLineIndex: Int?, lineCount: Int) -> Int? {
-        guard let i = currentLineIndex, i >= 0, i < lineCount else { return nil }
-        return i
-    }
-
-    /// 下一行:当前行的下一句;还没唱到第一句(当前行为 nil)时把第一句当预告。
-    public static func nextIndex(currentLineIndex: Int?, lineCount: Int) -> Int? {
-        guard let i = currentLineIndex else { return lineCount > 0 ? 0 : nil }
-        let j = i + 1
-        return j >= 0 && j < lineCount ? j : nil
-    }
-
-    /// 这一刻要不要画下一句。「单行」从不画:那一格空着的时候由接下来那一句占住(`slot`),
-    /// 间奏 / 前奏里那一格是三颗点。「多行」走到这里说明退回了两行那套(没有同步歌词 / 电台口白),照两行画。
-    public static func showsNextLine(layout: LyricsWindowMiniLyricsLayout) -> Bool {
-        layout != .oneLine
-    }
-
-    /// 当前那一格画的那一句。`upcoming` = 还没开唱的那一句提前占住这一格:照当前行的尺寸画、
-    /// 还没开始唱,到点直接开始填色,尺寸不变(07 章决策 126)。
-    public struct Slot: Equatable {
-        public let index: Int
-        public let upcoming: Bool
-
-        public init(index: Int, upcoming: Bool) {
-            self.index = index
-            self.upcoming = upcoming
-        }
-    }
-
-    /// 当前那一格此刻画哪一句(单行 / 双行同一份);三颗点亮着时那一格是点,返回 nil。`gapMarkerIndices` 是
-    /// 歌词窗口那份间奏点的下标(`LyricsGapMarker.index`,-1 = 前奏)。
-    ///
-    /// 有当前句就画当前句;两种时候画接下来那一句(`upcoming`):
-    /// - 还没唱到第一句:短到不配三颗点的前奏,以及长前奏三颗点熄灭后到开唱那 `GapRule.leadMs`;
-    /// - 间奏点熄灭后到下一句开唱那 `leadMs`:`scrollLineIndex` 已经领先一句,引擎的当前行却还停在上一句,
-    ///   不顶上的话唱完的上一句会再亮一次。
-    /// 没有间奏点的短间隙不算:那时 `scrollLineIndex` 也会领先(逐字歌词唱完即滚),上一句照旧留到下一句开唱。
-    public static func slot(currentLineIndex: Int?, scrollLineIndex: Int?, lineCount: Int,
-                            inGap: Bool, gapMarkerIndices: [Int]) -> Slot? {
-        guard !inGap, lineCount > 0 else { return nil }
-        guard let current = currentLineIndex else { return Slot(index: 0, upcoming: true) }
-        guard current >= 0, current < lineCount else { return nil }
-        if scrollLineIndex == current + 1, current + 1 < lineCount, gapMarkerIndices.contains(current) {
-            return Slot(index: current + 1, upcoming: true)
-        }
-        return Slot(index: current, upcoming: false)
-    }
-
-    /// 「双行」下面那一句:当前那一格那一句的再下一句;那一格是三颗点时,是点后面要唱的那一句。
-    public static func nextIndex(after slot: Slot?, currentLineIndex: Int?, lineCount: Int) -> Int? {
-        guard let slot else { return nextIndex(currentLineIndex: currentLineIndex, lineCount: lineCount) }
-        let next = slot.index + 1
-        return next < lineCount ? next : nil
-    }
-
-    /// 这一行下面挂不挂罗马音 / 译文。当前句挂;下一句只在没有当前句陪着时挂 —— 前奏 / 间奏里那一格是三颗点,
-    /// 下一句是这一刻唯一的一句歌词,同悬浮歌词「•••」下方那句。有当前句时下一句只是预告,不挂。
-    public static func showsSubLines(isCurrentRow: Bool, hasCurrentLine: Bool) -> Bool {
-        isCurrentRow || !hasCurrentLine
     }
 }
 
@@ -261,27 +191,5 @@ public enum AMVibrancy {
             return min(0.97, max(bgV + minC, brightness))
         }
         return max(0.22, bgV - 0.32)
-    }
-}
-
-/// 「设置 › 歌词窗口 › 打开」要的形态:预览停在迷你就开迷你窗,停在完整就开完整窗口。
-///
-/// 只认刚发出的请求:那次没开成(比如启动太早、打开窗口的入口还没就位),之后从菜单栏、快捷键
-/// 打开时不该突然切成迷你。
-public struct LyricsWindowFormRequest: Equatable, Sendable {
-    public static let lifetime: TimeInterval = 3
-
-    public let mini: Bool
-    public let issuedAt: Date
-
-    public init(mini: Bool, issuedAt: Date) {
-        self.mini = mini
-        self.issuedAt = issuedAt
-    }
-
-    /// 还算不算数。时钟往回拨过(now 早于发出时刻)也不算。
-    public func isFresh(now: Date) -> Bool {
-        let age = now.timeIntervalSince(issuedAt)
-        return age >= 0 && age <= Self.lifetime
     }
 }

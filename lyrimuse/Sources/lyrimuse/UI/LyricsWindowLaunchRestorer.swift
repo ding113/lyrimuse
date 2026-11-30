@@ -2,7 +2,7 @@ import AppKit
 import LyrimuseCore
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics-window")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lyrics-window")
 
 /// 启动时重开歌词窗口的 App 侧接线(07 章决策 72、123、124):时序与判定在 Core `LyricsWindowLaunchRestore`,
 /// 这里开窗、核对、记日志。SceneActionRegistrar 在启动时调一次 `start`。
@@ -14,7 +14,7 @@ enum LyricsWindowLaunchRestorer {
     private static var restore = LyricsWindowLaunchRestore()
     private static var openWindow: () -> Void = {}
 
-    /// - Parameter openWindow: 置好启动重开的标记、让 SwiftUI 开那扇窗(环境 action 只在 SceneActionRegistrar 拿得到)。
+    /// - Parameter openWindow: 不激活 App 地开出歌词窗口(`StageLyricsWindowController.openAtLaunch`)。
     static func start(openWindow: @escaping () -> Void) {
         restore = LyricsWindowLaunchRestore()
         self.openWindow = openWindow
@@ -24,10 +24,8 @@ enum LyricsWindowLaunchRestorer {
     }
 
     private static func step() {
-        // 迷你被「暂停时隐藏」「全屏时隐藏」藏着也算上了屏,不重开(07 章决策 142)。
         let probe = LyricsWindowLaunchRestore.Probe(
-            onScreen: LyricsMiniPanelAutoHide.shared.isHoldingPanel
-                || (LyricsWindowSession.window.map { $0.isVisible || $0.isMiniaturized } ?? false),
+            onScreen: LyricsWindowSession.window.map { $0.isVisible || $0.isMiniaturized } ?? false,
             stillWanted: LyricsWindowSession.shouldReopenAtLaunch && !AppExit.isTerminating)
         switch restore.next(probe) {
         case .open(let checkAfter):
@@ -50,7 +48,7 @@ enum LyricsWindowLaunchRestorer {
         }
     }
 
-    /// 窗口已经建出来、只是没上屏,就直接摆到最前;还没建出来才交给 SwiftUI 开。
+    /// 窗口已经建出来、只是没上屏,就直接摆到最前;还没建出来才去开。
     private static func open() {
         if let window = LyricsWindowSession.window {
             window.orderFrontRegardless()

@@ -69,25 +69,26 @@ enum LyricsRematchRunner {
     /// 结论那一句。
     static func text(_ line: LyricsRematch.Line) -> String {
         switch line {
-        case let .filled(source, score):
-            return String(format: L10n.t("已补全「%1$@」的歌词（%2$@ 分）"), sourceDisplayName(source), "\(score)")
-        case let .switched(source, score, previous):
-            return String(format: L10n.t("已更换为「%1$@」（%2$@ 分），原为「%3$@」"),
-                          sourceDisplayName(source), "\(score)", sourceDisplayName(previous))
-        case let .refreshed(source, score, text, timing):
+        // 聚合管线下没有"得分"(引擎的 winner_score 恒为 0):结论只说正文取自谁、变了什么,不再报分数。
+        case let .filled(source, _):
+            return String(format: L10n.t("已补全歌词，正文取自「%@」"), sourceDisplayName(source))
+        case let .switched(source, _, previous):
+            return String(format: L10n.t("已重新聚合，正文改取自「%1$@」，原为「%2$@」"),
+                          sourceDisplayName(source), sourceDisplayName(previous))
+        case let .refreshed(source, _, text, timing):
             // 别说"更新的一份":只知道内容不一样,不知道哪份更新 —— 同一个源完全可能这一轮匹配到另一个版本。
             // 三句完整句子而不是拼接:中文的"都"和英文的语序都拼不出来(同 batchDeleteMessage 那条注释)。
             let template: String
             if text && timing {
-                template = L10n.t("已重新匹配：仍为「%1$@」，但歌词正文和逐字时间轴均有变化，已更新为本轮结果（%2$@ 分）")
+                template = L10n.t("已重新聚合：正文仍取自「%@」，歌词正文和逐字时间轴均有变化，已更新为本轮结果")
             } else if timing {
-                template = L10n.t("已重新匹配：仍为「%1$@」，但逐字时间轴有变化，已更新为本轮结果（%2$@ 分）")
+                template = L10n.t("已重新聚合：正文仍取自「%@」，逐字时间轴有变化，已更新为本轮结果")
             } else {
-                template = L10n.t("已重新匹配：仍为「%1$@」，但歌词正文有变化，已更新为本轮结果（%2$@ 分）")
+                template = L10n.t("已重新聚合：正文仍取自「%@」，歌词正文有变化，已更新为本轮结果")
             }
-            return String(format: template, sourceDisplayName(source), "\(score)")
-        case let .unchanged(source, score):
-            return String(format: L10n.t("已重新匹配：仍为「%1$@」（%2$@ 分），未找到更好的结果"), sourceDisplayName(source), "\(score)")
+            return String(format: template, sourceDisplayName(source))
+        case let .unchanged(source, _):
+            return String(format: L10n.t("已重新聚合：结果与现有歌词相同（正文取自「%@」）"), sourceDisplayName(source))
         case let .notDecidable(previous):
             if previous.isEmpty {
                 return L10n.t("本轮有歌词源未应答，为避免误降级未作更换，可稍后重试")

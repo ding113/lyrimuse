@@ -18,7 +18,7 @@ final class ReportingSwitchNotifier {
     /// 提示过的 bundle id → 当时的播放器版本。
     private static let hintedKey = "np:reportingSwitchHinted"
 
-    private let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "notify")
+    private let log = Logger(subsystem: "io.github.ding113.cantilena", category: "notify")
     private var observer: NSObjectProtocol?
 
     func start() {

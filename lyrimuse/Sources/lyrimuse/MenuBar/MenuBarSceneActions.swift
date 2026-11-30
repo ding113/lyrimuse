@@ -118,15 +118,8 @@ private struct SceneActionRegistrar: View {
                 AppActions.shared.openLyricsManager = {
                     WindowActivation.openScene("lyrics-manager") { openWindowAction(id: "lyrics-manager") }
                 }
-                // 迷你是面板、完整是场景,按要的形态开(07 章决策 133);面板不激活 App。
-                AppActions.shared.openLyricsWindow = {
-                    LyricsWindowSession.open {
-                        WindowActivation.openScene("lyrics-window") { openWindowAction(id: "lyrics-window") }
-                    }
-                }
-                AppActions.shared.openLyricsWindowScene = {
-                    WindowActivation.openScene("lyrics-window") { openWindowAction(id: "lyrics-window") }
-                }
+                // 歌词窗口是 AppKit 窗口(歌词舞台),不是 SwiftUI 场景:开窗、激活、后台 / 隐身开窗都在它的控制器里。
+                AppActions.shared.openLyricsWindow = { StageLyricsWindowController.shared.open() }
                 AppActions.shared.presentLyricsSearchWindow = {
                     WindowActivation.openScene("lyrics-quick-search") { openWindowAction(id: "lyrics-quick-search") }
                     // 窗口已经开着(没被真关掉)时,上面这行只是把它带到前台,不会让
@@ -157,23 +150,14 @@ private struct SceneActionRegistrar: View {
                 // 是因为它们永远是用户手动点出来的、那时候 App 早已完全启动稳定。加一个
                 // 不长的延迟,让启动流程先跑完再发起,就能稳定弹出来。
                 // 启动时开哪些窗口照 LaunchWindowPlan 办:引导没走完弹引导;上次退出时歌词窗口开着、没开静默启动,
-                // 就照原样再开出来(迷你与否由窗口自己接着,见 LyricsWindowSession);静默启动时一扇都不开(14 章决策 62)。
-                // 歌词窗口:同一个启动时序坑,首开同样等 0.5 秒;开了核对窗口上没上屏,没上屏再开(07 章决策 124)。
-                // 不走 openLyricsWindow:那条先激活 App,装机 / 重启时会把键盘焦点从用户正在用的 App 抢过来。
-                // 窗口由 attach 取走标记后 orderFrontRegardless 摆出来(07 章决策 123)。
+                // 就照原样再开出来;静默启动时一扇都不开(14 章决策 62)。歌词窗口首开等 0.5 秒,开了核对窗口上没上屏,
+                // 没上屏再开(07 章决策 124)。不走 openLyricsWindow:那条先激活 App,装机 / 重启时会把键盘焦点从用户正在用的
+                // App 抢过来;`openAtLaunch` 摆到最前、不当 key(07 章决策 123)。
                 let plan = LaunchWindowPlan(silentLaunch: settings.silentLaunch,
                                             hasCompletedOnboarding: settings.hasCompletedOnboarding,
                                             lyricsWindowWasOpen: LyricsWindowSession.shouldReopenAtLaunch)
                 if plan.reopensLyricsWindow {
-                    // 上次是迷你就直接开面板(不开场景,07 章决策 133)。
-                    LyricsWindowLaunchRestorer.start {
-                        if UserDefaults.standard.bool(forKey: LyricsWindowSession.miniModeKey) {
-                            LyricsMiniPanelHost.show(atLaunch: true)
-                        } else {
-                            LyricsWindowSession.markRestoringAtLaunch()
-                            openWindowAction(id: "lyrics-window")
-                        }
-                    }
+                    LyricsWindowLaunchRestorer.start { StageLyricsWindowController.shared.openAtLaunch() }
                 } else if plan.forgetsOpenLyricsWindow {
                     LyricsWindowSession.forgetOpen()
                 }

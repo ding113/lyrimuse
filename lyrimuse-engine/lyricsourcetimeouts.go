@@ -20,6 +20,10 @@ const (
 	zingHTTPTimeout  = 6 * time.Second
 	// megalobizHTTPTimeout:Megalobiz 的搜索和取词,实测一两百毫秒。
 	megalobizHTTPTimeout = 6 * time.Second
+	// musixmatchHTTPTimeout:Musixmatch 的 macro.subtitles.get(一次跑完匹配、逐行、逐字、纯文本),实测一两百毫秒到一秒多。
+	musixmatchHTTPTimeout = 8 * time.Second
+	// lrcmuxHTTPTimeout:LRCMux 没缓存时要替我们问一圈上游(它自己给每个上游 5 秒),留够这一圈。
+	lrcmuxHTTPTimeout = 9 * time.Second
 	// miguAlbumInfoTimeout:咪咕按专辑 ID 取专辑信息。
 	miguAlbumInfoTimeout = 4 * time.Second
 	// ytmusicHomePageTimeout:取 YouTube Music 首页拿 VISITOR_DATA。

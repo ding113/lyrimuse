@@ -3,7 +3,7 @@ import Foundation
 import OSLog
 import ServiceManagement
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "login-item")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "login-item")
 
 // 「开机启动」= 系统登录项(`SMAppService.mainApp`,macOS 13+),。
 //

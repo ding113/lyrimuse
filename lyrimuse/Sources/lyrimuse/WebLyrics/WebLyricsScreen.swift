@@ -39,7 +39,7 @@ final class WebLyricsScreenHub {
     }
     private var viewers: [ObjectIdentifier: Viewer] = [:]
     private var statsTimer: Timer?
-    private static let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "web-lyrics")
+    private static let log = Logger(subsystem: "io.github.ding113.cantilena", category: "web-lyrics")
 
     func add(_ connection: WebLyricsConnection, viewport requested: WebLyricsViewport, video: Bool) {
         var key = Key(viewport: requested, video: video)
@@ -256,7 +256,7 @@ final class WebLyricsScreenRenderer {
     private static let idleModelInterval: TimeInterval = 1.0 / 2
     /// 左栏整组垂直居中后再往上挪的量,同歌词窗口(`fullBody` 里 `-safeAreaInsets.top / 2 - 2`,顶部 inset 约 28pt)。
     private static let paneVerticalOffset: CGFloat = 16
-    private static let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "web-lyrics")
+    private static let log = Logger(subsystem: "io.github.ding113.cantilena", category: "web-lyrics")
 
     private let playback = WindowPlayback()
     private var subs: [AnyCancellable] = []
@@ -764,9 +764,10 @@ final class WebLyricsScreenRenderer {
         }
     }
     /// 字号按歌词那一栏的宽算;竖排、手机时那一栏是整宽,扣掉左右边距再算,不然平板竖放时字比横放还大一圈。
+    /// 再乘歌词窗口的「字号」倍数(`WindowPlayback.fontScale`)。
     private var fontSize: CGFloat {
         let column = arrangement == .columns ? width - listX : width - listLeading - listTrailing
-        return LyricsWindowTypography.listFontSize(columnWidth: column, viewportHeight: height)
+        return (LyricsWindowTypography.listFontSize(columnWidth: column, viewportHeight: height) * playback.fontScale).rounded()
     }
     private var paneStyle: WebLyricsPlayerPane.Style {
         switch arrangement {
@@ -1199,7 +1200,7 @@ final class WebLyricsScreenRenderer {
         }
         if let link = infoDetails?.links?.songLink(forPlayerBundleID: PlaybackCoordinator.shared.resolvedPlayerBundleID,
                                                    webPlatformID: PlaybackCoordinator.shared.resolvedWebPlatformID) {
-            rows.append(.init(label: L10n.t("网页"), value: LyricsWindowView.platformDisplayName(link.platform), link: link.url))
+            rows.append(.init(label: L10n.t("网页"), value: link.platform.displayName, link: link.url))
         }
         let stats = LastfmStatsService.shared
         if stats.isConnected {
@@ -1370,7 +1371,7 @@ final class WebLyricsFrameSource: @unchecked Sendable {
     private static let idleInterval: TimeInterval = 1.0 / 5
     /// 同时在 GPU 或编码器里的帧数上限;像素缓冲比它多一块,正在画的那块不会是正在编的。
     private static let maxFramesInFlight = 2
-    private static let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "web-lyrics")
+    private static let log = Logger(subsystem: "io.github.ding113.cantilena", category: "web-lyrics")
 
     private let queue = DispatchQueue(label: "me.yudaotor.lyrimuse.web-lyrics.frames", qos: .userInteractive)
     /// 缩放和编码在这条串行队列上按画的顺序一次一帧做:视频编码器要求帧按顺序交进去,别指望 Metal 完成回调线程的顺序。

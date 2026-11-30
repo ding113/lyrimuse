@@ -10,7 +10,7 @@ import QuartzCore
 /// 放不放、放哪份跟歌词窗口那张封面卡同一套闸(`MotionCoverView`):有本地 mp4、没开减弱动态效果、在放、有网页看着。
 /// 静态封面始终铺在底下,这一层到货时淡入。见 19 章决策 23。
 final class WebLyricsMotionCover: @unchecked Sendable {
-    private static let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "web-lyrics")
+    private static let log = Logger(subsystem: "io.github.ding113.cantilena", category: "web-lyrics")
     let layer = CALayer()
 
     /// 排着的每一份各挂一个输出;出帧线程只认有新帧的那一个,不碰播放器。由 `lock` 保护。

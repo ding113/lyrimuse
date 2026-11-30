@@ -37,7 +37,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")" # lyrimuse/
 
-APP_NAME="Lyrimuse"
+APP_NAME="Cantilena"
 
 # 这次请求的时刻、是不是一次不带参数的普通装机:排队合并要用(见下面 coalesce_if_installed),必须在排队之前记。
 BUILD_REQUESTED_AT="$(/usr/bin/python3 -c 'import time; print("%.3f" % time.time())')"
@@ -277,7 +277,31 @@ fi
 # (ad-hoc 那条是钉死到某一个二进制的)。这张私钥待在 login 钥匙串里、由系统按 ACL 管,只有 codesign
 # 用得到;要更严格就把证书删掉,下次构建自动退回 ad-hoc。
 DEV_SIGN_NAME="Lyrimuse Dev Signing"
+# Fork 的签名身份:显式的 LYRIMUSE_SIGN_ID > 团队 $SIGN_TEAM 的 Developer ID Application(能公证、能发给别人)
+# > 同团队的 Apple Development(本机装、本机用)> 旧的自签名证书 > ad-hoc。都按证书的 SHA-1 取,
+# 同一张证书出现在两个钥匙串里时按名字取会报 ambiguous。
+SIGN_TEAM="${LYRIMUSE_SIGN_TEAM:-BHQTZC28AQ}"
 SIGN_ID="${LYRIMUSE_SIGN_ID:-}"
+# 注意 set -o pipefail:管道里不能有提前退出的读者(grep -q、awk 里 exit),否则上游吃 SIGPIPE、整条管道算失败,
+# 这里就会悄悄退回 ad-hoc。先把输出收进变量再判断。
+pick_identity() { # $1 = 证书名前缀
+  local ids
+  ids="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+  printf '%s\n' "$ids" | awk -v p="$1" -v t="($SIGN_TEAM)" 'index($0, "\"" p) && index($0, t) && !found { print $2; found = 1 }'
+}
+pick_dev_identity() { # Apple Development 的括号里是个人 ID,团队在证书 OU 里:逐张对 OU
+  local ids pems h subj
+  ids="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+  pems="$(security find-certificate -a -Z -p 2>/dev/null || true)"
+  for h in $(printf '%s\n' "$ids" | awk '/"Apple Development: /{print $2}' | sort -u); do
+    subj="$(printf '%s\n' "$pems" | awk -v h="$h" '/^SHA-1 hash:/{keep=($3==h)} keep' | openssl x509 -noout -subject 2>/dev/null || true)"
+    case "$subj" in
+      *"OU=$SIGN_TEAM"*) echo "$h"; return ;;
+    esac
+  done
+}
+if [ -z "$SIGN_ID" ]; then SIGN_ID="$(pick_identity "Developer ID Application: ")"; fi
+if [ -z "$SIGN_ID" ]; then SIGN_ID="$(pick_dev_identity)"; fi
 if [ -z "$SIGN_ID" ]; then
   if security find-identity -p codesigning 2>/dev/null | grep -q "$DEV_SIGN_NAME"; then
     SIGN_ID="$DEV_SIGN_NAME"
@@ -285,6 +309,13 @@ if [ -z "$SIGN_ID" ]; then
     SIGN_ID="-"
   fi
 fi
+# Apple 签发的证书:把"指定要求"绑到团队(证书 OU),不绑某一张证书 —— 以后换成 Developer ID、证书续期,
+# TCC 授权(自动化、仅系统录音、屏幕录制)都还认。自签名 / ad-hoc 用 codesign 默认的。
+SIGN_APPLE_ISSUED=0
+case "$SIGN_ID" in
+  -|"$DEV_SIGN_NAME") ;;
+  *) SIGN_APPLE_ISSUED=1 ;;
+esac
 if [ "$SIGN_ID" = "-" ]; then
   echo "==> codesign identity: ad-hoc(授权会在每次重装后失效,见脚本里这一段注释)"
 else
@@ -333,13 +364,13 @@ merge_slices() {
 
 # bundle id(同时是 App 自己那个 LaunchAgent 的 label)与引擎的 job label。三个名字跟
 # LyrimuseCore/Util/LyrimuseIdentity.swift 里那一套逐字一致。
-LABEL="me.yudaotor.lyrimuse"
-ENGINE_LABEL="com.lyrimuse.collector"
+LABEL="io.github.ding113.cantilena"
+ENGINE_LABEL="io.github.ding113.cantilena.engine"
 # 歌词引擎在包里的可执行文件名(= 进程名),跟 LyrimuseIdentity.engineExecutableName 逐字一致。换包时正在跑的
 # 旧进程可能还叫 collector:等旧进程退出、记旧 pid 这两处按 ENGINE_PATH_PATTERN 两个名字都认。
-ENGINE_NAME="lyrimuse-engine"
+ENGINE_NAME="cantilena-engine"
 ENGINE_PATH_PATTERN="Contents/Resources/(collector|$ENGINE_NAME)"
-LOG_FILE="$HOME/Library/Logs/Lyrimuse/lyrimuse.log"
+LOG_FILE="$HOME/Library/Logs/Cantilena/cantilena.log"
 # 展示版本(CFBundleShortVersionString)= tag 去掉 v:X.Y.Z 或 X.Y.Z-alpha|beta|rc.N。更新检查走 Sparkle
 # (SparkleUpdaterManager.swift;旧的 UpdateChecker.swift 已删),它比大小用的是 CFBundleVersion,由下面的
 # scripts/build-version.sh 另算成四段纯数字(原因见那个脚本头注)。CI(release.yml)在真正打 tag 触发时会
@@ -980,11 +1011,11 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
          <语言包>/InfoPlist.strings,由 Localization/generate-strings.py 从 catalog 生成。
          改这句要连 catalog 里那一条的英文一起改,selftest 本地化守卫对着查。 -->
     <key>NSAppleEventsUsageDescription</key>
-    <string>Lyrimuse needs to send Apple Events to media players and browsers to read the currently playing track and show synced lyrics.</string>
+    <string>Cantilena needs to send Apple Events to media players and browsers to read the currently playing track and show synced lyrics.</string>
     <!-- 灵动岛音浪「跟随音乐跳动」读播放器声音(进程级 tap)时系统弹「仅系统录音」授权框的用途说明;缺了这个 key
          系统不弹框、tap 只读到静音。英文原文,译文同上一条走 InfoPlist.strings。 -->
     <key>NSAudioCaptureUsageDescription</key>
-    <string>Lyrimuse reads only the player’s volume so the notch audio wave moves with the music. No audio is saved</string>
+    <string>Cantilena analyzes what the player is playing, on this Mac only, to correct lyric timing and make the notch audio wave move with the music. Audio is never recorded, saved or uploaded</string>
     <!-- 给"连接 Last.fm 账号"这一步的浏览器授权做自动回跳用
          (见 LastfmAuthFlow.authorizeURL 的 cb= 参数 + AppDelegate 的 GetURL 事件
          处理)——注册这个 scheme 之后,授权页跳转到 lyrimuse://lastfm-auth-callback
@@ -996,23 +1027,25 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
             <string>${LABEL}</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>lyrimuse</string>
+                <string>cantilena</string>
             </array>
         </dict>
     </array>
     <key>SUFeedURL</key>
-    <string>https://github.com/Yudaotor/lyrimuse/releases/latest/download/appcast.xml</string>
+    <string>https://github.com/ding113/lyrimuse/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key>
     <string>xTGKkA2z7gn42F0oyb6Qe4YyL+G/RTsKu5jvvsfytTE=</string>
+    <!-- Fork:不做周期性检查、不自动安装。更新源指向自己的仓库(目前没有发布版),上游的版本不会把 Cantilena 换掉。
+         以后要发自己的版本:生成自己的 EdDSA 密钥换掉 SUPublicEDKey,再把这两个键打开。 -->
     <key>SUEnableAutomaticChecks</key>
-    <true/>
+    <false/>
     <!-- "自动检查更新"开着才有意义的下一档:自动下载并安装,不用每次弹窗等用户点"安装"。
          默认开启。这两个键都只是**默认值**——跟 SUEnableAutomaticChecks
          同一个道理,用户在设置页手动改过之后,Sparkle 自己持久化在 UserDefaults 里的那份
          (SUAutomaticallyUpdate)说了算,不会被这里的默认值覆盖回去,见
          SparkleUpdaterManager.swift 的注释。 -->
     <key>SUAutomaticallyUpdate</key>
-    <true/>
+    <false/>
 </dict>
 </plist>
 PLIST
@@ -1052,7 +1085,11 @@ PLIST
 # 字符串不变，从裸可执行文件迁移到 .app 包这次代码结构本身发生了变化，系统确实没有认成
 # 同一个 App，自动化权限(控制 Music.app 播放)重新弹了一次系统授权对话框——那是那次
 # 迁移唯一一次性的代价，同意一次之后往后重新构建/重启都不会再弹。
-codesign -s "$SIGN_ID" --force --identifier "$LABEL" "$APP_DIR"
+SIGN_REQ_ARGS=()
+if [ "$SIGN_APPLE_ISSUED" = 1 ]; then
+  SIGN_REQ_ARGS=(--requirements "=designated => identifier \"$LABEL\" and anchor apple generic and certificate leaf[subject.OU] = \"$SIGN_TEAM\"")
+fi
+codesign -s "$SIGN_ID" --force --identifier "$LABEL" ${SIGN_REQ_ARGS[@]+"${SIGN_REQ_ARGS[@]}"} "$APP_DIR"
 # 单独一行:写成 `codesign -v … && echo` 时 set -e 不管 && 左边的失败,验不过照样往下换包。
 codesign -v "$APP_DIR"
 echo "    signature valid"

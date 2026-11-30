@@ -41,8 +41,6 @@ struct LyricsLayerList: NSViewRepresentable {
     }
 
     let spec: Spec
-    /// 歌词窗口的「闲置隐藏」:指示条跟着按钮组一起淡入淡出(07 章决策 129)。引用类型,不进 `Spec`。
-    var chromeFade: LyricsWindowChromeFade?
     /// 此刻的播放位置(歌词时间轴毫秒,含歌词偏移)。装动画、对表时各读一次。
     let nowMs: () -> Int
     let onTapLine: (Int) -> Void
@@ -66,7 +64,6 @@ struct LyricsLayerList: NSViewRepresentable {
         handle?.view = view
         view.minimumEdgePadding = minimumEdgePadding
         view.placement = placement
-        view.bindChromeFade(chromeFade)
         view.apply(spec)
     }
 }
@@ -168,8 +165,6 @@ final class LyricsLayerListView: NSView {
     /// 换句位移动画的键序号:几笔叠着走,每一笔一个键,不互相顶掉。
     private var shiftSerial = 0
     private var trackingArea: NSTrackingArea?
-    private weak var boundChromeFade: LyricsWindowChromeFade?
-    private var chromeFadeObserver: AnyCancellable?
 
     private struct BuildKey: Equatable, @unchecked Sendable {
         var lines: [LyricsWindowLine]
@@ -190,7 +185,7 @@ final class LyricsLayerListView: NSView {
     private static let resyncToleranceMs = 250
     private static let staggerKey = "lyrimuse.layer-list.shift"
     /// 整张重建一次各花了多久(debug 级,`log stream --level debug` 才看得到)。
-    private static let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics-layer-list")
+    private static let log = Logger(subsystem: "io.github.ding113.cantilena", category: "lyrics-layer-list")
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -715,9 +710,28 @@ final class LyricsLayerListView: NSView {
         updateDetachedRowVisibility()
     }
 
-    /// 不挂窗口时滚动指示条跟副屏的「闲置隐藏」走(挂在窗口上时用 `bindChromeFade`)。
+    /// 不挂窗口时滚动指示条跟副屏的「闲置隐藏」走。
     func setIndicatorVisible(_ visible: Bool) {
         fadeIndicator(visible: visible)
+    }
+
+    /// 指示条淡入淡出。动的是两层的 `opacity`,`isHidden` 仍归 `updateIndicator`。
+    private func fadeIndicator(visible: Bool) {
+        let target: Float = visible ? 1 : 0
+        for layer in [track, thumb] {
+            let from = layer.presentation()?.opacity ?? layer.opacity
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.opacity = target
+            CATransaction.commit()
+            guard from != target else { continue }
+            let a = CABasicAnimation(keyPath: "opacity")
+            a.fromValue = from
+            a.toValue = target
+            a.duration = visible ? LyricsWindowChromeIdle.fadeInSeconds : LyricsWindowChromeIdle.fadeOutSeconds
+            a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer.add(a, forKey: "lyrimuse.layer-list.indicator-fade")
+        }
     }
 
     private enum DepthCurve { case instant, line, hover }
@@ -888,34 +902,6 @@ final class LyricsLayerListView: NSView {
         CATransaction.commit()
     }
 
-    /// 指示条跟着歌词窗口的「闲置隐藏」淡入淡出(07 章决策 129)。动的是两层的 `opacity`,`isHidden` 仍归 `updateIndicator`。
-    func bindChromeFade(_ fade: LyricsWindowChromeFade?) {
-        guard fade !== boundChromeFade else { return }
-        boundChromeFade = fade
-        chromeFadeObserver = fade?.$visible.removeDuplicates().sink { [weak self] visible in
-            self?.fadeIndicator(visible: visible)
-        }
-        if fade == nil { fadeIndicator(visible: true) }
-    }
-
-    private func fadeIndicator(visible: Bool) {
-        let target: Float = visible ? 1 : 0
-        for layer in [track, thumb] {
-            let from = layer.presentation()?.opacity ?? layer.opacity
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            layer.opacity = target
-            CATransaction.commit()
-            guard from != target else { continue }
-            let a = CABasicAnimation(keyPath: "opacity")
-            a.fromValue = from
-            a.toValue = target
-            a.duration = visible ? LyricsWindowChromeIdle.fadeInSeconds : LyricsWindowChromeIdle.fadeOutSeconds
-            a.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            layer.add(a, forKey: "lyrimuse.layer-list.indicator-fade")
-        }
-    }
-
     /// 换句那一下滑块沿各行景深那条弹簧补间过去(同 SwiftUI 版指示条换句时的补间),用户自己滚时直接跟手。
     private func animateThumb(from: CGFloat) {
         updateIndicator(animated: false)
@@ -1039,8 +1025,6 @@ final class FlippedView: NSView {
     var onMouse: ((NSEvent, MouseKind) -> Void)?
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
-    /// 迷你面板不激活 App,第一下点击不认就永远点不动(同 `LyricsMiniHostingView`);完整那扇照旧先点一下激活。
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { window is LyricsMiniPanel }
     override func mouseDown(with event: NSEvent) {
         if let onMouse { onMouse(event, .down) } else { super.mouseDown(with: event) }
     }

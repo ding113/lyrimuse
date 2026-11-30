@@ -68,24 +68,6 @@ extension View {
         }
     }
 
-    /// 歌词窗口播放时弹出的那组浮层的底(「⋯」菜单、你的常听、翻译与发音、输出设备、简介、操作提示)。
-    /// macOS 26 起是液态玻璃 + 淡白发丝边,更早的系统退回 ultraThinMaterial + 淡白描边;两档同一层投影。
-    /// 深浅跟调用点的 colorScheme 走(有封面背景时调用点强制深色)。`compact` 是操作提示那种小条:投影收一档。
-    /// 见 07 章决策 155。
-    @ViewBuilder
-    func lyricsWindowFloatingPanelBackground(cornerRadius: CGFloat = 18, compact: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if #available(macOS 26.0, *) {
-            glassEffect(.regular, in: shape)
-                .overlay(shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
-                .shadow(color: .black.opacity(compact ? 0.25 : 0.35), radius: compact ? 14 : 24, y: compact ? 6 : 10)
-        } else {
-            background(.ultraThinMaterial, in: shape)
-                .overlay(shape.strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
-                .shadow(color: .black.opacity(compact ? 0.25 : 0.35), radius: compact ? 14 : 24, y: compact ? 6 : 10)
-        }
-    }
-
     /// 浮在设置页内容上面的提示条(引擎配置「应用中」那条)的底。macOS 26 起是玻璃,更早的系统退回 regularMaterial;
     /// 两档都带发丝边和一层浅投影:它压在会滚动的内容上,要跟底下的卡片分得开。
     @ViewBuilder
@@ -174,38 +156,6 @@ extension View {
         }
     }
 
-    /// 歌词窗口里那些浮在内容之上的玻璃胶囊(音量、窗口操作)。跟卡片同一套写法(玻璃 + 一条发丝描边),
-    /// 描边的理由见 settingsCardBackground:液态玻璃的可见度完全取决于背后有什么,而歌词
-    /// 窗口的背景是被高斯模糊过的专辑封面,亮暗随歌变化 —— 没有描边时边界时有时无。
-    func clearGlassCapsule(rim: Color) -> some View {
-        modifier(ClearGlassCapsule(rim: rim))
-    }
-}
-
-/// `clearGlassCapsule` 的本体,理由同 `SettingsCardBackground`:设置页歌词窗口预览里也有这种胶囊(「搜索歌词…」)。
-private struct ClearGlassCapsule: ViewModifier {
-    let rim: Color
-    @Environment(\.settingsGlassDisabled) private var glassDisabled
-
-    func body(content: Content) -> some View {
-        if #available(macOS 26.0, *), !glassDisabled {
-            // 用 .clear 不是 .regular。
-            //
-            // Liquid Glass 有两档材质:.regular 是磨砂,给普通 UI 用,在深色背景上就是一块
-            // 不透明的浅灰;.clear 才是给**浮在图像/媒体之上**的元素用的,更通透、能让背后
-            // 的内容透过来 —— Apple Music 那个音量胶囊正是这种场景。用户连着
-            // 两次指出"这个没透明",第一次的原因是玻璃套玻璃(见调用点注释),第二次就是
-            // 这里:位置改对了,材质档还是磨砂的那一档。
-            //
-            // 官方guidance 说 .clear 通常需要配一层压暗来保证对比度 —— 这里的图标和滑块
-            // 本来就是白色系,压暗那一层由 rim 描边和滑块自身的阴影兜住,不额外加。
-            content.glassEffect(.clear, in: Capsule())
-                .overlay(Capsule().strokeBorder(rim, lineWidth: 0.5))
-        } else {
-            content.background(Capsule().fill(.ultraThinMaterial))
-                .overlay(Capsule().strokeBorder(rim, lineWidth: 0.5))
-        }
-    }
 }
 
 /// 把一页里所有玻璃卡片包进同一个 GlassEffectContainer——同一个容器内的玻璃元素才会在
@@ -325,8 +275,9 @@ private struct SettingsGlassDisabledKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// 关掉玻璃卡片 / 玻璃按钮,一律走 macOS 26 之前那一档。设置页的歌词窗口预览要它:那张预览是把整扇歌词窗口
-    /// `scaleEffect` 缩小画进去的,玻璃里的内容不吃这层缩放和裁切,会按原尺寸画到预览框外面(07 章决策 156)。
+    /// 关掉玻璃卡片 / 玻璃按钮,一律走 macOS 26 之前那一档。给 `scaleEffect` 缩小画的预览用:玻璃里的内容不吃这层缩放和裁切,
+    /// 会按原尺寸画到预览框外面(07 章决策 156)。原先那张整扇旧歌词窗口缩小画的预览随旧窗口退役(新预览是歌词舞台本身,
+    /// 没有玻璃),眼下没有地方打开它。
     var settingsGlassDisabled: Bool {
         get { self[SettingsGlassDisabledKey.self] }
         set { self[SettingsGlassDisabledKey.self] = newValue }

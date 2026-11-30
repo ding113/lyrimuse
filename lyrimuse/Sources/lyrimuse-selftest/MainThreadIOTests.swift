@@ -686,7 +686,6 @@ func runMainThreadIOTests() {
             ("Settings/DiscordPresencePreview.swift", "struct DiscordPresencePreview: View {"),
             ("MenuBar/MenuBarPanel.swift", "private struct MenuBarPanelView: View {"),
             ("MenuBar/MenuBarPanelIdleCard.swift", "struct PanelIdleNowPlaying<Transport: View, Action: View>: View {"),
-            ("UI/MiniIdleStandby.swift", "struct MiniIdleStandby: View {"),
             ("UI/NotchEarExtras.swift", "struct NotchEarPlayerIcon: View {"),
             ("UI/NotchLyricsView.swift", "struct NotchIdleEarIconHost<Fallback: View>: View {"),
             ("UI/LyricShareWindow.swift", "struct LyricShareWindow: View {"),

@@ -18,7 +18,7 @@ final class LastfmMirrorNotifier {
     /// 已经弹过的那一次熔断的 `at`。
     private static let notifiedAtKey = "np:lastfmMirrorNotifiedAt"
 
-    private let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "notify")
+    private let log = Logger(subsystem: "io.github.ding113.cantilena", category: "notify")
     private var cancellable: AnyCancellable?
 
     func start() {

@@ -3,7 +3,7 @@ import Foundation
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "icloud-config")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "icloud-config")
 
 /// 把导出的配置放进 iCloud Drive 里一个固定文件夹,换新电脑时自动找出来。
 ///

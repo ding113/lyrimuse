@@ -52,7 +52,7 @@ final class WebLyricsServer: ObservableObject {
     private var connections: [ObjectIdentifier: WebLyricsConnection] = [:]
     private var subs: [AnyCancellable] = []
     private var started = false
-    private let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "web-lyrics")
+    private let log = Logger(subsystem: "io.github.ding113.cantilena", category: "web-lyrics")
 
     private init(channel: Channel) {
         self.channel = channel

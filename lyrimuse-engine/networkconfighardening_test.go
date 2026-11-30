@@ -544,15 +544,13 @@ func TestScrubSecretsParamNameBoundaries(t *testing.T) {
 	}
 }
 
-// 清单里全是这个版本不认识的源名:跟 App 一样当作全开,不能等于把所有已知源都关了。
+// 清单里有这个版本不认识的源名:不认识的不进集合。清单本身不再关源(06-engine-integration.md),结果恒是全部已知源。
 func TestResolveLyricsSourcesDropsUnknownNames(t *testing.T) {
-	got := resolveLyricsSources([]string{"future-source", "another"})
-	if len(got) != len(lyricSourceNames) {
-		t.Fatalf("全是不认识的名字应当退成全开: %v", got)
-	}
-	got = resolveLyricsSources([]string{"netease", "future-source"})
-	if len(got) != 1 || !got["netease"] || got["future-source"] {
-		t.Fatalf("不认识的名字去掉、认识的照留: %v", got)
+	for _, list := range [][]string{{"future-source", "another"}, {"netease", "future-source"}, nil} {
+		got := resolveLyricsSources(list)
+		if len(got) != len(lyricSourceNames) || got["future-source"] {
+			t.Fatalf("%v: 恒是全部已知源、不认识的名字不进集合: %v", list, got)
+		}
 	}
 }
 

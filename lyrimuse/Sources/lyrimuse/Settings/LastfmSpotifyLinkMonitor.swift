@@ -39,7 +39,7 @@ final class LastfmSpotifyLinkMonitor: ObservableObject {
     /// 也重算(到期是按时间推算的)。
     @Published private(set) var hint: LastfmSpotifyLink.PlayersRowHint?
 
-    private let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lastfm")
+    private let log = Logger(subsystem: "io.github.ding113.cantilena", category: "lastfm")
     private var timer: Timer?
     private var inflight = false
     private var settingsObserver: AnyCancellable?

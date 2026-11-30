@@ -40,6 +40,10 @@ const crossAlbumReuseToleranceSecs = 2.0
 // 同一条「评分高的赢」规则,两处结论保持一致。同分不动:同分说明两份都站得住,这时换一份
 // 只会让用户觉得歌词莫名其妙变了。只跟**同一打分版本**的兄弟比:不同版本的分数不在一把尺子上
 // (早期版本普遍多算几百分),拿旧版本的虚高分换掉新解析的词,还会让这条顶着新版本号再也不被重排。
+//
+// 自动解析改用聚合之后(lyricsaggresolve.go)条目不再记分数(lyrics_score 写 0、打分版本推到当前):聚合出来的条目之间、跟按旧规则
+// 选的条目之间(版本不同)都比不出「分高的」,这条对它们不起作用。分数不该再决定显示哪份歌词;同一段录音的几张专辑各自聚合,
+// 候选一样时结果本来就一样。
 func crossAlbumSiblingLyrics(cache map[string]enrichEntry, key string, self enrichEntry) string {
 	if self.DurationSecs <= 0 {
 		return ""
@@ -111,6 +115,10 @@ func adoptCrossAlbumSiblingLyrics(key string, e *enrichEntry) bool {
 	if e.ManualLyrics || e.ManualPickSHA != "" {
 		return false
 	}
+	// 自动聚合出来的那一份不按「分高的赢」去换(分数不再决定显示哪份歌词,见 crossAlbumSiblingLyrics 头注)。
+	if e.LyricsAggregation != nil {
+		return false
+	}
 	sib := crossAlbumSiblingLyrics(enrichCache, key, *e)
 	if sib == "" {
 		return false
@@ -132,6 +140,7 @@ func adoptCrossAlbumSiblingLyrics(key string, e *enrichEntry) bool {
 	e.LyricsRoma = src.LyricsRoma
 	e.LyricsSource, e.LyricsSourceURL = src.LyricsSource, src.LyricsSourceURL
 	e.LyricsScore = src.LyricsScore
+	e.copyLyricsAggregationFrom(src)
 	if len(e.LyricsSongwriters) == 0 {
 		e.LyricsSongwriters = src.LyricsSongwriters
 	}

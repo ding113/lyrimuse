@@ -2,7 +2,7 @@ import Foundation
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "settings-mirror")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "settings-mirror")
 
 /// 把 App 自己的偏好(界面外观、快捷键、歌词源顺序……)镜像成配置文件夹里的一个 JSON 文件。
 ///

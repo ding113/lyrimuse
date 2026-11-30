@@ -46,7 +46,7 @@ final class NotchUnknownPlayerPrompt: ObservableObject {
     /// 主动提醒进行中。
     @Published private(set) var isAlerting = false
 
-    private let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "notify")
+    private let log = Logger(subsystem: "io.github.ding113.cantilena", category: "notify")
     private var alertTask: Task<Void, Never>?
     /// 点了 × 的那个播放器:同一段连续播放里不再挂它;换了播放器、或它停了(notifier 传 nil)就清掉 ——
     /// 下次再放照旧提议。不落盘:× 的语义是"这次别烦我",不是"永远别提"(那是「加入信任列表」的反面,

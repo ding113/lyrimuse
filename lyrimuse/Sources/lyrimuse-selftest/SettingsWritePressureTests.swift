@@ -44,7 +44,9 @@ func runSettingsWritePressureContracts() {
             }
         }
     }
-    expectEqual(scanned >= 20, true, "写设置压力(契约): 扫到了全部滑杆(\(scanned) 根)")
+    // 下限只防扫描器失灵(一根都没扫到也会"全过");旧悬浮歌词编辑台、旧歌词窗口退役后剩二十根上下,
+    // 悬浮歌词设置那几根共用一个 `sliderControl` 调用点,只算一根。
+    expectEqual(scanned >= 15, true, "写设置压力(契约): 扫到了全部滑杆(\(scanned) 根)")
     expectEqual(missing, [], "写设置压力(契约): 每根滑杆都处理按下 / 松手,拖动中节流或只写草稿")
 
     let picker = source("UI/AppColorPicker.swift")

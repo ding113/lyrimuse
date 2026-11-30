@@ -9,6 +9,16 @@ private struct EnrichDecisionDuration: Decodable {
     enum CodingKeys: String, CodingKey { case songDurationSecs = "song_duration_secs" }
 }
 
+/// 条目里 `lyrics_aggregation` 只解 `matched.duration_secs`(聚合用作正文的那份在来源上对应的曲长),
+/// 同 `EnrichDecisionDuration`:聚合管线不再写判决,新条目的这个值只在这里。
+private struct EnrichAggregationDuration: Decodable {
+    struct Matched: Decodable {
+        let durationSecs: Double?
+        enum CodingKeys: String, CodingKey { case durationSecs = "duration_secs" }
+    }
+    let matched: Matched?
+}
+
 /// 是类不是结构体:字典槽位里只放指针,不按每条近 800 字节给空槽占位(见 15 章决策 24)。
 public final class EnrichCacheEntry: Decodable, Sendable {
     /// 主歌词。精简条目(带 `body_crc`)不解它,正文小文件里有同一份,用到时去读;不带 `body_crc` 的完整条目
@@ -237,6 +247,7 @@ public final class EnrichCacheEntry: Decodable, Sendable {
         case durationSecs = "duration_secs"
         case resolvedDurationSecs = "resolved_duration_secs"
         case lyricsDecision = "lyrics_decision"
+        case lyricsAggregation = "lyrics_aggregation"
         case lyricsSourcesSkipped = "lyrics_sources_skipped"
         case lyricsFillCount = "lyrics_fill_count"
         case bodyCRC = "body_crc"
@@ -325,7 +336,9 @@ public final class EnrichCacheEntry: Decodable, Sendable {
         plainLyricsSource = try c.decodeIfPresent(String.self, forKey: .plainLyricsSource)
         durationSecs = try c.decodeIfPresent(Double.self, forKey: .durationSecs)
         resolvedDurationSecs = try c.decodeIfPresent(Double.self, forKey: .resolvedDurationSecs)
+        // 老条目在判决里,聚合过的条目在 lyrics_aggregation.matched 里;两份都有时以判决为准(那是同一轮写的)。
         decisionSongDurationSecs = (try? c.decodeIfPresent(EnrichDecisionDuration.self, forKey: .lyricsDecision))?.songDurationSecs
+            ?? (try? c.decodeIfPresent(EnrichAggregationDuration.self, forKey: .lyricsAggregation))?.matched?.durationSecs
         lyricsSourcesSkipped = try c.decodeIfPresent([String].self, forKey: .lyricsSourcesSkipped)
         lyricsFillCount = try c.decodeIfPresent(Int.self, forKey: .lyricsFillCount)
         manualLyrics = try c.decodeIfPresent(Bool.self, forKey: .manualLyrics)

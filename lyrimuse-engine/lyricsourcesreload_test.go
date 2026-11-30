@@ -37,80 +37,39 @@ func rewrite(t *testing.T, path, body string) {
 	}
 }
 
-func TestLyricSourcesReloadWithoutRestart(t *testing.T) {
+// 「歌词来源」的勾选照常热读进来,但不再起作用(06-engine-integration.md):每一轮都问全部没下架的源。原来这里钉的是
+// 「勾上 / 取消勾选不重启就生效」「读不到文件退回启动时那份」「只认 lyrics_sources、不按迁移标记补源」,三条都是关掉源那一套
+// 的规矩,随设置一起退役;下面改钉「读得到、读不到、读坏了,结论都是全开」,以及测试用的进程内限定照旧能把一轮限到几个源上。
+func TestLyricSourcesFileNoLongerGates(t *testing.T) {
 	path := withFeaturesFile(t, `{"lyrics_sources":["netease","qq"]}`)
-
-	if !lyricSourceEnabled("netease") || !lyricSourceEnabled("qq") {
-		t.Fatalf("列表里的源该是开着的")
+	if !lyricSourceEnabled("netease") || !lyricSourceEnabled("kugou") || !lyricSourceEnabled("applemusic") {
+		t.Fatalf("没列出的源照样开着")
 	}
-	if lyricSourceEnabled("kugou") {
-		t.Fatalf("没列出的源该是关着的")
-	}
-
-	// 用户在设置里勾上酷狗、取消 QQ —— 没有任何重启,下一次判定就该看到新集合。
 	rewrite(t, path, `{"lyrics_sources":["netease","kugou"]}`)
-
-	if !lyricSourceEnabled("kugou") {
-		t.Errorf("新勾上的源没生效:热重读没发生(这正是它存在的理由)")
+	if !lyricSourceEnabled("qq") {
+		t.Errorf("取消勾选也不关")
 	}
-	if lyricSourceEnabled("qq") {
-		t.Errorf("取消勾选的源还开着:热重读没发生")
+	rewrite(t, path, `{这不是 json`)
+	if !lyricSourceEnabled("qq") || !lyricSourceEnabled("kugou") {
+		t.Errorf("文件坏了退回启动时那份,那一份也是全开")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if !lyricSourceEnabled("lrclib") {
+		t.Errorf("文件不在也是全开")
 	}
 }
 
-func TestLyricSourcesFallBackToStartupSet(t *testing.T) {
-	// 三种读不到的情况都必须退回启动时那份,而不是"空集合 = 全开"——后者会让用户
-	// 刻意关掉的源悄悄复活。
-	cases := []struct {
-		name  string
-		setup func(t *testing.T, path string)
-	}{
-		{"文件被删", func(t *testing.T, path string) {
-			if err := os.Remove(path); err != nil {
-				t.Fatalf("删文件: %v", err)
-			}
-		}},
-		{"文件坏了", func(t *testing.T, path string) {
-			rewrite(t, path, `{这不是 json`)
-		}},
+func TestLyricSourcesInProcessRestrictionForTests(t *testing.T) {
+	startup := features()
+	t.Cleanup(func() { setFeatures(startup); setLyricSourcesPath("") })
+	setLyricSourcesPath("")
+	featuresRef().LyricsSources = map[string]bool{"lrclib": true}
+	if !lyricSourceEnabled("lrclib") || lyricSourceEnabled("kugou") {
+		t.Errorf("没登记路径时用进程里那份(测试靠它把一轮限到假源上,不连真的歌词服务)")
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			path := withFeaturesFile(t, `{"lyrics_sources":["netease"]}`)
-			featuresRef().LyricsSources = map[string]bool{"lrclib": true}
-			if lyricSourceEnabled("lrclib") {
-				t.Fatalf("前置条件:文件读得到时该按文件来")
-			}
-			tc.setup(t, path)
-			if !lyricSourceEnabled("lrclib") {
-				t.Errorf("读不到文件时该退回启动时那份,而不是别的")
-			}
-			if lyricSourceEnabled("kugou") {
-				t.Errorf("读不到文件时退成了「全开」——用户关掉的源会悄悄复活")
-			}
-		})
-	}
-
-	t.Run("路径没登记", func(t *testing.T) {
-		startup := features()
-		t.Cleanup(func() { setFeatures(startup); setLyricSourcesPath("") })
-		setLyricSourcesPath("")
-		featuresRef().LyricsSources = map[string]bool{"lrclib": true}
-		if !lyricSourceEnabled("lrclib") || lyricSourceEnabled("kugou") {
-			t.Errorf("一次性 CLI 子命令(没登记路径)该直接用它自己加载的那份")
-		}
-	})
-}
-
-func TestLyricSourcesHotReadIgnoresMigrationFlags(t *testing.T) {
-	// 只认 lyrics_sources:迁移标记缺失(老配置)也不补源 —— 补源是 App 加载设置时的事,补完写进列表。
-	withFeaturesFile(t, `{"lyrics_sources":["netease"]}`)
-	for _, s := range []string{"amll", "lyricfind", "kuwo", "migu", "deezer", "applemusic", "soda"} {
-		if lyricSourceEnabled(s) {
-			t.Errorf("%s 没列在 lyrics_sources 里就是关的,不按迁移标记补", s)
-		}
-	}
-	if !lyricSourceEnabled("netease") {
-		t.Errorf("列出的源该是开着的")
+	if !lyricSourceEnabled(kkboxLocalLyricsSource) || !lyricSourceEnabled(importLyricsSource) {
+		t.Errorf("播放器本地歌词、导入的歌词不是联网源,恒开")
 	}
 }

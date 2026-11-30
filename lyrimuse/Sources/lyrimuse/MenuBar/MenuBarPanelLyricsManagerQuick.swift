@@ -8,7 +8,7 @@ import LyrimuseCore
 /// 重新匹配手改过 / 标了纯音乐 / 调过单曲时间轴的歌要先确认,在行内问,不弹确认框:确认框是另一扇窗,点它面板就收起了
 /// (同 MenuBarPanelQuickSettings 头注那条)。
 ///
-/// 每一项都跟歌词窗口右下那排按钮同一份实现:重新匹配走 `LyricsWindowRematch`(结论也发到同一条说明),
+/// 重新匹配走 `LyricsWindowRematch`(结论发到 `LyricsWindowActionNotes` 那一句,带「撤销」时在这里撤),
 /// 标纯音乐写回同搜索面板(`setInstrumental`)。
 struct PanelLyricsManagerRows: View {
     let close: () -> Void
@@ -34,7 +34,7 @@ struct PanelLyricsManagerRows: View {
         let stored: EnrichCacheReader.StoredEntry?
     }
 
-    /// 正在放的是一首歌时才有(广告、电台串场不算,同歌词窗口那排按钮)。
+    /// 正在放的是一首歌时才有(广告、电台串场不算)。
     private var song: Song? {
         let p = PlaybackCoordinator.shared
         guard !p.title.isEmpty, !p.isCurrentTrackAdBreak, !p.isRadioTalkBreak else { return nil }
@@ -53,7 +53,7 @@ struct PanelLyricsManagerRows: View {
                         close()
                         AppActions.shared.openLyricsQuickSearch?()
                     }
-                    // 自动匹配在飞时不开搜索面板:在面板里采纳的那份会让这一轮作废(同歌词窗口那颗)。
+                    // 自动匹配在飞时不开搜索面板:在面板里采纳的那份会让这一轮作废。
                     .disabled(song == nil || rematch.round != nil)
                 }
                 rematchRow(song)
@@ -68,13 +68,20 @@ struct PanelLyricsManagerRows: View {
                 instrumentalRow(song)
             }
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            // 重新匹配的结论(同歌词窗口胶囊上方那句)。快捷键回声不带歌名,不在这里说。
+            // 重新匹配、外部编辑器的结论;引擎给了 undo_id 时带「撤销」(旧歌词窗口说明条上那颗搬到这里)。
+            // 快捷键回声不带歌名,不在这里说。
             if let note = notes.note, !note.title.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Image(systemName: note.symbol).foregroundStyle(note.tint)
                     Text(note.text)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if notes.undo != nil {
+                        Spacer(minLength: 4)
+                        LyricsEditUndoButton(disabled: notes.undoing || rematch.round != nil) {
+                            Task { await notes.performUndo() }
+                        }
+                    }
                 }
                 .font(.system(size: 10))
                 .padding(.horizontal, 4)

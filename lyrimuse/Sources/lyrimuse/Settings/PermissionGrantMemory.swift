@@ -6,6 +6,10 @@ import Foundation
 enum PermissionGrantMemory {
     static let fullDiskAccessKey = "np:fullDiskAccessEverGranted"
     static let accessibilityKey = "np:accessibilityEverGranted"
+    /// 「仅系统录音」(音频对齐、音浪跟随音乐),见 `SystemAudioRecordingPermission`。
+    static let systemAudioRecordingKey = "np:systemAudioRecordingEverGranted"
+    /// 屏幕录制(悬浮歌词「随背景自动调整」),见 `ScreenRecordingPermission`。
+    static let screenRecordingKey = "np:screenRecordingEverGranted"
 
     static func record(_ key: String) {
         guard !UserDefaults.standard.bool(forKey: key) else { return }

@@ -42,7 +42,7 @@ func migratePlaceholderAlbumCovers() {
 		if len(e.PlayerCovers) == 0 && e.CoverSource != "player" {
 			continue
 		}
-		list = append(list, pending{k, e.CoverURL, e.LyricsDecision})
+		list = append(list, pending{k, e.CoverURL, e.matchedOrLatestDecision()})
 	}
 	enrichMu.Unlock()
 	if len(list) == 0 {

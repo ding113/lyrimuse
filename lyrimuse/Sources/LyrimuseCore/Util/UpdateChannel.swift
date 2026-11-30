@@ -10,7 +10,7 @@ import Foundation
 /// channel 过滤(`allowedChannels`)仍然接上,是第二道保险:预发布 appcast 的 item 都带 `<sparkle:channel>beta</sparkle:channel>`,
 /// 开关关着的实例即使被手动 `defaults write` 指到一份 beta appcast 也看不见它。
 public enum UpdateChannel {
-    public static let repository = "Yudaotor/lyrimuse"
+    public static let repository = "ding113/lyrimuse"
     /// 匿名读公开仓库的 Release 列表,**不带凭据**;30 条足够覆盖最近若干正式版 + 预发布。跟 star 数同一个 host,
     /// 01 章「对外请求」那张表登记的是 host 级别。
     public static let releasesAPIURL = URL(string: "https://api.github.com/repos/\(repository)/releases?per_page=30")!

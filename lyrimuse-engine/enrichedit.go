@@ -507,6 +507,8 @@ func applySaveEdit(e *enrichEntry, req enrichEditRequest) error {
 	e.LyricsSource = req.Source
 	// 用户直接改的这一条是原件,不再是从别的写法同步过来的副本。
 	e.LyricsEntityOrigin = ""
+	// 存进来的(手改、采纳候选、导入)不再是自动聚合的那一份:出处清掉,盘上的 TTML 下一次保存删掉(lyricsttmlstore.go)。
+	e.clearLyricsAggregation()
 	// 「手动采纳的候选」留内容指纹,供「手动选定歌词后锁定」追溯;别的保存一律清掉(旧指纹已不描述新正文)。
 	e.ManualPickSHA = ""
 	if req.FromManualPick {

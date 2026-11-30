@@ -637,6 +637,7 @@ func refreshEnrichIndexAtStartup() {
 	}
 	sweepKeyedDir(enrichBodiesDir(), "lyrics bodies")
 	sweepKeyedDir(songSharePreDir(), "song entity pre")
+	sweepLyricsTTMLDir()
 }
 
 // sweepKeyedDir 删掉按 key 命名(decisionSidecarName)的目录里没有对应条目的文件,以及写到一半留下的

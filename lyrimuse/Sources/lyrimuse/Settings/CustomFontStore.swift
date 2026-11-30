@@ -4,7 +4,7 @@ import Foundation
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "custom-font")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "custom-font")
 
 /// 用户导入的自定义字体(.ttf / .otf):字体选择器除了系统已装字体,
 /// 还能从本地文件导入。
@@ -149,12 +149,11 @@ final class CustomFontStore: ObservableObject {
             }
             let settings = AppSettings.shared
             let reset = [settings.fontFamilyName, settings.notchFontFamilyName, settings.menuBarLyricsFontFamily,
-                         settings.lyricsWindowFontFamily, settings.lyricsWindowMiniFontFamily].filter { $0 == font.familyName }.count
+                         settings.lyricsWindowFontFamily].filter { $0 == font.familyName }.count
             if settings.fontFamilyName == font.familyName { settings.fontFamilyName = "" }
             if settings.notchFontFamilyName == font.familyName { settings.notchFontFamilyName = "" }
             if settings.menuBarLyricsFontFamily == font.familyName { settings.menuBarLyricsFontFamily = "" }
             if settings.lyricsWindowFontFamily == font.familyName { settings.lyricsWindowFontFamily = "" }
-            if settings.lyricsWindowMiniFontFamily == font.familyName { settings.lyricsWindowMiniFontFamily = "" }
             logger.notice("remove \(font.familyName, privacy: .public): gone from refreshed list (\(available.count, privacy: .public) families), reset \(reset, privacy: .public) settings")
         }
     }

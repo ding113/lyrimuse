@@ -29,6 +29,7 @@ func (f *lrclibFake) requests() []*url.URL {
 // withLRCLIBFake:handle 返回状态码、额外响应头和响应体。出站闸、熔断器与 LRCLIB 缓存都换新的。
 func withLRCLIBFake(t *testing.T, handle func(r *http.Request) (int, http.Header, string)) *lrclibFake {
 	t.Helper()
+	drainEnrichResolvesForTest(t)
 	resetSourceCachesForTest(t)
 	savedGuard, savedBreaker, savedTransport := sharedHostGuard(), sharedLyricSourceBreaker(), sharedLyricSourceTransport()
 	setSharedHostGuard(newHostGuard(time.Now))

@@ -2,7 +2,7 @@ import Foundation
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "github-stars")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "github-stars")
 
 /// 「关于」页 GitHub 仓库那一行右边那个 star 数(「帮我在这里加一个
 /// star 数,代表我这个仓库目前实际的 star 数」)。

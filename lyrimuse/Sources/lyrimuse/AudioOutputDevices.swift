@@ -135,7 +135,7 @@ enum AudioOutputDeviceManager {
 @MainActor
 final class AudioOutputMonitor: ObservableObject {
     static let shared = AudioOutputMonitor()
-    nonisolated private static let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "audio-output")
+    nonisolated private static let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "audio-output")
 
     @Published private(set) var devices: [AudioOutputDeviceManager.Device] = []
     @Published private(set) var defaultID: AudioDeviceID?

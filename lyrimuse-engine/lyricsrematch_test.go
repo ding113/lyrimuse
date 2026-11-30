@@ -237,8 +237,9 @@ func TestManualRematchRescoresHandEditedEntry(t *testing.T) {
 	if e.ManualLyrics || e.LyricsSourceChoice != "" {
 		t.Errorf("换上冠军后人工修正与选定源两个标记都该清掉: manual=%v choice=%q", e.ManualLyrics, e.LyricsSourceChoice)
 	}
-	if e.LyricsDecision == nil || e.LyricsDecision.Path != lyricsDecisionPathManualRematch || !e.LyricsDecision.Applied {
-		t.Errorf("决策记录应标成手动重新匹配、已采用: %+v", e.LyricsDecision)
+	// 自动解析改按聚合之后(06-engine-integration.md)判决不再写进条目;换上的这一份记聚合出处。
+	if e.LyricsDecision != nil || e.LyricsAggregation == nil || e.LyricsAggregation.TextSource != "deezer" {
+		t.Errorf("换上的是聚合结果、出处写进 lyrics_aggregation、不写判决: decision=%+v agg=%+v", e.LyricsDecision, e.LyricsAggregation)
 	}
 	if got.Outcome != lyricsRematchChanged || got.Winner != "deezer" || got.Previous != "" || !got.HadLyrics || !got.TextChanged {
 		t.Errorf("结论 %+v", got)
@@ -251,7 +252,7 @@ func TestManualRematchRescoresHandEditedEntry(t *testing.T) {
 	}
 }
 
-// 没词的条目走补空那条路(retryLyricsUpgradeWith),决策记录同样标成手动。
+// 没词的条目走补空那条路(retryLyricsUpgradeWith),同样按聚合补上、记聚合出处。
 func TestManualRematchFillsEmptyEntry(t *testing.T) {
 	setupRescoreTest(t, []string{"deezer"}, nil)
 	const artist, title, album = rescoreTestArtist, "Empty Song", "Some Album"
@@ -268,8 +269,8 @@ func TestManualRematchFillsEmptyEntry(t *testing.T) {
 	if e.LyricsSource != "deezer" || e.Lyrics.IsZero() {
 		t.Fatalf("没词的条目应补上冠军: %+v", e)
 	}
-	if e.LyricsDecision == nil || e.LyricsDecision.Path != lyricsDecisionPathManualRematch {
-		t.Errorf("决策记录应标成手动重新匹配: %+v", e.LyricsDecision)
+	if e.LyricsDecision != nil || e.LyricsAggregation == nil {
+		t.Errorf("补上的是聚合结果、不写判决: decision=%+v agg=%+v", e.LyricsDecision, e.LyricsAggregation)
 	}
 	if got.Outcome != lyricsRematchChanged || got.HadLyrics || got.Winner != "deezer" {
 		t.Errorf("结论 %+v", got)

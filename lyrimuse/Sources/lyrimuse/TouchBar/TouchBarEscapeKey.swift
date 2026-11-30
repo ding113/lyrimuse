@@ -2,7 +2,7 @@ import AppKit
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "touchbar")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "touchbar")
 
 /// 1st generation 触控栏(左端是一颗虚拟 Esc 键)上展开歌词时,系统模态条占掉 Esc 那一格;歌词条用
 /// `escapeKeyReplacementItemIdentifier` 把这颗键放回去(见 17 章决策 36)。键帽上是「esc」,同系统那颗,不分语言;

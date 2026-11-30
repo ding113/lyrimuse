@@ -4,7 +4,7 @@ import Foundation
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "automation-permission")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "automation-permission")
 
 // 查/请求"自动化"权限(允许这个 App 用 Apple Event 控制 Music.app)——只覆盖
 // Lyrimuse 自己这一份身份,给 AppleMusicPositionClient 读精确播放进度用。

@@ -77,8 +77,14 @@ const (
 	// Zing MP3(越南,见 zing.go 头注)。越南曲库;逐行加逐字。补的是越南歌。
 	lyricSourceZing = "zing"
 	// Megalobiz(见 megalobiz.go 头注)。用户上传的逐行 LRC,官方公开接口;欧洲各语种的歌补一点。条款不许批量下载,
-	// 只在播放那一侧问(lyricSourceAllowedForRound)。默认排在最后。
+	// 只在播放那一侧问(lyricSourceAllowedForRound)。
 	lyricSourceMegalobiz = "megalobiz"
+	// Musixmatch(见 musixmatch.go 头注)。西方曲库覆盖最好的歌词库:逐行 + 词级逐字 + 社区译文。09 章决策 370 下架过,
+	// 2026-11-29 接回:新聚合管线(lyricsagg)里排第二,旧打分管线里跟别的源一样打分,默认顺序排在后面。
+	lyricSourceMusixmatch = "musixmatch"
+	// LRCMux(见 lrcmux.go 头注)。公开的歌词聚合接口,回的是 Deezer / 酷狗 / 网易云 / LRCLIB 等几家的词,低优先级的后备;
+	// 公共实例按 IP 限流很紧,只在播放那一侧、只在首轮问。默认排在最后。
+	lyricSourceLRCMux = "lrcmux"
 )
 
 const (
@@ -110,7 +116,7 @@ var lyricsSourceDefaultOrder = []string{
 	lyricSourceKugou, lyricSourceNetease, lyricSourceQQ, lyricSourceLRCLIB,
 	lyricSourceAMLL, lyricSourceLyricFind, lyricSourceKuwo, lyricSourceMigu, lyricSourceDeezer,
 	lyricSourceAppleMusic, lyricSourceSoda, lyricSourceVibe, lyricSourceGenie, lyricSourcePetitLyrics, lyricSourceZing,
-	lyricSourceMegalobiz,
+	lyricSourceMegalobiz, lyricSourceMusixmatch, lyricSourceLRCMux,
 }
 
 // lyricsPriorityPlayerLocal:「顺序优先」顺序表(lyrics_source_order)里「播放器自带歌词」那一项,不是歌词源。App
@@ -183,15 +189,13 @@ type featureFlagsFile struct {
 	DigestPushTime string `json:"digest_push_time,omitempty"`
 	// DigestTemplate:四档报告的自定义标题和正文,渠道还没选过推哪一套时沿用(digeststyle.go),见 digesttemplate.go。缺失 = 按默认推。
 	DigestTemplate *digestTemplate `json:"digest_template,omitempty"`
-	// LyricsSources：启用的歌词源集合(lyricSourceXxx 常量的子集)。nil / 缺失 = 全部启用。
-	// 文件里另有一组 xxx_lyrics 迁移标记(老配置升级后补上新加的源),只 App 读,补完写进这个列表。
-	LyricsSources []string `json:"lyrics_sources,omitempty"`
-	// LyricsSourceMode："smart"(默认,全部源全查+打分取最高分,见 enrich.go 的
-	// scoredLyricCandidates/pickLyricCandidate)或"priority"(按 LyricsSourceOrder
-	// 的顺序,取第一个给出能用、没带扣分项的候选的源,不比较分数高低;都带扣分项时取第一个能用的)。空值按 smart 处理。
-	LyricsSourceMode string `json:"lyrics_source_mode,omitempty"`
-	// LyricsSourceOrder：只有 LyricsSourceMode == "priority" 时才生效。缺失时按
-	// lyricsSourceDefaultOrder 兜底。
+	// LyricsSources / LyricsSourceMode / LyricsSourceOrder:旧的「歌词来源」「匹配算法」「顺序优先」三项设置。照常读,
+	// 不再起作用(06-engine-integration.md):每一轮都问全部没下架的源(resolveLyricsSources 恒给全集),显示哪份歌词由聚合
+	// 按固定优先级定(lyricsaggresolve.go),不看这里的开关、模式和顺序。LyricsSourceMode 只剩一处:没写过
+	// prefer_local_file_lyrics 时按它补缺省(resolvePreferLocalFileLyrics),让「优先用歌曲文件自带的歌词」跟 App 显示的一致。
+	// 文件里另有一组 xxx_lyrics 迁移标记(老配置升级后补上新加的源),只 App 读。
+	LyricsSources     []string `json:"lyrics_sources,omitempty"`
+	LyricsSourceMode  string   `json:"lyrics_source_mode,omitempty"`
 	LyricsSourceOrder []string `json:"lyrics_source_order,omitempty"`
 	// PreferLocalFileLyrics:放本机文件时先用文件自带的歌词(同名 .lrc、内嵌歌词),两种匹配算法通用。缺失时跟着匹配算法:
 	// 顺序优先为 true(同名 .lrc 一直排第一),智能算法为 false(按分数比)。见 resolvePreferLocalFileLyrics。
@@ -322,14 +326,8 @@ type featureFlags struct {
 	DigestPushTime digestClock
 	// DigestTemplate 跟默认一样的那一段是空串(resolveDigestTemplate)。
 	DigestTemplate digestTemplate
-	// pickLyricCandidate(enrich.go)读这三个字段决定冠军。
-	//
-	// 订正:原注释说 `lyrimuse-engine search-lyrics` 子命令"从不调用
-	// loadFeatureFlags、这三个字段在那条路径上永远是零值",**这是错的** —— searchcli.go
-	// 一直自己加载一遍(不然 LyricsSources 是 nil map,过滤时全部源被误判成"没启用"、
-	// 直接返回空列表)。LyricsSources 早就被 filterEnabledLyricSources 实际读取着;
-	// LyricsSourceMode/Order 在 -pick 模式下也被读(冠军要按用户选的「匹配算法」算)。
-	// 这条错注释误导过一轮设计评审,别再照它推结论。
+	// 这三个字段照常从文件里解析,不再决定问哪些源、怎么挑(见 featureFlagsFile.LyricsSources 头注)。LyricsSources 恒是全集
+	// (resolveLyricsSources);测试会直接改它,把一轮限到几个假源上。
 	LyricsSources    map[string]bool
 	LyricsSourceMode string
 	// 见 featureFlagsFile.PreferLocalFileLyrics,已按匹配算法补齐缺省。
@@ -646,18 +644,18 @@ func resolveTrustedPlayers(m map[string]string) map[string]string {
 	return out
 }
 
-// resolveLyricsSources:文件里的启用列表,先去掉这个版本不认识的源名(跟 App 侧 FeatureSettingsStore 的 compactMap
-// 同一口径:降级安装、手改过文件时清单里可能全是不认识的名字,不去掉的话这边等于所有已知源都关了,App 那边却显示
-// 全开);列表缺失 / 为空 = 全部启用。老配置升级后补上新加的源是 App 的事(xxx_lyrics 迁移标记),这里只认列表。
+// resolveLyricsSources:features.json 里的 lyrics_sources 照常读进来,但**不再起作用**:自动解析改用聚合管线之后
+// (lyricsaggresolve.go,06-engine-integration.md),每一轮都问全部没下架的源,优先级固定、不跟设置走。返回的恒是全集
+// (lyricSourceNames 去掉下架的)。凭据照样要紧:Apple Music 没连账号时那一路自己报「没连接」、不发请求;各源的熔断、额度、
+// 冷却都不变。
+//
+// 测试里直接改 featuresRef().LyricsSources 的那几处照旧能把这一轮限到几个假源上(lyricSourceEnabled 读的就是它),
+// 不会连到真的歌词服务:那是进程内的开关,不是用户的设置。
 func resolveLyricsSources(list []string) map[string]bool {
+	_ = list // 读了,不用
 	m := make(map[string]bool, len(lyricSourceNames))
-	for _, s := range list {
-		if slices.Contains(lyricSourceNames, s) {
-			m[s] = true
-		}
-	}
-	if len(m) == 0 {
-		for _, s := range lyricSourceNames {
+	for _, s := range lyricSourceNames {
+		if !isRetiredLyricSource(s) {
 			m[s] = true
 		}
 	}
@@ -679,6 +677,10 @@ func lyricSourceEnabled(source string) bool {
 	if isPlayerLocalLyricSource(source) || source == importLyricsSource {
 		return true
 	}
+	if isRetiredLyricSource(source) {
+		return false
+	}
+	// 用户在设置里关掉的源不再挡(resolveLyricsSources 恒给全集,见那里的头注);这里读到的集合只剩测试里进程内的限定。
 	enabled := currentLyricSources()
 	return len(enabled) == 0 || enabled[source]
 }
@@ -717,8 +719,9 @@ func lyricSourceEnabledSinceFor(prev []string, bulk bool) bool {
 	return false
 }
 
-// lyricSourceOnDemandOnly:只在用户实际在听、在找的时候问的源。Megalobiz 的条款不许整库镜像、批量下载(megalobiz.go 头注)。
-var lyricSourceOnDemandOnly = map[string]bool{lyricSourceMegalobiz: true}
+// lyricSourceOnDemandOnly:只在用户实际在听、在找的时候问的源。Megalobiz 的条款不许整库镜像、批量下载(megalobiz.go 头注);
+// LRCMux 的公共实例按 IP 每小时只给几十次(lrcmux.go 头注),批量轮次会把它当场用光。
+var lyricSourceOnDemandOnly = map[string]bool{lyricSourceMegalobiz: true, lyricSourceLRCMux: true}
 
 // lyricSourceAllowedForRound:这一轮问不问这个源。只在播放那一侧问的源只在 isOnDemandLyricRound 的轮次里问,别的轮次
 // (全量扫库、补空扫描、按组重搜、专辑预取、导入清单、开发用的命令行)一律不问。别的源不受影响。

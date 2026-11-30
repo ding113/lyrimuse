@@ -209,15 +209,13 @@ func runSettingsAuditContracts() {
                 && !rawRow.contains("Group {"), true,
                 "SettingsRawRow: 图标列只在有图标时画、自带定宽,不写成没有子视图就塌掉的 Group(14 章决策 203)")
     let settingsPage = app("SettingsView.swift")
-    expectEqual(sourceHas(settingsPage, "SettingsRawRow {\nsourceGrid(LyricsSource.settingsDisplayOrder)")
-                && sourceHas(settingsPage, "SettingsRawRow {\nVStack(alignment: .leading, spacing: 6) {\nText(L10n.t(\"未启用的来源\"))")
+    // 「顺序优先」列表和「未启用的来源」随来源选择一起退役(聚合管线下来源只读、按固定名次列,见 sourcesCard 头注)。
+    expectEqual(sourceHas(settingsPage, "SettingsRawRow {\nsourceGrid(LyricsSource.aggregationOrder)")
                 && sourceHas(settingsPage, "SettingsRawRow {\nLyricsTextSample(")
                 && sourceHas(settingsPage, "SettingsRawRow {\nSettingsEqualColumns(columns: 2, spacing: 6) {")
                 && sourceHas(sourceBody("private func readingGroupBlock(_ group: ReadingGroup) -> some View {", in: settingsPage), "return SettingsRawRow {")
-                && sourceHas(sourceBody("private func priorityRow(index: Int, source: LyricsPriorityEntry, visible: [LyricsPriorityEntry]) -> some View {", in: settingsPage),
-                             "return SettingsRawRow {")
                 && sourceHas(app("Settings/LanguagePackRow.swift"), "SettingsRawRow { packGrid }"), true,
-                "SettingsRawRow: 来源格子、读音示例与格子、语言包格子、顺序列表按整张卡宽排,不带 insetToText(14 章决策 203)")
+                "SettingsRawRow: 来源格子、读音示例与格子、语言包格子按整张卡宽排,不带 insetToText(14 章决策 203)")
     expectEqual(sourceHas(sourceBody("struct SettingsNote<Content: View>: View {", in: designSource),
                           ".fixedSize(horizontal: false, vertical: true)"), true,
                 "SettingsNote: 整块按理想高度排,文字 + 按钮的说明里文字不被外层压成一行截尾(14 章决策 204)")
@@ -242,11 +240,8 @@ func runSettingsAuditContracts() {
     expectEqual(sourceHas(screenSummary, "if settings.notchFollowsActiveScreen { return L10n.t(\"跟随窗口\") }")
                 && sourceHas(screenSummary, "return ScreenIdentity.isBuiltIn(screen) ? L10n.t(\"内建屏幕\") : screen.localizedName")
                 && sourceHas(screenSummary, "return L10n.t(\"已断开\")"), true, "工具栏摘要: 屏幕报短名")
-    let overlayStage = app("UI/OverlayEditorStage.swift")
     let notchStage = app("UI/NotchEditorStage.swift")
-    expectEqual(sourceHas(overlayStage, "detail: SettingsToggleSummary.detail(behaviorEntries),")
-                && sourceHas(overlayStage, "detail: OverlayStyleSummary.contentDetail,")
-                && sourceHas(notchStage, "detail: SettingsToggleSummary.detail(expandedEntries),")
+    expectEqual(sourceHas(notchStage, "detail: SettingsToggleSummary.detail(expandedEntries),")
                 && sourceHas(notchStage, "detail: SettingsToggleSummary.detail(behaviorEntries),"), true,
                 "工具栏摘要: 报数量的几颗按钮都带悬停整句")
     // 胶囊上每截摘要约 55pt(中文 600pt 卡片列),固定文案得在这个量级里:中文 ≤5 字、英文 ≤13 个字符、繁体 ≤5 字。
@@ -288,10 +283,6 @@ func runSettingsAuditContracts() {
                 && sourceHas(notchBehavior, "SettingsTileGrid(title: L10n.t(\"提示\"), columns: 3) { notificationTiles }")
                 && sourceHas(notchBehavior, "if inPopover {"), true,
                 "灵动岛「行为」: 抽屉里分三组,浮层里平铺")
-    let overlayBehavior = app("UI/OverlayBehaviorSettingsRows.swift")
-    expectEqual(sourceHas(overlayBehavior, "case .dragNeedsLongPress: return AppSettings.shared.overlayPlacementMode == .free")
-                && sourceHas(overlayBehavior, ".disabled(!item.isApplicable)"), true,
-                "悬浮歌词「长按拖动」: 位置不是「自由」时置灰")
 
     // ---- 歌词窗口 / 菜单栏 / 触控栏:跨形态同名、同序 ----
     expectEqual(sourceHas(toggleText, "if entries.count == 1 { return onCount == 1 ? L10n.t(\"已开启\") : L10n.t(\"未开启\") }"), true,
@@ -330,21 +321,21 @@ func runSettingsAuditContracts() {
                 "菜单栏: 「布局」入口图标同歌词窗口、触控栏")
     let readout = app("UI/StableReadout.swift")
     let panelQuick = app("MenuBar/MenuBarPanelQuickSettings.swift")
-    expectEqual(sourceHas(overlayStage, "StableReadout(text: widthValueText,\nwidest: String(format: L10n.t(\"%@pt\"), \"\\(Int(Self.widthRange.upperBound))\"))")
+    let floatingLyrics = app("UI/FloatingLyricsSettings.swift")
+    expectEqual(sourceHas(floatingLyrics, "StableReadout(text: readout(value.wrappedValue), widest: widest, font: nil, minWidth: 46)")
                 && sourceHas(menuBarStage, "StableReadout(text: widthValueText,\nwidest: String(format: L10n.t(\"%@pt\"), \"\\(Int(AppSettings.menuBarLyricsWidthRange.upperBound))\"))")
                 && sourceHas(readout, "ZStack(alignment: .trailing) {\nColor.clear.frame(width: minWidth, height: 0)\nText(widest).hidden()\nText(text)\n}")
                 && sourceHas(readout, ".lineLimit(1)\n.fixedSize()")
                 && sourceHas(panelQuick, "private static var readoutWidest: String { String(format: L10n.t(\"%@pt\"), \"0000\") }")
                 && panelQuick.components(separatedBy: "widest: Self.readoutWidest, font: .system(size: 10))").count == 3
                 && !sourceHas(panelQuick, ".frame(width: 38, alignment: .trailing)"), true,
-                "滑杆读数: 编辑台宽度条按最大值那一串、菜单栏面板各滑杆一律按四位数留宽(滑杆逐行对齐),不折行,不写定宽(俄语「1270 пт」放不进 44pt / 38pt)")
+                "滑杆读数: 悬浮歌词设置各滑杆、菜单栏编辑台宽度条按最大值那一串、菜单栏面板各滑杆一律按四位数留宽(滑杆逐行对齐),不折行,不写定宽(俄语「1270 пт」放不进 44pt / 38pt)")
     // 滑杆读数一律走 StableReadout:按最大值留宽、单行、`minWidth` 只当下限。定宽 `.frame(width: N, alignment: .trailing)`
     // 放不下时折成两行(13pt 的「100%」要 37pt)。见 14 章决策 220。
-    let opacityCell = sourceBody("struct OverlayTextOpacityCell: View {", in: app("UI/OverlayStyleSettingsRows.swift"))
-    expectEqual(sourceHas(opacityCell, "StableReadout(text: OverlayTextOpacity.percentText(value),\nwidest: OverlayTextOpacity.percentText(OverlayTextOpacity.range.upperBound), font: nil, minWidth: 36)")
+    expectEqual(sourceHas(floatingLyrics, "readout: { \"\\(Int($0))%\" }, widest: StableReadout.percent(100))")
                 && sourceHas(readout, ".font(font ?? inheritedFont)")
                 && sourceHas(readout, "static func points(_ upperBound: Double) -> String {\nString(format: L10n.t(\"%@pt\"), \"\\(Int(upperBound))\")"), true,
-                "滑杆读数: 悬浮歌词「文字不透明度」按「100%」留宽、单行,字号沿用外面")
+                "滑杆读数: 悬浮歌词「未唱部分不透明度」按「100%」留宽、单行,字号沿用外面")
     let fixedReadout = try! NSRegularExpression(pattern:
         #"\.monospacedDigit\(\)\)?(?: //[^.]*)?(?: \.[A-Za-z]+\([^()]*\))*(?: //[^.]*)? \.frame\(width: [0-9.]+, alignment: \.trailing\)"#)
     var fixedReadouts: [String] = []
@@ -379,14 +370,12 @@ func runSettingsAuditContracts() {
                 && sourceHas(toolbarLabelFile, "private extension View {\n/// 告诉 `EditorToolbarContentWidthRow`"), true,
                 "编辑台工具栏摘要停住: 包装层画的、分宽量的都是停住的那一句,量宽的布局值只能经它挂(04 章决策 101)")
     let heldHosts: [(name: String, source: String, holding: String, rows: Int)] = [
-        ("悬浮歌词", app("UI/OverlayEditorStage.swift"), "popover != nil", 2),
         ("灵动岛", app("UI/NotchEditorStage.swift"), "popover != nil", 2),
-        ("歌词窗口", app("SettingsView.swift"), "lyricsWindowPopover != nil", 1),
     ]
     let contentWidthHosts = (FileManager.default.enumerator(atPath: appDir.path)?.allObjects as? [String] ?? [])
         .filter { $0.hasSuffix(".swift") && $0 != "UI/EditorToolbarButtonLabel.swift" && app($0).contains("EditorToolbarContentWidthRow(") }
         .sorted()
-    expectEqual(contentWidthHosts, ["SettingsView.swift", "UI/NotchEditorStage.swift", "UI/OverlayEditorStage.swift"],
+    expectEqual(contentWidthHosts, ["UI/NotchEditorStage.swift"],
                 "编辑台工具栏摘要停住: 按内容分宽的工具栏都要接上 EditorToolbarHeldSummary,新加一段就补进下面的名单(04 章决策 101)")
     for host in heldHosts {
         expectEqual(sourceHas(host.source, "EditorToolbarHeldSummary(summary:")

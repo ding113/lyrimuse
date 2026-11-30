@@ -1,0 +1,131 @@
+{
+ "message": {
+  "header": {
+   "status_code": 200
+  },
+  "body": {
+   "macro_calls": {
+    "track.lyrics.get": {
+     "message": {
+      "header": {
+       "status_code": 200
+      },
+      "body": {
+       "lyrics": {
+        "lyrics_id": 49121506,
+        "lyrics_language": "en",
+        "restricted": 0,
+        "instrumental": 0,
+        "lyrics_copyright": "Writer(s): Ed Sheeran\n",
+        "explicit": 0,
+        "lyrics_body": "Amber birch cedar dune ember fern\nGrove, heath iris juniper kelp lark moss nectar opal\nPine, Amber birch cedar quartz, reed lark sage\nThyme, Amber umber vale willow yarrow zinnia acorn brook ember fern"
+       }
+      }
+     }
+    },
+    "track.subtitles.get": {
+     "message": {
+      "header": {
+       "status_code": 200,
+       "available": 2,
+       "instrumental": 0
+      },
+      "body": {
+       "subtitle_list": [
+        {
+         "subtitle": {
+          "subtitle_id": 53655309,
+          "subtitle_length": 263,
+          "subtitle_language": "en",
+          "restricted": 0,
+          "lyrics_copyright": "Writer(s): Ed Sheeran\n",
+          "subtitle_body": "[00:02.96] Amber birch cedar dune ember fern\n[00:10.28] Grove, heath iris juniper kelp lark moss nectar opal\n[00:17.69] Pine, Amber birch cedar quartz, reed lark sage\n[00:25.47] Thyme, Amber umber vale willow yarrow zinnia acorn brook ember fern"
+         }
+        }
+       ]
+      }
+     }
+    },
+    "userblob.get": {
+     "message": {
+      "header": {
+       "status_code": 404
+      },
+      "body": ""
+     }
+    },
+    "matcher.track.get": {
+     "message": {
+      "header": {
+       "status_code": 200,
+       "confidence": 1000,
+       "mode": "search"
+      },
+      "body": {
+       "track": {
+        "track_id": 472658206,
+        "track_name": "Perfect",
+        "artist_name": "Ed Sheeran",
+        "album_name": "÷ (Deluxe)",
+        "album_coverart_500x500": "https://s.mxmcdn.net/images-storage/albums5/8/3/4/1/4/9/72941438_500_500.jpg",
+        "album_coverart_800x800": "",
+        "track_isrc": "GBAHS1700024",
+        "track_length": 263,
+        "has_subtitles": 1,
+        "has_lyrics": 1,
+        "has_richsync": 1,
+        "instrumental": 0,
+        "track_spotify_id": "0tgVpDi06FyKpA1z0VMD4v",
+        "commontrack_id": 69182670,
+        "track_lyrics_translation_status": [
+         {
+          "from": "eng",
+          "to": "zht",
+          "perc": 0.91
+         },
+         {
+          "from": "eng",
+          "to": "jpn",
+          "perc": 0.97
+         },
+         {
+          "from": "eng",
+          "to": "zho",
+          "perc": 0.91
+         },
+         {
+          "from": "eng",
+          "to": "spa",
+          "perc": 1
+         },
+         {
+          "from": "eng",
+          "to": "fra",
+          "perc": 1
+         }
+        ]
+       }
+      }
+     }
+    },
+    "track.richsync.get": {
+     "message": {
+      "header": {
+       "status_code": 200,
+       "available": 2
+      },
+      "body": {
+       "richsync": {
+        "richsync_id": 18575871,
+        "richsync_length": 263,
+        "restricted": 0,
+        "letter_by_letter": 0,
+        "richsync_body": "[{\"ts\":2.96,\"te\":7.409,\"l\":[{\"c\":\"Amber\",\"o\":0},{\"c\":\" \",\"o\":0.01},{\"c\":\"birch\",\"o\":0.1},{\"c\":\" \",\"o\":0.4},{\"c\":\"cedar\",\"o\":0.43},{\"c\":\" \",\"o\":0.46},{\"c\":\"dune\",\"o\":0.51},{\"c\":\" \",\"o\":0.79},{\"c\":\"ember\",\"o\":2.9},{\"c\":\" \",\"o\":2.96},{\"c\":\"fern\",\"o\":3.0099}],\"x\":\"Amber birch cedar dune ember fern\"},{\"ts\":10.28,\"te\":16.146,\"l\":[{\"c\":\"Grove,\",\"o\":0},{\"c\":\" \",\"o\":0.53},{\"c\":\"heath\",\"o\":0.56},{\"c\":\" \",\"o\":1.08},{\"c\":\"iris\",\"o\":1.1298},{\"c\":\" \",\"o\":1.43},{\"c\":\"juniper\",\"o\":1.51},{\"c\":\" \",\"o\":2.05},{\"c\":\"kelp\",\"o\":2.1},{\"c\":\" \",\"o\":2.45},{\"c\":\"lark\",\"o\":2.48},{\"c\":\" \",\"o\":4.1},{\"c\":\"moss\",\"o\":4.13},{\"c\":\" \",\"o\":4.25},{\"c\":\"nectar\",\"o\":4.3099},{\"c\":\" \",\"o\":4.73},{\"c\":\"opal\",\"o\":4.8}],\"x\":\"Grove, heath iris juniper kelp lark moss nectar opal\"},{\"ts\":17.69,\"te\":24.139,\"l\":[{\"c\":\"Pine,\",\"o\":0},{\"c\":\" \",\"o\":0.34},{\"c\":\"Amber\",\"o\":0.4},{\"c\":\" \",\"o\":0.41},{\"c\":\"birch\",\"o\":0.49},{\"c\":\" \",\"o\":0.73},{\"c\":\"cedar\",\"o\":0.78},{\"c\":\" \",\"o\":0.83},{\"c\":\"quartz,\",\"o\":0.89},{\"c\":\" \",\"o\":1.56},{\"c\":\"reed\",\"o\":2.5299},{\"c\":\" \",\"o\":3.78},{\"c\":\"lark\",\"o\":4.4},{\"c\":\" \",\"o\":4.61},{\"c\":\"sage\",\"o\":5.71}],\"x\":\"Pine, Amber birch cedar quartz, reed lark sage\"}]"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

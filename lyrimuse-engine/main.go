@@ -104,6 +104,16 @@ func main() {
 		runSearchLyricsCLI(os.Args[2:])
 		return
 	}
+	// `lyrimuse-engine aggregate-lyrics` / `aggregate-lyrics-batch`:新聚合管线(lyricsagg 包)的命令行,
+	// 收集各源候选、对齐合成一份 TTML(见 lyricsaggcli.go)。旧的打分选源不受影响。
+	if len(os.Args) > 1 && os.Args[1] == "aggregate-lyrics" {
+		runAggregateLyricsCLI(os.Args[2:])
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "aggregate-lyrics-batch" {
+		runAggregateLyricsBatchCLI(os.Args[2:])
+		return
+	}
 	// `lyrimuse-engine plan-lyrics-import`:歌词管理「导入歌词文件夹…」的预览清单(见 importbatch.go)。
 	if len(os.Args) > 1 && os.Args[1] == "plan-lyrics-import" {
 		runPlanLyricsImportCLI(os.Args[2:])

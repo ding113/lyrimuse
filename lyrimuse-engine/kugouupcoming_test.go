@@ -343,6 +343,9 @@ func TestTrackEnrichmentReadsKugouIDsByReportedTitle(t *testing.T) {
 		playerCatalogMu.Unlock()
 	})
 
+	// 这首是新开播的一拍(isNewTrack):trackEnrichment 当场记下队列里认出的专辑 id、专辑图,另在后台起换设备封面、取酷狗歌曲页
+	// 两个联网任务。用例只看当场记下的,把这一条标成「解析在飞」不起它们,免得跑到后面数请求次数的用例里(见 suppressHeldSongResolves)。
+	suppressEnrichResolveForTest(t, key)
 	trackEnrichment("Katy Perry、Nicki Minaj", "Swish Swish (Clean)", "Swish Swish", kugouMusicBundleID, 242.186, true, false)
 	e, ok := cacheEntry(t, key)
 	if !ok || e.PlayerAlbumIDs[kugouMusicBundleID] != "2654569" {

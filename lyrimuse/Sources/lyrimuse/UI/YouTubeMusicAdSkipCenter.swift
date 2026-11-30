@@ -19,7 +19,7 @@ import os
 final class YouTubeMusicAdSkipCenter: ObservableObject {
     static let shared = YouTubeMusicAdSkipCenter()
 
-    static let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "ytmusic-skip")
+    static let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "ytmusic-skip")
 
     enum Trigger { case manual, auto }
 

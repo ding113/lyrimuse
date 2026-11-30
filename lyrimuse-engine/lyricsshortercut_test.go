@@ -100,8 +100,9 @@ func TestManualRematchSearchesAtTheLongerRecordedDuration(t *testing.T) {
 	}
 }
 
-// 重评:现存那份是给短得多的另一版选的,存着的高分不拿来挡冠军;因为换了会丢逐字而留下时,不把选词时长改记成这一轮的。
-// 时长对得上时照旧按存着的分留。
+// 重评:现存那份是给短得多的另一版选的,换成这一轮聚合的那一份,选词时长记成这一轮的。原来这里还钉着两条打分时代的规矩:
+// 「时长对得上时按存着的高分留」「换了会丢逐字就留下、不改记选词时长」。自动解析改按聚合之后(06-engine-integration.md)
+// 分数和「留住逐字」都不再挡换词:现存那份的来源这一轮回了话、聚合结果看得出差别就换,这两种情形也都换了。
 func TestRescoreDoesNotShieldLyricsChosenForAShorterCut(t *testing.T) {
 	const old = "[00:05.00]Old line one\n[00:15.00]Old line two"
 	for _, c := range []struct {
@@ -112,8 +113,8 @@ func TestRescoreDoesNotShieldLyricsChosenForAShorterCut(t *testing.T) {
 		wantResolved      float64
 	}{
 		{"给 241 秒那一版选的、现在放 402 秒", 401.7, 401.7, "", true, 401.7},
-		{"时长对得上", 241, 241, "", false, 241},
-		{"留下逐字那份时不改记选词时长", 401.7, 401.7, "[5000,1000](5000,1000,0)Old", false, 241},
+		{"时长对得上(存着的高分不再挡)", 241, 241, "", true, 241},
+		{"现存那份带逐字(逐字不再挡)", 401.7, 401.7, "[5000,1000](5000,1000,0)Old", true, 401.7},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			setupRescoreTest(t, []string{"deezer"}, nil)
@@ -143,9 +144,10 @@ func TestRescoreDoesNotShieldLyricsChosenForAShorterCut(t *testing.T) {
 	}
 }
 
-// 重评:现存那份末句超出现在放的版本(按 337.7 秒选、末句 330 秒,现在放 308 秒),因为换了会丢逐字而留下时,选词时长不改记成
-// 这一轮的,lyricsOutrunPlayback 以后还认得出它。
-func TestRescoreKeepsOutrunMarkWhenKeepingWordTiming(t *testing.T) {
+// 重评:现存那份末句超出现在放的版本(按 337.7 秒选、末句 330 秒,现在放 308 秒)、带着逐字。原来因为换了会丢逐字而留下它、
+// 选词时长不改记(lyricsOutrunPlayback 以后还认得出);聚合之后逐字不再挡换词(06-engine-integration.md),这一轮聚合的那一份
+// 换上来,选词时长记成这一轮的。
+func TestRescoreReplacesOutrunLyricsDespiteWordTiming(t *testing.T) {
 	const old = "[00:05.00]Old line one\n[05:30.00]Old line two"
 	setupRescoreTest(t, []string{"deezer"}, nil)
 	stub := deezerResolve
@@ -164,13 +166,10 @@ func TestRescoreKeepsOutrunMarkWhenKeepingWordTiming(t *testing.T) {
 	enrichMu.Unlock()
 	rescoreLyrics(context.Background(), key, rescoreTestArtist, "Outrun Cut", "Some Album", 308)
 	e, _ := cacheEntry(t, key)
-	if !e.Lyrics.EqualString(old) {
-		t.Fatalf("带逐字的那份应该留下, got %q", e.Lyrics)
+	if e.Lyrics.EqualString(old) || e.LyricsAggregation == nil {
+		t.Fatalf("末句超出现在这一版的那份该换成聚合结果, got %q", e.Lyrics)
 	}
-	if e.ResolvedDurationSecs != 337.7 {
-		t.Errorf("选词时长 %v, want 337.7", e.ResolvedDurationSecs)
-	}
-	if !lyricsOutrunPlayback(e.Lyrics.String(), e.ResolvedDurationSecs, 308) {
-		t.Error("留下之后应该还认得出末句超出现在放的版本")
+	if e.ResolvedDurationSecs != 308 {
+		t.Errorf("选词时长 %v, want 308", e.ResolvedDurationSecs)
 	}
 }

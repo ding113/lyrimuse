@@ -903,12 +903,6 @@ private struct MenuBarPanelView: View {
         case .translation: return { LyrimuseActionRunner.perform(.toggleTranslationHotkey) }
         case .romanization: return { LyrimuseActionRunner.perform(.toggleRomanizationHotkey) }
         case .lockPosition: return { LyrimuseActionRunner.perform(.toggleLockPosition) }
-        // 先收面板:没开着时要把歌词窗口开成迷你,开窗会把它带到前台(同歌词窗口那一格)。
-        case .miniWindow:
-            return {
-                close()
-                LyrimuseActionRunner.perform(.toggleLyricsWindowMiniHotkey)
-            }
         // 这两格正面是一下一下的动作,背面头部没有开关。
         case .overlayFont, .lyricsOffset, .volume: return {}
         }
@@ -957,7 +951,7 @@ private struct MenuBarPanelView: View {
         switch surface {
         case .overlay:
             return {
-                LyricsOverlayWindowController.shared.setVisible(!AppSettings.shared.classicOverlayEnabled)
+                FloatingLyricsController.shared.setVisible(!AppSettings.shared.classicOverlayEnabled)
             }
         case .notch:
             return {
@@ -1092,14 +1086,6 @@ private struct MenuBarPanelView: View {
             knobTile(symbol: "magnifyingglass", title: L10n.t("搜索歌词"), on: false) {
                 close()
                 LyrimuseActionRunner.perform(.lyricsQuickSearchHotkey)
-            }
-        case .miniWindow:
-            // 同快捷键:歌词窗口开着就切到另一种尺寸,没开就开成迷你。亮着 = 窗口开着、是迷你。先收面板,理由同歌词窗口那一格。
-            let defaults = UserDefaults.standard
-            let mini = defaults.bool(forKey: LyricsWindowSession.openKey) && defaults.bool(forKey: LyricsWindowSession.miniModeKey)
-            knobTile(symbol: "pip", title: L10n.t("迷你窗口"), on: mini, quick: .miniWindow) {
-                close()
-                LyrimuseActionRunner.perform(.toggleLyricsWindowMiniHotkey)
             }
         case .like:
             // 同卡片右上角那颗心、快捷键「喜欢/取消喜欢」:当前播放器没有「喜欢」或在放广告时灰着。
@@ -1439,7 +1425,9 @@ private struct MenuBarPanelView: View {
                     durationMs: playback.currentDurationMs,
                     seekable: PlaybackCoordinator.shared.acceptsSeek,
                     trackLyricsOffsetMs: playback.trackLyricsOffsetMs,
-                    lyricsOffsetStepMs: playback.lyricsOffsetStepMs)
+                    lyricsOffsetStepMs: playback.lyricsOffsetStepMs,
+                    audioCorrectionMs: LocalPlaybackSource.shared.currentAudioAlignmentCorrectionMs,
+                    totalOffsetMs: playback.lyricsOffsetMs)
                 transportRow
             }
         }
@@ -2729,6 +2717,9 @@ private struct PanelProgressSection: View {
     let seekable: Bool
     let trackLyricsOffsetMs: Int
     let lyricsOffsetStepMs: Int
+    /// 音频对齐(开头几句校正)另外挪的(不在「这首调了多少」里),和歌词时间轴总共挪的:悬停中间那个数时说出来。
+    var audioCorrectionMs = 0
+    var totalOffsetMs = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // 拖进度中手指所在比例;松手才真的 seek。用 @GestureState:手势被取消时自动复位。
@@ -2845,7 +2836,7 @@ private struct PanelProgressSection: View {
                 .frame(width: 64)
                 // 只有真调过才让它变成「归零」按钮 —— 已经是 0 时点了什么都不会发生,
                 // 那种按钮比没有更糟(跟右键菜单里「重置」按需出现同一个道理)。
-                .modifier(TapToReset(enabled: trackLyricsOffsetMs != 0) {
+                .modifier(TapToReset(enabled: trackLyricsOffsetMs != 0, extraHelp: audioHelp) {
                     PlaybackCoordinator.shared.resetLyricsOffset()
                 })
             offsetButton("plus", help: nudgeHelp(L10n.t("提前"))) {
@@ -2862,6 +2853,13 @@ private struct PanelProgressSection: View {
     /// 步长设成 0.15s 时这里和别处四舍五入出不同的数。
     private var offsetText: String {
         "\(L10n.t("歌词")) \(AppSettings.signedSeconds(ms: trackLyricsOffsetMs))s"
+    }
+
+    /// 「开头几句校正另外挪了 +0.32 秒，合计 +0.52 秒」:中间那个数只是这首单独调的,音频对齐的修正不在里面。
+    private var audioHelp: String? {
+        guard audioCorrectionMs != 0 else { return nil }
+        return String(format: L10n.t("开头几句校正另外挪了 %1$@ 秒，合计 %2$@ 秒"), AppSettings.signedSeconds(ms: audioCorrectionMs),
+                      AppSettings.signedSeconds(ms: totalOffsetMs))
     }
 
     private func nudgeHelp(_ verb: String) -> String {
@@ -2889,6 +2887,7 @@ private struct PanelProgressSection: View {
     /// 这样只换手势、视图身份不变。
     private struct TapToReset: ViewModifier {
         let enabled: Bool
+        var extraHelp: String? = nil
         let action: () -> Void
         @State private var hovering = false
 
@@ -2900,7 +2899,12 @@ private struct PanelProgressSection: View {
                 .animation(.easeOut(duration: 0.12), value: hovering)
                 .contentShape(Rectangle())
                 .onTapGesture { if enabled { action() } }
-                .modifier(OptionalHelp(text: enabled ? L10n.t("点按归零") : nil))
+                .modifier(OptionalHelp(text: helpText))
+        }
+
+        private var helpText: String? {
+            let parts = [enabled ? L10n.t("点按归零") : nil, extraHelp].compactMap { $0 }
+            return parts.isEmpty ? nil : parts.joined(separator: "\n")
         }
     }
 

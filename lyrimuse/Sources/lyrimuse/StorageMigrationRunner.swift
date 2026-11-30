@@ -9,6 +9,10 @@ import OSLog
 @main
 enum AppEntry {
     static func main() {
+        // 本机验证的离屏渲染(`--lyrics-stage-render`):跑完直接退出,不碰数据目录、不起 App。
+        _ = LyricsStageCLI.runIfRequested()
+        // 音频对齐的离线工具(`--audio-align check|run|bench`):只读数据目录里的模型,跑完退出,不起 App、不搬迁。
+        _ = AudioAlignCLI.runIfRequested()
         DisplayCycleLimit.registerNonAsserting()
         SwallowedExceptionGuard.install()
         StorageMigrationRunner.runAtLaunch()
@@ -23,7 +27,7 @@ enum AppEntry {
 /// 把引擎装回去;这次没搬成时引擎已经停了,同一次对账照样按「该跑没跑」装回去。接连几次没做完(`StorageMigration.shouldSkipAttempt`)
 /// 就隔一天再试,这期间不停引擎、不动别的进程。
 enum StorageMigrationRunner {
-    private static let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "storage-migration")
+    private static let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "storage-migration")
 
     static func runAtLaunch() {
         // uninstall.sh 起的注销登录项辅助进程:只注销就退出,不碰数据。

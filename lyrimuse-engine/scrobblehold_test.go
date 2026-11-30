@@ -193,7 +193,7 @@ func TestPushRelayStateSkipsHeldTrack(t *testing.T) {
 			sess: &playSession{key: cur.key(), meta: cur, startedAt: t0.Add(-time.Minute), scrobbleHold: held}}
 	}
 	withScrobbleHold(t)
-	for _, tc := range []struct {
+	cases := []struct {
 		name, artist, title string
 		hold                bool
 		wantMac             bool
@@ -205,7 +205,13 @@ func TestPushRelayStateSkipsHeldTrack(t *testing.T) {
 		{"没写歌手标签的测试素材不推", "", "ToneClick", false, false},
 		{"没写歌手标签的素材带扩展名也不推", "", "Click A.wav", false, false},
 		{"没有歌手的真歌照常推", "", "Silence.mp3", false, true},
-	} {
+	}
+	songs := []snapshot{heldSong("Lyrimuse测试", "封面FLAC", 1, t0)}
+	for _, tc := range cases {
+		songs = append(songs, heldSong(tc.artist, tc.title, 0, t0))
+	}
+	suppressHeldSongResolves(t, songs...)
+	for _, tc := range cases {
 		if tc.hold {
 			writeScrobbleHold(t, lease("t", t0, t0.Add(time.Hour)))
 		} else {
@@ -234,6 +240,18 @@ func TestPushRelayStateSkipsHeldTrack(t *testing.T) {
 	if key := relayKeyAfterPush(t, p, t0.Add(relayStartupWait)); key != "empty" {
 		t.Errorf("会话还没跟上的无歌手测试素材也不推: key=%q", key)
 	}
+}
+
+// suppressHeldSongResolves:中继推送、退出兜底组装载荷时要查这首的封面和歌词(relayState / lbMeta → enrichmentFor →
+// trackEnrichment),缓存里没有就在后台起一个真去联网的首次解析。用例结束了它还在跑,剩下的请求打到后面换了共享传输、
+// 数请求次数的用例上(汽水那几条:被拒次数、联想词次数、搜索缓存条数都多出来)。这几首标成「解析在飞」,只查缓存、不起。
+func suppressHeldSongResolves(t *testing.T, songs ...snapshot) {
+	t.Helper()
+	keys := make([]string, 0, len(songs))
+	for _, s := range songs {
+		keys = append(keys, enrichKey(s.Artist, s.Title, s.Album))
+	}
+	suppressEnrichResolveForTest(t, keys...)
 }
 
 func heldSong(artist, title string, pos float64, at time.Time) snapshot {
@@ -321,6 +339,7 @@ func TestHandleScrobbleHoldTurnedOnMidSong(t *testing.T) {
 
 // 退出兜底:测试播放不同步提交、不写本地收听日志;真歌照常写(没连 Last.fm 时落本地收听日志)。
 func TestExitFlushSkipsHeldListen(t *testing.T) {
+	suppressHeldSongResolves(t, heldSong("陈奕迅", "浮夸", 0, time.Now()), heldSong("Test Artist One", "浮夸", 0, time.Now()))
 	for _, tc := range []struct {
 		artist string
 		hold   bool

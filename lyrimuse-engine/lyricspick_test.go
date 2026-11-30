@@ -30,23 +30,24 @@ func TestPickLyricCandidateModes(t *testing.T) {
 		t.Fatalf("智能模式该取最高分 qq(900),得到 %v", got)
 	}
 
-	// 顺序优先:按用户排的顺序取第一个能用的,不看分数(kugou 只有 500 分,但排在最前)。
+	// 「顺序优先」那项设置退役了(06-engine-integration.md;自动解析按聚合定显示哪份,这个旧冠军只剩开发工具和金标在读):
+	// 设成 priority、排了顺序,照旧取最高分。
 	setFeatures(featureFlags{
 		LyricsSources:     enabled,
 		LyricsSourceMode:  lyricsModePriority,
 		LyricsSourceOrder: []string{"kugou", "qq", "netease"},
 	})
-	if got := pickLyricCandidate(scored); got == nil || got.Source != "kugou" {
-		t.Fatalf("顺序优先该取配置里第一个能用的 kugou,得到 %v", got)
+	if got := pickLyricCandidate(scored); got == nil || got.Source != "qq" {
+		t.Fatalf("设置里的源序不再起作用,照旧取最高分 qq,得到 %v", got)
 	}
 
-	// 顺序优先 + 排最前的那个源被判废:跳过它,继续往后找。
+	// 被判废的跳过,继续往后找。
 	withRejected := []scoredLyricCandidateResult{
 		{Source: "kugou", Score: -1},
 		{Source: "qq", Score: 900},
 	}
 	if got := pickLyricCandidate(withRejected); got == nil || got.Source != "qq" {
-		t.Fatalf("顺序优先要跳过 Score<0 的候选,得到 %v", got)
+		t.Fatalf("要跳过 Score<0 的候选,得到 %v", got)
 	}
 
 	// 关掉的源不许被选中(两种模式都要过这道过滤)。

@@ -112,21 +112,12 @@ enum AutoHideItem: String, CaseIterable, Identifiable {
         case (.desktopOverlay, .duringScreenCapture):
             return Binding(
                 get: { settings.hideDuringScreenCapture },
-                set: { newValue in
-                    settings.hideDuringScreenCapture = newValue
-                    if settings.classicOverlayEnabled {
-                        LyricsOverlayWindowController.shared.setHiddenFromCapture(newValue)
-                    }
-                })
+                // 只写设置:悬浮歌词控制器(`FloatingLyricsController`)订阅它,当场生效。
+                set: { settings.hideDuringScreenCapture = $0 })
         case (.desktopOverlay, .whenNotPlaying):
             return Binding(
                 get: { settings.hideWhenNotPlaying },
-                set: { newValue in
-                    settings.hideWhenNotPlaying = newValue
-                    if settings.classicOverlayEnabled {
-                        LyricsOverlayWindowController.shared.setHideWhenNotPlaying(newValue)
-                    }
-                })
+                set: { settings.hideWhenNotPlaying = $0 })
         case (.notch, .duringScreenCapture):
             return Binding(get: { settings.notchHideDuringScreenCapture },
                            set: { settings.notchHideDuringScreenCapture = $0 })

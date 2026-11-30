@@ -68,8 +68,8 @@ OUT_DIR = os.path.join(ROOT, "..", "Sources", "lyrimuse", "Resources")
 # 系统弹权限框时按它取用途说明。英文原文同时写在 build.sh 的 Info.plist 里(没有对应语言包时系统用那份),
 # 两处必须一致,selftest 本地化守卫对着查。
 INFO_PLIST_KEYS = {
-    "NSAppleEventsUsageDescription": "Lyrimuse 需要读取播放器和浏览器中正在播放的歌曲，才能显示同步歌词。",
-    "NSAudioCaptureUsageDescription": "Lyrimuse 只读取播放器的音量，让灵动岛音浪跟随音乐跳动，不保存声音",
+    "NSAppleEventsUsageDescription": "Cantilena 需要读取播放器和浏览器中正在播放的歌曲，才能显示同步歌词。",
+    "NSAudioCaptureUsageDescription": "Cantilena 在本机分析播放器正在播放的声音，用来校正歌词时间、让灵动岛音浪跟随音乐跳动、让歌词窗口背景随音乐律动；不录制、不保存、不上传",
 }
 # 按数量分单复数:某语言写成 Xcode 的 plural 变体(variations.plural)时,other 写进这个键,其余各类写进
 # 「键 + PLURAL_SUFFIX + 类别」(键#one、键#few、键#many)。L10n.plural(_:count:) 按 UILanguage.pluralCategory

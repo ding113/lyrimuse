@@ -213,6 +213,10 @@ func gainBorrowedTranslation(e *enrichEntry, scored []scoredLyricCandidateResult
 	if target == "" || e.Instrumental || e.Lyrics.IsZero() || translationUsable(*e, target) {
 		return false
 	}
+	// 聚合结果的译文由聚合按优先级挑过(各源自带的译文都参与了,覆盖不够、照抄原文的不要):不再绕过它另借一份。
+	if e.LyricsAggregation != nil {
+		return false
+	}
 	for i := range scored {
 		c := &scored[i]
 		if c.Score < 0 || c.LyricsTrFrom == "" {

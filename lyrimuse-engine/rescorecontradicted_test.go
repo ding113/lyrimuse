@@ -100,8 +100,9 @@ func TestRescoreReplacesAnotherSongWhenCurrentSourceSilent(t *testing.T) {
 			if !e.Lyrics.EqualString(rescoreTestNewBody) || e.LyricsYRC.EqualString(oldYRC) || e.LyricsSource == "netease" {
 				t.Fatalf("应换上这一轮的词: source=%s lyrics=%q yrc=%q", e.LyricsSource, e.Lyrics, e.LyricsYRC)
 			}
-			if e.LyricsDecision == nil || e.LyricsDecisionApplied == nil {
-				t.Fatalf("换了词就要写决策记录、标成已采用,got %+v / %+v", e.LyricsDecision, e.LyricsDecisionApplied)
+			// 自动解析改按聚合之后(06-engine-integration.md)判决不再写进条目,换上的这一份记聚合出处。
+			if e.LyricsDecision != nil || e.LyricsDecisionApplied != nil || e.LyricsAggregation == nil {
+				t.Fatalf("换了词记聚合出处、不写判决,got %+v / %+v / %+v", e.LyricsDecision, e.LyricsDecisionApplied, e.LyricsAggregation)
 			}
 		})
 	}

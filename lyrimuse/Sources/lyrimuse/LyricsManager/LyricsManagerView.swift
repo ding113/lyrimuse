@@ -3,7 +3,7 @@ import Combine
 import LyrimuseCore
 import os
 
-private let editLog = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics-manager")
+private let editLog = Logger(subsystem: "io.github.ding113.cantilena", category: "lyrics-manager")
 
 /// 只转发 appLanguage 的窄代理(性能审计,照 OverlayPlayback/NotchPlayback 的
 /// 既有模式):歌词管理窗口/搜索弹窗订阅 AppSettings 的唯一目的就是「手动切换语言时重新
@@ -307,6 +307,12 @@ func sourceColor(_ source: String) -> Color {
     case "zing": return Color(hue: 0.72, saturation: 0.45, brightness: 0.9)
     // Megalobiz(见 lyrimuse-engine/megalobiz.go 头注)。系统色都被占了,取 .blue(Apple Music)和 .purple(LRCLIB)之间、偏蓝的靛青。
     case "megalobiz": return Color(hue: 0.68, saturation: 0.65, brightness: 0.85)
+    // Musixmatch(Fork 重新接回,见 lyrimuse-engine/musixmatch.go 头注)。上游下架前用的 .indigo 跟后来 Megalobiz 的靛青撞了;
+    // 品牌是红橙一系,.red(网易云)/.orange(AMLL)/鲑鱼粉(PetitLyrics)都被占了,取压暗的深玫红。
+    case "musixmatch": return Color(hue: 0.97, saturation: 0.75, brightness: 0.72)
+    // LRCMux(见 lyrimuse-engine/lrcmux.go 头注:替我们问别家的聚合接口,只作后备)。系统色都被占了,取低饱和的灰绿,
+    // 跟汽水的黄绿、洛雪的海绿分得开。
+    case "lrcmux": return Color(hue: 0.33, saturation: 0.25, brightness: 0.62)
     // KKBOX 本地歌词(不是歌词源:用 KKBOX 放歌时读它自己缓存里的那份,见 lyrimuse-engine/kkboxlyrics.go 头注)。
     // 品牌色是青蓝一系,.cyan / .teal / .blue 都被占了,取最后一个未占用色 .yellow。
     case "kkbox": return .yellow
@@ -376,6 +382,10 @@ func sourceDisplayName(_ source: String) -> String {
     case "zing": return "Zing MP3"
     // Megalobiz——用户上传同步歌词的网站,品牌名,保留原名。
     case "megalobiz": return "Megalobiz"
+    // Musixmatch——国际品牌名,保留原名。
+    case "musixmatch": return "Musixmatch"
+    // LRCMux——开源项目名(lrcmux.dev),保留原名。
+    case "lrcmux": return "LRCMux"
     // KKBOX 本地歌词——品牌名,中文界面里也写 KKBOX,保留原名。不在 LyricsSource 里(设置里没有它的开关),
     // 只在这份词确实来自 KKBOX 时显示出来。
     case "kkbox": return "KKBOX"
@@ -801,10 +811,10 @@ struct LyricsManagerView: View {
     @State private var showDecisionSheet = false
     /// 「解析决策」弹窗的两槽,打开那一刻解一次(读旁路文件 + 解码),弹窗开着期间父视图重算不再重读。
     @State private var decisionSlots: DecisionSlots?
+    /// 「聚合来源」弹窗要的那一份,打开那一刻解一次(弹窗开着期间父视图重算不再重读)。
     private struct DecisionSlots {
         let key: String
-        let latest: LyricsResolutionDecision?
-        let applied: LyricsResolutionDecision?
+        let record: LyricsAggregationRecord?
     }
     @State private var showSongVersions = false
     /// 链接带了 `evidence=1`:这一次打开「同曲条目」就展开「匹配依据」;面板关掉就放下。
@@ -2049,8 +2059,9 @@ struct LyricsManagerView: View {
             .action(L10n.t("搜索候选歌词"), enabled: !(rematchRunningKey != nil || editingThis)) { openSearch(for: summary.key) },
             .action(L10n.t("重新自动匹配"), enabled: !(rematchBlocked || editingThis)) { startRematch(for: summary.key) },
         ]
-        if summary.hasDecision {
-            items.append(.action(L10n.t("解析决策")) { openDecision(for: summary.key) })
+        // 上游的「解析决策」(旧打分选源的存档)随来源选择一起退役,换成聚合管线的「聚合来源」。
+        if summary.hasAggregation {
+            items.append(.action(L10n.t("聚合来源")) { openDecision(for: summary.key) })
         }
         items.append(.separator)
         // 纯音乐标记同样:保存修改时引擎见到有词就撤掉标记,编辑中标上的会在保存那一下静默没了。
@@ -2155,11 +2166,10 @@ struct LyricsManagerView: View {
         presentDecision(for: key)
     }
 
-    /// 完整结构懒解码:只在打开弹窗这一刻按 key 解(见 Summary.hasDecision 注释)。两槽:latest=最近一次评估,
-    /// applied=当前歌词的出处(分槽语义见 lyrimuse-engine/decision.go;老条目只有前者,弹窗 init 里自己退化)。
+    /// 完整结构懒解码:只在打开弹窗这一刻按 key 解(见 Summary.hasAggregation 注释)。名字沿用「decision」:调试深链
+    /// `debug/manager-decision` 和 AppActions 的 `.decision` 走的也是这条路,现在打开的是「聚合来源」。
     private func presentDecision(for key: String) {
-        decisionSlots = DecisionSlots(key: key, latest: store.decodedDecision(for: key),
-                                      applied: store.decodedAppliedDecision(for: key))
+        decisionSlots = DecisionSlots(key: key, record: store.decodedAggregation(for: key))
         showDecisionSheet = true
     }
 
@@ -3529,13 +3539,12 @@ struct LyricsManagerView: View {
                 editedRoma = full
             }
             .sheet(isPresented: $showDecisionSheet, onDismiss: { decisionSlots = nil }) {
-                // 按钮只在 hasDecision 时出现,两槽在 presentDecision 里解好。都解不出来(存档坏了、格式对不上)时给一页
-                // 带「完成」的说明,别弹一张空白、关不掉的面板。
-                if let slots = decisionSlots, slots.key == key, slots.latest != nil || slots.applied != nil {
-                    LyricsDecisionSheet(summary: summary, latest: slots.latest, applied: slots.applied,
-                                        fullScan: fullScanState)
+                // 按钮只在 hasAggregation 时出现,记录在 presentDecision 里解好。解不出来(没有记录、格式对不上,或者从深链
+                // 打开的是没聚合过的条目)时给一页带「完成」的说明,别弹一张空白、关不掉的面板。
+                if let slots = decisionSlots, slots.key == key, let record = slots.record {
+                    LyricsAggregationSheet(summary: summary, record: record)
                 } else {
-                    DecisionUnavailableSheet()
+                    LyricsAggregationUnavailableSheet()
                 }
             }
             .sheet(isPresented: $showSongVersions, onDismiss: { songVersionsShowEvidence = false; songVersionsCompare = nil }) {
@@ -3627,7 +3636,7 @@ struct LyricsManagerView: View {
                 topBarLabel(L10n.t("重新自动匹配"), icon: "wand.and.stars", iconOnly: iconOnly)
             }
             .disabled(rematchBlocked || editMode != .preview)
-            .help(L10n.t("重新联网匹配，直接采用算法选出的结果，依据设置中的「匹配算法」"))
+            .help(L10n.t("重新联网查询全部来源，按固定顺序重新聚合"))
             // 自动匹配飞行途中不从这里开「搜索歌词…」窗口:在窗口里采纳的那份会让这一轮作废(引擎见到期间改过就不写)。
             Button {
                 openSearchWindow(summary)
@@ -3636,14 +3645,14 @@ struct LyricsManagerView: View {
             }
             .disabled(rematchRunningKey != nil || editMode != .preview)
             .help(L10n.t("联网搜索候选歌词"))
-            // 「解析决策」只在有存档时才出现(老条目没有)。
-            if summary.hasDecision {
+            // 「聚合来源」只在有聚合记录时才出现(手改过、采纳过候选、旧版本选定的条目没有)。
+            if summary.hasAggregation {
                 Button {
                     presentDecision(for: summary.key)
                 } label: {
-                    topBarLabel(L10n.t("解析决策"), icon: "list.number", iconOnly: iconOnly)
+                    topBarLabel(L10n.t("聚合来源"), icon: "square.stack.3d.up", iconOnly: iconOnly)
                 }
-                .help(L10n.t("查看选用这份歌词的依据：当时的候选、得分与淘汰原因"))
+                .help(L10n.t("查看这份歌词的各部分分别取自哪个来源"))
             }
             moreMenuButton(summary)
         }
@@ -3962,11 +3971,27 @@ struct LyricsManagerView: View {
             } else if let resolved = summary.resolvedAt {
                 LyricsManagerFact(icon: "calendar", text: String(format: L10n.t("上次解析于 %@"), Self.dayText(resolved)))
             }
-            // 这个数为 0 是老条目没这个字段,不是"零个源应答",不显示。
-            if summary.hasDecision, summary.hasLyrics, summary.sourcesRespondedCount > 0, !summary.lyricsSource.isEmpty {
+            // 这个数为 0 是老条目没这个字段,不是"零个源应答",不显示。聚合过的条目不说"选用「某源」"(没有选用这回事),
+            // 说正文取自谁;各部分的出处在「聚合来源」里。
+            if summary.hasAggregation, summary.hasLyrics, !summary.lyricsSource.isEmpty {
+                LyricsManagerFact(icon: "square.stack.3d.up",
+                                  text: String(format: L10n.t("正文取自「%@」"), sourceDisplayName(summary.lyricsSource)))
+            } else if summary.hasDecision, summary.hasLyrics, summary.sourcesRespondedCount > 0, !summary.lyricsSource.isEmpty {
                 LyricsManagerFact(icon: "checkmark.seal",
                                   text: String(format: L10n.plural("解析时 %1$@ 个源应答，选用「%2$@」", count: summary.sourcesRespondedCount),
                                                "\(summary.sourcesRespondedCount)", sourceDisplayName(summary.lyricsSource)))
+            }
+            // 音频对齐记下的:开头几句测出的整体偏移(下次播放直接沿用)、还没凑够的逐字结果。
+            if summary.hasLyrics, !summary.isInstrumental {
+                let audio = AudioAlignmentService.shared.records(forEntryKey: summary.key)
+                if let ms = audio.textMinusAudioMs {
+                    LyricsManagerFact(icon: "waveform", text: AudioAlignmentService.memoryText(textMinusAudioMs: ms))
+                        .help(L10n.t("下次播放这首时直接按它校正，后台照样再测一遍"))
+                }
+                if let coverage = audio.pendingCoverage {
+                    LyricsManagerFact(icon: "text.word.spacing",
+                                      text: String(format: L10n.t("逐字时间已采到 %@"), AudioAlignmentService.percentText(coverage)))
+                }
             }
             if summary.hasLyrics, !summary.isInstrumental {
                 let versions = store.playerLyricsVersions(for: summary.key)

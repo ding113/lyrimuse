@@ -1,0 +1,2 @@
+main qwen3_pt_fp32cpu en mix,htdemucs_ft,mdx FS
+main qwen3_pt_fp32cpu zhgt clean FS

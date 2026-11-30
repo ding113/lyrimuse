@@ -102,8 +102,10 @@ func TestMusicVideoLyricsWiring(t *testing.T) {
 	if !strings.Contains(funcBody("lyricsUpgradeApplies"), "baseline, comparable = lyricsBaselineForUnknownDuration(e, scored)") {
 		t.Error("升级重试按未知时长重打时要换基准,否则存着的高分永远翻不过")
 	}
-	if !strings.Contains(funcBody("retryLyricsUpgradeWith"), "upgraded := lyricsUpgradeApplies(e, scored, picked, durationSecs)") {
-		t.Error("retryLyricsUpgrade 要用 lyricsUpgradeApplies 判换不换")
+	// 自动解析改按聚合之后(06-engine-integration.md)升级重试换不换不比分数,判据在 autoLyricsUpgradeAppliesFor;上面那条
+	// 「按未知时长换基准」只剩旧判据 lyricsUpgradeApplies 在用(单测)。
+	if !strings.Contains(funcBody("retryLyricsUpgradeWith"), "upgraded := autoLyricsUpgradeAppliesFor(e, key, scored, al, durationSecs, opts.manual)") {
+		t.Error("retryLyricsUpgrade 要用 autoLyricsUpgradeAppliesFor 判换不换")
 	}
 	poller, err := os.ReadFile("poller.go")
 	if err != nil {

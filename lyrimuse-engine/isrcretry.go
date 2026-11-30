@@ -34,7 +34,7 @@ func lyricSourceISRC(ctx context.Context, artist, title, album string) string {
 }
 
 // isrcRetryableSources:能按 ISRC 直取的歌词源。
-var isrcRetryableSources = []string{"deezer"}
+var isrcRetryableSources = []string{"deezer", "musixmatch"}
 
 // isrcRetryPlan:拿哪个 ISRC、去问哪几个源。源:能按 ISRC 直取、启用着、这一轮没给出可用候选、换个身份还
 // 值得再问(lyricSourcesWorthRetry 剔掉连不上的、地区受限的);amll 还要索引里有这个 ISRC(amllIndex.hasISRC)。

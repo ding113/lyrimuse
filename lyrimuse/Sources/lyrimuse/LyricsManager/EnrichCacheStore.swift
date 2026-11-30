@@ -2,7 +2,7 @@ import Foundation
 import LyrimuseCore
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics-manager")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lyrics-manager")
 
 // 歌词管理窗口的数据层。跟 EnrichCacheReader(单条只读查询)不同,这里要读整个缓存做列表。
 //
@@ -118,6 +118,9 @@ public final class EnrichCacheStore: ObservableObject {
         // 只作按钮显隐用 —— 完整结构**懒解码**(decodedDecision(for)):结果只有打开「解析决策」弹窗那一刻
         // 才被消费,别在 rebuild 时对每条都做一轮 JSONSerialization.data + JSONDecoder 双重编解码。
         let hasDecision: Bool
+        /// 这条有没有聚合管线写的出处记录(`lyrics_aggregation`,见 `LyricsAggregationRecord`)。同 hasDecision,
+        /// 只作「聚合来源」按钮显隐;完整结构打开弹窗那一刻才解(decodedAggregation(for:))。
+        let hasAggregation: Bool
         /// 这条的歌词内容上次真的变过是什么时候 —— 取自**导出的歌词文件的 mtime**
         /// (`lyrics/` 下这一条的逐行、译文、音译和各种逐字格式文件里最新的那个),
         /// nil = 磁盘上一个歌词文件都没有(压根没歌词的条目,export 会跳过它们)。
@@ -187,6 +190,7 @@ public final class EnrichCacheStore: ObservableObject {
             sourcesRespondedCount: Int,
             isSearching: Bool,
             hasDecision: Bool,
+            hasAggregation: Bool = false,
             lyricsUpdatedAt: Date?,
             resolvedAt: Date?,
             normPrimaryArtist: String,
@@ -226,6 +230,7 @@ public final class EnrichCacheStore: ObservableObject {
             self.sourcesRespondedCount = sourcesRespondedCount
             self.isSearching = isSearching
             self.hasDecision = hasDecision
+            self.hasAggregation = hasAggregation
             self.lyricsUpdatedAt = lyricsUpdatedAt
             self.resolvedAt = resolvedAt
             self.normPrimaryArtist = normPrimaryArtist
@@ -1249,6 +1254,7 @@ public final class EnrichCacheStore: ObservableObject {
             sourcesRespondedCount: (entry["lyrics_sources_responded"] as? [Any])?.count ?? 0,
             isSearching: false, // 这一条来自 raw,真实存在;占位行的构造点在 LyricsManagerView
             hasDecision: entry["lyrics_decision"] != nil || entry["lyrics_decision_applied"] != nil,
+            hasAggregation: entry["lyrics_aggregation"] != nil,
             lyricsUpdatedAt: lyricsUpdatedAt,
             resolvedAt: EnrichLookupTime.latest(in: entry),
             normPrimaryArtist: toSimplified(primaryArtist(display)).lowercased(),
@@ -1353,6 +1359,11 @@ public final class EnrichCacheStore: ObservableObject {
     func summary(forKey key: String) -> Summary? {
         guard let index = summaryIndex[key], summaries.indices.contains(index) else { return nil }
         return summaries[index]
+    }
+
+    /// 懒解码某条的聚合出处记录 —— 只在打开「聚合来源」弹窗那一刻按 key 解一条,见 Summary.hasAggregation。
+    func decodedAggregation(for key: String) -> LyricsAggregationRecord? {
+        LyricsAggregationRecord.decode(raw[key]?["lyrics_aggregation"])
     }
 
     /// 懒解码某条的解析决策记录 —— 只在打开「解析决策」弹窗那一刻按 key 解一条,

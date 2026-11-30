@@ -109,7 +109,7 @@ const (
 // 播放器本地缓存那几路(isPlayerLocalLyricSource)不是歌词源,整个不统计。
 var lyricSourcePeerGroups = [][]string{
 	{"netease", "qq", "kugou", "kuwo", "migu", "soda"},
-	{"lrclib", "lyricfind", "deezer", "applemusic"},
+	{"lrclib", "lyricfind", "deezer", "applemusic", "musixmatch"},
 }
 
 func lyricSourcePeerGroup(source string) []string {

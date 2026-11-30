@@ -34,24 +34,21 @@ Diese Funktionen bleiben nach der Installation aus. Schalte sie zuerst in den Ei
 | [Manuell gewählte Texte sperren](#feature-lock-hand-picked) | Einstellungen › Liedtext › Quelle › Manuell gewählte Texte sperren |
 | [Übersetzen, wenn keine Übersetzung vorliegt](#feature-machine-translation) | Einstellungen › Liedtext › Sprache › Übersetzen, wenn keine vorhanden |
 | [Lange Zeilen teilen, kurze zusammenfassen](#feature-split-join-lines) | Einstellungen › Liedtext › Timing und Umbrüche › Lange Zeilen teilen |
+| [Wort-Timing für den ganzen Song aus dem Ton](#feature-audio-alignment-word-timing) | Einstellungen › Liedtext › Timing und Umbrüche › Vollständiges Wort-Timing berechnen |
 | [Liedtext an der Notch](#feature-notch-lyrics) | Einstellungen › Liedtext-Anzeige › Notch › Notch-Text |
 | [Liedtext in der Menüleiste](#feature-menu-bar-lyrics) | Einstellungen › Liedtext-Anzeige › Menüleiste › Menüleisten-Text |
 | [Liedtext auf der Touch Bar](#feature-touch-bar-lyrics) | Einstellungen › Liedtext-Anzeige › Touch Bar › Touch Bar-Liedtext |
 | [Touch Bar macht beim Tippen Platz](#feature-touch-bar-collapse-while-typing) | Einstellungen › Liedtext-Anzeige › Touch Bar › Verhalten › Beim Tippen einklappen |
-| [HDR-Hervorhebung im Liedtextfenster](#feature-lyrics-window-hdr) | Einstellungen › Liedtext-Anzeige › Liedtextfenster › Farbe › HDR-Hervorhebung |
-| [Mini-Fenster blendet sich bei Pause oder Vollbild aus](#feature-mini-window-auto-hide) | Einstellungen › Liedtext-Anzeige › Liedtextfenster › Verhalten › Bei Pause ausblenden |
-| [Spotify Canvas als Hintergrund](#feature-spotify-canvas) | Einstellungen › Liedtext-Anzeige › Liedtextfenster › Hintergrund › Spotify Canvas |
-| [Zeilenwechsel](#feature-line-transition) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Layout › Zeilenwechsel |
-| [Zwei Zeilen im Wechsel](#feature-alternate-next-line) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Inhalt › Anordnung der nächsten Zeile |
-| [Abblenden, wenn der Zeiger darauf zeigt](#feature-fade-on-hover) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Verhalten › Beim Überfahren abblenden |
-| [Position sperren, zum Ziehen lange drücken](#feature-lock-position) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Verhalten › Position sperren |
-| [Unsichtbar in Bildschirmfotos und bei Bildschirmfreigabe](#feature-hide-in-screenshots) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Verhalten › In Bildschirmfotos ausblenden |
-| [Bei Pause ausblenden oder verkleinern](#feature-hide-when-paused) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Verhalten › Bei Pause ausblenden |
-| [Bei Instrumentals und Titeln ohne Liedtext ausblenden](#feature-hide-when-no-lyrics) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Verhalten › Ohne Liedtext ausblenden |
-| [Titel anzeigen, wenn es keinen Liedtext gibt](#feature-title-when-no-lyrics) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Verhalten › Titel zeigen, wenn kein Text |
-| [Bei Werbung ausweichen](#feature-hide-during-ads) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Verhalten › Bei Werbung ausblenden |
+| [Liedtextfenster-Hintergrund im Takt der Musik](#feature-lyrics-window-music-pulse) | Einstellungen › Liedtext-Anzeige › Liedtextfenster › Hintergrund › Im Takt pulsieren |
+| [Zeilenwechsel](#feature-line-transition) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Zeilenwechsel |
+| [Position sperren](#feature-lock-position) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Position › Position sperren |
+| [Steuerung beim Daraufzeigen](#feature-hover-controls) | Einstellungen › Liedtext-Anzeige › Menüleiste › Verhalten › Steuerung beim Überfahren zeigen |
+| [Unsichtbar in Bildschirmfotos und bei Bildschirmfreigabe](#feature-hide-in-screenshots) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden › In Bildschirmfotos ausblenden |
+| [Bei Pause ausblenden oder verkleinern](#feature-hide-when-paused) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden › Bei Pause ausblenden |
+| [Bei Instrumentals und Titeln ohne Liedtext ausblenden](#feature-hide-when-no-lyrics) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden › Ohne Liedtext ausblenden |
+| [Bei Werbung ausweichen](#feature-hide-during-ads) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden › Bei Werbung ausblenden |
 | [Notch auf dem Sperrbildschirm](#feature-notch-show-on-lock-screen) | Einstellungen › Liedtext-Anzeige › Notch › Verhalten › Auf Sperrbildschirm zeigen |
-| [Schwebender Text weicht im Vollbild aus](#feature-overlay-hide-in-full-screen) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Verhalten › Im Vollbild ausblenden |
+| [Schwebender Text weicht im Vollbild aus](#feature-overlay-hide-in-full-screen) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden › Im Vollbild ausblenden |
 | [Textzeile der Notch beim Daraufzeigen abblenden](#feature-notch-lyric-row-fade) | Einstellungen › Liedtext-Anzeige › Notch › Textzeile › Beim Überfahren abblenden |
 | [Audiowelle im Takt der Musik](#feature-notch-wave-follows-music) | Einstellungen › Liedtext-Anzeige › Notch › Linkes Ohr › Im Takt der Musik |
 | [Web-Liedtext: Smartphone oder Tablet als zweiter Bildschirm oder OBS-Browserquelle](#feature-web-lyrics) | Einstellungen › Liedtext-Anzeige › Liedtextfenster › Web-Liedtext |
@@ -73,7 +70,7 @@ Diese Funktionen bleiben nach der Installation aus. Schalte sie zuerst in den Ei
 
 <a id="feature-lyric-sources"></a>
 
-### 16 Liedtextquellen, automatisch durchsucht
+### 18 Liedtextquellen, automatisch durchsucht
 
 NetEase Cloud Music, QQ Music, Kugou, Kuwo, Migu, LRCLIB, LyricFind, Deezer, AMLL, Soda Music, VIBE, Genie, PetitLyrics, Zing MP3, Megalobiz und Apple Music. Jede Quelle lässt sich ausschalten, umsortieren oder testen, um zu sehen, ob sie gerade erreichbar ist.
 
@@ -100,11 +97,11 @@ Verbinde dein Apple Music-Konto unter „Liedtextquellen“, um die Liedtexte vo
 
 <a id="feature-matching"></a>
 
-### Smarte Zuordnung
+### Aggregation in fester Reihenfolge
 
-Standardmäßig wird jedes Ergebnis nach Titel, Künstler, Länge und Version (live, instrumental usw.) bewertet, und das am besten zum laufenden Titel passende gewinnt. Du kannst stattdessen auf Quellenreihenfolge umstellen: keine Bewertung, verwendet wird die erste Quelle in deiner Reihenfolge, die einen Liedtext hat.
+Alle Quellen werden gleichzeitig abgefragt. Ergebnisse, die nicht zum Titel passen (Länge, Version oder Text), werden verworfen, der Rest wird auf eine gemeinsame Zeitachse gebracht; Text, Zeilen- und Worttiming, Übersetzung und Aussprache stammen jeweils aus der ranghöchsten Quelle, die mit den anderen übereinstimmt: Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, dann die übrigen.
 
-- Einstellungen: Liedtext › Quelle › Zuordnungsalgorithmus
+- Einstellungen: Liedtext › Quelle › Alle Quellen werden gleichzeitig abgefragt und in fester Reihenfolge zusammengeführt
 
 <a id="feature-auto-upgrade"></a>
 
@@ -187,7 +184,7 @@ Derselbe Titel, in verschiedenen Playern oder aus verschiedenen Veröffentlichun
 
 ### Liedtext direkt tauschen oder korrigieren
 
-Über das Menü ⋯ im Liedtextfenster suchst du nach anderen Liedtexten, startest die Zuordnung erneut oder bearbeitest den Liedtext in deinem eigenen Texteditor. Beim Bearbeiten wortgenau getimter Liedtexte ändern sich nur die Wörter, nie ihr Timing.
+Mit einem Rechtsklick ins Liedtextfenster suchst du nach anderen Liedtexten, startest die Zuordnung erneut oder bearbeitest den Liedtext in deinem eigenen Texteditor. Beim Bearbeiten wortgenau getimter Liedtexte ändern sich nur die Wörter, nie ihr Timing.
 
 - Einstellungen: Tastaturkurzbefehle › Liedtext suchen
 
@@ -276,6 +273,29 @@ Verschiebe alle Liedtexte nach vorn oder hinten, auf Wunsch nur für einen Playe
 - Einstellungen: Tastaturkurzbefehle › Text später
 - Einstellungen: Tastaturkurzbefehle › Liedtext-Versatz zurücksetzen
 
+<a id="feature-audio-alignment"></a>
+
+### Liedtext-Timing anhand des Tons korrigiert
+
+Korrigiert das Liedtext-Timing anhand des Tons, den der Player tatsächlich abspielt (macOS 14.2 oder neuer, die Erlaubnis für Systemaudioaufnahme und die Abgleich-Modelle sind nötig). Zu Beginn eines Songs zeigt der Gesang der ersten Zeilen, wie viel der Liedtext zu früh oder zu spät kommt; stimmen diese Zeilen überein, wird der ganze Song verschoben. Der gemessene Unterschied wird pro Song gespeichert und beim nächsten Abspielen sofort angewendet, während er im Hintergrund erneut gemessen und nur bei einem anderen Ergebnis geändert wird. Der Ton wird nur auf diesem Mac analysiert und nie gespeichert oder hochgeladen. Unterstützt Chinesisch, Kantonesisch, Japanisch, Koreanisch und Englisch.
+
+- Standardmäßig ein
+- Einstellungen: Liedtext › Timing und Umbrüche › Audio-Abgleich
+- Einstellungen: Liedtext › Timing und Umbrüche › Liedtext-Timing anhand des Tons korrigieren
+- Einstellungen: Liedtext › Timing und Umbrüche › Korrektur anhand der ersten Zeilen
+- Einstellungen: Liedtext › Timing und Umbrüche › Abgleich-Modelle
+- Einstellungen: Player › Berechtigungen & Dienste › Systemaudioaufnahme
+
+<a id="feature-audio-alignment-word-timing"></a>
+
+### Wort-Timing für den ganzen Song aus dem Ton
+
+Mit „Vollständiges Wort-Timing berechnen“ wird nach jedem Song im Hintergrund das Wort-Timing aus dem Ton berechnet und mit den Textquellen abgeglichen, bevor der gespeicherte Liedtext aktualisiert wird. Pausieren oder Überspringen ist kein Problem: Das Gehörte wird festgehalten (nur die Zeiten), der Rest wird ergänzt, wenn diese Stellen das nächste Mal laufen, und dann alles auf einmal übergeben. Standardmäßig nur am Netzteil, weil der Gesang des ganzen Songs beim Abspielen getrennt wird, was etwas CPU kostet.
+
+- Standardmäßig aus
+- Einstellungen: Liedtext › Timing und Umbrüche › Vollständiges Wort-Timing berechnen
+- Einstellungen: Liedtext › Timing und Umbrüche › Wort-Timing auch im Akkubetrieb berechnen
+
 <a id="section-display"></a>
 
 ## Wo Liedtexte erscheinen und wie sie aussehen
@@ -284,14 +304,29 @@ Verschiebe alle Liedtexte nach vorn oder hinten, auf Wunsch nur für einen Playe
 
 ### Schwebender Text
 
-Liedtext, der über allen Fenstern schwebt, immer im Vordergrund, Wort für Wort aufleuchtend. Lass ihn dort, wohin du ihn ziehst, oder hefte ihn oben mittig auf dem Bildschirm oder direkt über dem Dock an. Bei mehreren Displays bleibt er auf einem Bildschirm oder folgt dem Bildschirm des Fensters, das du gerade nutzt. Umschrift, Übersetzung und die nächste Zeile können dazu erscheinen.
+Liedtext, der über allen Fenstern schwebt, immer im Vordergrund, Wort für Wort aufleuchtend, auf einem weichen dunklen Schimmer, der ihn auf hellen, dunklen und Foto-Hintergründen lesbar hält. Er erscheint unten mittig auf dem Bildschirm; halte ihn gedrückt und ziehe ihn an eine andere Stelle, an der Mittellinie rastet er beim Vorbeiziehen ein. Jeder Bildschirm merkt sich seine eigene Position, oder der Text folgt dem Bildschirm des Fensters, das du gerade nutzt. Lange Zeilen brechen zuerst um und werden dann als Ganzes verkleinert, nie abgeschnitten; bei Duetten stehen die beiden Stimmen links und rechts oder bekommen unterschiedliche Farben. Umschrift, Übersetzung und die nächste Zeile können dazu erscheinen, und der globale Kurzbefehl ⇧⌘F blendet ihn jederzeit ein oder aus.
 
 - Standardmäßig ein
 - Einstellungen: Liedtext-Anzeige › Schwebender Text › Schwebender Text
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Position
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Schwebenden Text ein-/ausblenden
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Position › An Bildschirmmitte einrasten
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Position › Aktives Fenster
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Position › Standardposition wiederherstellen
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Layout › Max. Zeilen pro Vers
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Layout › Duette
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Text › Schatten
 - Einstellungen: Liedtext-Anzeige › Schwebender Text › Inhalt › Nächste Zeile
 - Einstellungen: Tastaturkurzbefehle › Schwebenden Text ein-/ausblenden
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Position › Anzeigen auf
+
+<a id="feature-floating-lyrics-adaptive-shadow"></a>
+
+### Schatten des schwebenden Texts passt sich dem Hintergrund an
+
+Der Schatten des schwebenden Texts folgt laufend dem, was dahinter liegt: schwächer auf dunklem, ruhigem Hintergrund, damit der Text sauberer wirkt, stärker auf hellem oder unruhigem, damit er auch über weißen Dokumenten und Fotos lesbar bleibt. Deine Wahl Weich / Standard / Stark gilt weiterhin zusätzlich. Benötigt die Erlaubnis zur Bildschirmaufnahme: Gelesen wird nur der kleine Bereich hinter dem schwebenden Text, verkleinert auf ein paar Dutzend Pixel und im Arbeitsspeicher gemessen, nie gespeichert oder hochgeladen; macOS zeigt dabei eventuell seine Aufnahmeanzeige. Ohne Erlaubnis bleibt der Schatten gleich stark, und Lyrimuse fragt nie von selbst nach der Erlaubnis.
+
+- Standardmäßig ein
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Text › An Hintergrund anpassen
+- Einstellungen: Player › Berechtigungen & Dienste › Bildschirmaufnahme
 
 <a id="feature-notch-lyrics"></a>
 
@@ -347,82 +382,58 @@ Solange der Cursor in einem Textfeld steht, kann der Liedtext auf der Touch Bar 
 
 ### Liedtextfenster
 
-Ganzseitiger Liedtext nach dem Vorbild der Liedtextansicht von Apple Music: unscharfes Cover im Hintergrund, der ganze Titel scrollt zur aktuellen Zeile, Duette nach Stimme getrennt, Hintergrundgesang in eigener Zeile, gehaltene Töne, die anschwellen und leuchten. Der Hintergrund kann dem Cover folgen oder einfarbig, ein Verlauf oder Milchglas sein, und Schriftstärke, Farbe für Gesungenes und Ausrichtung lassen sich ändern. Öffne es über das Menüleistensymbol oder einen Tastaturkurzbefehl.
+Ganzseitiger Liedtext nach dem Vorbild der Liedtextansicht von Apple Music: links Albumcover, Titel, Fortschrittsbalken und Wiedergabesteuerung, rechts der ganze Titel, der über einem langsam fließenden Hintergrund aus dem Cover zur aktuellen Zeile scrollt, während die übrigen Zeilen mit dem Abstand unschärfer werden. Wortgenauer Liedtext leuchtet beim Singen auf, gehaltene Töne schwellen an und leuchten, Hintergrundgesang öffnet sich unter der aktuellen Zeile, und bei linker Ausrichtung stehen die beiden Stimmen eines Duetts auf verschiedenen Seiten. Klicke auf eine beliebige Zeile, um dorthin zu springen; scrollst du, um dich umzusehen, kehrt die Ansicht kurz darauf zur aktuellen Zeile zurück. Cover und Wiedergabesteuerung lassen sich einzeln ausblenden, die Steuerung kann bei Inaktivität verschwinden, und in einem schmalen Fenster steht nur der Liedtext. Schrift, Schriftstärke, Größe, Zeilenabstand, Ausrichtung und Helligkeit des Hintergrunds lassen sich ändern; per Rechtsklick ins Fenster hältst du es im Vordergrund oder wechselst in den Vollbildmodus. Öffne es über das Menüleistensymbol oder einen Tastaturkurzbefehl.
 
 - Einstellungen: Liedtext-Anzeige › Liedtextfenster › Liedtextfenster
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Hintergrund › Hintergrund
 - Einstellungen: Tastaturkurzbefehle › Liedtextfenster öffnen
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Hintergrund › Dynamischer Hintergrund
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Layout › Tiefenunschärfe
 - Einstellungen: Liedtext-Anzeige › Liedtextfenster › Layout › Ausrichtung
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Layout › Größe der Bedienelemente
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Text › Größe
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Layout › Cover anzeigen
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Layout › Steuerung
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Layout › Bei Inaktivität ausblenden
 
-<a id="feature-lyrics-window-hdr"></a>
+<a id="feature-lyrics-window-music-pulse"></a>
 
-### HDR-Hervorhebung im Liedtextfenster
+### Liedtextfenster-Hintergrund im Takt der Musik
 
-Auf einem HDR-Display wird der gesungene Teil der aktuellen Zeile im Liedtextfenster heller als normales Weiß dargestellt. Standardmäßig aus; verbraucht eingeschaltet mehr Energie. Nur in Vollgröße.
-
-- Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Farbe › HDR-Hervorhebung
-
-<a id="feature-mini-lyrics-window"></a>
-
-### Mini-Liedtextfenster
-
-Das Liedtextfenster, verkleinert zu einer kleinen Karte: nur die aktuelle Zeile, aktuelle und nächste Zeile oder eine ganze scrollende Seite. Hintergrund, Textfarbe, Schrift, Stärke, Farbe für Gesungenes sowie Titel, Cover und Zeit oben werden alle separat eingestellt.
-
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Layout › Liedtext-Layout
-- Einstellungen: Tastaturkurzbefehle › Mini/Vollgröße umschalten
-
-<a id="feature-mini-window-auto-hide"></a>
-
-### Mini-Fenster blendet sich bei Pause oder Vollbild aus
-
-Das Mini-Fenster kann bei Pause oder Leerlauf verschwinden und bei Wiedergabebeginn zurückkehren, und es weicht aus, solange auf seinem Display eine App im Vollbild läuft (ein Video, ein Spiel). Für beides gibt es einen eigenen Schalter.
+Der dynamische Hintergrund des Liedtextfensters dehnt sich im Takt sanft mit Schlagzeug und Bass, die der Player tatsächlich abspielt, und zieht sich wieder zusammen (macOS 14.2 oder neuer und die Berechtigung „Systemaudioaufnahme“ sind nötig). Der Ton wird nur gelesen, solange das Fenster sichtbar, der dynamische Hintergrund eingeschaltet und Musik zu hören ist – über dieselbe Lesung wie die Audiowelle in der Notch; beim Pausieren, wenn das Fenster verdeckt ist oder mit „Bewegung reduzieren“ kommt er sanft zur Ruhe. Der Ton wird nur auf diesem Mac analysiert – nie aufgenommen, gespeichert oder hochgeladen. Wiedergabe, die nicht auf diesem Mac zu hören ist, etwa auf einem iPhone, pulsiert nicht. Die Vorschau in den Einstellungen zeigt den Effekt mit einem synthetischen Beat.
 
 - Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Verhalten › Bei Pause ausblenden
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Verhalten › Im Vollbild ausblenden
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Hintergrund › Im Takt pulsieren
+- Einstellungen: Player › Berechtigungen & Dienste › Systemaudioaufnahme
 
 <a id="feature-animated-artwork"></a>
 
 ### Animiertes Cover
 
-Alben mit animiertem Cover auf Apple Music, QQ Music oder NetEase Cloud Music bewegen sich auch im Liedtextfenster in Vollgröße, ebenso Alben, deren animiertes Cover Kugou Music beim Abspielen dort gespeichert hat. Im Stromsparmodus oder mit „Bewegung reduzieren“ pausiert es. Du siehst, wie viel Platz die geladenen Animationen belegen, und kannst sie löschen. Quellen sind kombinierbar: Apple Music und andere Plattformen.
+Alben mit animiertem Cover auf Apple Music, QQ Music oder NetEase Cloud Music bewegen sich auch in Web-Liedtext, ebenso Alben, deren animiertes Cover Kugou Music beim Abspielen dort gespeichert hat. Im Stromsparmodus oder mit „Bewegung reduzieren“ pausiert es. Du siehst, wie viel Platz die geladenen Animationen belegen, und kannst sie löschen. Quellen sind kombinierbar: Apple Music und andere Plattformen.
 
 - Standardmäßig ein
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Cover › Animiertes Cover
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Cover › Quelle
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Cover › Cache für animierte Cover
-
-<a id="feature-spotify-canvas"></a>
-
-### Spotify Canvas als Hintergrund
-
-Hat ein Titel auf Spotify ein Canvas-Video in Endlosschleife, spielt das Liedtextfenster in Vollgröße es statt des unscharfen Covers als Hintergrund ab. Verwendet werden nur Videos, die Spotify bereits auf diesem Mac gespeichert hat; Titel, die du in Spotify gehört hast, bekommen also eines, auch wenn du sie in einem anderen Player abspielst. Im Stromsparmodus oder mit „Bewegung reduzieren“ pausiert es.
-
-- Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Hintergrund › Spotify Canvas
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Web-Liedtext › Animiertes Cover
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Web-Liedtext › Quelle
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Web-Liedtext › Cache für animierte Cover
 
 <a id="feature-idle-overview"></a>
 
-### Hörübersicht zwischen den Titeln
+### Der letzte Titel, wenn nichts läuft
 
-Läuft nichts, zeigt das Liedtextfenster den letzten Titel mit einer Zeile aus seinem Liedtext und der Taste „Fortsetzen“. Mit verbundenem Last.fm zeigt es außerdem, wie viel du heute, in den letzten 7 Tagen und insgesamt gehört hast, einen 30-Tage-Verlauf, „An diesem Tag“ und deine letzten Wiedergaben mit Cover.
+Wenn nichts läuft, zeigen das Menüleisten-Panel und die ausgeklappte Notch den zuletzt gespielten Titel mit einer Zeile aus seinem Liedtext und einer Taste zum Fortsetzen.
 
 <a id="feature-look"></a>
 
 ### Erscheinungsbild
 
-Schrift (die des Systems oder deine eigene .ttf / .otf), Größe, Stärke, Text- und Hintergrundfarbe, Textdeckkraft, Kontur und Milchglas. Der schwebende Text bringt Farbdesigns mit und kann eigene sichern; die Textfarbe kann dem Albumcover folgen, und schwebender Text, Notch, Menüleiste und Touch Bar können auch als Regenbogen fließen. Tastaturkurzbefehle oder Scrollen über dem Liedtext bei gedrückter ⌘-Taste (Mausrad oder Streichen mit zwei Fingern) machen den schwebenden Text auch spontan größer oder kleiner.
+Schrift (die des Systems oder deine eigene .ttf / .otf), Größe, Stärke, Text- und Hintergrundfarbe, Kontur und Milchglas. Die OBS-Ausgabe bringt Farbdesigns mit und kann eigene sichern; die Textfarbe kann dem Albumcover folgen, und OBS-Ausgabe, Notch, Menüleiste und Touch Bar können auch als Regenbogen fließen. Tastaturkurzbefehle machen den schwebenden Text auch spontan größer oder kleiner.
 
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Design
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Design › Meine Designs
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Design
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Meine Designs
 - Einstellungen: Liedtext-Anzeige › Notch › Textzeile › Liedtextfarbe
 - Einstellungen: Liedtext-Anzeige › Menüleiste › Farbe › Regenbogen
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Schrift › Schrift
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Farbe › Milchglas-Hintergrund
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Farbe › Textdeckkraft
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Farbe › Konturstärke
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Schrift
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Milchglas-Hintergrund
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Konturstärke
 - Einstellungen: Tastaturkurzbefehle › Schwebenden Text vergrößern
 - Einstellungen: Tastaturkurzbefehle › Schwebenden Text verkleinern
 
@@ -430,75 +441,51 @@ Schrift (die des Systems oder deine eigene .ttf / .otf), Größe, Stärke, Text-
 
 ### Karaoke Wort für Wort
 
-Jedes Wort leuchtet auf, während es gesungen wird. Schwebender Text, Notch, Menüleiste, Touch Bar und beide Größen des Liedtextfensters haben jeweils einen eigenen Schalter; aus heißt, dass die ganze Zeile auf einmal aufleuchtet.
+Jedes Wort leuchtet auf, während es gesungen wird. Schwebender Text und Liedtextfenster leuchten immer Wort für Wort; OBS-Ausgabe, Notch, Menüleiste und Touch Bar haben jeweils einen eigenen Schalter, aus heißt, dass die ganze Zeile auf einmal aufleuchtet.
 
 - Standardmäßig ein
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Farbe › Karaoke-Effekt
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Karaoke-Effekt
 - Einstellungen: Liedtext-Anzeige › Notch › Textzeile › Karaoke-Effekt
 - Einstellungen: Liedtext-Anzeige › Menüleiste › Farbe › Karaoke-Effekt
 - Einstellungen: Liedtext-Anzeige › Touch Bar › Farbe › Karaoke-Effekt
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Farbe › Karaoke-Effekt
 
 <a id="feature-line-transition"></a>
 
 ### Zeilenwechsel
 
-Wechselt der schwebende Text zur nächsten Zeile, gleitet die alte Zeile nach oben und die neue folgt, statt an Ort und Stelle ausgetauscht zu werden.
+Wenn die OBS-Ausgabe zur nächsten Zeile wechselt, gleitet die alte Zeile nach oben und die neue folgt, statt einfach ausgetauscht zu werden.
 
 - Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Layout › Zeilenwechsel
-
-<a id="feature-alternate-next-line"></a>
-
-### Zwei Zeilen im Wechsel
-
-Der schwebende Text kann auch die nächste Zeile in voller Größe zeigen, eine links, eine rechts, im Wechsel wie klassische Desktop-Karaoke-Texte: Die gesungene Zeile wird durch die übernächste ersetzt, die gerade gesungene bleibt stehen.
-
-- Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Inhalt › Anordnung der nächsten Zeile
-
-<a id="feature-fade-on-hover"></a>
-
-### Abblenden, wenn der Zeiger darauf zeigt
-
-Der schwebende Text wird durchsichtig, solange der Zeiger darauf zeigt, und verdeckt so nie, was darunter liegt. Das Mini-Liedtextfenster hat einen eigenen Schalter und kann im abgeblendeten Zustand Klicks auch an das Fenster darunter durchlassen; halte ⌥ gedrückt, um das Mini-Fenster zu bedienen.
-
-- Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Verhalten › Beim Überfahren abblenden
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Verhalten › Beim Überfahren abblenden
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Verhalten › Verblasst durchklickbar
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Zeilenwechsel
 
 <a id="feature-lock-position"></a>
 
-### Position sperren, zum Ziehen lange drücken
+### Position sperren
 
-Sperre den schwebenden Text an seinem Platz oder verlange ein langes Drücken vor dem Ziehen, damit er sich nie versehentlich bewegt.
+Sperre den schwebenden Text an seinem Platz, damit Klicks direkt an die Fenster darunter gehen; entsperrt hältst du ihn gedrückt und ziehst ihn an eine andere Stelle.
 
 - Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Verhalten › Position sperren
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Verhalten › Gedrückt halten zum Verschieben
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Position › Position sperren
 - Einstellungen: Tastaturkurzbefehle › Position sperren/entsperren
 
 <a id="feature-hover-controls"></a>
 
 ### Steuerung beim Daraufzeigen
 
-Zeigst du auf den schwebenden Text, erscheint eine Reihe von Schnelltasten. Auch der Liedtext in der Menüleiste kann beim Daraufzeigen die Wiedergabesteuerung einblenden.
+Zeigst du auf den Liedtext in der Menüleiste, erscheint die Wiedergabesteuerung.
 
-- Standardmäßig ein
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Verhalten › Steuerung beim Überfahren zeigen
+- Standardmäßig aus
 - Einstellungen: Liedtext-Anzeige › Menüleiste › Verhalten › Steuerung beim Überfahren zeigen
 
 <a id="feature-hide-in-screenshots"></a>
 
 ### Unsichtbar in Bildschirmfotos und bei Bildschirmfreigabe
 
-Bildschirmfotos, Aufnahmen und geteilte Bildschirme lassen den Liedtext weg, während du ihn weiterhin siehst. Schwebender Text, Notch und Mini-Liedtextfenster haben jeweils einen Schalter.
+Bildschirmfotos, Aufnahmen und geteilte Bildschirme lassen den Liedtext weg, während du ihn weiterhin siehst. Schwebender Text und Notch haben jeweils einen Schalter.
 
 - Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Verhalten › In Bildschirmfotos ausblenden
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden › In Bildschirmfotos ausblenden
 - Einstellungen: Liedtext-Anzeige › Notch › Verhalten › In Bildschirmfotos ausblenden
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Verhalten › In Bildschirmfotos ausblenden
 
 <a id="feature-hide-when-paused"></a>
 
@@ -507,7 +494,7 @@ Bildschirmfotos, Aufnahmen und geteilte Bildschirme lassen den Liedtext weg, wä
 Schwebender Text und Notch verschwinden bei Pause oder Leerlauf; die Notch kann stattdessen auf die Größe der Notch schrumpfen.
 
 - Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Verhalten › Bei Pause ausblenden
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden › Bei Pause ausblenden
 - Einstellungen: Liedtext-Anzeige › Notch › Verhalten › Bei Pause ausblenden
 - Einstellungen: Liedtext-Anzeige › Notch › Verhalten › Bei Pause einklappen
 
@@ -515,11 +502,10 @@ Schwebender Text und Notch verschwinden bei Pause oder Leerlauf; die Notch kann 
 
 ### Bei Instrumentals und Titeln ohne Liedtext ausblenden
 
-Ist ein Titel instrumental oder hat die Suche keinen Liedtext gefunden, können sich der schwebende Text und das Mini-Liedtextfenster ausblenden, und Notch und Touch Bar können ihre Textzeile einklappen. Solange die Suche läuft, wird nichts ausgeblendet. Jede Anzeige hat einen eigenen Schalter.
+Ist ein Titel instrumental oder hat die Suche keinen Liedtext gefunden, kann sich der schwebende Text ausblenden, und Notch und Touch Bar können ihre Textzeile einklappen. Solange die Suche läuft, wird nichts ausgeblendet. Jede Anzeige hat einen eigenen Schalter.
 
 - Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Verhalten › Ohne Liedtext ausblenden
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Verhalten › Ohne Liedtext ausblenden
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden › Ohne Liedtext ausblenden
 - Einstellungen: Liedtext-Anzeige › Notch › Verhalten › Bei Instrumental & ohne Text einklappen
 - Einstellungen: Liedtext-Anzeige › Touch Bar › Verhalten › Bei Instrumental & ohne Text einklappen
 
@@ -527,22 +513,20 @@ Ist ein Titel instrumental oder hat die Suche keinen Liedtext gefunden, können 
 
 ### Titel anzeigen, wenn es keinen Liedtext gibt
 
-Ist ein Titel instrumental oder findet die Suche keinen Liedtext, zeigt der schwebende Text Titel und Interpret statt einer Statusmeldung. Die Menüleiste zeigt den Titel, wenn es keinen Liedtext gibt oder die Suche noch läuft. Beide haben einen eigenen Schalter, der für die Menüleiste ist standardmäßig an.
+Wenn es keinen Liedtext gibt oder die Suche noch läuft, zeigt die Menüleiste den Titel. Standardmäßig an.
 
-- Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Verhalten › Titel zeigen, wenn kein Text
+- Standardmäßig ein
 - Einstellungen: Liedtext-Anzeige › Menüleiste › Verhalten › Titel zeigen, wenn kein Text
 
 <a id="feature-hide-during-ads"></a>
 
 ### Bei Werbung ausweichen
 
-Spielt der Player Werbung, können sich der schwebende Text und das Mini-Liedtextfenster ausblenden und die Notch auf ihren oberen Streifen schrumpfen; zeigst du auf die Notch, klappt sie trotzdem aus. Jede Anzeige hat einen eigenen Schalter.
+Spielt der Player Werbung, kann sich der schwebende Text ausblenden und die Notch auf ihren oberen Streifen schrumpfen; zeigst du auf die Notch, klappt sie trotzdem aus. Jede Anzeige hat einen eigenen Schalter.
 
 - Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Verhalten › Bei Werbung ausblenden
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden › Bei Werbung ausblenden
 - Einstellungen: Liedtext-Anzeige › Notch › Verhalten › Bei Werbung einklappen
-- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Verhalten › Bei Werbung ausblenden
 
 <a id="feature-hide-in-full-screen"></a>
 
@@ -569,7 +553,7 @@ Die Notch zeigt den laufenden Titel und seinen Liedtext auch auf dem Sperrbildsc
 Schwebender Text bleibt normalerweise über Apps im Vollbild. Schalte dies ein, damit er sich ausblendet, solange ein Video, ein Spiel oder eine andere App im Vollbild läuft, und zurückkehrt, wenn du den Vollbildmodus verlässt.
 
 - Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Verhalten › Im Vollbild ausblenden
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden › Im Vollbild ausblenden
 
 <a id="feature-title-on-change"></a>
 
@@ -626,12 +610,13 @@ Die Audiowelle in der Notch folgt dem Ton, den der Player tatsächlich abspielt,
 
 - Standardmäßig aus
 - Einstellungen: Liedtext-Anzeige › Notch › Linkes Ohr › Im Takt der Musik
+- Einstellungen: Player › Berechtigungen & Dienste › Systemaudioaufnahme
 
 <a id="feature-web-lyrics"></a>
 
 ### Web-Liedtext: Smartphone oder Tablet als zweiter Bildschirm oder OBS-Browserquelle
 
-Liedtext im Webbrowser. „Web-Liedtext“ zeigt genau, was das Liedtextfenster zeigt; „OBS-Ausgabe“ hat einen transparenten Hintergrund und dieselben Schriften und Farben wie der schwebende Text, dazu oben links eine Titelkarte (Titel, Künstler und Cover), die immer, bei Titelwechsel oder nie erscheint. Jede hat einen eigenen Port und eine eigene Einstellung fürs lokale Netzwerk. Beide sind nur auf diesem Mac verfügbar, bis du „Zugriff im lokalen Netzwerk erlauben“ einschaltest; dann können Geräte im selben Netzwerk einen QR-Code scannen und sich über einen Link mit Zugriffsschlüssel verbinden. Mit „Fernsteuerung erlauben“ kann die Seite auch die Wiedergabe steuern und zu einer Zeile springen.
+Liedtext im Webbrowser. „Web-Liedtext“ zeigt ganzseitig Cover, Titelinfos und mitlaufenden Liedtext; „OBS-Ausgabe“ hat einen transparenten Hintergrund und eigene Schriften und Farben (unter „Stil der OBS-Ausgabe“), dazu oben links eine Titelkarte (Titel, Künstler und Cover), die immer, bei Titelwechsel oder nie erscheint. Jede hat einen eigenen Port und eine eigene Einstellung fürs lokale Netzwerk. Beide sind nur auf diesem Mac verfügbar, bis du „Zugriff im lokalen Netzwerk erlauben“ einschaltest; dann können Geräte im selben Netzwerk einen QR-Code scannen und sich über einen Link mit Zugriffsschlüssel verbinden. Mit „Fernsteuerung erlauben“ kann die Seite auch die Wiedergabe steuern und zu einer Zeile springen.
 
 - Standardmäßig aus
 - Einstellungen: Liedtext-Anzeige › Liedtextfenster › Web-Liedtext
@@ -695,7 +680,7 @@ Apple Music, Spotify, Kaset, VOX, Swinsian und Audirvana brauchen die Berechtigu
 
 ### Wiedergabesteuerung und Spulen
 
-Wiedergabe, Pause, Titel überspringen und den Fortschrittsbalken ziehen – im Liedtextfenster oder in der ausgeklappten Notch. Zufallswiedergabe, Wiederholen, Favorit und Lautstärke hängen vom Player ab: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop und YouTube Music im Browser unterstützen jeweils einige oder alle davon, und NetEase Cloud Music, Kugou Music, Soda Music, LX Music und MyGo Music haben Favorit, LX Music zusätzlich Lautstärke, sobald „Open API“ in seinen Einstellungen aktiviert ist. Wiedergabe, Pause, Überspringen und Favorit können globale Tastaturkurzbefehle bekommen. Belegt etwa ein Browservideo „Jetzt läuft“, laufen Wiedergabe, Pause und Überspringen für QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog und MyGo Music über deren eigene Menüs oder Wiedergabeleiste, und Spulen ist nicht möglich.
+Wiedergabe, Pause, Titel überspringen und den Fortschrittsbalken ziehen – in der ausgeklappten Notch, im Menüleisten-Panel oder links im Liedtextfenster. Im Liedtextfenster startest und pausierst du außerdem mit der Leertaste, wechselst mit den Pfeiltasten nach links und rechts den Titel und springst per Klick zu einer beliebigen Zeile. Zufallswiedergabe, Wiederholen, Favorit und Lautstärke hängen vom Player ab: Apple Music, Spotify, Kaset, QQ Music, Kuwo Music, Amazon Music, reAMP, VOX, Pine Player, foobar2000, Cog, Swinsian, Plexamp, Pear Desktop und YouTube Music im Browser unterstützen jeweils einige oder alle davon, und NetEase Cloud Music, Kugou Music, Soda Music, LX Music und MyGo Music haben Favorit, LX Music zusätzlich Lautstärke, sobald „Open API“ in seinen Einstellungen aktiviert ist. Wiedergabe, Pause, Überspringen und Favorit können globale Tastaturkurzbefehle bekommen. Belegt etwa ein Browservideo „Jetzt läuft“, laufen Wiedergabe, Pause und Überspringen für QQ Music, Kuwo Music, NetEase Cloud Music, Soda Music, Pine Player, foobar2000, Cog und MyGo Music über deren eigene Menüs oder Wiedergabeleiste, und Spulen ist nicht möglich.
 
 - Einstellungen: Liedtext-Anzeige › Notch › Ausgeklappt › Steuerung
 - Einstellungen: Tastaturkurzbefehle › Wiedergabe/Pause
@@ -714,7 +699,7 @@ Ein Klick im Menü ⋯ öffnet den Titel, sein Album oder seinen Künstler auf d
 
 ### Infos zu Titel, Album und Künstler
 
-Klicke im Liedtextfenster oder in der ausgeklappten Notch auf Titel, Künstler oder Album, um mehr darüber zu lesen. Infos zu Album und Künstler kommen zuerst von Apple Music; sonst von Soda Music, Kugou Music und NetEase Cloud Music (nur bei chinesischer Oberfläche), dann von Wikipedia über YouTube Music, dann von Last.fm. Infos zu Titeln kommen von QQ Music (nur bei chinesischer Oberfläche) oder Last.fm. Für Last.fm muss dein Konto verbunden sein.
+Klicke in der ausgeklappten Notch auf Titel, Künstler oder Album oder nutze das Menü ⋯ in Web-Liedtext, um mehr darüber zu lesen. Infos zu Album und Künstler kommen zuerst von Apple Music; sonst von Soda Music, Kugou Music und NetEase Cloud Music (nur bei chinesischer Oberfläche), dann von Wikipedia über YouTube Music, dann von Last.fm. Infos zu Titeln kommen von QQ Music (nur bei chinesischer Oberfläche) oder Last.fm. Für Last.fm muss dein Konto verbunden sein.
 
 <a id="feature-player-linkage"></a>
 
@@ -830,7 +815,7 @@ Folgt standardmäßig deinem System und nutzt Englisch, wenn deine Systemsprache
 
 ### Hell, dunkel oder automatisch
 
-Einstellungen, Liedtextfenster, Liedtext-Verwaltung und das Menüleisten-Panel können hell oder dunkel bleiben; standardmäßig folgen sie deinem System. Schwebender Text folgt weiterhin dem System, und die Notch ist immer dunkel.
+Einstellungen, Liedtext-Verwaltung und das Menüleisten-Panel können hell oder dunkel bleiben; standardmäßig folgen sie deinem System. Schwebender Text ist immer weiß auf einem weichen dunklen Schimmer, und Liedtextfenster und Notch sind immer dunkel.
 
 - Einstellungen: Allgemein › Erscheinungsbild & Sprache › Erscheinungsbild
 
@@ -957,12 +942,12 @@ Sendet höchstens einmal täglich Version, macOS, aktivierte Funktionen und Abst
 
 ## Alle Einstellungen
 
-Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen Namen in das Suchfeld oben in der Seitenleiste der Einstellungen ein, um direkt dorthin zu springen.
+Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 320. Gib einen Namen in das Suchfeld oben in der Seitenleiste der Einstellungen ein, um direkt dorthin zu springen.
 
 ### Liedtext › Quelle
 
 - **Liedtextquellen**
-- **Zuordnungsalgorithmus**
+- **Alle Quellen werden gleichzeitig abgefragt und in fester Reihenfolge zusammengeführt**: Text, Zeilen- und Worttiming, Übersetzung und Aussprache stammen jeweils aus der ranghöchsten Quelle, die mit den anderen übereinstimmt, und werden dann auf eine gemeinsame Zeitachse gebracht und zusammengeführt
 - **Liedtext aus der Datei bevorzugen**: Bei lokalen Dateien zuerst die gleichnamige .lrc-Datei oder eingebetteten Liedtext nutzen
 - **Nach Algorithmus-Update neu wählen**: Im Hintergrund neu bewertet; kann zu einer besseren Version wechseln
 - **Liedtext für gleiche Titel teilen**: Eine Kopie pro Aufnahme über Player und Albumversionen hinweg; Änderungen gelten überall
@@ -982,6 +967,12 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 
 - **Lange Zeilen teilen**: Zu lange Zeilen werden geteilt und nacheinander angezeigt
 - **Kurze Zeilen zusammenfassen**: Benachbarte kurze Zeilen werden zusammengefasst, wenn sie in eine Zeile passen
+- **Audio-Abgleich**: Korrigiert das Liedtext-Timing anhand des Tons, den der Player tatsächlich abspielt
+- **Liedtext-Timing anhand des Tons korrigieren**: Die ersten Zeilen korrigieren das Timing des ganzen Songs; beim nächsten Abspielen wird es wiederverwendet
+- **Korrektur anhand der ersten Zeilen**: Der anhand der ersten Zeilen des aktuellen Songs gemessene Zeitunterschied, der beim nächsten Abspielen wiederverwendet wird
+- **Vollständiges Wort-Timing berechnen**: Nach einem Song wird im Hintergrund das Wort-Timing erzeugt; die Liedtext-Engine gleicht es ab und speichert es
+- **Wort-Timing auch im Akkubetrieb berechnen**: Standardmäßig nur am Netzteil
+- **Abgleich-Modelle**
 - **Timing-Versatz**: Positive Werte zeigen den Liedtext früher, negative später
 
 ### Liedtext › Liedtext-Bibliothek
@@ -1014,6 +1005,8 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 - **Automation-Berechtigung**
 - **Festplattenvollzugriff**
 - **Bedienungshilfen**
+- **Systemaudioaufnahme**
+- **Bildschirmaufnahme**
 - **LX Music Open API**: Lyrimuse liest über diese API die Wiedergabeposition von LX Music und regelt seine Lautstärke
 - **Pear Desktop-API**: Lyrimuse liest über diese API ID und Typ des aktuellen Titels sowie die Warteschlange aus Pear Desktop
 - **Liedtext-Engine**: Liest den Wiedergabestatus und lädt Liedtext und Cover
@@ -1028,11 +1021,44 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 ### Liedtext-Anzeige › Schwebender Text
 
 - **Schwebender Text**
+- **Schwebenden Text ein-/ausblenden**: Globales Tastenkürzel, standardmäßig ⇧⌘F
 - **OBS**
-- **Design**
-- **Breite**
-- **Position**
-- **Standard**: Setzt nur Design, Schrift und Farben zurück
+
+### Liedtext-Anzeige › Schwebender Text › Text
+
+- **Größe**
+- **Zeilenabstand**
+- **Deckkraft Ungesungenes**: Wie hell die noch nicht gesungenen Wörter beim Karaoke sind
+- **Schatten**: Unter dem Text liegt ein weicher, dunkler Schein. Auf Schwarz ist er kaum zu sehen, auf Weiß oder unruhigen Hintergründen hält er den Text lesbar; wähle „Stark“, wenn er schwer lesbar bleibt
+- **An Hintergrund anpassen**: Passt den Schatten laufend daran an, wie hell und unruhig das Bild hinter dem schwebenden Text ist: schwächer auf dunklem, ruhigem Hintergrund, stärker auf hellem oder unruhigem. Deine Wahl unter „Schatten“ gilt weiterhin zusätzlich. Benötigt die Erlaubnis zur Bildschirmaufnahme: Gelesen wird nur der kleine Bereich hinter dem schwebenden Text, die Helligkeit wird im Arbeitsspeicher berechnet und nie gespeichert oder hochgeladen. Solange die Option aktiv ist, zeigt macOS eventuell seine Anzeige für Bildschirmaufnahmen
+
+### Liedtext-Anzeige › Schwebender Text › Layout
+
+- **Maximalbreite**
+- **Max. Zeilen pro Vers**: Darüber hinaus wird die ganze Zeile verkleinert, bis sie passt; nichts wird abgeschnitten
+- **Ausrichtung**
+- **Duette**: Links und rechts setzt die beiden Stimmen auf gegenüberliegende Seiten. Nach Farbe folgt der Ausrichtung und gibt der zweiten Stimme eine andere Farbe
+
+### Liedtext-Anzeige › Schwebender Text › Inhalt
+
+- **Umschrift**
+- **Übersetzung**
+- **Nächste Zeile**
+
+### Liedtext-Anzeige › Schwebender Text › Position
+
+- **Position sperren**: Gesperrt gehen Klicks durch den schwebenden Text hindurch; entsperrt den Text gedrückt halten, um ihn zu verschieben
+- **An Bildschirmmitte einrasten**: Wird er in die Nähe der senkrechten Bildschirmmitte oder der Standardhöhe gezogen, richtet er sich aus und zeigt eine Hilfslinie
+- **Aktives Fenster**: Wechselt auf das Display des Fensters, das du gerade nutzt; jedes Display merkt sich seine eigene Position
+- **Standardposition wiederherstellen**: Waagerecht mittig, nahe dem unteren Bildschirmrand
+
+### Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden
+
+- **In Bildschirmfotos ausblenden**
+- **Bei Pause ausblenden**
+- **Ohne Liedtext ausblenden**
+- **Bei Werbung ausblenden**
+- **Im Vollbild ausblenden**
 
 ### Liedtext-Anzeige › Schwebender Text › OBS
 
@@ -1044,65 +1070,32 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 - **Ersatzlink (IP-Adresse)**
 - **Zugriffsschlüssel zurücksetzen**: Bereits geteilte Links funktionieren dann nicht mehr
 - **Port**: Aktualisiere danach die URL in OBS
+- **Stil der OBS-Ausgabe**
 
-### Liedtext-Anzeige › Schwebender Text › Design
+### Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe
 
+- **Design**
 - **Meine Designs**
-
-### Liedtext-Anzeige › Schwebender Text › Schrift
-
 - **Schrift**
 - **Stärke**
-- **Größe**
 - **Größe Umschrift**
 - **Größe Übersetzung**
 - **Größe nächste Zeile**
-
-### Liedtext-Anzeige › Schwebender Text › Farbe
-
 - **Karaoke-Effekt**
 - **Textfarbe**
 - **Textkontur**
 - **Konturfarbe**
 - **Konturstärke**
-- **Textdeckkraft**
 - **Farbe ungesungen**
 - **Hintergrundfarbe**
 - **Milchglas-Hintergrund**
 - **Glasdichte**
-
-### Liedtext-Anzeige › Schwebender Text › Inhalt
-
-- **Umschrift**
-- **Übersetzung**
-- **Nächste Zeile**
-- **Anordnung der nächsten Zeile**: Versetzt: Beide Zeilen gleich groß, eine links, eine rechts; die gesungene Zeile wird durch die übernächste ersetzt
-
-### Liedtext-Anzeige › Schwebender Text › Layout
-
-- **Ausrichtung**
-- **Überlauf**
+- **Überlauf**: Umbrechen (Standard): Lange Zeilen brechen um und das Fenster wird höher Scrollen: Jede Zeile bleibt einzeilig und der Überhang scrollt seitlich – im Takt des Gesangs, wenn die Zeile Wort-Timing hat
 - **Zeilenwechsel**: Beim Zeilenwechsel rückt die nächste Zeile nach oben. Ist dies aus, wechseln die Zeilen sofort
 - **Abstand Umschrift**
 - **Abstand Übersetzung**
 - **Abstand nächste Zeile**
-
-### Liedtext-Anzeige › Schwebender Text › Verhalten
-
-- **Position sperren**
-- **Gedrückt halten zum Verschieben**
-- **Beim Überfahren abblenden**
-- **Steuerung beim Überfahren zeigen**
-- **In Bildschirmfotos ausblenden**
-- **Bei Pause ausblenden**
-- **Ohne Liedtext ausblenden**
-- **Bei Werbung ausblenden**
-- **Im Vollbild ausblenden**
-- **Titel zeigen, wenn kein Text**
-
-### Liedtext-Anzeige › Schwebender Text › Position
-
-- **Anzeigen auf**
+- **Breite**
 
 ### Liedtext-Anzeige › Notch
 
@@ -1136,7 +1129,7 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 - **Ohne Übersetzung**
 - **Ohne Umschrift**
 - **Ausgeklappt nächste Zeile zeigen**
-- **Höhe**
+- **Höhe**: Höhe der Liedtextzeile, in Ruhe und ausgeklappt gleich. Standardmäßig passt sie genau zum Text (mit zweiter Zeile höher); du kannst sie erhöhen
 - **Karaoke-Effekt**
 - **Cover anzeigen**
 - **Coverposition**
@@ -1196,7 +1189,7 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 - **Karaoke-Effekt**
 - **Regenbogen**: Der Text fließt in Regenbogenfarben von links nach rechts, auf heller Menüleiste abgedunkelt; bei geöffnetem Menü gelten die Systemfarben
 - **Textfarbe**
-- **Farbe gesungen**
+- **Farbe gesungen**: Farbe des gesungenen Teils und des gefüllten Teils im Fortschrittssymbol neben dem Liedtext. Folgt standardmäßig der Akzentfarbe des Systems (bei dunkler Menüleiste aufgehellt); eine eigene Farbe wird unverändert ohne Aufhellung verwendet
 
 ### Liedtext-Anzeige › Menüleiste › Schrift
 
@@ -1210,8 +1203,8 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 
 ### Liedtext-Anzeige › Menüleiste › Verhalten
 
-- **Steuerung beim Überfahren zeigen**
-- **Titel zeigen, wenn kein Text**
+- **Steuerung beim Überfahren zeigen**: Zeigt „Zurück“, „Wiedergabe/Pause“ und „Weiter“, wenn der Zeiger über dem Liedtext ist
+- **Titel zeigen, wenn kein Text**: Zeigt den Titelnamen anstelle des Liedtexts, solange keiner da ist oder noch gesucht wird
 - **Text bei Pause behalten**: Bleibt bei Pause auf der aktuellen Zeile, statt zum Symbol einzuklappen
 
 ### Liedtext-Anzeige › Touch Bar
@@ -1256,6 +1249,32 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 - **Web-Liedtext**: Liedtextfenster im Webbrowser anzeigen
 - **Standard**
 
+### Liedtext-Anzeige › Liedtextfenster › Text
+
+- **Schrift**: Schrift für den Text im Liedtextfenster (Haupttext, Übersetzung, Umschrift)
+- **Stärke**
+- **Größe**: Passt sich automatisch an die Fensterbreite an; hiermit wird sie davon ausgehend vergrößert oder verkleinert
+
+### Liedtext-Anzeige › Liedtextfenster › Layout
+
+- **Cover anzeigen**: Albumcover und Titel links neben dem Liedtext; in einem schmalen Fenster nur der Liedtext
+- **Steuerung**: Fortschrittsbalken, Wiedergabetasten und Lautstärke (je nach Player)
+- **Bei Inaktivität ausblenden**: Blendet aus, wenn der Zeiger 3 Sekunden ruht oder das Fenster verlässt; Zeiger bewegen, um es zurückzuholen
+- **Ausrichtung**: Bei linksbündiger Ausrichtung stehen die beiden Stimmen eines Duetts links und rechts
+- **Zeilenabstand**
+- **Tiefenunschärfe**: Zeilen außer der aktuellen werden mit zunehmendem Abstand unschärfer
+
+### Liedtext-Anzeige › Liedtextfenster › Inhalt
+
+- **Übersetzung**
+- **Umschrift**
+
+### Liedtext-Anzeige › Liedtextfenster › Hintergrund
+
+- **Dynamischer Hintergrund**: Ein langsam fließender Hintergrund aus dem Albumcover; ausgeschaltet ein dunkler, einfarbiger Hintergrund
+- **Hintergrundhelligkeit**
+- **Im Takt pulsieren**: Der Hintergrund pulsiert sanft mit Schlagzeug und Bass, die der Player gerade abspielt. Erfordert die Berechtigung „Systemaudioaufnahme“; der Ton wird nur auf diesem Mac analysiert – nie aufgenommen, gespeichert oder hochgeladen
+
 ### Liedtext-Anzeige › Liedtextfenster › Web-Liedtext
 
 - **Lokale Adresse**
@@ -1265,67 +1284,9 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 - **Ersatzlink (IP-Adresse)**
 - **Zugriffsschlüssel zurücksetzen**: Bereits geteilte Links funktionieren dann nicht mehr
 - **Port**: Scanne danach den QR-Code erneut, um dich neu zu verbinden
-
-### Liedtext-Anzeige › Liedtextfenster › Hintergrund
-
-- **Hintergrund**: Hintergrund des Liedtextfensters: Cover, einfarbig, Verlauf oder Milchglas
-- **Richtung**
-- **Spotify Canvas** (nur Vollgröße): Nutzt das Endlosvideo des Titels auf Spotify als Hintergrund; nur für Titel, die du in Spotify abgespielt hast
-- **Glasdichte**: Dichte des Milchglases (fünf Stufen)
-- **Farbe unten**
-
-### Liedtext-Anzeige › Liedtextfenster › Schrift
-
-- **Größe** (nur Mini): Obergrenze der Textgröße in Mini
-- **Schrift**: Schrift für den Text im Liedtextfenster (Haupttext, Übersetzung, Umschrift)
-- **Stärke**
-
-### Liedtext-Anzeige › Liedtextfenster › Layout
-
-- **Überlauf** (nur Mini): Ob lange Zeilen in der Mini-Größe umbrechen oder scrollen
-- **Liedtext-Layout** (nur Mini): Einzeilig: nur die aktuelle Zeile Zweizeilig: aktuelle und nächste Zeile Mehrzeilig: eine scrollende Seite mit Liedtext wie bei Vollgröße
-- **Ausrichtung** (nur Vollgröße): Ausrichtung des Liedtexts in Vollgröße; „Auto“ folgt den Duettstimmen
-- **Größe der Bedienelemente** (nur Vollgröße): Vergrößert die Wiedergabesteuerung und andere Tasten, auch im Web-Liedtext
-
-### Liedtext-Anzeige › Liedtextfenster › Verhalten
-
-- **Beim Überfahren abblenden** (nur Mini)
-- **Verblasst durchklickbar** (nur Mini): Im verblassten Zustand gehen Klicks an das Fenster darunter. Halte ⌥ gedrückt, um es deckend zu machen und zu bedienen
-- **In Bildschirmfotos ausblenden** (nur Mini)
-- **Bei Pause ausblenden** (nur Mini)
-- **Ohne Liedtext ausblenden** (nur Mini)
-- **Bei Werbung ausblenden** (nur Mini)
-- **Im Vollbild ausblenden** (nur Mini)
-
-### Liedtext-Anzeige › Liedtextfenster › Farbe
-
-- **Karaoke-Effekt**
-- **Textfarbe**: Textfarbe des Liedtextfensters. „Auto“ wechselt je nach Helligkeit des Hintergrunds zwischen hell und dunkel
-- **Eigene Farbe**
-- **Farbe gesungen**
-- **HDR-Hervorhebung** (nur Vollgröße): Hellt den gesungenen Teil auf HDR-Displays auf. Verbraucht mehr Energie
-
-### Liedtext-Anzeige › Liedtextfenster › Inhalt
-
-- **Umschrift**
-- **Übersetzung**
-- **Fortschrittsbalken** (nur Mini): Wenn aus, nur mit der Wiedergabesteuerung beim Darüberfahren sichtbar
-
-### Liedtext-Anzeige › Liedtextfenster › Kopfzeile
-
-- **Titel** (nur Mini): Titel, Künstler und Album oben in der Mini-Größe anzeigen
-- **Künstler** (nur Mini)
-- **Album** (nur Mini)
-- **Cover** (nur Mini): Das kleine Cover neben den Titelinfos der Mini-Größe
-- **Zeit** (nur Mini): Zeigt oben in der Mini-Größe die verstrichene Zeit und die Titellänge
-- **Breite** (nur Mini): Anteil der Fensterbreite für den Kopfbereich der Mini-Größe
-- **Höhe** (nur Mini): Anteil der Fensterhöhe für den Kopfbereich der Mini-Größe; Text und Cover skalieren mit
-
-### Liedtext-Anzeige › Liedtextfenster › Cover
-
-- **Animiertes Cover** (nur Vollgröße): Nur bei manchen Alben; pausiert im Stromsparmodus oder mit „Bewegung reduzieren“
-- **Quelle** (nur Vollgröße)
-- **Cache für animierte Cover** (nur Vollgröße): Speicherplatz der geladenen animierten Cover; Gelöschtes wird bei der nächsten Anzeige neu geladen
+- **Animiertes Cover**: Nur bei manchen Alben; pausiert im Stromsparmodus oder mit „Bewegung reduzieren“
+- **Quelle**
+- **Cache für animierte Cover**: Speicherplatz der geladenen animierten Cover; Gelöschtes wird bei der nächsten Anzeige neu geladen
 
 ### Tastaturkurzbefehle
 
@@ -1343,7 +1304,6 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 - **Schwebenden Text verkleinern**
 - **Liedtext-Verwaltung öffnen**
 - **Liedtextfenster öffnen**
-- **Mini/Vollgröße umschalten**
 - **Liedtext suchen**
 - **Einstellungen öffnen**
 - **Zum Player wechseln**
@@ -1367,7 +1327,7 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 
 ### Allgemein › Erscheinungsbild & Sprache
 
-- **Erscheinungsbild**: Farben von Einstellungen, Liedtextfenster, Liedtext-Verwaltung und Menüleisten-Panel
+- **Erscheinungsbild**: Farben von Einstellungen, Liedtext-Verwaltung und Menüleisten-Panel
 - **Sprache**
 
 ### Allgemein › Start & Mitteilungen
@@ -1433,8 +1393,8 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 330. Gib einen N
 
 - **Scrobble-Regeln**
 - **Abgleichmodus**: Künstler und Titel für Last.fm Smart: nutzt die meistgehörte Schreibweise auf Last.fm, sonst unverändert. Bei Alben fällt „ - Single“ / „ - EP“ weg Eigene: Titel und Künstler getrennt festlegen Original: sendet genau, was der Player meldet
-- **Titel**
-- **Künstler**
+- **Titel**: Abgleich: nutzt die Schreibweise von Last.fm, z. B. 那个女孩 → 那個女孩, sonst unverändert. Bei Alben fällt zudem „ - Single“ / „ - EP“ weg Original: sendet genau, was der Player meldet
+- **Künstler**: Abgleich: nutzt die Schreibweise von Last.fm, z. B. Wang Leehom → 王力宏, sonst unverändert Nur erster: sendet nur den ersten genannten Künstler, z. B. 陶喆, 卢广仲 → 陶喆. Nicht gekürzt, wenn „Titel“ auf „Abgleich“ steht und Last.fm den Titel kennt Original: sendet genau, was der Player meldet
 - **Scrobbeln bei**
 - **Titel unter 30 Sekunden scrobbeln**: Wenn aktiv, werden diese Titel nach der Hälfte gescrobbelt. Nach den offiziellen Last.fm-Regeln nicht
 - **Player zum Scrobbeln**

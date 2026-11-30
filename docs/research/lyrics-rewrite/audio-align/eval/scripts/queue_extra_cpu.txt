@@ -1,0 +1,2 @@
+main fazh zhgt clean FS,SEG,LW,RT
+main apple_st zhgt clean FS,SEG,LW,RT

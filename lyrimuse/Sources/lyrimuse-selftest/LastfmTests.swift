@@ -2965,21 +2965,13 @@ func runLastfmTests() {
         let base = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let service = (try? String(contentsOf: base.appendingPathComponent("lyrimuse/Settings/LastfmStatsService.swift"),
                                    encoding: .utf8)) ?? ""
-        let recent = (try? String(contentsOf: base.appendingPathComponent("lyrimuse/UI/RecentListensPanel.swift"),
-                                  encoding: .utf8)) ?? ""
-        expectEqual(service.isEmpty || recent.isEmpty, false, "本机封面: 读到源码")
-        expectEqual(sourceHas(service, "if chartAppLinksOnScreen || !localCoversConsumers.isEmpty { refreshLocalCovers() }\n        if chartAppLinksOnScreen { refreshChartLocalCovers() }"),
-                    true, "本机封面: 缓存推进时只在有面板在屏上才重算")
-        expectEqual(sourceHas(service, "guard localCoversConsumers.insert(id).inserted else { return }\n            refreshLocalCovers()"),
-                    true, "本机封面: 最近听过面板露出来那一刻补算")
+        expectEqual(service.isEmpty, false, "本机封面: 读到源码")
+        expectEqual(sourceHas(service, "if chartAppLinksOnScreen {\n refreshLocalCovers()\n refreshChartLocalCovers()\n }"),
+                    true, "本机封面: 缓存推进时只在统计区在屏上才重算")
         expectEqual(sourceHas(service, "refreshChartAppLinks()\n            refreshLocalCovers()\n            refreshChartLocalCovers()"),
                     true, "本机封面: 统计区露出来那一刻两份都补算")
         expectEqual(sourceHas(service, "备好再判,备好时按原样重发。\n        guard refreshLocalCovers() else {\n            playCountsAwaitingCoverLookups.append((rows, priority))\n            return\n        }"),
                     true, "本机封面: 判「封面还缺」之前先补齐 —— 不然本机给得出封面的行也去发 getinfo,白烧限速额度")
-        expectEqual(recent.contains(".onAppear { stats.setLocalCoversConsumer(coverConsumerID, onScreen: true) }"), true,
-                    "本机封面: 最近听过面板挂上时报给服务")
-        expectEqual(recent.contains("stats.setLocalCoversConsumer(coverConsumerID, onScreen: false)"), true,
-                    "本机封面: 面板卸载时报不在屏上")
     }
 
     // ---- Last.fm 账号连没连 Spotify(spotify_expiry_estimate,见 LastfmSpotifyLink)----
@@ -3124,8 +3116,7 @@ func runLastfmTests() {
         expectEqual(sourceHas(notifier, "deliver(keyRejected: keyRejected)") && sourceHas(notifier, #"L10n.t("Last.fm 拒绝了 API Key")"#), true,
                     "key 被拒: 系统通知分文案")
         let section = sourceText("lyrimuse/LastfmStatsSection.swift")
-        expectEqual(sourceHas(section, "if stats.keyRejected {") && sourceHas(sourceText("lyrimuse/UI/RecentListensPanel.swift"), "} else if stats.keyRejected {"),
-                    true, "key 被拒: 统计页与最近播放给出说明")
+        expectEqual(sourceHas(section, "if stats.keyRejected {"), true, "key 被拒: 统计页给出说明")
         expectEqual(sourceHas(sourceBody("private var keyRejectedNotice: some View", in: section), "LastfmKeyRejectedSuggestionRow()")
                     && !sourceHas(sourceBody("private var keyRejectedNotice: some View", in: section), ".padding("), true,
                     "key 被拒: 统计页说明卡跟账号建议页同一张卡,不再叠一层行距")

@@ -27,7 +27,6 @@ public struct MenuBarPanelLayout: Equatable, Sendable {
         case lockPosition = "lock-position"
         case hideAllLyrics = "hide-all-lyrics"
         case searchLyrics = "search-lyrics"
-        case miniWindow = "mini-window"
         case fontLarger = "font-larger"
         case fontSmaller = "font-smaller"
         /// 早先按顺序排的存法里有个 `favorite`(已挪进走带一排、读到丢掉),这一格另起 `like`,别复用那个写法。
@@ -53,7 +52,7 @@ public struct MenuBarPanelLayout: Equatable, Sendable {
             case .overlay, .lockPosition, .fontLarger, .fontSmaller: return .overlay
             case .notch, .notchSecondaryLine: return .notch
             case .menuBar: return .menuBar
-            case .lyricsWindow, .miniWindow, .lyricsWindowPin, .lyricsWindowFullScreen: return .lyricsWindow
+            case .lyricsWindow, .lyricsWindowPin, .lyricsWindowFullScreen: return .lyricsWindow
             case .touchBar: return .touchBar
             case .lyricsManager, .translation, .romanization, .hideAllLyrics, .searchLyrics, .lyricsAdvance, .lyricsDelay,
                  .lyricsOffsetReset:

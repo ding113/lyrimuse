@@ -35,6 +35,8 @@ var songEntityFieldClasses = map[string]songFieldClass{
 	"lyrics_score": songFieldLyricsChoice, "lyrics_scoring_version": songFieldLyricsChoice,
 	"lyrics_scoring_revision": songFieldLyricsChoice,
 	"resolved_duration_secs":  songFieldLyricsChoice,
+	// 聚合出处描述的就是这份歌词,跟着正文走(TTML 文件按 key 命名,搬过去的那条保存时自己复制一份,见 lyricsttmlstore.go)。
+	"lyrics_aggregation": songFieldLyricsChoice,
 	// 按播放器的那份绑着这条写法自己的主歌词指纹,各条写法在播放器里放到时各自比,不跟着实体同步。
 	"player_lyrics": songFieldVariant,
 	// 导出读音按写法键算指纹、带的是同曲其它写法的抬头,各写法各算(exportroma.go)。
@@ -52,7 +54,7 @@ var songEntityFieldClasses = map[string]songFieldClass{
 	"lyrics_tr_lang": songFieldRecording, "translation_lang": songFieldRecording, "isrcs": songFieldRecording, "isrc_levels": songFieldRecording,
 
 	"lyrics_retry_ts": songFieldBookkeeping, "lyrics_retry_count": songFieldBookkeeping, "lyrics_fill_ts": songFieldBookkeeping,
-	"lyrics_fill_count": songFieldBookkeeping, "lyrics_rescore_count": songFieldBookkeeping,
+	"lyrics_fill_count": songFieldBookkeeping, "lyrics_searched_duration_secs": songFieldBookkeeping, "lyrics_rescore_count": songFieldBookkeeping,
 	"lyrics_rescore_ts": songFieldBookkeeping, "lyrics_rescore_version": songFieldBookkeeping,
 	"lyrics_rescore_revision": songFieldBookkeeping,
 	"translation_retry_count": songFieldBookkeeping, "translation_ts": songFieldBookkeeping,

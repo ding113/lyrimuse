@@ -51,9 +51,13 @@ func fillMissingCover(ctx context.Context, e *enrichEntry, scored []scoredLyricC
 		return
 	}
 	decision := e.LyricsDecision
+	if decision == nil && len(scored) > 0 {
+		// 自动解析不再把判决写进条目:这一轮的候选现拼一份(胜者是歌词的正文来源)。
+		decision = scoredWinnerDecision(scored, e.LyricsSource)
+	}
 	if !hasDecisionDetails(decision) {
 		if key, cached, ok := resolvedEnrichEntryKey(artist, title, album); ok {
-			decision = withDecisionDetails(key, cached.LyricsDecision)
+			decision = withDecisionDetails(key, cached.matchedOrLatestDecision())
 		}
 	}
 	var isrcs []string

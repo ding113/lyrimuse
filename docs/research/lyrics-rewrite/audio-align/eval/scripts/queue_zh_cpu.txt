@@ -1,0 +1,2 @@
+main fazh zh mix,mdx,htdemucs_ft,clean FS,SEG,LW,RT
+main apple_st zh mix,mdx,htdemucs_ft,clean FS,SEG,LW,RT

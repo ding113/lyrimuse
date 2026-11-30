@@ -555,6 +555,10 @@ func lyricSourceFailureReasonsWith(results []scoredLyricCandidateResult, transpo
 	check("soda", sodaLastFailureReasonNow)
 	// zing:只有「签名密钥全被拒」这一种(见 lyricsourcefailure.go 的 zing_signature_rejected)。
 	check("zing", zingLastFailureReasonNow)
+	// musixmatch 同网易云:这一轮数据接口答过 200,早先记下的被拒就不是这次没给出候选的原因。
+	if !musixmatchSawSuccessNow() {
+		check("musixmatch", musixmatchLastFailureReasonNow)
+	}
 	// 传输层兜底(来龙去脉见 sourcebreaker.go 最后一节「传输层失败分类」):这一轮一个
 	// HTTP 响应都没拿到的源,报 dns_failed / connect_failed / server_error。放在具体代码之后、
 	// 只填空 —— 限流 / 地区限制 / 直连被堵比"连不上"更有信息量。只报启用的源:关掉的源这一轮

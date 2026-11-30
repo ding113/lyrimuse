@@ -39,7 +39,8 @@ enum AppMenuActions {
 
 /// App 主菜单:「关于 Lyrimuse」翻到设置的关于页,下面跟着「检查更新…」(查到新版本时换成那一句);「帮助」只留
 /// 反馈问题、重新运行引导,跟状态栏菜单的「帮助」一样。
-/// 「窗口」菜单里打开歌词窗口用自己这一项(走 `openLyricsWindow`,按设置开迷你或完整),不用 SwiftUI 给场景自动加的那一项。
+/// 「窗口」菜单里打开歌词窗口用自己这一项(走 `openLyricsWindow`):歌词窗口是 AppKit 窗口(`StageLyricsWindowController`),
+/// 不是 SwiftUI 场景,不会被自动列进去。
 struct AppMainMenuCommands: Commands {
     @ObservedObject private var updater = SparkleUpdaterManager.shared
 

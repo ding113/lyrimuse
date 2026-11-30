@@ -84,7 +84,7 @@ struct EditorialCard: Equatable, Codable {
 final class EditorialNotesStore: ObservableObject {
     static let shared = EditorialNotesStore()
     /// 真正发请求、拿到结论时各一行 notice;缓存命中与跳过走 debug,展开灵动岛不落盘。
-    private static let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "editorial")
+    private static let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "editorial")
 
     /// 当前曲目的专辑 / 歌手 / 歌曲简介。nil = 没有 / 还没取到;入口可不可点只看它。
     ///

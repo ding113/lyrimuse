@@ -106,6 +106,8 @@ func TestHandleWaitsForSpokenVerdict(t *testing.T) {
 func TestPushRelayStateWaitsForSpokenVerdict(t *testing.T) {
 	t0 := time.Now()
 	cur := qqSpokenTick("通史-000引言", 0, t0, nil)
+	// 推送组装载荷时要查这首(relayState → enrichmentFor):只查缓存,不在后台起真去联网的首次解析(见 suppressHeldSongResolves)。
+	suppressEnrichResolveForTest(t, enrichKey(cur.Artist, cur.Title, cur.Album))
 	p := &poller{ctx: context.Background(), cfg: &config{StateRelayURL: "http://127.0.0.1:9"}, relayDoneCh: make(chan relayPushResult, 1),
 		cur: cur, sess: &playSession{key: cur.key(), startedAt: t0}}
 	p.pushRelayState(t0.Add(time.Second), false)

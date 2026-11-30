@@ -33,8 +33,11 @@ func TestPlayingKeyFollowsDurationVariant(t *testing.T) {
 		return f
 	}
 
+	// 条目缺外围字段,trackEnrichment 会在后台起一轮外围补全(backfillPeripheralFields,整轮联网检索):用例只看「正在播」
+	// 和单条快照,两条都标成「解析在飞」不起,免得它跑到后面换了共享传输、数请求次数的用例里去(见 suppressHeldSongResolves)。
 	t.Run("正在播的那首", func(t *testing.T) {
 		setUpEnrichEditTest(t, entries())
+		suppressEnrichResolveForTest(t, base, variant)
 		enrichPlayingKey.Store(nil)
 		noteEnrichPlayingKey(base)
 		if f := snapshot(t); f.Key != base {
@@ -58,6 +61,7 @@ func TestPlayingKeyFollowsDurationVariant(t *testing.T) {
 
 	t.Run("不是正在播的那首", func(t *testing.T) {
 		setUpEnrichEditTest(t, entries())
+		suppressEnrichResolveForTest(t, base, variant)
 		enrichPlayingKey.Store(nil)
 		const other = "x|now|y"
 		noteEnrichPlayingKey(other)

@@ -15,7 +15,7 @@ import UserNotifications
 final class LyricsSweepNotifier {
     static let shared = LyricsSweepNotifier()
 
-    private let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "notify")
+    private let log = Logger(subsystem: "io.github.ding113.cantilena", category: "notify")
 
     /// 通知的 category / 线程 / identifier 前缀。点通知时 `UnknownPlayerNotifier` 的 delegate 按它
     /// 分流到「打开歌词管理」(系统只允许一个 delegate)。

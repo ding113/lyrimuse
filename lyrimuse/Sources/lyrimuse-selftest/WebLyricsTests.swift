@@ -814,8 +814,8 @@ func runWebLyricsTests() {
         expectEqual(sourceBytes(pagesSource, contain: "ws.send(JSON.stringify({ ptr: [phase,"), true, "网页歌词: 副屏把按下、拖动、抬起发回 App")
         expectEqual(sourceBytes(pagesSource, contain: "if (downLink && linkAt(u, v) === downLink) window.open(downLink, '_blank', 'noopener');"),
                     true, "网页歌词: 平台页在手指抬起那一刻由网页自己打开(等 App 回话再开会被浏览器拦掉)")
-        expectEqual(sourceBytes(app("UI/LyricsWindowView.swift"), contain: "@StateObject private var moreMenu = LyricsMoreMenuModel()"),
-                    true, "网页歌词: 歌词窗口「…」菜单的直接动作跟副屏共用 LyricsMoreMenuModel")
+        expectEqual(sourceBytes(app("WebLyrics/WebLyricsScreen.swift"), contain: "private let moreMenu = LyricsMoreMenuModel()"),
+                    true, "网页歌词: 副屏「…」菜单的直接动作走 LyricsMoreMenuModel")
         expectEqual(sourceBytes(pagesSource, contain: "touch-action: none;"), true, "网页歌词: 副屏画布自己接拖动,浏览器不拿去滚页面、缩放")
         expectEqual(sourceBytes(app("WebLyrics/WebLyricsServer.swift"),
                                 contain: "if case .screen = role { server?.screens.message(self, payload: frame.payload) }"), true,
@@ -897,10 +897,8 @@ func runWebLyricsTests() {
         expectEqual(sourceBytes(app("WebLyrics/WebLyricsVideoEncoder.swift"), contain: "VTSessionSetProperty(made, key: kVTCompressionPropertyKey_ReferenceBufferCount"), false,
                     "网页歌词: 编码器不设参考帧数(有的机器设 1 就每帧都是关键帧)")
         expectEqual(sourceHas(app("Settings/WebLyricsSettingsCard.swift"), "subtitle: L10n.t(\"在浏览器中显示歌词窗口\")) {")
-                        && sourceHas(app("SettingsView.swift"), "SettingsGroupCard(title: L10n.t(\"网页歌词\"), beta: true) { LyricsWindowWebSettingsRows() }")
-                        && sourceHas(app("SettingsView.swift"), "summary: settings.webLyricsEnabled ? L10n.t(\"已开启\") : L10n.t(\"未开启\"), beta: true)")
-                        && sourceHas(app("SettingsView.swift"), "SettingsPopoverShell(title: L10n.t(\"网页歌词\"), beta: true, width: 460) {"), true,
-                    "网页歌词: 全部设置的分组、编辑台工具栏按钮、浮层标题三处入口标 Beta,组里那一行不重复标")
+                        && sourceHas(app("UI/LyricsWindowSettings.swift"), "SettingsGroupCard(title: L10n.t(\"网页歌词\"), beta: true) {\n SettingsRowGroupStack {\n LyricsWindowWebSettingsRows()"), true,
+                    "网页歌词: 歌词窗口设置里「网页歌词」那张组卡标 Beta,组里那一行不重复标")
         let webCard = app("Settings/WebLyricsSettingsCard.swift")
         expectEqual(sourceHas(webCard, "qrTile(host, label: links.ip == nil ? nil : L10n.t(\"iPhone、iPad\"))")
                         && sourceHas(webCard, "if let ip = links.ip { qrTile(ip, label: L10n.t(\"Android\")) }")

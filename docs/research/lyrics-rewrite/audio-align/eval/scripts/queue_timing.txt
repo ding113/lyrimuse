@@ -1,0 +1,16 @@
+main w2v_en_base en htdemucs_ft RT,SEG
+main w2v_en_large en htdemucs_ft RT,SEG
+main mms_fa en htdemucs_ft RT,SEG
+main qwen3_pt en htdemucs_ft RT,SEG
+main stable_turbo en htdemucs_ft RT,SEG
+main apple_st en htdemucs_ft RT,SEG
+mlx qwen3_mlx4 en htdemucs_ft RT,SEG
+main w2v_zh zh htdemucs_ft RT,SEG
+main dolphin_base zh htdemucs_ft RT,SEG
+main dolphin_small zh htdemucs_ft RT,SEG
+main mms_fa zh htdemucs_ft RT,SEG
+main qwen3_pt zh htdemucs_ft RT,SEG
+main stable_turbo zh htdemucs_ft RT,SEG
+main fazh zh htdemucs_ft RT,SEG
+main apple_st zh htdemucs_ft RT,SEG
+mlx qwen3_mlx4 zh htdemucs_ft RT,SEG

@@ -1,0 +1,132 @@
+import Foundation
+import LyrimuseCore
+
+/// 音频对齐的离线入口(不起 App、不采集、不碰播放器,音频只在内存里):
+///
+///     lyrimuse --audio-align check
+///         用各模型目录里的测试向量核对 Swift 前端和 Core ML 运行器。
+///     lyrimuse --audio-align run --audio a.m4a --lyrics a.ttml [--vocals] [--model <id>] [--shift <ms>] [--out r.json]
+///         整条管线:分离(--vocals 表示输入已经是人声)→ 分段 CTC 对齐 → 交给引擎的 JSON,外加实时偏移估计的模拟。
+///     lyrimuse --audio-align simulate --audio a.m4a --lyrics a.lrc [--shift <ms>] [--script "play:30,pause:5,seek:+20,play:end"] [--out r.json]
+///         把文件当成 tap 采到的声音喂进 App 那条路;给 `--script` 时按脚本模拟暂停、跳转、分几次听(见 AudioAlignHarness.simulatePlayback)。
+///     lyrimuse --audio-align bench --tasks t.jsonl --out o.jsonl --model <id> [--separate]
+///         评测模式:按 Python 评测导出的窗口逐个对齐,输出同 run_aligner.py 的 raw 格式。
+///
+/// 模型从 `<数据目录>/models/audio-align/` 读(`--models <dir>` 可以换)。
+enum AudioAlignCLI {
+    static let flag = "--audio-align"
+
+    static func runIfRequested() -> Bool {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: flag) else { return false }
+        exit(run(Array(args[(i + 1)...])))
+    }
+
+    private static func say(_ text: String) {
+        FileHandle.standardOutput.write(Data((text + "\n").utf8))
+    }
+
+    private static func fail(_ text: String) -> Int32 {
+        FileHandle.standardError.write(Data(("audio-align: " + text + "\n").utf8))
+        return 2
+    }
+
+    static func run(_ args: [String]) -> Int32 {
+        func value(_ name: String) -> String? {
+            guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
+            return args[i + 1]
+        }
+        var store = AudioAlignModelStore()
+        if let dir = value("--models") { store.root = URL(fileURLWithPath: dir) }
+        switch args.first {
+        case "check":
+            let checks = AudioAlignTestVectors.checkAll(store: store, log: say)
+            if checks.isEmpty { return fail("no installed models under \(store.root.path)") }
+            say(checks.allSatisfy(\.passed) ? "all \(checks.count) checks passed" : "\(checks.filter { !$0.passed }.count) check(s) FAILED")
+            return checks.allSatisfy(\.passed) ? 0 : 1
+        case "run":
+            guard let audio = value("--audio"), let lyrics = value("--lyrics") else { return fail("run needs --audio and --lyrics") }
+            var o = AudioAlignHarness.Options(audio: URL(fileURLWithPath: audio), lyrics: URL(fileURLWithPath: lyrics))
+            o.vocalsInput = args.contains("--vocals")
+            o.modelID = value("--model")
+            o.priorShiftMs = Double(value("--shift") ?? "0") ?? 0
+            o.store = store
+            do {
+                let report = try AudioAlignHarness.run(o, log: say)
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+                let data = try encoder.encode(report)
+                if let out = value("--out") {
+                    _ = FileIO.write(data, to: URL(fileURLWithPath: out))
+                    say("wrote \(out)")
+                }
+                say(String(format: "lines %d aligned %d segments %d · separation %.2fs · alignment %.2fs · audio %.1fs",
+                           report.lines, report.alignedLines, report.segments, report.separationSeconds, report.alignSeconds,
+                           report.audioSeconds))
+                if let rt = report.realtime {
+                    say("realtime: \(rt.decision) \(rt.offsetMs.map { String(format: "%.0f ms", $0) } ?? "") from \(rt.samples.count) lines")
+                }
+                return 0
+            } catch {
+                return fail("\(error)")
+            }
+        case "simulate":
+            guard let audio = value("--audio"), let lyrics = value("--lyrics") else { return fail("simulate needs --audio and --lyrics") }
+            var o = AudioAlignHarness.Options(audio: URL(fileURLWithPath: audio), lyrics: URL(fileURLWithPath: lyrics))
+            o.modelID = value("--model")
+            o.priorShiftMs = Double(value("--shift") ?? "0") ?? 0
+            o.store = store
+            if let script = value("--script") {
+                do {
+                    let report = try AudioAlignHarness.simulatePlayback(o, script: script, log: say)
+                    let encoder = JSONEncoder()
+                    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+                    if let out = value("--out") {
+                        _ = FileIO.write(try encoder.encode(report), to: URL(fileURLWithPath: out))
+                        say("wrote \(out)")
+                    }
+                    say(String(format: "played %.1fs · wall %.1fs · cpu %.1fs (%.1f%% of real time) · peak store %d KB · peak RSS %.0f MB",
+                               report.playedSeconds, report.wallSeconds, report.cpuSeconds, report.cpuPercentOfRealtime,
+                               report.peakStoreBytes / 1024, report.peakRSSMB))
+                    if let before = report.footprintBeforeSuspendMB, let after = report.footprintSuspendedMB {
+                        say(String(format: "long pause: footprint %.0f MB → %.0f MB, models released: %@", before, after,
+                                   report.modelsReleased == true ? "yes" : "no"))
+                    }
+                    return 0
+                } catch {
+                    return fail("\(error)")
+                }
+            }
+            do {
+                let report = try AudioAlignHarness.simulate(o, jitterMs: Double(value("--jitter") ?? "0") ?? 0, log: say)
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+                if let out = value("--out") {
+                    _ = FileIO.write(try encoder.encode(report), to: URL(fileURLWithPath: out))
+                    say("wrote \(out)")
+                }
+                say(String(format: "audio %.1fs · wall %.1fs · cpu %.1fs (%.1f%% of real time) · separation %.1fs · align %.1fs · finish %.1fs · peak store %d KB",
+                           report.audioSeconds, report.wallSeconds, report.cpuSeconds, report.cpuPercentOfRealtime,
+                           report.separationSeconds, report.alignSeconds, report.finishSeconds, report.peakStoreBytes / 1024))
+                say("realtime: \(report.realtimeDecision) \(report.realtimeOffsetMs.map { String(format: "%.0f ms", $0) } ?? "") · full song: \(report.fullSong), \(report.alignedLines)/\(report.lines) lines")
+                return 0
+            } catch {
+                return fail("\(error)")
+            }
+        case "bench":
+            guard let tasks = value("--tasks"), let out = value("--out"), let model = value("--model") else {
+                return fail("bench needs --tasks, --out, --model")
+            }
+            do {
+                try AudioAlignHarness.bench(tasks: URL(fileURLWithPath: tasks), out: URL(fileURLWithPath: out), modelID: model,
+                                            separate: args.contains("--separate"), store: store, log: say)
+                return 0
+            } catch {
+                return fail("\(error)")
+            }
+        default:
+            return fail("usage: --audio-align check | run --audio A --lyrics L [--vocals] [--model ID] [--shift MS] [--out F] | "
+                        + "bench --tasks T --out O --model ID [--separate]")
+        }
+    }
+}

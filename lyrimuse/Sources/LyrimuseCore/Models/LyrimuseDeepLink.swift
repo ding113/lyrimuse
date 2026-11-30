@@ -184,28 +184,15 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
                             iconAnimates: Bool? = nil, keepsLyricsWhenPaused: Bool? = nil)
         /// 日语读音标罗马字还是假名,跟设置页「日语读音」走同一条路(`debug/japanese-reading?style=romaji|kana`)。
         case japaneseReading(JapaneseReadingStyle)
-        /// 歌词窗口完整尺寸的「控件大小」百分比,跟设置页走同一个设置(`debug/lyrics-window-controls?percent=130`,
-        /// 100…200,`LyricsWindowControlScale.percentRange`)。带 `draft=1` 时跟拖滑杆途中一样,只给设置页预览、不写设置。
-        case lyricsWindowControls(percent: Double, draft: Bool = false)
-        /// 当作指针进 / 出歌词窗口(`debug/lyrics-window-pointer?inside=1|0`):完整尺寸走「闲置隐藏」的进出,迷你走面板的悬停进出,
-        /// 跟真指针进出走同一处,不挪鼠标就能验按钮组和红绿灯的显隐。
-        case lyricsWindowPointer(inside: Bool)
-        /// 当作指针停在歌词窗口红绿灯附近窗口坐标(左上原点)(x, y) 上(`debug/lyrics-window-traffic-hover?x=26&y=26`):按系统组悬停跟踪区
-        /// 此刻的矩形判进出,进出变了才给窗口框架报一次进 / 出,不挪鼠标就能验 × − ⤢ 画不画。`off=1` 当作离开。
-        case lyricsWindowTrafficHover(x: Double, y: Double)
-        case lyricsWindowTrafficHoverOff
-        /// 把红绿灯的组悬停跟踪区按系统默认位重挂、按钮留在原处(`debug/lyrics-window-traffic-hover?legacy=1`,重现 07 章决策 210
-        /// 修之前的样子),或按按钮此刻的位置重挂(`legacy=0`)。
-        case lyricsWindowTrafficHoverLegacy(Bool)
-        /// 完整尺寸歌词窗口的红绿灯当作窗口是 / 不是 key 来显隐,不看真的 key 状态(`debug/lyrics-window-key?state=on|off|auto`,
-        /// `auto` = 交还给它)。不提前台就能验完整尺寸红绿灯的显隐与摆位;只管红绿灯,别的按 key 走的照旧。nil = auto。
-        case lyricsWindowKey(override: Bool?)
-        /// 完整尺寸歌词窗口进 / 出原生全屏(`debug/lyrics-window-fullscreen?state=on|off`),跟菜单栏面板的全屏键走同一处;
+        /// 歌词窗口进 / 出原生全屏(`debug/lyrics-window-fullscreen?state=on|off`),跟菜单栏面板的全屏键走同一处;
         /// 已经在要的状态就不动。进全屏要先激活 App(全屏作用在 key 窗口上)。
         case lyricsWindowFullScreen(on: Bool)
-        /// 设置页「歌词窗口」那一段的预览切到完整 / 迷你尺寸(`debug/lyrics-window-preview?size=full|mini`),跟点预览下面那个
-        /// 切换写同一个偏好;下面的配置卡跟着换成那一套。
-        case lyricsWindowPreview(mini: Bool)
+        /// 调试舞台窗(`debug/stage-window` 开的那扇)左栏「播放器」那三项,只改那一扇、不动设置(用户的歌词窗口不跟着变),
+        /// 关窗作废(`debug/lyrics-window-pane?artwork=0|1&controls=0|1&autohide=0|1`,至少给一项;没给的照设置)。
+        case lyricsWindowPane(artwork: Bool?, controls: Bool?, autoHide: Bool?)
+        /// 用 ScreenCaptureKit 截 Lyrimuse 自己的一扇窗(窗口服务器合成后的真样子,Metal 背景也在),
+        /// 写 `<调试目录>/window-capture/<name>.png`(`debug/window-capture?window=lyrics-stage-window&name=P1`)。
+        case windowCapture(window: String, name: String)
         /// 触控栏「歌词颜色」那一档,跟设置页走同一个设置(`debug/touchbar-display?color=white|cover|custom|rainbow`)。
         case touchBarDisplay(color: TouchBarLyricsColorMode)
         /// 灵动岛「歌词颜色」那一档和自定义色,跟设置页走同一个设置(`debug/notch-lyrics-color?color=accent|custom|rainbow[&hex=RRGGBB]`)。
@@ -251,15 +238,13 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
         /// 悬浮歌词、灵动岛、菜单栏的彩虹开关,跟设置页走同一个设置(`debug/rainbow?overlay=0|1&notch=0|1&menubar=0|1`,
         /// 至少带一个)。
         case rainbow(overlay: Bool?, notch: Bool?, menuBar: Bool? = nil)
-        /// 悬浮歌词、灵动岛、迷你歌词窗口的「截屏时隐藏」,跟设置页走同三个设置(`debug/capture-hide?overlay=0|1&notch=0|1&mini=0|1`,
-        /// 至少带一个)。
-        case captureHide(overlay: Bool?, notch: Bool?, mini: Bool?)
-        /// 悬浮歌词「广告时隐藏」、灵动岛「广告时收起」、迷你歌词窗口「广告时隐藏」,跟设置页走同三个设置
-        /// (`debug/ad-hide?overlay=0|1&notch=0|1&mini=0|1`,至少带一个)。
-        case adHide(overlay: Bool?, notch: Bool?, mini: Bool?)
-        /// 悬浮歌词「纯音乐/无歌词时隐藏」、灵动岛「纯音乐/无歌词时收起歌词行」、迷你歌词窗口「纯音乐/无歌词时隐藏」,跟设置页走同三个设置
-        /// (`debug/no-lyrics-hide?overlay=0|1&notch=0|1&mini=0|1`,至少带一个)。
-        case noLyricsHide(overlay: Bool?, notch: Bool?, mini: Bool?)
+        /// 悬浮歌词、灵动岛的「截屏时隐藏」,跟设置页走同两个设置(`debug/capture-hide?overlay=0|1&notch=0|1`,至少带一个)。
+        case captureHide(overlay: Bool?, notch: Bool?)
+        /// 悬浮歌词「广告时隐藏」、灵动岛「广告时收起」,跟设置页走同两个设置(`debug/ad-hide?overlay=0|1&notch=0|1`,至少带一个)。
+        case adHide(overlay: Bool?, notch: Bool?)
+        /// 悬浮歌词「纯音乐/无歌词时隐藏」、灵动岛「纯音乐/无歌词时收起歌词行」,跟设置页走同两个设置
+        /// (`debug/no-lyrics-hide?overlay=0|1&notch=0|1`,至少带一个)。
+        case noLyricsHide(overlay: Bool?, notch: Bool?)
         /// 悬浮歌词、菜单栏的「无歌词时显示歌名」,跟设置页走同两个设置(`debug/no-lyrics-title?overlay=0|1&menubar=0|1`,
         /// 至少带一个)。
         case noLyricsTitle(overlay: Bool?, menuBar: Bool?)
@@ -318,14 +303,31 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
         /// 实验室「自动写入歌曲文件」和它的子开关「覆盖其他软件写入的歌词」,跟实验室页走同两个设置:
         /// `debug/labs-writeback?auto=0|1&overwrite=0|1`,至少带一个。
         case labsWriteback(auto: Bool?, overwrite: Bool?)
-        /// 悬浮歌词的宽度(pt,按设置的区间夹取、量化)、「换句动画」、下一句字号占主句的比例(按设置的区间夹取)、长句处理和下一句排法,
-        /// 跟设置页走同五个设置:`debug/overlay-layout?width=1270&line-change=0|1&next-line=0.7&overflow=wrap|scroll&next-arrangement=below|alternate`,
+        /// OBS 输出样式(原悬浮歌词那一套)的宽度(pt,按设置的区间夹取、量化)、「换句动画」、下一句字号占主句的比例(按设置的区间夹取)
+        /// 和长句处理,跟设置页「OBS 输出样式」走同四个设置:`debug/overlay-layout?width=1270&line-change=0|1&next-line=0.7&overflow=wrap|scroll`,
         /// 至少带一个。
-        case overlayLayout(width: Double?, lineChange: Bool?, nextLine: Double? = nil, overflow: OverlayLineOverflow? = nil,
-                           nextArrangement: OverlayNextLineArrangement? = nil)
-        /// 悬浮歌词「文字不透明度」(按设置的区间夹取)、「文字颜色」从哪来、「文字描边」开关和「描边粗细」,跟设置页「颜色」走同几个设置:
-        /// `debug/overlay-text?opacity=0.4&color=cover|custom|rainbow&stroke=0|1&stroke-width=thin|standard|thick`,至少带一个。
-        case overlayText(opacity: Double?, color: String?, stroke: Bool? = nil, strokeWidth: OverlayTextStrokeWidth? = nil)
+        case overlayLayout(width: Double?, lineChange: Bool?, nextLine: Double? = nil, overflow: OverlayLineOverflow? = nil)
+        /// OBS 输出样式的「文字颜色」从哪来、「文字描边」开关和「描边粗细」,跟设置页「OBS 输出样式 › 颜色」走同几个设置:
+        /// `debug/overlay-text?color=cover|custom|rainbow&stroke=0|1&stroke-width=thin|standard|thick`,至少带一个。
+        case overlayText(color: String?, stroke: Bool? = nil, strokeWidth: OverlayTextStrokeWidth? = nil)
+        /// 新悬浮歌词:把锚定那条边的中点挪到全局坐标 (x, y)(AppKit 坐标,y 向上;屏幕上半贴顶、下半贴底),像拖过去一样存进那块屏的位置,
+        /// `snap=1` 时离中线近就吸过去。`debug/stage-overlay-move?x=735&y=180&snap=1`。悬浮歌词要在屏上。
+        case stageOverlayMove(x: Double, y: Double, snap: Bool)
+        /// 用 ScreenCaptureKit 截悬浮歌词那一块:只合成悬浮歌词和指定的背景窗口(窗口号 `windows=12,34`、App `apps=com.apple.Safari`、
+        /// `wallpaper=1` 加桌面墙纸),不动用户的窗口。`pad` 是四周多截的点数,`name` 是输出文件名(不含扩展名)。
+        /// 写 `<调试目录>/stage-capture/<name>.png` 和同名 `.json`(可读性读数)。要屏幕录制权限,没授权时只请求一次。
+        /// `debug/stage-capture?name=safari-white&apps=com.apple.Safari&pad=24`。
+        case stageCapture(name: String, windowIDs: [Int], bundleIDs: [String], wallpaper: Bool, pad: Double)
+        /// 悬浮歌词「随背景自动调整」:喂一个假读数(没有屏幕录制权限时验证缓动、滞回和策略),阴影照真机那条路缓过去。
+        /// 亮度都是线性相对亮度 0…1:`debug/overlay-backdrop?mean=0.9&bright=1&std=0.05&texture=0.03`(只给 mean 时 bright = mean),
+        /// 或 `preset=white|black|grey|texture|busy-dark|document`(换成同样的几个数)。
+        case overlayBackdrop(mean: Double, bright: Double, std: Double, texture: Double)
+        /// 让真取样只读这几扇窗(`debug/overlay-backdrop?windows=12,34`):自己开的背景窗垫在悬浮歌词下面验真机那条路,不读用户的窗口。
+        case overlayBackdropWindows([Int])
+        /// 临时盖掉「随背景自动调整」开关(截开 / 关两组对照图时不动用户的设置):`debug/overlay-backdrop?adaptive=0|1`。
+        case overlayBackdropAdaptive(on: Bool)
+        /// 撤掉假读数、只读哪几扇窗和临时开关,回到真取样、交还给设置:`debug/overlay-backdrop?off=1`。
+        case overlayBackdropOff
         /// 把标题为 `title` 的那扇 App 窗口挪到 (x, y):全局坐标、左上角原点(同 `check-windows.swift` 打印的),不激活。
         /// `debug/move-window?title=搜索歌词…&x=-200&y=-1200`:把预览会停表的窗口挪到没被盖住的屏上再录帧。
         /// 带 `w`、`h`(点,都要大于 0,可只带一个)时连大小一起改,不低于窗口的最小尺寸:验窄窗 / 宽窗排版用。
@@ -382,10 +384,59 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
         /// 一处的字体设成这个族名,跟字体选单选中一行写同一个设置
         /// (`debug/font-family?surface=<fontFamilySurfaces 之一>&family=<族名>`,`family` 空或不带 = 系统字体)。
         case fontFamily(surface: String, family: String)
+        /// 歌词舞台(新歌词引擎)的窗口:`debug/stage-window?ttml=<绝对路径>&time=<秒>&paused=1&width=&height=&artwork=<绝对路径>`,
+        /// 不带 ttml 时跟随当前播放;`invisible=1` 压到墙纸后面(`screencapture -l` 照样截得到)。
+        case stageWindow(StageOpenRequest)
+        /// 歌词舞台的悬浮窗:`debug/stage-overlay?ttml=…&time=…&paused=1`。
+        case stageOverlay(StageOpenRequest)
+        /// 关掉歌词舞台的窗口和悬浮窗。
+        case stageClose
+        /// 悬浮窗可读性台:`debug/stage-overlay-bench?ttml=…&time=…`,在几种测试背景上各画一张、算对比度,PNG 和数字写进调试目录。
+        case stageOverlayBench(ttml: String?, time: Double?)
+        /// 重读歌词舞台的调参文件(数据目录 lyrimuse-stage-params.json)。
+        case stageReloadParams
+        /// 当作实时音频对齐给了一次整首修正:`debug/stage-correction?ms=-120&confidence=0.8`。
+        case stageCorrection(offsetMs: Double, confidence: Double)
+        /// 歌词窗口动态背景的随音乐律动(不改设置,`debug/restore` 也会交还):
+        /// - `debug/backdrop-pulse?bpm=120&strength=1`:注入合成节拍(BPM 30…240、力度 0…1,不给按 120 / 1),不碰音频;
+        /// - `debug/backdrop-pulse?live=1`:当作开关开着读真实音频(窗口压在墙纸后面也读,用来被动观察);
+        /// - `debug/backdrop-pulse?off=1`:交还给设置。见 12-backdrop-audio-pulse.md。
+        case backdropPulse(bpm: Double, strength: Double)
+        case backdropPulseLive
+        case backdropPulseOff
+        /// 音频对齐(`AudioAlignmentService`):
+        /// - `debug/audio-align?action=run&audio=<文件>&lyrics=<TTML 或 LRC>[&out=<json>]`:在 App 里离线跑整条管线(不采集);
+        /// - `action=check`:用模型目录里的测试向量核对前端和 Core ML;
+        /// - `action=apply&ms=-300`:当作实时校正给当前这首一个会话修正(所有表面一起生效,歌词舞台渐进);`action=reset` 清掉;
+        ///   `action=forget`:清除当前这首记下的开头几句偏移和待交的逐字结果(同设置卡上的「清除这首的记录」)。
+        /// 结果写进调试目录(`out` 不给时)。
+        case audioAlign(action: String, audio: String?, lyrics: String?, out: String?, ms: Double?)
+    }
+
+    /// 打开歌词舞台的参数(`debug/stage-window`、`debug/stage-overlay`)。
+    public struct StageOpenRequest: Equatable, Sendable {
+        public var ttml: String?
+        public var time: Double?
+        public var paused: Bool
+        public var width: Double?
+        public var height: Double?
+        public var artwork: String?
+        public var invisible: Bool
+
+        public init(ttml: String? = nil, time: Double? = nil, paused: Bool = false, width: Double? = nil, height: Double? = nil,
+                    artwork: String? = nil, invisible: Bool = false) {
+            self.ttml = ttml
+            self.time = time
+            self.paused = paused
+            self.width = width
+            self.height = height
+            self.artwork = artwork
+            self.invisible = invisible
+        }
     }
 
     /// `debug/font-family` 认的几处字体设置:悬浮歌词、灵动岛、菜单栏、歌词窗口完整尺寸、迷你尺寸。App 侧 `DebugDeepLinks.setFontFamily` 逐个对应,两处同步改。
-    public static let fontFamilySurfaces = ["overlay", "notch", "menubar", "window", "mini"]
+    public static let fontFamilySurfaces = ["overlay", "notch", "menubar", "window"]
 
     /// `debug/window-key` 除单个小写字母外认的键名。
     public static let windowKeyNames = ["up", "down", "left", "right", "return", "escape", "tab", "space"]
@@ -475,6 +526,63 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
             self = .debug(.dragRegion(window: window.lowercased()))
         case ("debug", "/state"):
             self = .debug(.state)
+        case ("debug", "/stage-window"), ("debug", "/stage-overlay"):
+            // 路径只认绝对路径;给了但不是绝对路径、时间不是非负数、尺寸不是正数,整条不认。
+            let ttml = value("ttml")
+            let artwork = value("artwork")
+            guard ttml.map({ $0.hasPrefix("/") }) ?? true, artwork.map({ $0.hasPrefix("/") }) ?? true else { return nil }
+            func number(_ name: String, positive: Bool) -> Double?? {
+                guard let raw = value(name) else { return .some(nil) }
+                guard let v = Double(raw), v.isFinite, positive ? v > 0 : v >= 0 else { return nil }
+                return .some(v)
+            }
+            guard let time = number("time", positive: false), let width = number("width", positive: true),
+                  let height = number("height", positive: true) else { return nil }
+            let request = StageOpenRequest(ttml: ttml, time: time, paused: value("paused").flatMap(Self.parseBool) ?? false,
+                                           width: width, height: height, artwork: artwork,
+                                           invisible: value("invisible").flatMap(Self.parseBool) ?? false)
+            self = .debug(trimmedPath == "/stage-window" ? .stageWindow(request) : .stageOverlay(request))
+        case ("debug", "/stage-close"):
+            self = .debug(.stageClose)
+        case ("debug", "/stage-overlay-bench"):
+            let ttml = value("ttml")
+            guard ttml.map({ $0.hasPrefix("/") }) ?? true else { return nil }
+            let time = value("time").flatMap(Double.init)
+            if let time, !(time.isFinite && time >= 0) { return nil }
+            self = .debug(.stageOverlayBench(ttml: ttml, time: time))
+        case ("debug", "/stage-reload-params"):
+            self = .debug(.stageReloadParams)
+        case ("debug", "/stage-correction"):
+            guard let ms = value("ms").flatMap(Double.init), ms.isFinite, abs(ms) <= 10_000 else { return nil }
+            let confidence = value("confidence").flatMap(Double.init) ?? 1
+            guard confidence.isFinite, (0...1).contains(confidence) else { return nil }
+            self = .debug(.stageCorrection(offsetMs: ms, confidence: confidence))
+        case ("debug", "/backdrop-pulse"):
+            if value("off").flatMap(Self.parseBool) == true {
+                self = .debug(.backdropPulseOff)
+            } else if value("live").flatMap(Self.parseBool) == true {
+                self = .debug(.backdropPulseLive)
+            } else {
+                let bpm = value("bpm").map { Double($0) ?? .nan } ?? 120
+                let strength = value("strength").map { Double($0) ?? .nan } ?? 1
+                guard bpm.isFinite, (30...240).contains(bpm), strength.isFinite, (0...1).contains(strength) else { return nil }
+                self = .debug(.backdropPulse(bpm: bpm, strength: strength))
+            }
+        case ("debug", "/audio-align"):
+            let action = value("action") ?? ""
+            let ms = value("ms").flatMap(Double.init)
+            switch action {
+            case "run":
+                guard let audio = value("audio"), !audio.isEmpty, let lyrics = value("lyrics"), !lyrics.isEmpty else { return nil }
+                self = .debug(.audioAlign(action: action, audio: audio, lyrics: lyrics, out: value("out"), ms: nil))
+            case "check", "reset", "forget":
+                self = .debug(.audioAlign(action: action, audio: nil, lyrics: nil, out: value("out"), ms: nil))
+            case "apply":
+                guard let ms, ms.isFinite, abs(ms) <= 5000 else { return nil }
+                self = .debug(.audioAlign(action: action, audio: nil, lyrics: nil, out: nil, ms: ms))
+            default:
+                return nil
+            }
         case ("debug", "/telemetry-preview"):
             self = .debug(.telemetryPreview)
         case ("debug", "/playcount-family"):
@@ -701,20 +809,63 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
             let lineChange = value("line-change").flatMap(Self.parseBool)
             let nextLine = value("next-line").flatMap(Double.init).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
             let overflow = value("overflow").flatMap(OverlayLineOverflow.init(rawValue:))
-            let arrangement = value("next-arrangement").flatMap(OverlayNextLineArrangement.init(rawValue:))
-            guard width != nil || lineChange != nil || nextLine != nil || overflow != nil || arrangement != nil else { return nil }
-            self = .debug(.overlayLayout(width: width, lineChange: lineChange, nextLine: nextLine, overflow: overflow,
-                                         nextArrangement: arrangement))
+            guard width != nil || lineChange != nil || nextLine != nil || overflow != nil else { return nil }
+            self = .debug(.overlayLayout(width: width, lineChange: lineChange, nextLine: nextLine, overflow: overflow))
+        case ("debug", "/stage-overlay-move"):
+            guard let x = value("x").flatMap(Double.init), let y = value("y").flatMap(Double.init), x.isFinite, y.isFinite else { return nil }
+            self = .debug(.stageOverlayMove(x: x, y: y, snap: value("snap").flatMap(Self.parseBool) ?? false))
+        case ("debug", "/overlay-backdrop"):
+            if value("off").flatMap(Self.parseBool) == true {
+                self = .debug(.overlayBackdropOff)
+            } else if let raw = value("adaptive") {
+                guard let on = Self.parseBool(raw) else { return nil }
+                self = .debug(.overlayBackdropAdaptive(on: on))
+            } else if let raw = value("windows") {
+                let ids = raw.split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }.filter { $0 > 0 }
+                guard !ids.isEmpty else { return nil }
+                self = .debug(.overlayBackdropWindows(ids))
+            } else if let preset = value("preset")?.lowercased() {
+                // 跟可读性台同名背景缩成网格后的读数差不多(见 13 章)。
+                switch preset {
+                case "white": self = .debug(.overlayBackdrop(mean: 1, bright: 1, std: 0, texture: 0))
+                case "black": self = .debug(.overlayBackdrop(mean: 0, bright: 0, std: 0, texture: 0))
+                case "grey": self = .debug(.overlayBackdrop(mean: 0.214, bright: 0.214, std: 0, texture: 0))
+                case "texture": self = .debug(.overlayBackdrop(mean: 0.36, bright: 0.37, std: 0.01, texture: 0.008))
+                case "busy-dark": self = .debug(.overlayBackdrop(mean: 0.022, bright: 0.036, std: 0.01, texture: 0.044))
+                case "document": self = .debug(.overlayBackdrop(mean: 0.86, bright: 1, std: 0.09, texture: 0.032))
+                default: return nil
+                }
+            } else {
+                func unit(_ name: String) -> Double?? {
+                    guard let text = value(name) else { return .some(nil) }
+                    guard let v = Double(text), v.isFinite, (0...1).contains(v) else { return nil }
+                    return .some(v)
+                }
+                guard let mean = unit("mean"), let bright = unit("bright"), let std = unit("std"), let texture = unit("texture"),
+                      let level = mean ?? bright else { return nil }
+                self = .debug(.overlayBackdrop(mean: level, bright: max(bright ?? level, level), std: std ?? 0, texture: texture ?? 0))
+            }
+        case ("debug", "/stage-capture"):
+            let name = value("name") ?? "capture"
+            // 文件名只认字母数字和 -_.,不许带路径。
+            guard !name.isEmpty, name.count <= 64,
+                  name.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) || "-_.".unicodeScalars.contains($0) }),
+                  !name.hasPrefix(".") else { return nil }
+            let ids = (value("windows") ?? "").split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+            let bundles = (value("apps") ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            let pad = value("pad").flatMap(Double.init) ?? 24
+            guard pad.isFinite, (0...400).contains(pad) else { return nil }
+            self = .debug(.stageCapture(name: name, windowIDs: ids, bundleIDs: bundles,
+                                        wallpaper: value("wallpaper").flatMap(Self.parseBool) ?? false, pad: pad))
         case ("debug", "/overlay-text"):
-            let opacity = value("opacity").flatMap(Double.init).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
             let color = value("color")?.lowercased()
             if let color, !["cover", "custom", "rainbow"].contains(color) { return nil }
             let stroke = value("stroke").flatMap(Self.parseBool)
             let strokeWidthValue = value("stroke-width")
             let strokeWidth = strokeWidthValue.flatMap { OverlayTextStrokeWidth(rawValue: $0.lowercased()) }
             if strokeWidthValue != nil, strokeWidth == nil { return nil }
-            guard opacity != nil || color != nil || stroke != nil || strokeWidth != nil else { return nil }
-            self = .debug(.overlayText(opacity: opacity, color: color, stroke: stroke, strokeWidth: strokeWidth))
+            guard color != nil || stroke != nil || strokeWidth != nil else { return nil }
+            self = .debug(.overlayText(color: color, stroke: stroke, strokeWidth: strokeWidth))
         case ("debug", "/notch-style"):
             let style = value("style").flatMap { $0.isEmpty ? nil : $0 }
             let expanded = value("expanded").flatMap { $0.isEmpty ? nil : $0 }
@@ -771,44 +922,22 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
         case ("debug", "/japanese-reading"):
             guard let style = value("style").flatMap({ JapaneseReadingStyle(rawValue: $0.lowercased()) }) else { return nil }
             self = .debug(.japaneseReading(style))
-        case ("debug", "/lyrics-window-controls"):
-            guard let percent = value("percent").flatMap(Double.init),
-                  LyricsWindowControlScale.percentRange.contains(percent) else { return nil }
-            self = .debug(.lyricsWindowControls(percent: percent, draft: value("draft").flatMap(Self.parseBool) ?? false))
-        case ("debug", "/lyrics-window-pointer"):
-            guard let inside = value("inside").flatMap(Self.parseBool) else { return nil }
-            self = .debug(.lyricsWindowPointer(inside: inside))
-        case ("debug", "/lyrics-window-traffic-hover"):
-            if value("off").flatMap(Self.parseBool) == true {
-                self = .debug(.lyricsWindowTrafficHoverOff)
-                break
-            }
-            if let legacy = value("legacy").flatMap(Self.parseBool) {
-                self = .debug(.lyricsWindowTrafficHoverLegacy(legacy))
-                break
-            }
-            guard let x = value("x").flatMap(Double.init), let y = value("y").flatMap(Double.init),
-                  x.isFinite, y.isFinite else { return nil }
-            self = .debug(.lyricsWindowTrafficHover(x: x, y: y))
-        case ("debug", "/lyrics-window-key"):
-            switch value("state")?.lowercased() {
-            case "on": self = .debug(.lyricsWindowKey(override: true))
-            case "off": self = .debug(.lyricsWindowKey(override: false))
-            case "auto": self = .debug(.lyricsWindowKey(override: nil))
-            default: return nil
-            }
         case ("debug", "/lyrics-window-fullscreen"):
             switch value("state")?.lowercased() {
             case "on": self = .debug(.lyricsWindowFullScreen(on: true))
             case "off": self = .debug(.lyricsWindowFullScreen(on: false))
             default: return nil
             }
-        case ("debug", "/lyrics-window-preview"):
-            switch value("size")?.lowercased() {
-            case "full": self = .debug(.lyricsWindowPreview(mini: false))
-            case "mini": self = .debug(.lyricsWindowPreview(mini: true))
-            default: return nil
-            }
+        case ("debug", "/window-capture"):
+            guard let window = value("window")?.lowercased(), !window.isEmpty else { return nil }
+            let name = (value("name") ?? "").filter { $0.isLetter || $0.isNumber || "-_.".contains($0) }
+            self = .debug(.windowCapture(window: window, name: String(name.prefix(80))))
+        case ("debug", "/lyrics-window-pane"):
+            let artwork = value("artwork").flatMap(Self.parseBool)
+            let controls = value("controls").flatMap(Self.parseBool)
+            let autoHide = value("autohide").flatMap(Self.parseBool)
+            guard artwork != nil || controls != nil || autoHide != nil else { return nil }
+            self = .debug(.lyricsWindowPane(artwork: artwork, controls: controls, autoHide: autoHide))
         case ("debug", "/rainbow"):
             let overlay = value("overlay").flatMap(Self.parseBool)
             let notch = value("notch").flatMap(Self.parseBool)
@@ -818,12 +947,11 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
         case ("debug", "/capture-hide"), ("debug", "/ad-hide"), ("debug", "/no-lyrics-hide"):
             let overlay = value("overlay").flatMap(Self.parseBool)
             let notch = value("notch").flatMap(Self.parseBool)
-            let mini = value("mini").flatMap(Self.parseBool)
-            guard overlay != nil || notch != nil || mini != nil else { return nil }
+            guard overlay != nil || notch != nil else { return nil }
             switch path {
-            case "/capture-hide": self = .debug(.captureHide(overlay: overlay, notch: notch, mini: mini))
-            case "/ad-hide": self = .debug(.adHide(overlay: overlay, notch: notch, mini: mini))
-            default: self = .debug(.noLyricsHide(overlay: overlay, notch: notch, mini: mini))
+            case "/capture-hide": self = .debug(.captureHide(overlay: overlay, notch: notch))
+            case "/ad-hide": self = .debug(.adHide(overlay: overlay, notch: notch))
+            default: self = .debug(.noLyricsHide(overlay: overlay, notch: notch))
             }
         case ("debug", "/no-lyrics-title"):
             let overlay = value("overlay").flatMap(Self.parseBool)
@@ -992,6 +1120,47 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
                 components.path = "/drag-region"
                 components.queryItems = [URLQueryItem(name: "window", value: window)]
             case .state: components.path = "/state"
+            case let .stageWindow(request), let .stageOverlay(request):
+                if case .stageWindow = command { components.path = "/stage-window" } else { components.path = "/stage-overlay" }
+                var items: [URLQueryItem] = []
+                if let ttml = request.ttml { items.append(URLQueryItem(name: "ttml", value: ttml)) }
+                if let time = request.time { items.append(URLQueryItem(name: "time", value: String(time))) }
+                if request.paused { items.append(URLQueryItem(name: "paused", value: "1")) }
+                if let width = request.width { items.append(URLQueryItem(name: "width", value: String(width))) }
+                if let height = request.height { items.append(URLQueryItem(name: "height", value: String(height))) }
+                if let artwork = request.artwork { items.append(URLQueryItem(name: "artwork", value: artwork)) }
+                if request.invisible { items.append(URLQueryItem(name: "invisible", value: "1")) }
+                if !items.isEmpty { components.queryItems = items }
+            case .stageClose: components.path = "/stage-close"
+            case let .stageOverlayBench(ttml, time):
+                components.path = "/stage-overlay-bench"
+                var items: [URLQueryItem] = []
+                if let ttml { items.append(URLQueryItem(name: "ttml", value: ttml)) }
+                if let time { items.append(URLQueryItem(name: "time", value: String(time))) }
+                if !items.isEmpty { components.queryItems = items }
+            case .stageReloadParams: components.path = "/stage-reload-params"
+            case let .stageCorrection(ms, confidence):
+                components.path = "/stage-correction"
+                components.queryItems = [URLQueryItem(name: "ms", value: String(ms)),
+                                         URLQueryItem(name: "confidence", value: String(confidence))]
+            case let .backdropPulse(bpm, strength):
+                components.path = "/backdrop-pulse"
+                components.queryItems = [URLQueryItem(name: "bpm", value: String(bpm)),
+                                         URLQueryItem(name: "strength", value: String(strength))]
+            case .backdropPulseLive:
+                components.path = "/backdrop-pulse"
+                components.queryItems = [URLQueryItem(name: "live", value: "1")]
+            case .backdropPulseOff:
+                components.path = "/backdrop-pulse"
+                components.queryItems = [URLQueryItem(name: "off", value: "1")]
+            case let .audioAlign(action, audio, lyrics, out, ms):
+                components.path = "/audio-align"
+                var items = [URLQueryItem(name: "action", value: action)]
+                if let audio { items.append(URLQueryItem(name: "audio", value: audio)) }
+                if let lyrics { items.append(URLQueryItem(name: "lyrics", value: lyrics)) }
+                if let out { items.append(URLQueryItem(name: "out", value: out)) }
+                if let ms { items.append(URLQueryItem(name: "ms", value: String(ms))) }
+                components.queryItems = items
             case .telemetryPreview: components.path = "/telemetry-preview"
             case let .playCountFamily(artist, title, counts):
                 components.path = "/playcount-family"
@@ -1181,19 +1350,42 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
                                          URLQueryItem(name: "x", value: String(x)), URLQueryItem(name: "y", value: String(y))]
                     + [width.map { URLQueryItem(name: "w", value: String($0)) },
                        height.map { URLQueryItem(name: "h", value: String($0)) }].compactMap { $0 }
-            case let .overlayLayout(width, lineChange, nextLine, overflow, arrangement):
+            case let .overlayLayout(width, lineChange, nextLine, overflow):
                 components.path = "/overlay-layout"
                 var items: [URLQueryItem] = []
                 if let width { items.append(URLQueryItem(name: "width", value: String(width))) }
                 if let lineChange { items.append(URLQueryItem(name: "line-change", value: lineChange ? "1" : "0")) }
                 if let nextLine { items.append(URLQueryItem(name: "next-line", value: String(nextLine))) }
                 if let overflow { items.append(URLQueryItem(name: "overflow", value: overflow.rawValue)) }
-                if let arrangement { items.append(URLQueryItem(name: "next-arrangement", value: arrangement.rawValue)) }
                 components.queryItems = items
-            case let .overlayText(opacity, color, stroke, strokeWidth):
+            case let .stageOverlayMove(x, y, snap):
+                components.path = "/stage-overlay-move"
+                components.queryItems = [URLQueryItem(name: "x", value: String(x)), URLQueryItem(name: "y", value: String(y))]
+                    + (snap ? [URLQueryItem(name: "snap", value: "1")] : [])
+            case let .overlayBackdrop(mean, bright, std, texture):
+                components.path = "/overlay-backdrop"
+                components.queryItems = [URLQueryItem(name: "mean", value: String(mean)), URLQueryItem(name: "bright", value: String(bright)),
+                                         URLQueryItem(name: "std", value: String(std)), URLQueryItem(name: "texture", value: String(texture))]
+            case let .overlayBackdropWindows(ids):
+                components.path = "/overlay-backdrop"
+                components.queryItems = [URLQueryItem(name: "windows", value: ids.map(String.init).joined(separator: ","))]
+            case let .overlayBackdropAdaptive(on):
+                components.path = "/overlay-backdrop"
+                components.queryItems = [URLQueryItem(name: "adaptive", value: on ? "1" : "0")]
+            case .overlayBackdropOff:
+                components.path = "/overlay-backdrop"
+                components.queryItems = [URLQueryItem(name: "off", value: "1")]
+            case let .stageCapture(name, ids, bundles, wallpaper, pad):
+                components.path = "/stage-capture"
+                var items = [URLQueryItem(name: "name", value: name)]
+                if !ids.isEmpty { items.append(URLQueryItem(name: "windows", value: ids.map(String.init).joined(separator: ","))) }
+                if !bundles.isEmpty { items.append(URLQueryItem(name: "apps", value: bundles.joined(separator: ","))) }
+                if wallpaper { items.append(URLQueryItem(name: "wallpaper", value: "1")) }
+                items.append(URLQueryItem(name: "pad", value: String(pad)))
+                components.queryItems = items
+            case let .overlayText(color, stroke, strokeWidth):
                 components.path = "/overlay-text"
                 var items: [URLQueryItem] = []
-                if let opacity { items.append(URLQueryItem(name: "opacity", value: String(opacity))) }
                 if let color { items.append(URLQueryItem(name: "color", value: color)) }
                 if let stroke { items.append(URLQueryItem(name: "stroke", value: stroke ? "1" : "0")) }
                 if let strokeWidth { items.append(URLQueryItem(name: "stroke-width", value: strokeWidth.rawValue)) }
@@ -1251,32 +1443,21 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
             case let .japaneseReading(style):
                 components.path = "/japanese-reading"
                 components.queryItems = [URLQueryItem(name: "style", value: style.rawValue)]
-            case let .lyricsWindowControls(percent, draft):
-                components.path = "/lyrics-window-controls"
-                let text = percent == percent.rounded() ? String(Int(percent)) : String(percent)
-                components.queryItems = [URLQueryItem(name: "percent", value: text)]
-                if draft { components.queryItems?.append(URLQueryItem(name: "draft", value: "1")) }
-            case let .lyricsWindowPointer(inside):
-                components.path = "/lyrics-window-pointer"
-                components.queryItems = [URLQueryItem(name: "inside", value: inside ? "1" : "0")]
-            case let .lyricsWindowTrafficHover(x, y):
-                components.path = "/lyrics-window-traffic-hover"
-                components.queryItems = [URLQueryItem(name: "x", value: String(x)), URLQueryItem(name: "y", value: String(y))]
-            case .lyricsWindowTrafficHoverOff:
-                components.path = "/lyrics-window-traffic-hover"
-                components.queryItems = [URLQueryItem(name: "off", value: "1")]
-            case let .lyricsWindowTrafficHoverLegacy(on):
-                components.path = "/lyrics-window-traffic-hover"
-                components.queryItems = [URLQueryItem(name: "legacy", value: on ? "1" : "0")]
-            case let .lyricsWindowKey(override):
-                components.path = "/lyrics-window-key"
-                components.queryItems = [URLQueryItem(name: "state", value: override.map { $0 ? "on" : "off" } ?? "auto")]
             case let .lyricsWindowFullScreen(on):
                 components.path = "/lyrics-window-fullscreen"
                 components.queryItems = [URLQueryItem(name: "state", value: on ? "on" : "off")]
-            case let .lyricsWindowPreview(mini):
-                components.path = "/lyrics-window-preview"
-                components.queryItems = [URLQueryItem(name: "size", value: mini ? "mini" : "full")]
+            case let .windowCapture(window, name):
+                components.path = "/window-capture"
+                var items = [URLQueryItem(name: "window", value: window)]
+                if !name.isEmpty { items.append(URLQueryItem(name: "name", value: name)) }
+                components.queryItems = items
+            case let .lyricsWindowPane(artwork, controls, autoHide):
+                components.path = "/lyrics-window-pane"
+                var items: [URLQueryItem] = []
+                if let artwork { items.append(URLQueryItem(name: "artwork", value: artwork ? "1" : "0")) }
+                if let controls { items.append(URLQueryItem(name: "controls", value: controls ? "1" : "0")) }
+                if let autoHide { items.append(URLQueryItem(name: "autohide", value: autoHide ? "1" : "0")) }
+                components.queryItems = items
             case let .rainbow(overlay, notch, menuBar):
                 components.path = "/rainbow"
                 var items: [URLQueryItem] = []
@@ -1284,7 +1465,7 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
                 if let notch { items.append(URLQueryItem(name: "notch", value: notch ? "1" : "0")) }
                 if let menuBar { items.append(URLQueryItem(name: "menubar", value: menuBar ? "1" : "0")) }
                 components.queryItems = items
-            case let .captureHide(overlay, notch, mini), let .adHide(overlay, notch, mini), let .noLyricsHide(overlay, notch, mini):
+            case let .captureHide(overlay, notch), let .adHide(overlay, notch), let .noLyricsHide(overlay, notch):
                 switch command {
                 case .captureHide: components.path = "/capture-hide"
                 case .adHide: components.path = "/ad-hide"
@@ -1293,7 +1474,6 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
                 var items: [URLQueryItem] = []
                 if let overlay { items.append(URLQueryItem(name: "overlay", value: overlay ? "1" : "0")) }
                 if let notch { items.append(URLQueryItem(name: "notch", value: notch ? "1" : "0")) }
-                if let mini { items.append(URLQueryItem(name: "mini", value: mini ? "1" : "0")) }
                 components.queryItems = items
             case let .noLyricsTitle(overlay, menuBar):
                 components.path = "/no-lyrics-title"

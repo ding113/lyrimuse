@@ -347,7 +347,7 @@ func timelineAnchorBaseline(results []scoredLyricCandidateResult, lines [][]time
 	for x := 0; x < len(anchors); x++ {
 		for y := x + 1; y < len(anchors); y++ {
 			a, b := anchors[x], anchors[y]
-			if rel[[2]int{a, b}] == timelineAligned && lyricSourceConsensusFamily(results[a].Source) != lyricSourceConsensusFamily(results[b].Source) {
+			if rel[[2]int{a, b}] == timelineAligned && resultConsensusFamily(results[a]) != resultConsensusFamily(results[b]) {
 				baseline[a], baseline[b] = true, true
 			}
 		}
@@ -395,7 +395,7 @@ func timelineAnchorOutliers(results []scoredLyricCandidateResult, lines [][]time
 	for x := 0; x < len(anchors); x++ {
 		for y := x + 1; y < len(anchors); y++ {
 			a, b := anchors[x], anchors[y]
-			if lyricSourceConsensusFamily(results[a].Source) == lyricSourceConsensusFamily(results[b].Source) || timelinesIdentical(lines[a], lines[b]) {
+			if resultConsensusFamily(results[a]) == resultConsensusFamily(results[b]) || timelinesIdentical(lines[a], lines[b]) {
 				join(family, a, b)
 				join(camp, a, b)
 			}

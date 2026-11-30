@@ -1,7 +1,7 @@
 #!/bin/bash
 # 发版包里 Mach-O 的两道闸。lyrimuse/package.sh 打包前对每个 .app 调一次,也能单跑:
 #
-#     scripts/check-release-binaries.sh <Lyrimuse.app>
+#     scripts/check-release-binaries.sh <Cantilena.app>
 #     scripts/check-release-binaries.sh --weak-imports <可执行文件>   # 只查第 1 道,提交校验在 swift build 之后对主程序跑
 #
 # 1. 主程序弱导入的系统符号(dyld_info -fixups 里标 [weak-import] 的)除了 Swift 符号和 Swift 运行时 / libSystem 自己
@@ -22,7 +22,7 @@ if [ "${1:-}" = "--weak-imports" ]; then
   weak_only=1
   main="${2:?用法: check-release-binaries.sh --weak-imports <可执行文件>}"
 else
-  app="${1:?用法: check-release-binaries.sh <Lyrimuse.app>}"
+  app="${1:?用法: check-release-binaries.sh <Cantilena.app>}"
   main="$app/Contents/MacOS/lyrimuse"
 fi
 allowed_weak=(
@@ -37,7 +37,7 @@ allowed_weak=(
 )
 own_binaries=(
   "Contents/MacOS/lyrimuse"
-  "Contents/Resources/lyrimuse-engine"
+  "Contents/Resources/${ENGINE_NAME:-cantilena-engine}"
   "Contents/Resources/lyrics-translate"
   "Contents/Resources/lyrics-romanize"
   "Contents/Resources/nowplaying-clients/libnowplaying-clients.dylib"

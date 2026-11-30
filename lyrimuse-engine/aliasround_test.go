@@ -40,6 +40,9 @@ func TestLyricSourcesWorthAliasRetry(t *testing.T) {
 	deezerSetLastFailureReason(lyricFailureReasonDeezerAuthFailed)
 	// applemusic:用户没连过账号 —— 跟上面两个同理,换名字也变不出凭据来
 	applemusicSetLastFailureReason(lyricFailureReasonAppleMusicNotConnected)
+	// musixmatch 没被拒过 → 照常算;lrcmux 只在首轮问,永远不进名单。
+	musixmatchSetLastFailureReason("")
+	t.Cleanup(func() { musixmatchSetLastFailureReason("") })
 
 	results := []scoredLyricCandidateResult{
 		{Source: "netease", Score: 579},               // 可用 → 不缺
@@ -50,7 +53,7 @@ func TestLyricSourcesWorthAliasRetry(t *testing.T) {
 	// soda 在名单里是对的:它有自己的搜索(本地队列缓存拿不到曲目 id 时的兜底),
 	// 别名确实会影响命中。别以「它不搜索」为由排除它:那只对本地那条路成立,
 	// 搜索那条路正是别名要救的场景。
-	want := []string{"qq", "kugou", "lrclib", "amll", "soda", "vibe", "genie", "petitlyrics", "zing", "megalobiz"}
+	want := []string{"qq", "kugou", "lrclib", "amll", "soda", "vibe", "genie", "petitlyrics", "zing", "megalobiz", "musixmatch"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("got %v want %v", got, want)
 	}

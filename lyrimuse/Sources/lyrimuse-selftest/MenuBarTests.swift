@@ -1875,13 +1875,13 @@ func runMenuBarTests() {
                     "歌词管理背面: 深链取值、两组行、「全部设置…」翻到「歌词 › 歌词库」")
         // 后加的几格也能翻面(06 章决策 92):深链取值来回认得,格子都接上了背面。
         let newTargets = [("translation", "translation"), ("romanization", "romanization"), ("overlay-font", "overlayFont"),
-                          ("lyrics-offset", "lyricsOffset"), ("lock-position", "lockPosition"), ("mini-window", "miniWindow")]
+                          ("lyrics-offset", "lyricsOffset"), ("lock-position", "lockPosition")]
         expectEqual(newTargets.allSatisfy { value, name in
             quick.contains("case \"\(value)\": self = .\(name)") && quick.contains("case .\(name): return \"\(value)\"")
         }, true, "面板背面: 新的几格深链取值两个方向都写了")
         expectEqual(["quick: .translation", "quick: .romanization", "quick: .overlayFont", "quick: .lyricsOffset",
-                     "quick: .lockPosition", "quick: .miniWindow"].allSatisfy { panel.contains($0) }, true,
-                    "面板背面: 译文、读音、字号、歌词偏移、锁定位置、迷你窗口几格都能长按翻面")
+                     "quick: .lockPosition"].allSatisfy { panel.contains($0) } && !quick.contains("mini-window"), true,
+                    "面板背面: 译文、读音、字号、歌词偏移、锁定位置几格都能长按翻面;迷你窗口那一格随旧歌词窗口的迷你尺寸退役")
         expectEqual(SettingsSearchCatalog.lyricsManageSectionValue == "manage"
                     && settingsView.contains("case fetch, translation, display, manage"), true,
                     "歌词管理背面: 「管理」分段的取值跟设置页枚举对得上")
@@ -2169,8 +2169,8 @@ func runMenuBarTests() {
         expectEqual(menu.contains("if !coordinator.title.isEmpty, !coordinator.isCurrentTrackAdBreak, !coordinator.isRadioTalkBreak {"), true,
                     "右键菜单: 广告、电台串场不给偏移和搜索歌词")
         let quick = src("MenuBarPanelQuickSettings.swift")
-        expectEqual(quick.components(separatedBy: "= SliderCommitThrottle()").count - 1, 7,
-                    "面板快捷设置: 字号 / 宽度 / 高度七根滑杆拖动中节流提交")
+        expectEqual(quick.components(separatedBy: "= SliderCommitThrottle()").count - 1, 6,
+                    "面板快捷设置: 字号 / 宽度 / 高度六根滑杆拖动中节流提交")
         expectEqual(sourceHas(sourceBody("override func mouseDown(with event: NSEvent)", in: quick),
                               "if event.modifierFlags.contains(.control) {\nholdWork?.cancel()\ndispatch(press.handle(.secondaryClick))"), true,
                     "面板钮块: ⌃左键当右键,翻出快捷设置")
@@ -2219,7 +2219,7 @@ func runMenuBarTests() {
         expectEqual(d.footer, [.settings, .lastfm, .version], "面板布局: 默认底栏是设置、Last.fm、版本号")
         expectEqual(L.Tile.allCases.map(\.rawValue),
                     ["now-playing", "overlay", "notch", "menubar", "lyrics-window", "touchbar", "lyrics-manager", "translation", "romanization",
-                     "lock-position", "hide-all-lyrics", "search-lyrics", "mini-window", "font-larger", "font-smaller", "like", "open-player",
+                     "lock-position", "hide-all-lyrics", "search-lyrics", "font-larger", "font-smaller", "like", "open-player",
                      "lyrics-advance", "lyrics-delay", "lyrics-offset-reset", "volume", "today-listening", "notch-secondary-line",
                      "lyrics-window-pin", "lyrics-window-fullscreen"], "面板布局: 格子的存盘写法")
         expectEqual(L.Size.allCases.map { "\($0.columns)x\($0.rows)" }, ["2x1", "3x1", "3x2", "6x2", "6x1"],
@@ -2421,7 +2421,7 @@ func runMenuBarTests() {
         expectEqual(gone.isEmpty(column: 2, row: 0) && gone.isEmpty(column: 3, row: 0) && gone.placement(of: .menuBar)?.column == 4, true,
                     "面板布局: 移除后坑位空着,别的格子不挪")
         expectEqual(L.default.addable { $0 != .touchBar },
-                    [.translation, .romanization, .lockPosition, .hideAllLyrics, .searchLyrics, .miniWindow, .fontLarger, .fontSmaller,
+                    [.translation, .romanization, .lockPosition, .hideAllLyrics, .searchLyrics, .fontLarger, .fontSmaller,
                      .like, .openPlayer, .lyricsAdvance, .lyricsDelay, .lyricsOffsetReset, .volume, .todayListening,
                      .notchSecondaryLine, .lyricsWindowPin, .lyricsWindowFullScreen],
                     "面板布局: 可添加的新格子")
@@ -2431,7 +2431,7 @@ func runMenuBarTests() {
         let groups = trimmed.addableGroups { $0 != .touchBar }
         expectEqual(groups.map(\.group), [.nowPlaying, .overlay, .notch, .lyricsWindow, .lyrics], "面板可添加: 分组顺序,空组不出")
         expectEqual(groups.first { $0.group == .notch }?.tiles == [.notchSecondaryLine]
-                    && groups.first { $0.group == .lyricsWindow }?.tiles == [.miniWindow, .lyricsWindowPin, .lyricsWindowFullScreen], true,
+                    && groups.first { $0.group == .lyricsWindow }?.tiles == [.lyricsWindowPin, .lyricsWindowFullScreen], true,
                     "面板可添加: 灵动岛副行、歌词窗口置顶 / 全屏在各自那一组")
         expectEqual(groups.first { $0.group == .overlay }?.tiles, [.overlay, .lockPosition, .fontLarger, .fontSmaller],
                     "面板可添加: 移除的悬浮歌词回到它那一组")
@@ -2468,10 +2468,12 @@ func runMenuBarTests() {
                     && sourceHas(panel, "if !LyricsWindowRemote.shared.isOpen { close() }\nLyricsWindowRemote.shared.togglePinned()")
                     && sourceHas(panel, "close()\nLyricsWindowRemote.shared.toggleFullScreen()"), true,
                     "面板格子: 副行读点下去那一刻的档位往后轮;置顶在窗口没开时、全屏一律先收面板(开窗、全屏都会激活 App)")
-        let lyricsWindow = source("lyrimuse/UI/LyricsWindowView.swift")
-        expectEqual(sourceHas(lyricsWindow, "func attach(_ window: NSWindow) {\nLyricsWindowRemote.shared.bind(self)")
-                    && sourceHas(lyricsWindow, "if !LyricsWindowSession.requestForm(mini: false) { AppActions.shared.openLyricsWindow?() }"), true,
-                    "面板格子: 歌词窗口每次 attach 都登记给面板;全屏时迷你先换完整尺寸")
+        let lyricsWindow = source("lyrimuse/LyricsStage/StageLyricsWindowController.swift")
+        expectEqual(sourceHas(lyricsWindow, "func togglePinned() {\nif controller.isOpen {\ncontroller.togglePinned()")
+                    && sourceHas(lyricsWindow, "LyricsWindowRemote.shared.refresh()"), true,
+                    "面板格子: 置顶 / 全屏两格读的是歌词窗口控制器的状态,窗口每次上屏、关掉、进出全屏都刷新一次")
+        expectEqual(L.decode(#"{"grid":6,"version":2,"tiles":[{"id":"mini-window","size":"small","col":0,"row":0}]}"#).placements.isEmpty, true,
+                    "面板布局: 撤掉的「迷你窗口」那一格读到就丢掉")
         expectEqual(sourceHas(panel, "if event.isARepeat, [space, left, right].contains(event.keyCode) { return true }"), true,
                     "面板按键: 按住空格、← → 不连发(不然来回切播放 / 暂停、连跳几首)")
         expectEqual(sourceHas(panel, "Self.withoutUnavailable(playback.panelLayout, available: tileAvailable).layout")

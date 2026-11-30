@@ -66,9 +66,14 @@ func TestNeedsPlayerLyricsCheck(t *testing.T) {
 		})
 	}
 
+	// 设置里的 lyrics_sources 不再关源(06-engine-integration.md);进程里的源集合没有它(下架了)时照旧不比。
 	withFeaturesFile(t, `{"lyrics_sources":["applemusic","qq"]}`)
+	if !needsPlayerLyricsCheck(base, soda, 0) {
+		t.Fatal("设置里没勾这个播放器的自家源,照样要比")
+	}
+	withLyricSourceSet(t, "applemusic", "qq")
 	if needsPlayerLyricsCheck(base, soda, 0) {
-		t.Fatal("这个播放器的自家源在设置里关着:不比")
+		t.Fatal("这个播放器的自家源不在进程里的源集合里:不比")
 	}
 }
 

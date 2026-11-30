@@ -235,7 +235,9 @@ func songVariantIDs(e enrichEntry, plainVersion bool) []songGradedID {
 // songLyricsMinTokens,到比对时自然不参与,这里不另判。
 func (v *songVariant) setEvidenceLyrics(e enrichEntry) {
 	v.evLyrics, v.evYRC, v.evSource = e.Lyrics, e.LyricsYRC, e.LyricsSource
-	v.evLatest, v.evApplied = e.LyricsDecision, e.LyricsDecisionApplied
+	// 聚合出来的歌词:当前这份的候选是 lyrics_aggregation.matched(matchedOrAppliedDecision,不看换词之前存着的旧判决);
+	// 最近一次评估那一槽照旧读,老条目里网易云候选给这个 id 登记的歌名还用得上。
+	v.evLatest, v.evApplied = e.LyricsDecision, e.matchedOrAppliedDecision()
 	resolved := math.Max(e.ResolvedDurationSecs, 0)
 	v.evTrusted = strings.TrimSpace(e.Lyrics.String()) != "" &&
 		(v.durationSecs <= 0 || resolved <= 0 || math.Abs(v.durationSecs-resolved) <= songLyricsTrustToleranceSecs)
@@ -262,6 +264,7 @@ func songOwnLyricsEntry(key string, e enrichEntry) enrichEntry {
 	}
 	e.Lyrics, e.LyricsYRC, e.LyricsSource = pre.Lyrics, pre.LyricsYRC, pre.LyricsSource
 	e.LyricsDecision, e.LyricsDecisionApplied, e.ResolvedDurationSecs = pre.LyricsDecision, pre.LyricsDecisionApplied, pre.ResolvedDurationSecs
+	e.LyricsAggregation = pre.LyricsAggregation
 	return e
 }
 

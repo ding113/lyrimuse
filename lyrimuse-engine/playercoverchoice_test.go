@@ -275,8 +275,10 @@ func TestPlayerCoverIsWired(t *testing.T) {
 		"coverCanUpgradeToVerifiedSiblingLocked(e, artist, album) ||\n\t\t(e.CoverSource == \"device\" && deviceCoverSmall(e.CoverURL))",
 		"go backfillPeripheralFields(withPlayerCover(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), playerCover), key,",
 		"deviceCoverURL = lateDeviceCover(ctx, artist, title)\n\t}\n\tapplyDeviceOrPlayerCover(ctx, &e, deviceCoverURL, album)",
-		"if e.CoverURL == \"\" || coverOfAnotherAlbum(e, album) {\n\t\tif cover, source, coverAlbum := winnerCandidateCover(e.LyricsDecision, album); cover != \"\" {",
-		"winnerCover, winnerSource, winnerAlbum = winnerCandidateCover(withDecisionDetails(key, pre.LyricsDecision), album)",
+		// 自动解析不再把判决写进条目:这一轮的候选现拼一份(scoredWinnerDecision),胜者是歌词的正文来源。
+		"if e.CoverURL == \"\" || coverOfAnotherAlbum(e, album) {\n\t\t// 自动解析不再把判决写进条目:按这一轮的候选现拼一份,胜者是歌词的正文来源(scoredWinnerDecision)。\n\t\tdecision := e.LyricsDecision\n\t\tif decision == nil {\n\t\t\tdecision = scoredWinnerDecision(scored, e.LyricsSource)\n\t\t}\n\t\tif cover, source, coverAlbum := winnerCandidateCover(decision, album); cover != \"\" {",
+		// 外围补全的兜底读存着的那一份:聚合出来的歌词是 lyrics_aggregation 的 matched / covers(matchedOrLatestDecision),老条目是判决。
+		"winnerCover, winnerSource, winnerAlbum = winnerCandidateCover(withDecisionDetails(key, pre.matchedOrLatestDecision()), album)",
 		"if winnerCover != \"\" && winnerCover != e.CoverURL && (e.CoverURL == \"\" || coverOfAnotherAlbum(e, album)) {",
 		"if own := playerCoverFor(ctx); smallDeviceCoverYieldsTo(deviceCoverURL, own) {\n\t\t// 小设备封面碰上播放器自带的那张:用自带的,同 applyDeviceOrPlayerCover。\n\t\tif existing.CoverURL == own {\n\t\t\treturn false\n\t\t}\n\t\tcover, source = own, \"player\"\n\t} else {",
 		"if pc := playerCoverOverDevice(ctx, deviceCoverURL, existing.CoverURL); pc != \"\" {\n\t\t\tcover, source = pc, \"player\"",

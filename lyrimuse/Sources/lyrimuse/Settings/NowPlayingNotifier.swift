@@ -25,7 +25,7 @@ final class NowPlayingNotifier {
     /// 到货的;等不到就不附图,不拿上一首的封面顶。
     static let artworkWait: Duration = .seconds(5)
 
-    private let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "notify")
+    private let log = Logger(subsystem: "io.github.ding113.cantilena", category: "notify")
     private var startedAt = Date()
     private var sawTrack = false
     /// 最近一次歌名 / 歌手变化的时刻(不防抖),和那之后系统封面、高清替代各自到货的时刻。

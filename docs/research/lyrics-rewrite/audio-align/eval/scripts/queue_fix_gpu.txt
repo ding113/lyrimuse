@@ -1,0 +1,2 @@
+main qwen3_pt en mix,htdemucs_ft,mdx SEG,LW,RT
+main qwen3_pt zhgt clean SEG,LW,RT

@@ -152,23 +152,24 @@ func TestLogLyricsDecisionLine(t *testing.T) {
 		}
 	})
 
-	// 首次解析一首只记一行:先上屏那一份落 Debug;最终定案的胜者跟先上屏的不同时带上 provisional_winner。
+	// 首次解析一首只记一行(自动解析改按聚合之后是 "lyrics aggregation" 那一行,判决不再写进条目):先上屏那一份落 Debug;
+	// 最终定案的正文来源跟先上屏的不同时带上 provisional_text_source。
 	t.Run("先上屏与最终定案合成一行", func(t *testing.T) {
-		scored := []scoredLyricCandidateResult{{Source: "qq", Lyrics: "[00:01.00]a", Score: 900}}
+		scored := []scoredLyricCandidateResult{{Source: "qq", Lyrics: "[00:01.00]amber birch\n[00:05.00]cedar dune\n[00:09.00]elm fern", Score: 900}}
 		if out := capture(func() {
-			lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "a", "t", "", 0, neteaseInfo{}, scored, nil, nil, true, "", nil)
-		}); strings.Contains(out, "lyrics decision") {
+			lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "a", "t", "", 0, neteaseInfo{}, scored, nil, nil, true, "")
+		}); strings.Contains(out, "lyrics aggregation") {
 			t.Errorf("先上屏那一份不该落 Info: %q", out)
 		}
 		if out := capture(func() {
-			lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "a", "t", "", 0, neteaseInfo{}, scored, nil, nil, false, "qq", nil)
-		}); !strings.Contains(out, "lyrics decision") || strings.Contains(out, "provisional_winner") {
-			t.Errorf("最终定案要落 Info;胜者跟先上屏的一样时不带 provisional_winner: %q", out)
+			lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "a", "t", "", 0, neteaseInfo{}, scored, nil, nil, false, "qq")
+		}); !strings.Contains(out, "lyrics aggregation") || strings.Contains(out, "provisional_text_source") || strings.Contains(out, "lyrics decision") {
+			t.Errorf("最终定案要落 Info;正文来源跟先上屏的一样时不带 provisional_text_source: %q", out)
 		}
 		if out := capture(func() {
-			lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "a", "t", "", 0, neteaseInfo{}, scored, nil, nil, false, "kugou", nil)
-		}); !strings.Contains(out, "provisional_winner=kugou") {
-			t.Errorf("先上屏的是另一个源时要带上 provisional_winner: %q", out)
+			lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "a", "t", "", 0, neteaseInfo{}, scored, nil, nil, false, "kugou")
+		}); !strings.Contains(out, "provisional_text_source=kugou") {
+			t.Errorf("先上屏的是另一个源时要带上 provisional_text_source: %q", out)
 		}
 	})
 

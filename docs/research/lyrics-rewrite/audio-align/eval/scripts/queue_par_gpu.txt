@@ -1,0 +1,4 @@
+main w2v_zh zhgt clean FS,SEG,LW,RT
+main dolphin_base zhgt clean FS,SEG,LW,RT
+main dolphin_small zhgt clean FS,SEG,LW,RT
+main mms_fa zhgt clean FS,SEG,LW,RT

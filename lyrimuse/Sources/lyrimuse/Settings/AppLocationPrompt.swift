@@ -19,7 +19,7 @@ enum AppLocationPrompt {
     static let testWatchUnmountEnvironmentKey = "LYRIMUSE_APP_MOVE_TEST_WATCH_UNMOUNT"
     static let applicationsDirectory = URL(fileURLWithPath: "/Applications", isDirectory: true)
 
-    private static let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "app-location")
+    private static let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "app-location")
 
     enum Outcome: Equatable {
         case notNeeded

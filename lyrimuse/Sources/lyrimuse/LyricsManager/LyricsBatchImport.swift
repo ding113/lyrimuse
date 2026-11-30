@@ -3,7 +3,7 @@ import LyrimuseCore
 import SwiftUI
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics-batch-import")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lyrics-batch-import")
 
 /// 歌词管理「导入歌词文件夹…」(11 章决策 150)。App 读文件夹里的歌词文件(文件夹可能在受保护的目录里,常驻引擎读不到),
 /// 写一份暂存请求,交引擎 `plan-lyrics-import` 认出每组文件是哪首歌、出预览清单;用户在预览表里挑定、选好导入方式之后,

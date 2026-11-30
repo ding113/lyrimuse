@@ -603,12 +603,15 @@ public enum StorageMigration {
 
     /// 数据目录里的备份不让 Time Machine 再备份一遍:`backups/`(改写前原件、歌曲实体留底、合并时换下来的)和顶层引擎迁移留的
     /// `*.bak`。它们是 APFS 克隆、本机不占空间,Time Machine 却当成完整文件各拷一份;真要找回,Time Machine 里本来就有
-    /// 当时的原件。每次启动调,已经标过的不再写。
+    /// 当时的原件。音频对齐的模型(`models/audio-align/`,约 1.4 GB,能用 scripts/audio-align 重新生成)同样不备份。
+    /// 每次启动调,已经标过的不再写。
     @discardableResult
     public static func excludeBackupsFromTimeMachine(in dataDir: URL) -> Int {
         var targets: [URL] = []
         let backups = dataDir.appendingPathComponent("backups")
         if StorageLayout.isDirectory(backups) { targets.append(backups) }
+        let models = dataDir.appendingPathComponent(audioAlignModelsPath)
+        if StorageLayout.isDirectory(models) { targets.append(models) }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: dataDir.path)) ?? []
         targets += names.filter { $0.hasSuffix(".bak") }.map { dataDir.appendingPathComponent($0) }
             .filter { StorageLayout.isRegularFile($0) }
@@ -621,6 +624,9 @@ public enum StorageMigration {
         }
         return marked
     }
+
+    /// 音频对齐模型目录(相对数据目录),`AudioAlignModelStore` 用同一个值。
+    public static let audioAlignModelsPath = "models/audio-align"
 
     // MARK: - 接连失败
 

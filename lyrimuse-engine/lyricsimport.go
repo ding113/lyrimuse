@@ -484,6 +484,12 @@ func importLyricsFromOpts(dir string, persist, cleanTemps bool) []string {
 			(!e.Lyrics.Equal(prevLyrics) || !e.LyricsYRC.Equal(prevYRC) || e.LyricsSource != prevSource) {
 			e.LyricsDecisionApplied, changed = nil, true
 		}
+		// 聚合出处同理:文件里改过的正文 / 逐字 / 来源不再是那一份聚合结果,清掉(TTML 下一次保存删掉)。
+		if e.LyricsAggregation != nil && !restoreAll && !restoreKeys[key] &&
+			(!e.Lyrics.Equal(prevLyrics) || !e.LyricsYRC.Equal(prevYRC) || e.LyricsSource != prevSource) {
+			e.clearLyricsAggregation()
+			changed = true
+		}
 		if romaFromFile && !e.LyricsRoma.IsZero() {
 			pinExportRoma(key, &e)
 		}

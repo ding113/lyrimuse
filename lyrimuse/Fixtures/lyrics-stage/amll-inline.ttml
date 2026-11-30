@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 合成夹具(原创文字):AMLL 内联方言(x-translation / x-roman)、旧的「v1：」文字前缀、offset-time(12.3s)、
+     美化排版(每个 span 单独一行缩进,文档里没有普通空格 → 换行算词界)、没有 itunes:key 的行、乱序的 <p>。 -->
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:amll="http://www.example.com/ns/amll" xmlns:itunes="http://music.apple.com/lyric-ttml-internal">
+  <head>
+    <metadata>
+      <ttm:agent type="person" xml:id="v1"/>
+      <ttm:agent type="person" xml:id="v2"/>
+    </metadata>
+  </head>
+  <body>
+    <div>
+      <p begin="5.0s" end="8.0s" itunes:key="L2">
+        <span begin="5.0s" end="5.6s">v2：</span>
+        <span begin="5.6s" end="6.4s">夜色</span>
+        <span begin="6.4s" end="8.0s">温柔</span>
+        <span ttm:role="x-translation" xml:lang="en">The night is gentle</span>
+        <span ttm:role="x-roman">ye se wen rou</span>
+      </p>
+      <p begin="1.0s" end="4.5s">
+        <span begin="1.0s" end="1.5s">v1：</span>
+        <span begin="1.5s" end="2.5s">月光</span>
+        <span begin="2.5s" end="4.5s">落下</span>
+        <span ttm:role="x-translation" xml:lang="en">Moonlight falls</span>
+      </p>
+    </div>
+  </body>
+</tt>

@@ -101,11 +101,12 @@ func TestConfigDirDanglingCompatLink(t *testing.T) {
 
 // 日志默认在 ~/Library/Logs/Lyrimuse/ 下(跟 App 的 LogFiles 一致);常驻进程打开日志之前先建这一层目录,
 // launchd 的 StandardErrorPath 和轮转打开都不建。
-func TestLogFilePathDefaultsToLyrimuseFolder(t *testing.T) {
+// Fork(Cantilena)的日志跟上游 Lyrimuse 分开放,两个 App 并存时互不覆盖(docs/research/lyrics-rewrite/05-fork-identity.md)。
+func TestLogFilePathDefaultsToForkFolder(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("LYRIMUSE_LOG_FILE", "")
-	if got, want := logFilePath(), filepath.Join(home, "Library", "Logs", "Lyrimuse", clientName+".log"); got != want {
+	if got, want := logFilePath(), filepath.Join(home, "Library", "Logs", "Cantilena", "cantilena.log"); got != want {
 		t.Fatalf("logFilePath() = %s, want %s", got, want)
 	}
 	src, err := os.ReadFile("logsink.go")

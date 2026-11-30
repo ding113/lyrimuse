@@ -1541,14 +1541,12 @@ func runCreditLineTests() {
                     "albumPage: MV 链接不是专辑形状,退回按歌名搜")
         expectEqual(S.albumPage(fromTrackURL: nil) == nil, true, "albumPage: 没有链接")
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let windowView = (try? String(contentsOf: sources.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"), encoding: .utf8)) ?? ""
-        let idleView = (try? String(contentsOf: sources.appendingPathComponent("lyrimuse/UI/IdleStandbyView.swift"), encoding: .utf8)) ?? ""
+        let webScreen = (try? String(contentsOf: sources.appendingPathComponent("lyrimuse/WebLyrics/WebLyricsScreen.swift"), encoding: .utf8)) ?? ""
         let menuModel = (try? String(contentsOf: sources.appendingPathComponent("lyrimuse/UI/LyricsMoreMenuModel.swift"),
                                      encoding: .utf8)) ?? ""
-        expectEqual(menuModel.contains("? MusicCatalogSearch.albumPage(") && windowView.contains("album: playback.album,"), true,
-                    "前往专辑: 先用缓存里的曲目链接,当前这首带上专辑名")
-        expectEqual(idleView.components(separatedBy: "onOpenAlbum(lastTitle, lastArtist, lastAlbum)").count - 1, 2,
-                    "前往专辑: 停播页上次那首的两颗按钮都带上专辑名")
+        expectEqual(menuModel.contains("? MusicCatalogSearch.albumPage(")
+                    && webScreen.contains("moreMenu.refresh(title: playback.title, artist: playback.artist, album: playback.album)"), true,
+                    "前往专辑: 先用缓存里的曲目链接,当前这首带上专辑名(网页歌词副屏的「⋯」菜单)")
     }
 
     // ---- 首尾漏网:段落标记 / 结尾的结束标记 / 0 秒处只写歌名的抬头 / 单独一行的演唱者名 / 带演唱者标签的抬头 ----
@@ -1711,14 +1709,16 @@ func runCreditLineTests() {
         let enrichGo = read(packageDir.deletingLastPathComponent().appendingPathComponent("lyrimuse-engine/enrich.go").path)
         let reader = read(packageDir.appendingPathComponent("Sources/LyrimuseCore/Local/EnrichCacheReader.swift").path)
         let source = read(packageDir.appendingPathComponent("Sources/LyrimuseCore/Local/LocalPlaybackSource.swift").path)
-        let window = read(packageDir.appendingPathComponent("Sources/lyrimuse/UI/LyricsWindowView.swift").path)
+        let layerList = read(packageDir.appendingPathComponent("Sources/lyrimuse/UI/LyricsLayerList.swift").path)
+        let webScreen = read(packageDir.appendingPathComponent("Sources/lyrimuse/WebLyrics/WebLyricsScreen.swift").path)
         expectEqual(sourceBytes(enrichGo, contain: "`json:\"lyrics_songwriters,omitempty\"`"), true,
                     "创作者: 引擎的 lyrics_songwriters struct tag")
         expectEqual(sourceBytes(reader, contain: "case lyricsSongwriters = \"lyrics_songwriters\""), true,
                     "创作者: App 解码 lyrics_songwriters")
         expectEqual(sourceBytes(source, contain: "LyricSongwriters.shown("), true, "创作者: 播放源按 Apple 优先拼名单")
-        expectEqual(sourceBytes(window, contain: "if !centered, !playback.songwriters.isEmpty {"), true,
-                    "创作者: 只在完整布局显示,迷你「多行」不显示")
+        expectEqual(sourceBytes(layerList, contain: "let songwriters = next.style.centered ? [] : next.songwriters")
+                    && sourceBytes(webScreen, contain: "songwriters: playback.songwriters,"), true,
+                    "创作者: 网页歌词副屏接上名单,居中排时不显示")
     }
 
     // ---- 不带冒号的署名:开头连成一块的「角色词 + 空格 + 名字」、角色词跟演唱者名、洛雪抬头 ----

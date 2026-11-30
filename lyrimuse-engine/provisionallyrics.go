@@ -29,11 +29,31 @@ type provisionalLyricsHook struct {
 	early, rechecked bool
 	shown            scoredLyricCandidateResult
 	fn               func(neteaseInfo, []scoredLyricCandidateResult)
+	// pick:这一刻到手的候选会上屏的那一份(首次解析挂的是聚合,autoLyricsFor);nil 时退回旧的 pickLyricCandidate(只剩单测)。
+	pick func([]scoredLyricCandidateResult) *autoLyrics
 }
 
 // withProvisionalLyrics 挂回调。fn 在检索 goroutine 里同步执行,只该做提交这种快操作。
 func withProvisionalLyrics(ctx context.Context, fn func(neteaseInfo, []scoredLyricCandidateResult)) context.Context {
 	return context.WithValue(ctx, provisionalLyricsKey{}, &provisionalLyricsHook{fn: fn})
+}
+
+// withProvisionalLyricsPicking 同 withProvisionalLyrics,另外告诉钩子每个发布点上屏的是哪一份(pick):首轮中途先上屏、首轮
+// 收齐再比一次,都按这一刻到手的候选重新聚合一遍(见 earlylyrics.go)。
+func withProvisionalLyricsPicking(ctx context.Context, pick func([]scoredLyricCandidateResult) *autoLyrics,
+	fn func(neteaseInfo, []scoredLyricCandidateResult)) context.Context {
+	return context.WithValue(ctx, provisionalLyricsKey{}, &provisionalLyricsHook{fn: fn, pick: pick})
+}
+
+// pickFor:这一刻到手的候选会上屏的那一份。
+func (h *provisionalLyricsHook) pickFor(results []scoredLyricCandidateResult) *autoLyrics {
+	if h.pick != nil {
+		return h.pick(results)
+	}
+	if p := pickLyricCandidate(results); p != nil {
+		return &autoLyrics{pick: *p, lead: p}
+	}
+	return nil
 }
 
 // showEarly 由 earlyLyricsWatch 在首轮中途调用:同一个 ctx 上至多一次,而且只在还没有回调过时。picked 是 results 挑出来的那份。
@@ -68,7 +88,7 @@ func notifyProvisionalLyrics(ctx context.Context, ne neteaseInfo, results []scor
 		h.fired = true
 	case h.early && !h.rechecked:
 		h.rechecked = true
-		if p := pickLyricCandidate(results); p == nil || sameShownLyrics(*p, h.shown) {
+		if p := h.pickFor(results); p == nil || sameShownLyrics(p.pick, h.shown) {
 			h.mu.Unlock()
 			return
 		}
@@ -93,19 +113,16 @@ func neteasePeripheralFields(ne neteaseInfo, durationSecs float64) enrichEntry {
 	return e
 }
 
-// lyricsEntryFromScored 按一轮检索结果拼出条目里歌词那部分:网易云封面与链接、各源到场情况、决策存档、
-// 选中的歌词。首次解析的最终结果和首轮先上屏的那一份都走这里,两份字段口径一致。选不出歌词时 picked 为 nil,
-// 纯音乐 / 纯文本兜底由调用方处理。
+// lyricsEntryFromScored 按一轮检索结果拼出条目里歌词那部分:网易云封面与链接、各源到场情况、聚合出的歌词与它的出处。
+// 首次解析的最终结果和首轮先上屏的那一份都走这里,两份字段口径一致:每个发布点都按这一刻到手的候选重新聚合一遍
+// (autoLyricsFor)。选不出歌词时 picked 为 nil,纯音乐 / 纯文本兜底由调用方处理。
 //
-// 决策日志一首只记一行:provisional(先上屏那一份)落 Debug,它跟最终定案通常一模一样;最终定案时
-// shownFirst 是先上屏那份的源("" = 没有先上屏),跟最终胜者不同就带上 provisional_winner,开头几秒
-// 显示的是另一份歌词这件事照样看得到。
-//
-// onScreen 是最近一次提交上屏的那一份(nil = 没有)。最终定案挑出来的是别的源、上屏后却看不出差别时,
-// 留在屏上那个源(keepShownLyrics),日志带 kept_on_screen_over。
+// 返回的判决只给调用方记各源近况统计用(noteLyricSourceDecision),不写进条目:自动解析不再产出 lyrics_decision /
+// lyrics_decision_applied(06-engine-integration.md)。日志一首只记一行("lyrics aggregation"):provisional 落 Debug;最终定案时
+// shownFirst 是最早上屏那一份的正文来源("" = 没有先上屏),跟最终的不同就带上 provisional_text_source。
 func lyricsEntryFromScored(decisionPath, artist, title, album string, durationSecs float64, ne neteaseInfo,
 	scored []scoredLyricCandidateResult, skipped []string, queries []lyricQueryRecord,
-	provisional bool, shownFirst string, onScreen *scoredLyricCandidateResult) (enrichEntry, *scoredLyricCandidateResult) {
+	provisional bool, shownFirst string) (enrichEntry, *scoredLyricCandidateResult, *lyricsDecision) {
 	e := neteasePeripheralFields(ne, durationSecs)
 	// 不管选没选中,都记下这一轮到底有哪些源真的给出了可用候选 —— needsLyricsRetry
 	// 靠"有启用的源这轮没露面"来判断这次结果是不是在信息不全的情况下做的决定。
@@ -113,34 +130,29 @@ func lyricsEntryFromScored(decisionPath, artist, title, album string, durationSe
 	e.LyricsSourcesResponded = lyricSourcesResponded(scored)
 	e.LyricsSourcesSkipped = lyricSourcesSkippedForRetry(skipped)
 	e.LyricsSongwriters = songwritersFromScored(scored)
-	picked := pickLyricCandidate(scored)
+	al := autoLyricsFor(artist, title, album, durationSecs, scored, "")
+	d := autoLyricsRoundDecision(decisionPath, artist, title, album, durationSecs, scored, al)
+	d.SourcesSkipped = skipped
+	d.QueriesTried = queries
 	var extra []any
-	if !provisional {
-		if kept := keepShownLyrics(scored, picked, onScreen); kept != picked {
-			extra = append(extra, "kept_on_screen_over", picked.Source)
-			picked = kept
-		}
+	if !provisional && shownFirst != "" && (al == nil || al.pick.Source != shownFirst) {
+		extra = append(extra, "provisional_text_source", shownFirst)
 	}
-	e.LyricsDecision = newLyricsDecision(
-		decisionPath, artist, title, album, durationSecs, scored, picked, picked != nil)
-	if !provisional && shownFirst != "" && (picked == nil || picked.Source != shownFirst) {
-		extra = append(extra, "provisional_winner", shownFirst)
+	logLyricsAggregation(decisionPath, artist, title, album, scored, al, provisional, extra...)
+	if al == nil {
+		return e, nil, d
 	}
-	logLyricsDecision(e.LyricsDecision, picked, provisional, extra...)
-	e.LyricsDecision.SourcesSkipped = skipped
-	e.LyricsDecision.QueriesTried = queries
-	if picked == nil {
-		return e, nil
-	}
-	// 选中了 → 这一轮就是当前歌词的出处(分槽语义见 LyricsDecisionApplied)。
-	e.LyricsDecisionApplied = e.LyricsDecision
+	picked := al.picked()
 	e.Lyrics = bt(picked.Lyrics)
 	e.LyricsSource, e.LyricsSourceURL = picked.Source, picked.SourceURL
-	e.LyricsScore = picked.Score
+	e.LyricsScore = 0
 	e.stampLyricsScoring()
 	e.ResolvedDurationSecs = durationSecs
 	e.LyricsTr, e.LyricsRoma, e.LyricsYRC = bt(picked.LyricsTr), bt(picked.LyricsRoma), bt(picked.LyricsYRC)
 	e.LyricsBG, e.LyricsBGChecked = bt(picked.LyricsBG), lyricsBGParserVersion
+	if len(picked.Songwriters) > 0 && len(e.LyricsSongwriters) == 0 {
+		e.LyricsSongwriters = picked.Songwriters
+	}
 	refreshKana(&e, scored)
 	e.SongLanguage = entrySongLanguage(picked.Lyrics, picked.LyricsRoma, scored)
 	e.dropHokkienRoma()
@@ -150,7 +162,8 @@ func lyricsEntryFromScored(decisionPath, artist, title, album string, durationSe
 	// 译文换人了,描述译文的两个字段必须跟着换:语言(否则拿旧语言判新译文),
 	// 来源(否则上一轮机翻留下的 "machine" 会让新来的社区译文被标成机翻)。
 	e.LyricsTrLang, e.LyricsTrSource = picked.LyricsTrLang, lyricsTrSourceFor(picked)
-	return e, picked
+	e.setLyricsAggregation(al)
+	return e, picked, d
 }
 
 // earlyCommitLog 给「歌词先上屏」那个回调记日志。首轮先上屏(首轮中途或收齐时)也走同一个回调,一首歌回调一到三次、
@@ -174,21 +187,6 @@ func (l *earlyCommitLog) note(key, source string) {
 	default:
 		slog.Debug("lyrics: committed early again, same source", "key", key, "source", source)
 	}
-}
-
-// keepShownLyrics:picked 是另一个源、上屏后却跟 onScreen 看不出差别时,换成 scored 里 onScreen 那个源、
-// 内容也一样的那一条;找不到就照旧用 picked。见 09 章决策 203。
-func keepShownLyrics(scored []scoredLyricCandidateResult, picked, onScreen *scoredLyricCandidateResult) *scoredLyricCandidateResult {
-	if picked == nil || onScreen == nil || picked.Source == onScreen.Source || !sameShownLyrics(*picked, *onScreen) {
-		return picked
-	}
-	usable := lyricCandidateUsable(scored)
-	for i := range scored {
-		if scored[i].Source == onScreen.Source && usable(scored[i]) && sameShownLyrics(scored[i], *onScreen) {
-			return &scored[i]
-		}
-	}
-	return picked
 }
 
 // sameShownLyrics:两份候选上屏后看不看得出差别。整行正文、逐字、译文、罗马音、背景人声逐一按 shownLyricsForm 比,

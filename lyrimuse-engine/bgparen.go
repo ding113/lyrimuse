@@ -20,6 +20,7 @@ import (
 var parenBGSources = map[string]bool{
 	"netease": true, "qq": true, "kugou": true, "lrclib": true, "lyricfind": true, "kuwo": true,
 	"migu": true, "deezer": true, "soda": true, "vibe": true, "genie": true, "petitlyrics": true, "zing": true, "megalobiz": true,
+	"musixmatch": true, "lrcmux": true,
 	lxMusicLocalLyricsSource: true,
 }
 

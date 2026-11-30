@@ -36,6 +36,7 @@ func withKugouFake(t *testing.T, handle func(target string) (int, string)) *kgFa
 // withKugouFakeReq 同 withKugouFake,处理函数多拿到请求本身(要按查询参数分发时用)。
 func withKugouFakeReq(t *testing.T, handle func(r *http.Request, target string) (int, string)) *kgFake {
 	t.Helper()
+	drainEnrichResolvesForTest(t)
 	savedGuard, savedBreaker, savedTransport := sharedHostGuard(), sharedLyricSourceBreaker(), sharedLyricSourceTransport()
 	setSharedHostGuard(newHostGuard(time.Now))
 	setSharedLyricSourceBreaker(newLyricSourceBreaker(time.Now))

@@ -1172,7 +1172,7 @@ struct OnboardingView: View {
                     subtitle: L10n.t("浮在所有窗口之上"),
                     isOn: Binding(
                         get: { settings.classicOverlayEnabled },
-                        set: { LyricsOverlayWindowController.shared.setVisible($0) }))
+                        set: { FloatingLyricsController.shared.setVisible($0) }))
                 displayModeDivider
                 displayModeRow(
                     kind: .notch,

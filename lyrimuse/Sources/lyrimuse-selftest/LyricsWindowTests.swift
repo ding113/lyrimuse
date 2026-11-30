@@ -2,9 +2,9 @@ import LyrimuseCore
 import CoreGraphics
 import Foundation
 
-// 歌词窗口:空状态优先级 / 字号公式 / 景深 / 迷你两行选取 / 窗口位置恢复 / 文字色调 / AM vibrancy /
-// Last.fm 喜欢的写法与编解码 / 迷你顶部显示项,以及逐字填色、进度条共用的进度外推时钟。
-// 由 main.swift 的注册表按组调用。窗口视图本身在 App target 里,这里测的是它调用的 Core 规则。
+// 歌词窗口(歌词舞台)的设置叠法、预览示例、窗口控制器接线与旧窗口退役;以及旧窗口留下、还给网页歌词副屏 / 灵动岛用的那些
+// 规则:空状态优先级 / 字号公式 / 景深 / 图层列表 / 封面背景 / 窗口位置恢复 / 文字色调 / AM vibrancy / Last.fm 喜欢 / 进度外推。
+// 由 main.swift 的注册表按组调用。
 
 /// 浮点比较:保留三位小数。
 private func r3(_ x: Double) -> Double { (x * 1000).rounded() / 1000 }
@@ -24,52 +24,7 @@ func runLyricsWindowTests() {
         expectEqual(TrackNameDisplay.cleaned("晴天"), "晴天", "歌名显示: 没有包围符号原样返回")
     }
 
-    // ---- 标题栏双击:照系统「双击窗口标题栏以」那一项 ----
-    do {
-        typealias A = TitlebarDoubleClickAction
-        expectEqual(A.resolve(action: nil, miniaturizeOnDoubleClick: false), .zoom, "标题栏双击: 没设过按放大")
-        expectEqual(A.resolve(action: "Maximize", miniaturizeOnDoubleClick: false), .zoom, "标题栏双击: 缩放")
-        expectEqual(A.resolve(action: "Fill", miniaturizeOnDoubleClick: false), .zoom, "标题栏双击: 填充也是放大")
-        expectEqual(A.resolve(action: "Minimize", miniaturizeOnDoubleClick: false), .minimize, "标题栏双击: 最小化")
-        expectEqual(A.resolve(action: "None", miniaturizeOnDoubleClick: true), .none, "标题栏双击: 不执行任何操作")
-        expectEqual(A.resolve(action: nil, miniaturizeOnDoubleClick: true), .minimize, "标题栏双击: 只有旧的最小化开关")
-        expectEqual(A.resolve(action: "Maximize", miniaturizeOnDoubleClick: true), .zoom, "标题栏双击: 新那一项优先于旧开关")
-        expectEqual(A.resolve(action: "Something", miniaturizeOnDoubleClick: false), .zoom, "标题栏双击: 认不得的取值按放大")
-        let suite = "lyrimuse-selftest-titlebar-\(getpid())"
-        if let d = UserDefaults(suiteName: suite) {
-            d.set("Minimize", forKey: "AppleActionOnDoubleClick")
-            expectEqual(A.current(d), .minimize, "标题栏双击: 从偏好里读")
-            d.removePersistentDomain(forName: suite)
-        }
-        let capsules = [CGRect(x: 102, y: 8, width: 100, height: 36), CGRect(x: 1300, y: 8, width: 165, height: 36)]
-        expectEqual(A.isBlankTitlebar(CGPoint(x: 338, y: 19.5), titlebarHeight: 32, controls: capsules), true,
-                    "标题栏双击: 两颗胶囊之间的空白算")
-        expectEqual(A.isBlankTitlebar(CGPoint(x: 150, y: 20), titlebarHeight: 32, controls: capsules), false,
-                    "标题栏双击: 点在左上胶囊上不算")
-        expectEqual(A.isBlankTitlebar(CGPoint(x: 101, y: 20), titlebarHeight: 32, controls: capsules), false,
-                    "标题栏双击: 胶囊描边外 2pt 以内不算")
-        expectEqual(A.isBlankTitlebar(CGPoint(x: 338, y: 32), titlebarHeight: 32, controls: capsules), false,
-                    "标题栏双击: 标题栏以下不算")
-        expectEqual(A.isBlankTitlebar(CGPoint(x: 338, y: 10), titlebarHeight: 0, controls: []), false,
-                    "标题栏双击: 没有标题栏(全屏)不算")
-    }
-
-    // ---- 标题栏双击不能靠 SwiftUI 垫透明条(源码契约) ----
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let window = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                  encoding: .utf8)) ?? ""
-        expectEqual(window.isEmpty, false, "标题栏双击(契约): 读到源码")
-        expectEqual(sourceHas(window, ".onTapGesture(count: 2) { windowController.titlebarDoubleClicked() }"), false,
-                    "标题栏双击(契约): 不在 SwiftUI 里垫接双击的透明条 —— 可命中的视图会让整条标题栏拖不动")
-        expectEqual(sourceHas(window, "installTitlebarDoubleClick()\n        chromeFadeObserver ="), true,
-                    "标题栏双击(契约): 窗口挂上来时装 AppKit 那一层的双击旁听")
-    }
-
-    checkLyricsWindowHoverFade()
-    checkLyricsWindowMiniAutoHide()
     checkLyricsWindowChromeIdle()
-    checkLyricsWindowTrafficLights()
     checkLyricsWindowLaunchRestore()
     // ---- 歌词窗口的空格 / ← / → ----
     do {
@@ -234,16 +189,6 @@ func runLyricsWindowTests() {
                     true, "跑马灯(契约): 内容摘掉动画之后先 geometryGroup 再 offset —— 少了它 offset 的滚动动画一起被摘掉,一步跳到终点")
     }
 
-    // MARK: - 在动的可点内容不常驻命中(源码契约)
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let window = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                  encoding: .utf8)) ?? ""
-        expectEqual(window.isEmpty, false, "命中(契约): 读到源码")
-        expectEqual(sourceHas(window, ".modifier(LineStagger(model: staggers ? stagger : .inert, fontSize: fontSize))\n        .allowsHitTesting(false)\n"),
-                    true, "命中(契约): 歌词行的错开位移连同行内容不参与命中,悬停 / 点按由外面不动的矩形接 —— 在动的可命中内容让主线程每帧重算标题栏拖窗区")
-    }
-
     // MARK: - 逐帧时钟节流(FrameCadence)
     do {
         typealias C = FrameCadence
@@ -315,12 +260,6 @@ func runLyricsWindowTests() {
         expectEqual((0..<50).allSatisfy { (0..<AMBackdrop.cycle).contains(AMBackdrop.startTime(seed: UInt64($0) &* 0x9E37_79B9_7F4A_7C15)) },
                     true, "背景转动: 起点落在一个完整周期里")
 
-        let window = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"), encoding: .utf8)) ?? ""
-        expectEqual(sourceBytes(window, contain: "spin.calculationMode = .discrete"), true,
-                    "背景转动(契约): 走离散关键帧(07 章决策 172)")
-        expectEqual(sourceBytes(window, contain: "CABasicAnimation(keyPath: \"transform.rotation.z\")"), false,
-                    "背景转动(契约): 不用连续插值的旋转动画")
     }
 
     // MARK: - 封面背景烘焙(AMBackdrop.bake,07 章决策 173、186)
@@ -428,51 +367,11 @@ func runLyricsWindowTests() {
         expectEqual(ch.isMoving(at: t0.addingTimeInterval(5)), false, "景深过渡: 瞬时不开时钟")
     }
 
-    // MARK: - 各行景深逐帧推、不挂隐式动画(源码契约)
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let window = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                  encoding: .utf8)) ?? ""
-        expectEqual(window.isEmpty, false, "景深(契约): 读到源码")
-        expectEqual(sourceBytes(window, contain: ".animation(LyricsWindowView.lineTransition, value: distance)"), false,
-                    "景深(契约): 歌词行和创作者行不挂 SwiftUI 隐式动画 —— 进程里有 SwiftUI ScrollView 时它每帧渲染两次")
-        expectEqual(sourceBytes(window, contain: ".animation(isActive ? nil : LyricsWindowView.lineTransition"), false,
-                    "景深(契约): 当前行的不透明度也不靠隐式动画")
-        expectEqual(window.components(separatedBy: ".modifier(RowDepth(inputs: .init(").count - 1, 2,
-                    "景深(契约): 歌词行和创作者行都走 RowDepth")
-        expectEqual(sourceBytes(window, contain: "o.retarget(to: new.opacity, curve: curve == .line && new.isActive ? nil : curve, now: now)"), true,
-                    "景深(契约): 换句时当前行的不透明度瞬时到位(跟着爬会跟填色相乘出先暗一拍的凹陷)")
-        expectEqual(window.components(separatedBy: "FrameTimeline(timebase: .transition, paused: !moving) { now in").count - 1, 2,
-                    "景深(契约): 时钟是这扇窗的 display link(各行景深与滚动指示条)")
-        expectEqual(sourceHas(window, "isActive: isActive)))\n        // 外层的动画"), true,
-                    "景深(契约): 整行外面挡一道外层动画,景深自己逐帧走")
-        expectEqual(sourceBytes(window, contain: "static let lineTransition: Animation = .smooth(duration: 0.45)"), true,
-                    "景深(契约): 进出间奏那条曲线还是 0.45 秒")
-        expectEqual(LyricsDepthMotion.lineResponse, 0.45, "景深(契约): 各行逐帧算的弹簧跟 lineTransition 同一个时长")
-        expectEqual(sourceBytes(window, contain: ".animation(metrics.glides ? Self.glide : nil, value: f)"), false,
-                    "景深(契约): 滚动指示条换句那一下也不挂 SwiftUI 隐式动画")
-        expectEqual(sourceBytes(window, contain: "ch.retarget(to: new, curve: metrics.glides ? .line : nil, now: now)"), true,
-                    "景深(契约): 指示条换句时沿同一条弹簧逐帧推,用户自己滚时直接跟手")
-    }
-
     // MARK: - 歌词窗口逐帧时钟走 display link(源码契约)
     do {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let window = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                  encoding: .utf8)) ?? ""
         let frame = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/FrameTimeline.swift"),
                                  encoding: .utf8)) ?? ""
-        expectEqual(window.isEmpty || frame.isEmpty, false, "逐帧时钟(契约): 读到源码")
-        expectEqual(sourceBytes(window, contain: "TimelineView(.animation("), false,
-                    "逐帧时钟(契约): 歌词窗口不用 TimelineView(.animation) —— 进程里有 SwiftUI ScrollView 时它驱动的每一帧要完整渲染两次")
-        expectEqual(sourceBytes(window, contain: "FrameTimeline(minimumInterval: WordKaraokeGradient.windowRefreshInterval,"), true,
-                    "逐帧时钟(契约): 逐字填色细时钟走 FrameTimeline")
-        expectEqual(sourceBytes(window, contain: "FrameTimeline(minimumInterval: Self.coarseInterval,"), true,
-                    "逐帧时钟(契约): 逐字填色粗时钟走 FrameTimeline")
-        expectEqual(sourceBytes(window, contain: "FrameTimeline(timebase: .transition, paused: shifts.isEmpty)"), true,
-                    "逐帧时钟(契约): 换句错开走 FrameTimeline")
-        expectEqual(sourceBytes(window, contain: ".environment(\\.frameClock, frameClock)"), true,
-                    "逐帧时钟(契约): 时钟挂在这一份所在的窗口上")
         expectEqual(sourceBytes(frame, contain: "displayLink(target: proxy, selector: selector)"), true,
                     "逐帧时钟(契约): 时钟是宿主窗口的 display link")
         let layerList = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsLayerList.swift"),
@@ -546,8 +445,6 @@ func runLyricsWindowTests() {
         let list = source("lyrimuse/UI/LyricsLayerList.swift")
         let row = source("lyrimuse/UI/LyricsLayerListRow.swift")
         let text = source("lyrimuse/UI/LyricsLayerListText.swift")
-        let window = source("lyrimuse/UI/LyricsWindowView.swift")
-        expectEqual(list.isEmpty || row.isEmpty || text.isEmpty || window.isEmpty, false, "图层列表(契约): 读到源码")
         expectEqual(sourceBytes(list, contain: """
                 override func viewDidChangeBackingProperties() {
                     super.viewDidChangeBackingProperties()
@@ -557,10 +454,6 @@ func runLyricsWindowTests() {
             """), true, "图层列表(契约): 倍率回调先比倍率,真变了才整张重建(04 章决策 53)")
         expectEqual(sourceBytes(list, contain: "let visible = (spec?.showsScrollIndicator ?? false) && content > viewH + 4"), true,
                     "图层列表(契约): 指示条只在调用方要的时候画")
-        expectEqual(sourceBytes(window, contain: "showsScrollIndicator: !centered"), true,
-                    "图层列表(契约): 迷你「多行」不画滚动指示条")
-        expectEqual(sourceHas(window, "if !centered {\n                    LyricsScrollIndicator("), true,
-                    "SwiftUI 版列表(契约): 迷你「多行」不画滚动指示条")
         expectEqual(sourceBytes(row, contain: "a.beginTime = gradient.convertTime(mediaNow, from: nil) + track.beginOffset"), true,
                     "图层列表(契约): 逐字填色按播放位置绝对对齐 —— 起步留给提交那一刻的话会跟演唱错开一截")
         expectEqual(sourceBytes(row, contain: "fill.mask = mask"), true,
@@ -661,32 +554,6 @@ func runLyricsWindowTests() {
         expectEqual(FrameStall.missedSeconds(gap: 0.072, frame: 0), 0, "卡顿: 帧长读不到时不扣")
     }
 
-    // MARK: - 过渡走过渡时刻、逐字填色走墙钟(源码契约,07 章决策 108)
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let window = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                  encoding: .utf8)) ?? ""
-        let frame = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/FrameTimeline.swift"),
-                                 encoding: .utf8)) ?? ""
-        expectEqual(window.isEmpty || frame.isEmpty, false, "过渡时刻(契约): 读到源码")
-        expectEqual(sourceBytes(frame, contain: "stalledSeconds += FrameStall.missedSeconds(gap: target - last, frame: target - link.timestamp)"), true,
-                    "过渡时刻(契约): 每帧把漏掉的那段记进累计卡顿")
-        expectEqual(sourceBytes(frame, contain: "if idle { lastFrame = nil } else if lastFrame == nil { lastFrame = CACurrentMediaTime() }"), true,
-                    "过渡时刻(契约): 停着的时钟恢复时从恢复那一刻算 —— 恢复它的那次更新卡住了也要算")
-        expectEqual(sourceBytes(frame, contain: "content(timebase == .transition ? clock.transitionDate(ticket.date) : ticket.date)"), true,
-                    "过渡时刻(契约): 过渡拿到的是扣掉卡顿的时刻")
-        expectEqual(sourceBytes(window, contain: "lineStagger.begin(clock: frameClock,"), true,
-                    "过渡时刻(契约): 换句错开的起点跟各行逐帧取值同一个时钟")
-        expectEqual(sourceHas(window, ".onChange(of: inputs) { old, new in\n            let now = clock.transitionNow()"), true,
-                    "过渡时刻(契约): 景深的起点按过渡时刻记")
-        expectEqual(sourceHas(window, ".onChange(of: f) { old, new in\n                        let now = clock.transitionNow()"), true,
-                    "过渡时刻(契约): 指示条的起点按过渡时刻记")
-        expectEqual(sourceHas(window, "FrameTimeline(minimumInterval: WordKaraokeGradient.windowRefreshInterval,\n                      paused: !isPlaying || !isLive)"), true,
-                    "过渡时刻(契约): 逐字填色细时钟照旧走墙钟 —— 扣掉卡顿就跟演唱错开")
-        expectEqual(sourceHas(window, "FrameTimeline(minimumInterval: Self.coarseInterval,\n                      paused: !isActive || !isPlaying || fillSettled)"), true,
-                    "过渡时刻(契约): 逐字填色粗时钟照旧走墙钟")
-    }
-
     // MARK: - 换句错开只带视口附近的行(LyricsLineStagger.reachRows,07 章决策 109)
     do {
         expectEqual(LyricsLineStagger.reachRows(viewportHeight: 800, fontSize: 48), 12,
@@ -702,74 +569,6 @@ func runLyricsWindowTests() {
         }
     }
 
-    // MARK: - 换句错开只带视口附近的行(源码契约,07 章决策 109)
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let window = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                  encoding: .utf8)) ?? ""
-        expectEqual(window.isEmpty, false, "错开范围(契约): 读到源码")
-        expectEqual(sourceBytes(window, contain: ".modifier(LineStagger(model: staggers ? stagger : .inert, fontSize: fontSize))"), true,
-                    "错开范围(契约): 离得远的行挂从不开始的那一份")
-        expectEqual(sourceBytes(window, contain: "&& a.staggers == b.staggers"), true,
-                    "错开范围(契约): 参不参与进行的 ==,换句时只有跨过边界的行重算")
-        expectEqual(sourceBytes(window, contain: "staggers: staggerAnchor.map { abs(index - $0) <= staggerReach } ?? true"), true,
-                    "错开范围(契约): 按离滚动锚几行算")
-        expectEqual(sourceBytes(window, contain: "jumpRows <= LyricsLineStagger.maxStaggerJumpRows,"), true,
-                    "错开范围(契约): 一次跳得远时整页带动画滚 —— 离得远的行不会被垫回原处")
-        expectEqual(sourceBytes(window, contain: "if let landed = landedScroll, abs(before - landed) > maxDrift {"), true,
-                    "错开范围(契约): 用户自己滚开了整页带动画滚回来")
-        expectEqual(sourceBytes(window, contain: "if left > 0.001 { self.clearWhenSettled(after: left) } else { self.clear() }"), true,
-                    "错开范围(契约): 走完收掉时不清落定的滚动量 —— 清了的话下一次换句永远没有参照")
-    }
-
-    // MARK: - 歌词窗口间奏三点按时间点亮(源码契约)
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let dots = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsGapDots.swift"),
-                                encoding: .utf8)) ?? ""
-        expectEqual(dots.isEmpty, false, "窗口三点(契约): 读到源码")
-        expectEqual(sourceHas(dots, "case .window:\n            return GapDotsCurve.windowOpacity(dot: dot,"), true,
-                    "窗口三点(契约): 定格时按此刻的进度画亮度,不是恒满 —— 一开始就三颗实心看不出间奏走到哪")
-        expectEqual(sourceBytes(dots, contain: "installFade(on: dot, frames: GapDotsCurve.windowOpacityKeyframes(dot: i,"), true,
-                    "窗口三点(契约): 装动画时把点亮交给 Core Animation")
-        expectEqual(sourceBytes(dots, contain: "let scales: [Double] = c.reduceMotion ? [] :"), true,
-                    "窗口三点(契约): 减弱动态效果只停大小,点亮照走")
-        let layerList = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsLayerList.swift"),
-                                     encoding: .utf8)) ?? ""
-        let windowView = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                      encoding: .utf8)) ?? ""
-        expectEqual(sourceHas(layerList, "style: .window,\n              anchor: s.style.listSide)"), true,
-                    "窗口三点(契约): 图层版按这排点靠的那一侧张开 —— 靠左时涨满不越过正文左缘")
-        expectEqual(sourceHas(windowView, "style: .window,\n                anchor: listSide(centered: centered)"), true,
-                    "窗口三点(契约): SwiftUI 版同上")
-        let notch = notchCardSource { (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/" + $0), encoding: .utf8)) ?? "" }
-        expectEqual(dots.components(separatedBy: "reduceMotion: reduceMotion, timingEpoch: timingEpoch, shadow: shadow,").count - 1, 2,
-                    "三点(契约): 时间基准指纹一路传进配置 —— 暂停时拖进度,别的入参都没变,不进配置就不重排")
-        expectEqual(sourceHas(layerList, "timingEpoch: s.timingEpoch,\n              shadow: nil, style: .window,"), true,
-                    "窗口三点(契约): 图层版接时间基准指纹")
-        expectEqual(windowView.components(separatedBy: "timingEpoch: lyricsTimingEpoch").count - 1, 3,
-                    "窗口三点(契约): SwiftUI 版完整、迷你两处三点和图层版列表都接同一份时间基准指纹")
-        expectEqual(sourceBytes(notch, contain: "timingEpoch: LyricsTimingEpoch.of(anchor: playback.anchor, pausedPositionMs: playback.pausedPositionMs,"), true,
-                    "三点(契约): 灵动岛接时间基准指纹")
-    }
-
-    // MARK: - 歌词窗口看不见时不做隐式动画(源码契约)
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let window = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                  encoding: .utf8)) ?? ""
-        expectEqual(window.isEmpty, false, "看不见停动画(契约): 读到源码")
-        expectEqual(sourceHas(window, "        }\n        // 窗口看不见时整窗不做隐式动画"), true,
-                    "看不见停动画(契约): 闸挂在根部那个 Group 上,迷你 / 完整两套布局和各处浮层胶囊都在它下面")
-        expectEqual(sourceHas(window, ".transaction { transaction in\n            guard !windowController.isSurfaceVisible else { return }\n            transaction.disablesAnimations = true\n            transaction.animation = nil\n        }"),
-                    true, "看不见停动画(契约): 看不见时关掉隐式动画 —— SwiftUI 不替被盖住的窗口停动画,换句的景深每帧照跑")
-        let idle = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/IdleStandbyView.swift"), encoding: .utf8)) ?? ""
-        expectEqual(window.contains("surfaceVisible: windowController.isSurfaceVisible)")
-                    && idle.contains("onOpenAlbum: onOpenAlbum, surfaceVisible: surfaceVisible)")
-                    && idle.contains("LayerBreathing(animating: !reduceMotion && surfaceVisible)"), true,
-                    "看不见停动画(契约): 停播宽版欢迎态那颗呼吸的音符也跟窗口可见性走")
-    }
-
     // MARK: - 系统判为看不见时算盖住(源码契约)
     do {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -778,674 +577,6 @@ func runLyricsWindowTests() {
         expectEqual(monitor.isEmpty, false, "覆盖(契约): 读到源码")
         expectEqual(sourceBytes(monitor, contain: "guard window.isVisible, !window.isMiniaturized, WindowSurfaceState.occlusionVisible(window) else { return true }"), true,
                     "覆盖(契约): 没上屏 / 最小化 / 被遮住 / 屏幕锁着直接算盖住 —— 窗口一上屏就被整扇盖住时系统不发遮挡通知,宿主的初值停在「可见」")
-    }
-
-    // MARK: - 锁屏 / 解锁后照常走表:宿主按当下重读遮挡状态,不只信通知(源码契约,11 章决策 188)
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        func source(_ path: String) -> String {
-            (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? ""
-        }
-        let monitor = source("lyrimuse/UI/WindowCoverageMonitor.swift")
-        let surface = source("lyrimuse/UI/PreviewHostVisibility.swift")
-        let window = source("lyrimuse/UI/LyricsWindowView.swift")
-        let clock = source("lyrimuse/UI/FrameTimeline.swift")
-        expectEqual([monitor, surface, window, clock].contains(where: \.isEmpty), false, "解锁后走表(契约): 读到源码")
-        let apply = sourceBody("private func apply(_ covered: Bool)", in: monitor)
-        expectEqual(sourceHas(apply, "isCovered = covered\nonUpdate(covered)") && !sourceHas(apply, "covered != isCovered"), true,
-                    "解锁后走表(契约): 遮挡检测每次重算都回调,不只在结果变了时 —— 宿主靠这一下按当下重读遮挡状态")
-        expectEqual(sourceHas(monitor, "visibleObservation = window.observe(\\.isVisible, options: [.new])")
-                    && sourceHas(monitor, "screenObserver = WindowSurfaceState.screenChanges.sink"), true,
-                    "解锁后走表(契约): 窗口上屏 / 收起、屏幕锁上 / 解锁时遮挡检测立刻重算并接上计时器,不等遮挡变化通知")
-        let occlusion = sourceBody("static func occlusionVisible(_ window: NSWindow) -> Bool", in: monitor)
-        expectEqual(sourceHas(occlusion, "guard !screenHidden(window) else { return false }")
-                    && sourceHas(sourceBody("static func screenHidden(_ window: NSWindow) -> Bool", in: monitor), "ScreenVisibility.shared.isHidden"), true,
-                    "解锁后走表(契约): 屏幕锁着、熄屏、切到别的用户时窗口一律算看不见")
-        let reread = "if let window, window.isVisible { occlusionVisible = WindowSurfaceState.occlusionVisible(window) }"
-        expectEqual(sourceHas(sourceBody("private func refresh()", in: surface), reread)
-                    && sourceHas(sourceBody("private func refreshSurfaceVisible()", in: window), reread), true,
-                    "解锁后走表(契约): 设置 / 歌词管理 / 搜索歌词窗口和歌词窗口每次重算都按当下重读遮挡状态")
-        expectEqual(sourceHas(sourceBody("private func reportVisibility()", in: clock), "WindowSurfaceState.occlusionVisible"), true,
-                    "解锁后走表(契约): 预览的逐帧时钟同一个判据")
-        expectEqual([surface, window, clock].filter { sourceBytes($0, contain: "occlusionState.contains(.visible)") }.count, 0,
-                    "解锁后走表(契约): 这几处宿主不直接读 occlusionState,经 WindowSurfaceState")
-    }
-
-    // MARK: - 左栏跑马灯走图层、看不见时不滚(源码契约)
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let window = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                  encoding: .utf8)) ?? ""
-        let marquee = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LayerMarquee.swift"),
-                                   encoding: .utf8)) ?? ""
-        expectEqual(window.isEmpty || marquee.isEmpty, false, "图层跑马灯(契约): 读到源码")
-        expectEqual(sourceHas(window, "LayerMarquee(id: displayTitle,\n                         edgeFadeWidth: Self.trackInfoTrailingFade,\n                         leadingFadeWidth: Self.trackInfoLeadingFade,\n                         isActive: windowController.isSurfaceVisible,\n                         pausesOnHover: songNotes) {"),
-                    true, "图层跑马灯(契约): 歌名走图层、按窗口可见性停(有歌曲简介、歌名能点时悬停停住) —— SwiftUI 跑马灯在这扇窗里每帧要完整渲染两次")
-        expectEqual(sourceHas(window, "LayerMarquee(id: displayArtistAlbum,\n                         edgeFadeWidth: Self.trackInfoTrailingFade,\n                         leadingFadeWidth: Self.trackInfoLeadingFade,\n                         isActive: windowController.isSurfaceVisible,\n                         pausesOnHover: true) {"),
-                    true, "图层跑马灯(契约): 副标题走图层、悬停时停住 —— 里面的歌手 / 专辑链接要落在看到的位置上")
-        expectEqual(sourceBytes(marquee, contain: "animation.repeatCount = .infinity"), true,
-                    "图层跑马灯(契约): 关键帧重复播放,装好之后主线程不再参与")
-        expectEqual(sourceBytes(marquee, contain: "MenuBarAnimation.capped(animation, fps: MenuBarAnimation.scrollFPS)"), true,
-                    "图层跑马灯(契约): 文字横移声明 60Hz,不交给系统降档")
-        expectEqual(sourceBytes(marquee, contain: "animating: isActive && !reduceMotion"), true,
-                    "图层跑马灯(契约): 看不见或减弱动态效果时不滚")
-        expectEqual(sourceBytes(marquee, contain: "scroller.layer?.add(move, forKey: Self.scrollKey)"), true,
-                    "图层跑马灯(契约): 滚动动画挂在内层视图的图层上 —— 跟渐隐遮罩挂同一个图层时 sublayerTransform 连遮罩一起挪,文字滑出左边界")
-        expectEqual(sourceBytes(marquee, contain: "        layer?.mask = fadeMask\n"), true,
-                    "图层跑马灯(契约): 渐隐遮罩挂在外层本视图的图层上")
-        expectEqual(sourceBytes(window, contain: "trackInfoOverhang"), false,
-                    "图层跑马灯(契约): 可见区左缘跟封面、进度条齐,不往左伸")
-        expectEqual(sourceBytes(marquee, contain: "cycle.fadeKeyframes(leading: leadingFadeWidth, trailing: restingFade)"), true,
-                    "图层跑马灯(契约): 两端渐隐按周期关键帧走,左端随滚动长出来")
-        expectEqual(sourceBytes(marquee, contain: "cycle.leadingFade(forOffset: offset, full: leadingFadeWidth)"), true,
-                    "图层跑马灯(契约): 悬停停住时左端渐隐按停住的偏移算")
-        expectEqual(sourceHas(marquee, "if abs(bounds.width - laidOutWidth) > 0.5 {\n refit()")
-                    && sourceHas(marquee, "install(next, from: old.carry(phase, to: next))"), true,
-                    "图层跑马灯(契约): 宽度变了从此刻的位置换到新周期接着播,不从头来(05 章决策 99)")
-        expectEqual(sourceHas(marquee, "let measured = measuredContentSize"), true,
-                    "图层跑马灯(契约): 每次更新都量内容尺寸,同一个 id 下内容变宽变窄也跟上")
-        // 量内容读宿主的固有尺寸:fittingSize 每读一次都让宿主跑一遍更新约束,update 又在外层 SwiftUI 更新的半路上(15 章决策 109)。
-        expectEqual(sourceHas(sourceBody("private var measuredContentSize: CGSize", in: marquee), "let size = hosting.intrinsicContentSize")
-                    && !marquee.contains("hosting.fittingSize"), true,
-                    "图层跑马灯(契约): 量内容尺寸读 intrinsicContentSize,不读 fittingSize")
-        expectEqual(sourceHas(marquee, "move.beginTime = (scroller.layer?.convertTime(now, from: nil) ?? now) - played")
-                    && sourceHas(marquee, "animation.isRemovedOnCompletion = false"), true,
-                    "图层跑马灯(契约): 只滚一遍时往前拨 beginTime、停在末帧,不用 timeOffset(会从头补上跳过的那段)")
-    }
-
-    // MARK: - 迷你两行选取
-    do {
-        typealias M = MiniLyricsSelection
-        expectEqual(M.currentIndex(currentLineIndex: 3, lineCount: 10), 3, "迷你两行: 当前行")
-        expectEqual(M.nextIndex(currentLineIndex: 3, lineCount: 10), 4, "迷你两行: 下一行")
-        expectEqual(M.currentIndex(currentLineIndex: nil, lineCount: 10), nil, "迷你两行: 还没唱到第一句没有当前行")
-        expectEqual(M.nextIndex(currentLineIndex: nil, lineCount: 10), 0, "迷你两行: 还没唱到第一句时把第一句当预告")
-        expectEqual(M.nextIndex(currentLineIndex: 9, lineCount: 10), nil, "迷你两行: 最后一句没有下一行")
-        expectEqual(M.currentIndex(currentLineIndex: 12, lineCount: 10), nil, "迷你两行: 越界下标(换歌瞬间)不取")
-        expectEqual(M.nextIndex(currentLineIndex: nil, lineCount: 0), nil, "迷你两行: 没有歌词时两行都空")
-        // 罗马音 / 译文:当前句挂;前奏 / 间奏里只剩下一句时它也挂,有当前句时下一句不挂。
-        expectEqual(M.showsSubLines(isCurrentRow: true, hasCurrentLine: true), true, "迷你副行: 当前句挂译文")
-        expectEqual(M.showsSubLines(isCurrentRow: false, hasCurrentLine: true), false, "迷你副行: 有当前句时下一句只是预告")
-        expectEqual(M.showsSubLines(isCurrentRow: false, hasCurrentLine: false), true,
-                    "迷你副行: 前奏 / 间奏里下一句是唯一的一句,同悬浮歌词带上译文")
-        let reelRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let reelSource = (try? String(contentsOf: reelRoot.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                      encoding: .utf8)) ?? ""
-        expectEqual(reelSource.contains("MiniLyricsSelection.showsSubLines(isCurrentRow: row.role == .current,"), true,
-                    "迷你副行契约: reel 走 Core 的 showsSubLines")
-        expectEqual(reelSource.contains("if row.role == .current, showTranslation,"), false,
-                    "迷你副行契约: 不再只认当前句")
-    }
-
-    // MARK: - 迷你歌词布局:单行 / 双行 / 多行
-    do {
-        typealias L = LyricsWindowMiniLyricsLayout
-        typealias M = MiniLyricsSelection
-        expectEqual(L.allCases, [.oneLine, .twoLines, .list], "迷你布局: 分段顺序 单行 → 双行 → 多行")
-        expectEqual(L.twoLines.rawValue, "compact", "迷你布局: 双行的存盘值固定是 compact")
-        expectEqual(L(rawValue: "compact"), .twoLines, "迷你布局: 已存的 compact 读出来是双行")
-        expectEqual(L(rawValue: "list"), .list, "迷你布局: 已存的 list 读出来还是多行")
-        expectEqual(M.showsNextLine(layout: .oneLine), false, "迷你单行: 不画下一句那一行(那一格空着时由接下来那一句占住)")
-        expectEqual(M.showsNextLine(layout: .twoLines), true, "迷你双行: 下一句恒画")
-        expectEqual(M.showsNextLine(layout: .list), true, "迷你多行退回两行那套时照两行画")
-        // 当前那一格(07 章决策 126,单行 / 双行同一份):空着的那几刻由接下来那一句以开唱前的样子占住,到点只开始唱。
-        // 间奏点:前奏(-1)和第 3 句之后各一个。
-        func slot(_ current: Int?, scroll: Int?, inGap: Bool = false, markers: [Int] = [-1, 3]) -> M.Slot? {
-            M.slot(currentLineIndex: current, scrollLineIndex: scroll, lineCount: 10, inGap: inGap,
-                   gapMarkerIndices: markers)
-        }
-        expectEqual(slot(nil, scroll: nil, inGap: true), nil, "迷你当前那一格: 前奏三颗点亮着时是点")
-        expectEqual(slot(nil, scroll: 0), M.Slot(index: 0, upcoming: true),
-                    "迷你当前那一格: 前奏点熄灭后到开唱,第一句以开唱前的样子占住")
-        expectEqual(slot(nil, scroll: nil, markers: [3]), M.Slot(index: 0, upcoming: true),
-                    "迷你当前那一格: 短到不配三颗点的前奏,也是第一句占住")
-        expectEqual(slot(0, scroll: 0), M.Slot(index: 0, upcoming: false), "迷你当前那一格: 开唱后是当前句(同一句,只是开始唱)")
-        expectEqual(slot(3, scroll: 3), M.Slot(index: 3, upcoming: false), "迷你当前那一格: 间奏点亮起之前还是当前句")
-        expectEqual(slot(3, scroll: 3, inGap: true), nil, "迷你当前那一格: 间奏三颗点亮着时是点")
-        expectEqual(slot(3, scroll: 4), M.Slot(index: 4, upcoming: true),
-                    "迷你当前那一格: 间奏点熄灭后到下一句开唱,下一句占住,不再把唱完的上一句亮一次")
-        expectEqual(slot(5, scroll: 6), M.Slot(index: 5, upcoming: false),
-                    "迷你当前那一格: 没有间奏点的短间隙,上一句照旧留到下一句开唱")
-        expectEqual(slot(9, scroll: 9, markers: [9]), M.Slot(index: 9, upcoming: false), "迷你当前那一格: 最后一句后面没有下一句可顶")
-        expectEqual(slot(12, scroll: 12), nil, "迷你当前那一格: 越界下标(换歌瞬间)不取")
-        expectEqual(M.slot(currentLineIndex: nil, scrollLineIndex: nil, lineCount: 0, inGap: false, gapMarkerIndices: []),
-                    nil, "迷你当前那一格: 没有歌词时空着")
-        // 双行下面那一句跟着当前那一格走;那一格是三颗点时,是点后面要唱的那一句。
-        expectEqual(M.nextIndex(after: M.Slot(index: 3, upcoming: false), currentLineIndex: 3, lineCount: 10), 4,
-                    "迷你双行: 唱着第 3 句时下面是第 4 句")
-        expectEqual(M.nextIndex(after: M.Slot(index: 4, upcoming: true), currentLineIndex: 3, lineCount: 10), 5,
-                    "迷你双行: 间奏点熄灭后第 4 句占住那一格,下面是第 5 句")
-        expectEqual(M.nextIndex(after: M.Slot(index: 0, upcoming: true), currentLineIndex: nil, lineCount: 10), 1,
-                    "迷你双行: 前奏结束后第一句占住那一格,下面是第二句")
-        expectEqual(M.nextIndex(after: nil, currentLineIndex: 3, lineCount: 10), 4, "迷你双行: 间奏三颗点下面是点后面要唱的那一句")
-        expectEqual(M.nextIndex(after: nil, currentLineIndex: nil, lineCount: 10), 0, "迷你双行: 前奏三颗点下面是第一句")
-        expectEqual(M.nextIndex(after: M.Slot(index: 9, upcoming: false), currentLineIndex: 9, lineCount: 10), nil,
-                    "迷你双行: 最后一句下面没有")
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let window = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"), encoding: .utf8)) ?? ""
-        expectEqual(sourceHas(window, "current: slot.map { lyricLines[$0.index] },\n                currentIsUpcoming: slot?.upcoming ?? false,\n"
-                                + "                next: lyricsOnHold ? nil : miniReelNextLine(after: slot),"),
-                    true, "迷你当前那一格接线: reel 的当前那一格走 miniReelSlot、带上是不是还没开唱,下一行跟着它走")
-        expectEqual(sourceHas(window, "return MiniLyricsSelection.slot(currentLineIndex: playback.currentLineIndex,\n"
-                                + "                                        scrollLineIndex: playback.scrollLineIndex,"),
-                    true, "迷你当前那一格接线: 单行 / 双行都按 Core 的 slot 选,带上滚动锚")
-        expectEqual(window.components(separatedBy: "paused: !isPlaying || (!currentIsUpcoming && fillSettled),").count - 1, 2,
-                    "迷你当前那一格接线: 两档图层当前行都是还没开唱的那一句不拿引擎的定格(否则画成已唱完)")
-        let reelBody = window.components(separatedBy: "private struct MiniLyricsReel: View, Equatable {").dropFirst().first?
-            .components(separatedBy: "private struct MiniReelRowBox: Layout {").first ?? ""
-        expectEqual(!reelBody.isEmpty && !reelBody.contains("windowDimOpacity) : color")
-                    && sourceCount(reelBody, ".foregroundStyle(color)\n                .lyricTypesetting(row.line.line.plainText)") == 2,
-                    true, "迷你当前那一格接线: 整行歌词(含卡拉OK关着)开唱前不压暗,到点不会先灰再亮")
-    }
-
-    // MARK: - 迷你尺寸的「卡拉OK效果」(07 章决策 116)
-    do {
-        typealias M = MiniLyricsSelection
-        let engine = LyricsSyncEngine()
-        engine.load(lyrics: "[00:01.00]说好的\n[00:03.00]幸福呢\n", lyricsTr: "[00:01.00]promised\n", lyricsRoma: "",
-                    lyricsYRC: "[1000,1500](1000,500,0)说(1500,500,0)好(2000,500,0)的\n[3000,1500](3000,700,0)幸福(3700,800,0)呢\n")
-        let timed = engine.allLines(idPrefix: "t")
-        expectEqual(timed.count == 2 && timed.allSatisfy { $0.line.words != nil }, true, "迷你卡拉OK: 样本两行都带逐字时间轴")
-        expectEqual(M.lines(timed, karaoke: true), timed, "迷你卡拉OK: 开着原样")
-        let flat = M.lines(timed, karaoke: false)
-        expectEqual(flat.allSatisfy { $0.line.words == nil && $0.line.wordGroups == nil }, true,
-                    "迷你卡拉OK: 关着压成整行,去掉逐字和逐词读音")
-        expectEqual(flat.map(\.id), timed.map(\.id), "迷你卡拉OK: 压行不改 id")
-        expectEqual(flat.map(\.timeMs), timed.map(\.timeMs), "迷你卡拉OK: 压行不改时间")
-        expectEqual(flat.map(\.line.plainText), timed.map(\.line.plainText), "迷你卡拉OK: 压行不改正文")
-        expectEqual(flat.map(\.line.translation), timed.map(\.line.translation), "迷你卡拉OK: 译文留着")
-        expectEqual(flat.first?.line.translation, "promised", "迷你卡拉OK: 样本的译文对上了第一句")
-        let plain = LyricsSyncEngine()
-        plain.load(lyrics: "[00:01.00]说好的\n[00:03.00]幸福呢\n", lyricsTr: "", lyricsRoma: "", lyricsYRC: "")
-        let lineOnly = plain.allLines(idPrefix: "p")
-        expectEqual(M.lines(lineOnly, karaoke: false), lineOnly, "迷你卡拉OK: 本来就没有逐字数据的行原样")
-        // 背景人声:压成整行时留着(完整尺寸照样显示,整行形态下静态画),逐字照样去掉(07 章决策 163)。
-        let bg = [SyncedLyricWord(text: "(oh ", startMs: 1200, durationMs: 300), SyncedLyricWord(text: "yeah)", startMs: 1500, durationMs: 300)]
-        let withBG = SyncedLyricLine(romanization: nil, translation: nil, mainText: nil,
-                                     words: [SyncedLyricWord(text: "Hold me", startMs: 1000, durationMs: 800)], wordGroups: nil,
-                                     side: nil, plainText: "Hold me", backgroundWords: bg)
-        let keptBG = M.lineLevelKeepingBackground(withBG)
-        expectEqual(keptBG.words == nil && keptBG.backgroundWords == bg && keptBG.plainText == "Hold me", true,
-                    "卡拉OK关着: 逐字去掉、背景人声留着")
-        expectEqual(withBG.lineLevel.backgroundWords == nil, true, "卡拉OK关着: lineLevel 本身仍不带背景人声(别的展示面不画)")
-        expectEqual(M.lineLevelKeepingBackground(keptBG), keptBG, "卡拉OK关着: 已经是整行的再压一次原样")
-
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        func source(_ path: String) -> String {
-            (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? ""
-        }
-        let window = source("lyrimuse/UI/LyricsWindowView.swift")
-        let settingsView = source("lyrimuse/SettingsView.swift")
-        let appSettings = source("lyrimuse/Settings/AppSettings.swift")
-        expectEqual(sourceHas(window, "Publishers.CombineLatest(p.$allLines.removeDuplicates(), s.$lyricsWindowMiniLyricsKaraoke.removeDuplicates())\n                .map { MiniLyricsSelection.lines($0, karaoke: $1) }"),
-                    true, "迷你卡拉OK接线: 窗口模型按开关算迷你那份行")
-        expectEqual(sourceBytes(window, contain: "private var lyricLines: [LyricsWindowLine] { showsMiniLayout ? playback.miniLines : playback.fullLines }"),
-                    true, "迷你卡拉OK接线: 迷你取 miniLines、完整取 fullLines")
-        expectEqual(window.components(separatedBy: "let lines = lyricLines\n").count - 1, 2, "迷你卡拉OK接线: 当前句、下一句都从 lyricLines 取")
-        expectEqual(sourceBytes(window, contain: "ForEach(Array(lyricLines.enumerated()), id: \\.element.id)")
-                    && sourceBytes(window, contain: "lines: lyricLines,"), true,
-                    "迷你卡拉OK接线: 多行的 SwiftUI 列表和图层版列表都画 lyricLines")
-        expectEqual(sourceBytes(window, contain: "ForEach(Array(playback.allLines.enumerated())"), false,
-                    "迷你卡拉OK接线: 列表不直接画 allLines")
-        expectEqual(sourceBytes(appSettings, contain: "lyricsWindowMiniLyricsKaraoke = (defaults.object(forKey: Keys.lyricsWindowMiniLyricsKaraoke) as? Bool) ?? true"),
-                    true, "迷你卡拉OK: 没存过时默认开")
-        expectEqual(sourceBytes(settingsView, contain: "karaoke: $settings.lyricsWindowMiniLyricsKaraoke")
-                    && sourceHas(settingsView, "SettingsToggleTile(icon: \"sparkles\", title: L10n.t(\"卡拉OK效果\"),\nhelp: L10n.t(\"逐字歌词随演唱逐字高亮；无逐字数据的歌曲整行高亮\"),\nisOn: karaoke)"), true,
-                    "迷你卡拉OK: 「颜色」浮层摆这颗开关,带说明")
-        expectEqual(sourceBytes(settingsView, contain: "s.lyricsWindowMiniLyricsKaraoke = true"), true, "迷你卡拉OK: 「重置」恢复成开")
-        let hits = SettingsSearchMatcher.ranked(SettingsSearchCatalog.entries, query: "卡拉OK效果", title: { $0.titleKey },
-                                                secondary: { $0.keywords + $0.pathKeys })
-        expectEqual(hits.contains { $0.sectionValue == SettingsSearchCatalog.lyricsWindowSectionValue && $0.pathKeys.last == "颜色" },
-                    true, "迷你卡拉OK: 设置搜索搜得到,落在歌词窗口的「颜色」")
-    }
-
-    // MARK: - 迷你的粗细、已唱颜色,切换迷你/完整尺寸的快捷键(07 章决策 117)
-    do {
-        typealias W = OverlayFontWeight
-        expectEqual(W.bold.lighter(by: W.lyricsWindowRomanizationSteps), .medium, "迷你粗细: 默认档推出的读音还是原来的稍粗")
-        expectEqual(W.bold.lighter(by: W.lyricsWindowTranslationSteps), .semibold, "迷你粗细: 默认档推出的译文还是原来的较粗")
-        expectEqual(W.regular.lighter(by: W.lyricsWindowRomanizationSteps), .light, "迷你粗细: 细档推出的读音夹在最细")
-
-        typealias F = LyricsWindowKaraokeFill
-        expectEqual(F.allCases, [.text, .artwork, .custom], "已唱颜色: 三档顺序 跟随未唱颜色 → 跟随封面 → 自定义")
-        expectEqual(F(rawValue: "artwork"), .artwork, "已唱颜色: 存盘值")
-        func luma(_ c: (r: Double, g: Double, b: Double)) -> Double { 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b }
-        let navy = F.accent(r: 0.05, g: 0.08, b: 0.45, darkBackdrop: true)
-        expectEqual(luma(navy) >= 0.62 - 1e-9, true, "已唱颜色: 深底时把深色封面色调亮到感知亮度下限以上")
-        let lifted = LocalPlaybackSource.brightenedAccent(r: 0.05, g: 0.08, b: 0.45)
-        let notch = LocalPlaybackSource.accentForDarkBackdrop(r: lifted.r, g: lifted.g, b: lifted.b)
-        expectEqual(navy == notch, true, "已唱颜色: 深底时跟灵动岛同一套调法")
-        let pale = F.accent(r: 0.98, g: 0.92, b: 0.55, darkBackdrop: false)
-        let paleContrast = LocalPlaybackSource.contrastRatio(
-            LocalPlaybackSource.relativeLuminance(r: pale.r, g: pale.g, b: pale.b), 1)
-        expectEqual(paleContrast >= 2.99, true, "已唱颜色: 浅底时把浅色封面色压暗到跟白底对比度够 3")
-        let deep = F.accent(r: 0.15, g: 0.10, b: 0.30, darkBackdrop: false)
-        expectEqual(deep == (r: 0.15, g: 0.10, b: 0.30), true, "已唱颜色: 浅底时本来就够深的颜色原样")
-        // 浅色、灰色封面补彩度(07 章决策 127)。
-        let cream = (r: 0xE8 / 255.0, g: 0xDC / 255.0, b: 0xC8 / 255.0)
-        let creamHue = F.lab(r: cream.r, g: cream.g, b: cream.b).hue
-        let creamDark = F.accent(r: cream.r, g: cream.g, b: cream.b, darkBackdrop: true)
-        let creamDarkLab = F.lab(r: creamDark.r, g: creamDark.g, b: creamDark.b)
-        expectEqual(creamDarkLab.chroma >= F.minChroma - 0.5, true, "已唱颜色: 深底时米白封面的颜色把彩度抬到下限")
-        expectEqual(abs(creamDarkLab.hue - creamHue) < 3, true, "已唱颜色: 抬彩度保留封面的色调")
-        expectEqual(luma(creamDark) >= 0.62 - 1e-9, true, "已唱颜色: 抬完彩度仍在感知亮度下限以上")
-        let creamLight = F.accent(r: cream.r, g: cream.g, b: cream.b, darkBackdrop: false)
-        let creamLightLab = F.lab(r: creamLight.r, g: creamLight.g, b: creamLight.b)
-        let creamDimmed = LocalPlaybackSource.accentAgainstStroke(
-            r: cream.r, g: cream.g, b: cream.b, strokeR: 1, strokeG: 1, strokeB: 1)
-        expectEqual(creamLightLab.chroma >= F.minChroma - 0.5, true, "已唱颜色: 浅底时米白封面压暗后同样抬彩度")
-        expectEqual(abs(creamLightLab.l - F.lab(r: creamDimmed.r, g: creamDimmed.g, b: creamDimmed.b).l) < 0.5, true,
-                    "已唱颜色: 抬彩度不动明度(跟白底的对比度不变)")
-        let systemBlue = (r: 0.0, g: 0x7A / 255.0, b: 1.0)
-        let neutralGray = F.accent(r: 0.78, g: 0.78, b: 0.78, darkBackdrop: true, fallback: systemBlue)
-        expectEqual(neutralGray == F.accent(r: systemBlue.r, g: systemBlue.g, b: systemBlue.b, darkBackdrop: true), true,
-                    "已唱颜色: 中性封面退回系统强调色")
-        expectEqual(F.accent(r: 0.01, g: 0.01, b: 0.02, darkBackdrop: true, fallback: systemBlue) == neutralGray, true,
-                    "已唱颜色: 近黑封面同样退回系统强调色")
-        let red = F.neutralFallback
-        expectEqual(F.accent(r: 0.78, g: 0.78, b: 0.78, darkBackdrop: true, fallback: (r: 0.55, g: 0.55, b: 0.55))
-                    == F.accent(r: red.r, g: red.g, b: red.b, darkBackdrop: true), true,
-                    "已唱颜色: 系统强调色也是中性(石墨)时用默认红")
-        let rose = F.accent(r: 0.784, g: 0.196, b: 0.196, darkBackdrop: true)
-        let roseLifted = LocalPlaybackSource.brightenedAccent(r: 0.784, g: 0.196, b: 0.196)
-        expectEqual(rose == LocalPlaybackSource.accentForDarkBackdrop(r: roseLifted.r, g: roseLifted.g, b: roseLifted.b),
-                    true, "已唱颜色: 本来有颜色的封面原样不动")
-
-        typealias T = LyricsWindowMiniToggle
-        expectEqual(T.targetIsMini(windowOpen: false, isMini: false), true, "切换迷你快捷键: 窗口没开就开成迷你")
-        expectEqual(T.targetIsMini(windowOpen: false, isMini: true), true, "切换迷你快捷键: 没开时不管上次是什么形态都开成迷你")
-        expectEqual(T.targetIsMini(windowOpen: true, isMini: false), true, "切换迷你快捷键: 完整尺寸开着就切成迷你")
-        expectEqual(T.targetIsMini(windowOpen: true, isMini: true), false, "切换迷你快捷键: 迷你开着就切回完整尺寸")
-
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        func source(_ path: String) -> String {
-            (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? ""
-        }
-        let window = source("lyrimuse/UI/LyricsWindowView.swift")
-        let layerRows = source("lyrimuse/UI/LyricsLayerListRow.swift")
-        let settingsView = source("lyrimuse/SettingsView.swift")
-        let appSettings = source("lyrimuse/Settings/AppSettings.swift")
-        let reel = window.components(separatedBy: "private struct MiniLyricsReel: View, Equatable {").dropFirst().first?
-            .components(separatedBy: "private struct MiniReelRowBox: Layout {").first ?? ""
-        expectEqual(!reel.isEmpty && !reel.contains("weight: .bold") && !reel.contains("weight: .medium")
-                    && !reel.contains("weight: .semibold"), true, "迷你粗细接线: reel 里没有写死的字重")
-        expectEqual(sourceBytes(window, contain: "weight: playback.miniFontWeight,\n"), true, "迷你粗细接线: reel 拿迷你那一档")
-        expectEqual(window.components(separatedBy: "weight: lyricFontWeight,").count - 1 == 2
-                    && sourceBytes(window, contain: "private var lyricFontWeight: OverlayFontWeight { showsMiniLayout ? playback.miniFontWeight : playback.fullFontWeight }"),
-                    true, "迷你粗细接线: 多行的 SwiftUI 列表和图层版列表都按此刻尺寸那一档画")
-        expectEqual(sourceHas(window, "fontFamily: fontFamily,\n            weight: weight))"), true,
-                    "迷你粗细接线: 逐字行的排版缓存键带上粗细")
-        expectEqual(sourceBytes(layerRows, contain: "main = style.font(style.fontSize, style.weight)"), true,
-                    "迷你粗细接线: 图层版列表的正文按 style.weight")
-        expectEqual(sourceBytes(window, contain: "if let fill, !forceFilled {"), true, "已唱颜色接线: 非当前行不用填色颜色")
-        expectEqual(sourceBytes(window, contain: "fillColor: NSColor(fill ?? color),"), true, "已唱颜色接线: 滚动档当前行按填色颜色")
-        expectEqual(sourceHas(window, "fill: karaokeFillColor,\n                            forcedSide: lyricForcedSide")
-                    && sourceBytes(window, contain: "fillColor: karaokeFillColor.map { NSColor($0) }, forcedSide: lyricForcedSide,")
-                    && sourceHas(window, "fill: karaokeFillColor,\n                showRomanization"),
-                    true, "已唱颜色接线: reel 和两份列表都带此刻尺寸那一套的填色颜色")
-        expectEqual(sourceBytes(window, contain: "let mode = showsMiniLayout ? playback.miniKaraokeFill : playback.fullKaraokeFill")
-                    && sourceBytes(window, contain: "case .custom: return showsMiniLayout ? playback.miniKaraokeFillColor : playback.fullKaraokeFillColor"),
-                    true, "已唱颜色接线: 档位和自定义色都按此刻的尺寸取")
-        expectEqual(layerRows.components(separatedBy: "e.setActive(true)").count - 1, 3,
-                    "已唱颜色接线: 图层版当前行(在播 / 停着 / 定格)换上已唱色")
-        expectEqual(layerRows.components(separatedBy: "e.setActive(false)").count - 1, 1, "已唱颜色接线: 图层版非当前行换回文字颜色")
-        expectEqual(sourceBytes(layerRows, contain: "\"colors\": NSNull()"), true, "已唱颜色接线: 换色不做隐式动画")
-        expectEqual(sourceBytes(window, contain: ".map { system, highRes in highRes ?? system }"), true,
-                    "已唱颜色接线: 跟随封面取高清替代那份的均值色,没有才用系统那份")
-        expectEqual(sourceBytes(window, contain: "let system = NSColor.controlAccentColor.usingColorSpace(.sRGB)")
-                    && sourceBytes(window, contain: "fallback: system.map { (r: $0.redComponent, g: $0.greenComponent, b: $0.blueComponent) }"),
-                    true, "已唱颜色接线: 中性封面退回的是系统强调色")
-        expectEqual(sourceBytes(window, contain: "case .systemPrimary: return colorScheme == .dark"), true,
-                    "已唱颜色接线: 文字色跟随系统时按此刻的深浅外观判断底色")
-        expectEqual(sourceBytes(settingsView, contain: "selection: fontWeight,")
-                    && sourceBytes(settingsView, contain: "selection: karaokeFill,"),
-                    true, "迷你粗细 / 已唱颜色: 「字体」「颜色」浮层里摆这两行")
-        expectEqual(sourceHas(appSettings, ".flatMap(OverlayFontWeight.init(rawValue:)) ?? .bold\n        lyricsWindowMiniKaraokeFill"),
-                    true, "迷你粗细: 没存过时默认加粗")
-        expectEqual(sourceBytes(appSettings, contain: ".flatMap(LyricsWindowKaraokeFill.init(rawValue:)) ?? .text"), true,
-                    "已唱颜色: 没存过时跟随文字颜色")
-        expectEqual(sourceBytes(settingsView, contain: "fontWeight: $settings.lyricsWindowMiniFontWeight,")
-                    && sourceBytes(settingsView, contain: "karaokeFill: $settings.lyricsWindowMiniKaraokeFill,"), true,
-                    "迷你粗细 / 已唱颜色: 设置页迷你那一套绑迷你的两颗")
-        expectEqual(sourceHas(settingsView, "s.lyricsWindowMiniFontWeight = .bold\n            s.lyricsWindowMiniKaraokeFill = .text\n"),
-                    true, "迷你粗细 / 已唱颜色: 「重置」恢复默认")
-        expectEqual(LyrimuseAction.toggleLyricsWindowMiniHotkey.titleKey == "切换迷你/完整尺寸"
-                    && LyrimuseAction.shortcutLayout.first { $0.group == .window }?.actions.contains(.toggleLyricsWindowMiniHotkey) == true
-                    && sourceBytes(source("lyrimuse/Settings/LyrimuseActionRunner.swift"),
-                                   contain: "let mini = on ?? LyricsWindowMiniToggle.targetIsMini("),
-                    true, "切换迷你快捷键: 摆在「打开窗口」卡、有标题、按开没开切形态")
-        func hits(_ q: String) -> [SettingsSearchEntry] {
-            SettingsSearchMatcher.ranked(SettingsSearchCatalog.entries, query: q, title: { $0.titleKey },
-                                         secondary: { $0.keywords + $0.pathKeys })
-        }
-        expectEqual(hits("粗细").contains { $0.sectionValue == SettingsSearchCatalog.lyricsWindowSectionValue }, true,
-                    "迷你粗细: 设置搜索搜得到歌词窗口那一条")
-        expectEqual(hits("已唱颜色").contains { $0.sectionValue == SettingsSearchCatalog.lyricsWindowSectionValue }, true,
-                    "已唱颜色: 设置搜索搜得到")
-        expectEqual(hits("切换迷你").contains { $0.titleKey == "切换迷你/完整尺寸" }, true, "切换迷你快捷键: 设置搜索搜得到")
-    }
-
-    // MARK: - 「歌词窗口」设置的分组:工具栏、抽屉、设置搜索同名,字体 / 颜色两组同另外三个形态
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let settingsView = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/SettingsView.swift"), encoding: .utf8)) ?? ""
-        expectEqual(sourceHas(settingsView, "EditorToolbarContentWidthRow(spacing: 8) {\nlyricsWindowToolbarButton(.background)\n"
-                                + "lyricsWindowToolbarButton(.font)\nlyricsWindowToolbarButton(.color)\n}\n.layoutPriority(1)\n"
-                                + "Spacer(minLength: 8)\nEditorToolbarResetMenu("),
-                    true, "设置分组: 工具栏第一行两种尺寸都是背景、字体、颜色,按内容分宽(04 章决策 87)")
-        expectEqual(sourceHas(settingsView, "if lyricsWindowPreviewShowsMini {\nlyricsWindowToolbarButton(.behavior)\n}\n"
-                                + "lyricsWindowToolbarButton(.content)\nlyricsWindowToolbarButton(.layout)\n"
-                                + "lyricsWindowToolbarButton(.info)\nlyricsWindowToolbarButton(.web)\n"),
-                    true, "设置分组: 第二行迷你是行为、内容、布局、顶部信息、网页歌词,完整是内容、布局、封面、网页歌词")
-        // 网页歌词那一组(19 章):工具栏浮层和抽屉同一份行,抽屉里排在最后,原来那张单独的卡不要了。
-        let webCard = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/Settings/WebLyricsSettingsCard.swift"), encoding: .utf8)) ?? ""
-        expectEqual(sourceHas(settingsView, "SettingsGroupCard(title: L10n.t(\"网页歌词\"), beta: true) { LyricsWindowWebSettingsRows() }\n"
-                                + "                    SettingsCard(cornerRadius: 18) {\n                        lyricsWindowResetRow")
-                    && sourceHas(settingsView, "SettingsPopoverShell(title: L10n.t(\"网页歌词\"), beta: true, width: 460) {\n"
-                                   + "                LyricsWindowWebSettingsRows()")
-                    && !settingsView.contains("WebLyricsScreenCard()") && !webCard.contains("struct WebLyricsScreenCard"),
-                    true, "网页歌词: 工具栏浮层和抽屉最后一组同一份行,没有单独的卡")
-        expectEqual(sourceBytes(settingsView, contain: "private static var outsideTitleKeys: [String] { [\"歌词窗口\"] }"), true,
-                    "网页歌词: 搜到网页歌词那几行会展开抽屉")
-        let webHits = SettingsSearchCatalog.entries.filter {
-            $0.sectionValue == SettingsSearchCatalog.lyricsWindowSectionValue
-                && ["本机地址", "允许局域网访问", "端口"].contains($0.titleKey)
-        }
-        expectEqual(webHits.count == 3 && webHits.allSatisfy { $0.pathKeys.last == "网页歌词" && $0.lyricsWindowMini == nil }, true,
-                    "网页歌词: 搜索里那几行归「网页歌词」组,两种尺寸都有")
-        expectEqual(sourceBytes(settingsView, contain: "static let lyricsWindowToolbarFirstRow: [LyricsWindowToolbarItem] = [.background, .font, .color]")
-                    && sourceBytes(settingsView, contain: "Self.lyricsWindowToolbarFirstRow.contains(item) ? lyricsWindowRow1Probe : lyricsWindowRow2Probe"),
-                    true, "设置分组: 浮层按第一行(背景、字体、颜色)量高度")
-        expectEqual(sourceHas(settingsView, "SettingsGroupCard(title: L10n.t(\"背景\")) { lyricsWindowAppearanceRows(.background) }\n"
-                                + "SettingsGroupCard(title: L10n.t(\"字体\")) { lyricsWindowAppearanceRows(.font) }\n"
-                                + "SettingsGroupCard(title: L10n.t(\"颜色\")) { lyricsWindowAppearanceRows(.color) }\n"),
-                    true, "设置分组: 抽屉按背景、字体、颜色分组,跟工具栏同名")
-        expectEqual(sourceHas(settingsView, "{ lyricsWindowAppearanceRows(.color) }\n"
-                                + "if lyricsWindowPreviewShowsMini {\n"
-                                + "SettingsGroupCard(title: L10n.t(\"行为\")) { lyricsWindowBehaviorRows }\n"),
-                    true, "设置分组: 抽屉里迷你在颜色后面是行为,跟工具栏同序")
-        func part(_ head: String, until tail: String) -> String {
-            settingsView.components(separatedBy: head).dropFirst().first?.components(separatedBy: tail).first ?? ""
-        }
-        func ordered(_ text: String, _ titles: [String]) -> Bool {
-            let positions = titles.map { text.range(of: "L10n.t(\"\($0)\")")?.lowerBound }
-            return !text.isEmpty && positions.allSatisfy { $0 != nil } && zip(positions, positions.dropFirst()).allSatisfy { $0! < $1! }
-        }
-        let fontPart = part("        case .font:\n            // 字体 → 粗细 → 字号", until: "        case .color:\n")
-        let colorPart = part("        case .color:\n            // 卡拉OK效果 → 文字颜色", until: "        case .layout:\n            if let miniLyricsLayout {")
-        expectEqual(ordered(fontPart, ["字体", "粗细", "字号"]) && !fontPart.contains("卡拉OK效果"), true,
-                    "设置分组: 「字体」里按字体、粗细、字号排")
-        expectEqual(ordered(colorPart, ["卡拉OK效果", "未唱颜色", "已唱颜色", "HDR 高亮"]), true,
-                    "设置分组: 「颜色」里按卡拉OK效果、文字颜色(未唱颜色)、已唱颜色、HDR 高亮排")
-        expectEqual(sourceHas(colorPart, "title: karaoke?.wrappedValue == true ? L10n.t(\"未唱颜色\") : L10n.t(\"文字颜色\"),")
-                    && sourceHas(colorPart, "if karaoke?.wrappedValue == true, let karaokeFill, let karaokeFillColor {"), true,
-                    "设置分组: 卡拉OK效果开着时文字颜色叫未唱颜色、才摆已唱颜色")
-        let layoutPart = settingsView.components(separatedBy: "        case .layout:\n            if let miniLyricsLayout {").dropFirst().first?
-            .components(separatedBy: "    /// 迷你顶部那一行的某一样勾没勾。").first ?? ""
-        expectEqual(!layoutPart.isEmpty && !layoutPart.contains("卡拉OK效果") && !layoutPart.contains("lyricsWindowMiniFadeOnHover"), true,
-                    "设置分组: 「布局」只剩歌词布局、长句处理")
-        func group(_ title: String) -> String? {
-            SettingsSearchCatalog.entries.first {
-                $0.sectionValue == SettingsSearchCatalog.lyricsWindowSectionValue && $0.titleKey == title
-            }?.pathKeys.last
-        }
-        expectEqual(["背景", "方向", "玻璃浓淡", "底部颜色"].map(group), Array(repeating: Optional("背景"), count: 4),
-                    "设置分组: 搜索里背景那几样归「背景」")
-        expectEqual(["字体", "粗细", "字号"].map(group), Array(repeating: Optional("字体"), count: 3),
-                    "设置分组: 搜索里字体那几样归「字体」")
-        expectEqual(["卡拉OK效果", "文字颜色", "指定颜色", "已唱颜色", "HDR 高亮"].map(group), Array(repeating: Optional("颜色"), count: 5),
-                    "设置分组: 搜索里颜色那几样归「颜色」")
-        expectEqual(["歌词布局", "长句处理"].map(group), [Optional("布局"), Optional("布局")], "设置分组: 搜索里歌词布局、长句处理归「布局」")
-        expectEqual(group("悬停时淡化"), Optional("行为"), "设置分组: 搜索里悬浮淡化归「行为」")
-        expectEqual(group("对齐方式"), Optional("布局"), "设置分组: 搜索里对齐方式归「布局」")
-    }
-
-    // MARK: - 整行形态下的背景人声、纯文本歌词跟样式设置走(07 章决策 163)
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        func source(_ path: String) -> String {
-            (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? ""
-        }
-        let window = source("lyrimuse/UI/LyricsWindowView.swift")
-        let layerRows = source("lyrimuse/UI/LyricsLayerListRow.swift")
-        expectEqual(sourceBytes(window, contain: "if let bgWords = backgroundDisplayWords, item.line.words == nil {")
-                    && sourceBytes(layerRows, contain: "if let bg = backgroundShown, line.words == nil {"),
-                    true, "背景人声: 两版列表在整行形态下都画背景人声(静态)")
-        expectEqual(sourceBytes(window, contain: "if showRomanization, backgroundDisplayWords != nil, let bgRoma = item.line.backgroundRomanization {")
-                    && sourceBytes(layerRows, contain: "if style.showRomanization, backgroundShown != nil, let roma = line.backgroundRomanization"),
-                    true, "背景人声读音: 两版列表都在显示背景人声、开着读音时画它")
-        expectEqual(sourceHas(window, "rises: false,\n                    weight: weight\n"), true,
-                    "背景人声: SwiftUI 版逐字的背景人声也跟「粗细」走")
-        expectEqual(OverlayFontWeight.bold.lighter(by: OverlayFontWeight.lyricsWindowPlainLyricsSteps), .regular,
-                    "纯文本歌词: 默认粗细推出来是一直以来的常规字重")
-        let plain = window.components(separatedBy: "private func plainLyricsFallback(").dropFirst().first?
-            .components(separatedBy: "private var emptyState: some View").first ?? ""
-        expectEqual(!plain.isEmpty && plain.contains("familyName: activeFontFamily")
-                    && plain.contains("lyricFontWeight.lighter(by: OverlayFontWeight.lyricsWindowPlainLyricsSteps)")
-                    && plain.contains("lyricTextColor.opacity(") && plain.contains(".multilineTextAlignment(side.textAlignment)")
-                    && plain.contains("let side = lyricForcedSide ?? .leading")
-                    && sourceHas(plain, "Text(playback.currentTrackPlainLyrics)\n                    .font(.overlayFont("),
-                    true, "纯文本歌词: 字体、粗细、文字颜色、对齐跟这一尺寸的设置走")
-    }
-
-    // MARK: - 完整尺寸的卡拉OK效果、粗细、已唱颜色、对齐方式(07 章决策 161)
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        func source(_ path: String) -> String {
-            (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? ""
-        }
-        let window = source("lyrimuse/UI/LyricsWindowView.swift")
-        let layerRows = source("lyrimuse/UI/LyricsLayerListRow.swift")
-        let layerList = source("lyrimuse/UI/LyricsLayerList.swift")
-        let settingsView = source("lyrimuse/SettingsView.swift")
-        let appSettings = source("lyrimuse/Settings/AppSettings.swift")
-        expectEqual(sourceHas(window, "Publishers.CombineLatest(p.$allLines.removeDuplicates(), s.$lyricsWindowLyricsKaraoke.removeDuplicates())\n                .map { MiniLyricsSelection.lines($0, karaoke: $1) }\n                .sink { [weak self] in self?.fullLines = $0 }"),
-                    true, "完整卡拉OK接线: 窗口模型按完整尺寸那颗开关算 fullLines")
-        expectEqual(sourceBytes(window, contain: "s.$lyricsWindowFontWeight.removeDuplicates().sink { [weak self] in self?.fullFontWeight = $0 }")
-                    && sourceBytes(window, contain: "s.$lyricsWindowKaraokeFill.removeDuplicates().sink { [weak self] in self?.fullKaraokeFill = $0 }")
-                    && sourceBytes(window, contain: "s.$lyricsWindowLyricsAlignment.removeDuplicates().sink { [weak self] in self?.fullAlignment = $0 }"),
-                    true, "完整尺寸接线: 粗细、已唱颜色、对齐都订阅完整尺寸那一套")
-        // 对齐:「自动」和迷你不强制,左 / 中 / 右时所有行按它排、不给对唱留白,间奏点和末尾创作者跟着走。
-        expectEqual(sourceBytes(window, contain: "private var lyricForcedSide: LyricDuet.Side? { showsMiniLayout ? nil : playback.fullAlignment.forcedDuetSide }")
-                    && sourceHas(appSettings, "case .automatic: return nil\n        case .leading: return .leading\n        case .center: return .center\n        case .trailing: return .trailing"),
-                    true, "完整对齐: 只在完整尺寸强制,自动 = 不强制")
-        expectEqual(sourceBytes(window, contain: "private var side: LyricDuet.Side { forcedSide ?? item.line.side ?? (centered ? .center : .leading) }")
-                    && sourceBytes(window, contain: "guard forcedSide == nil, let s = item.line.side else { return (0, 0) }")
-                    && sourceBytes(window, contain: "&& a.forcedSide == b.forcedSide"),
-                    true, "完整对齐(SwiftUI 版): 行按强制方向排、不给对唱留白、参与比较")
-        expectEqual(sourceBytes(window, contain: "VStack(alignment: listSide(centered: centered).horizontalAlignment")
-                    && sourceBytes(window, contain: "anchor: listSide(centered: centered).unitPoint")
-                    && sourceBytes(window, contain: "side: listSide(centered: centered),"),
-                    true, "完整对齐(SwiftUI 版): 间奏点和末尾创作者跟着对齐")
-        expectEqual(sourceBytes(layerRows, contain: "let side = style.forcedSide ?? line.side ?? (style.centered ? .center : .leading)")
-                    && sourceBytes(layerRows, contain: "duetInsets(style.forcedSide == nil ? line.side : nil, unit: style.duetInsetUnit)")
-                    && sourceBytes(layerRows, contain: "alignment: textAlignment(style.listSide)")
-                    && sourceBytes(layerList, contain: "switch s.style.listSide {")
-                    && sourceBytes(layerList, contain: "fadeOut(old, side: s.style.listSide)"),
-                    true, "完整对齐(图层版): 行、末尾创作者、间奏点都按强制方向")
-        // 完整尺寸这几项没存过时的默认值,「重置」恢复成它。
-        expectEqual(sourceBytes(appSettings, contain: "lyricsWindowLyricsKaraoke = (defaults.object(forKey: Keys.lyricsWindowLyricsKaraoke) as? Bool) ?? true")
-                    && sourceHas(appSettings, "lyricsWindowFontWeight = defaults.string(forKey: Keys.lyricsWindowFontWeight)\n            .flatMap(OverlayFontWeight.init(rawValue:)) ?? .bold")
-                    && sourceHas(appSettings, "lyricsWindowKaraokeFill = defaults.string(forKey: Keys.lyricsWindowKaraokeFill)\n            .flatMap(LyricsWindowKaraokeFill.init(rawValue:)) ?? .text")
-                    && sourceBytes(appSettings, contain: ".flatMap(LyricsRestingAlignment.init(rawValue:)) ?? .automatic"),
-                    true, "完整尺寸: 没存过时卡拉OK开、加粗、跟随文字颜色、自动对齐")
-        expectEqual(sourceHas(settingsView, "s.lyricsWindowFontFamily = \"\"\n            s.lyricsWindowLyricsKaraoke = true\n"
-                                + "            s.lyricsWindowFontWeight = .bold\n            s.lyricsWindowKaraokeFill = .text\n"
-                                + "            s.lyricsWindowKaraokeFillColorHex = AppSettings.defaultLyricsWindowMiniKaraokeFillColorHex\n"
-                                + "            s.lyricsWindowLyricsAlignment = .automatic\n"
-                                + "            s.lyricsWindowControlScalePercent = LyricsWindowControlScale.defaultPercent\n"
-                                + "            s.lyricsWindowHDRHighlight = false\n"),
-                    true, "完整尺寸: 「重置」恢复这几项,含 HDR 高亮")
-        expectEqual(sourceHas(settingsView, "karaoke: $settings.lyricsWindowLyricsKaraoke,\n                fontWeight: $settings.lyricsWindowFontWeight,\n"
-                                + "                karaokeFill: $settings.lyricsWindowKaraokeFill,")
-                    && sourceBytes(settingsView, contain: "alignment: $settings.lyricsWindowLyricsAlignment,\n                showsControlScale: true)")
-                    && sourceBytes(settingsView, contain: "LyricsAlignmentSegmentedControl(selection: alignment, options: LyricsRestingAlignment.notchOptions)"),
-                    true, "完整尺寸: 设置页绑完整那一套,对齐四档含自动")
-        let hits = SettingsSearchMatcher.ranked(SettingsSearchCatalog.entries, query: "对齐方式", title: { $0.titleKey },
-                                                secondary: { $0.keywords + $0.pathKeys })
-        expectEqual(hits.contains { $0.sectionValue == SettingsSearchCatalog.lyricsWindowSectionValue && $0.lyricsWindowMini == false },
-                    true, "完整对齐: 设置搜索搜得到,命中时预览切到完整尺寸")
-
-        // 「控件大小」:100% 跟原来一模一样;放大的是播放控制、歌名旁圆钮、右下那排,不动歌词和封面。
-        expectEqual([100, 130, 165, 200].map { LyricsWindowControlScale.factor(percent: $0) }, [1, 1.3, 1.65, 2],
-                    "控件大小: 百分比按线性换成倍数")
-        expectEqual([40, 250, .nan].map { LyricsWindowControlScale.factor(percent: $0) }, [1, 2, 1],
-                    "控件大小: 越界的值夹回 100%～200%,坏值按 100%")
-        // 歌名旁圆钮:左栏窄、倍数大时收小,歌名那两行至少留 80(07 章决策 200)。
-        typealias CS = LyricsWindowControlScale
-        let titleNarrow = CS.titleButtonsFactor(columnWidth: 250, buttons: 3, requested: 2)
-        expectEqual(titleNarrow < 2 && titleNarrow > 1, true, "歌名旁圆钮: 左栏 250、三颗、200% 时收小")
-        expectEqual(abs(250 - (CS.titleMinTextWidth + 20 + 2 * 8 + 3 * 26 * titleNarrow)) < 0.001, true,
-                    "歌名旁圆钮: 收到歌名正好留 80")
-        expectEqual(CS.titleButtonsFactor(columnWidth: 178.6, buttons: 3, requested: 2), 1,
-                    "歌名旁圆钮: 640 宽窗口(左栏 178.6)放不下放大的,按 100% 画")
-        expectEqual([CS.titleButtonsFactor(columnWidth: 400, buttons: 3, requested: 2),
-                     CS.titleButtonsFactor(columnWidth: 178.6, buttons: 3, requested: 1),
-                     CS.titleButtonsFactor(columnWidth: 60, buttons: 3, requested: 2)], [2, 1, 1],
-                    "歌名旁圆钮: 放得下照给;100% 不动;再窄也不小于 100%")
-        expectEqual(CS.titleButtonsFactor(columnWidth: 250, buttons: 2, requested: 2) > titleNarrow, true,
-                    "歌名旁圆钮: 没有星(两颗)时能放得更大")
-        // 网页歌词照歌词窗口画、圆钮也按「控件大小」放大:左栏窄时同样收小,文字和圆钮之间的空隙是 32。
-        let webNarrow = CS.titleButtonsFactor(columnWidth: 200, buttons: 2, requested: 2, gaps: CS.webTitleRowGaps)
-        expectEqual(webNarrow < 2 && abs(200 - (CS.titleMinTextWidth + 32 + 8 + 2 * 26 * webNarrow)) < 0.001, true,
-                    "网页歌词圆钮: 左栏 200、星和「…」两颗、200% 时收到歌名正好留 80")
-        expectEqual(CS.titleButtonsFactor(columnWidth: 150, buttons: 2, requested: 2, gaps: CS.webTitleRowGaps), 1,
-                    "网页歌词圆钮: 左栏 150 放不下放大的,按 100% 画")
-        let webScreen = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("lyrimuse/WebLyrics/WebLyricsScreen.swift"), encoding: .utf8)) ?? ""
-        expectEqual(sourceHas(sourceBody("private func layoutTitleRow(", in: webScreen),
-                              "columnWidth: w, buttons: next.favorited == nil ? 1 : 2, requested: next.controlScale,")
-                        && !sourceHas(sourceBody("private func layoutTitleRow(", in: webScreen), "let d = 26 * next.controlScale"),
-                    true, "网页歌词圆钮(契约): 按实际圆钮数和左栏宽收小,不直接乘「控件大小」")
-        expectEqual(LyricsWindowControlScale.percentRange == 100...200 && LyricsWindowControlScale.percentStep == 5
-                    && LyricsWindowControlScale.defaultPercent == 100, true, "控件大小: 滑杆 100%～200%、一格 5%、默认 100%")
-        func legacy(_ w: CGFloat) -> [CGFloat] {
-            func ctrl(_ r: CGFloat, _ lo: CGFloat, _ hi: CGFloat) -> CGFloat { min(hi, max(lo, w * r)) }
-            return [ctrl(0.043, 11, 18), ctrl(0.060, 13, 25), ctrl(0.079, 17, 33), ctrl(0.10, 22, 38), ctrl(0.116, 18, 48)]
-        }
-        func values(_ m: LyricsTransportMetrics) -> [CGFloat] {
-            [m.modeFontSize, m.skipFontSize, m.playFontSize, m.playCellWidth, m.spacing]
-        }
-        expectEqual([120, 178, 300, 410, 460].allSatisfy { values(LyricsTransportMetrics(width: $0)) == legacy($0) }, true,
-                    "控件大小: 100% 时播放控制尺寸跟原公式完全一样")
-        let wide = LyricsTransportMetrics(width: 410, requested: 1.6)
-        expectEqual(wide.factor, 1.6, "控件大小: 封面够宽时 160% 照 1.6 倍放大")
-        expectEqual(abs(wide.playFontSize - legacy(410)[2] * 1.6) < 0.001 && abs(wide.spacing - legacy(410)[4] * 1.3) < 0.001,
-                    true, "控件大小: 键按倍数放大,间距只放大一半")
-        func rowWidth(_ m: LyricsTransportMetrics) -> CGFloat {
-            2 * m.modeCellWidth + 24 + 2 * 1.54 * m.skipFontSize + m.playCellWidth + 2 * m.spacing
-        }
-        let narrow = LyricsTransportMetrics(width: 200, requested: 1.6)
-        expectEqual(narrow.factor < 1.6 && narrow.factor >= 1 && rowWidth(narrow) <= 200.001, true,
-                    "控件大小: 窄窗口里放不下就收小倍数,一排不超出左栏")
-        expectEqual(LyricsTransportMetrics(width: 120, requested: 1.6).factor, 1,
-                    "控件大小: 连 100% 都挤的窄窗口不往小缩,保持原样")
-        expectEqual(LyricsTransportMetrics(width: 410, requested: 0.5).factor, 1, "控件大小: 倍数不低于 1")
-        // 主三键命中区(07 章决策 204):各种左栏宽 × 控件大小下,相邻主键命中区不重叠、上 / 下一首不伸进随机 / 循环格,
-        // 高至少 44;往上扩出这一排的量(按一排高 ≈ 播放字号算)小于播放控制跟上方时间行之间的 17。
-        let hitCases = [120, 178, 200, 300, 410, 460].flatMap { w in [1, 1.3, 1.6, 2].map { LyricsTransportMetrics(width: CGFloat(w), requested: $0) } }
-        expectEqual(hitCases.allSatisfy { m in
-            m.playHitReach + m.skipHitReach <= m.spacing + 0.001 && m.skipHitReach >= 0 && m.playHitReach > 0
-                && m.skipHitReach <= LyricsTransportMetrics.hitReach && m.playHitReach <= LyricsTransportMetrics.hitReach
-        }, true, "播放控制命中区: 相邻主键各扩不超过一半间距,每边最多 22")
-        expectEqual(zip([120, 178, 200, 300, 410, 460].flatMap { w in [CGFloat](repeating: CGFloat(w), count: 4) }, hitCases).allSatisfy { w, m in
-            let group = 2 * 1.54 * m.skipFontSize + m.playCellWidth + 2 * m.spacing
-            return m.skipHitReach <= max(0, (w - 2 * m.modeCellWidth - group) / 2) / 2 + 0.001
-        }, true, "播放控制命中区: 上 / 下一首往外扩不超过跟随机 / 循环格之间那段空的一半")
-        expectEqual(hitCases.allSatisfy { m in m.hitHeight >= 44 && m.hitHeight >= m.playFontSize && (m.hitHeight - m.playFontSize) / 2 < 17 },
-                    true, "播放控制命中区: 至少 44 高、不比播放键矮,往上扩不到进度条时间行")
-        let wideHit = LyricsTransportMetrics(width: 410)
-        expectEqual([wideHit.skipHitReach, wideHit.playHitReach, wideHit.hitHeight], [22, 22, 44],
-                    "播放控制命中区: 封面 410 标准档时上 / 下一首、播放键横向各扩 22,高 44")
-        let transportBody = sourceBody("private func transportKey<", in: window)
-        expectEqual(sourceHas(transportBody, "return shape.hidden().overlay {\n Button(action: action) {\n shape.padding(.horizontal, reach)\n .frame(height: transportMetrics.hitHeight)\n .contentShape(Rectangle())\n }\n .fixedSize()")
-                    && sourceCount(sourceBody("private var playbackControls:", in: window), "transportKey(reach: metrics.") == 3
-                    && sourceHas(sourceBody("private var playbackControls:", in: window), "transportKey(reach: metrics.skipHitReach, label: L10n.t(\"上一首\"))")
-                    && sourceHas(sourceBody("private var playbackControls:", in: window), "transportKey(reach: metrics.playHitReach, label: L10n.t(\"播放/暂停\"))")
-                    && sourceHas(sourceBody("private var playbackControls:", in: window), "transportKey(reach: metrics.skipHitReach, label: L10n.t(\"下一首\"))"),
-                    true, "播放控制命中区(契约): 主三键是浮在隐藏字形上的放大按钮,命中区是矩形、不跟字形镂空")
-        expectEqual(WebLyricsControlsLayout.minimumHitSize == LyricsTransportMetrics.minimumHitSize
-                    && WebLyricsControlsLayout.hitReach == LyricsTransportMetrics.hitReach, true,
-                    "播放控制命中区: 网页歌词跟歌词窗口用同一组命中区常数")
-        expectEqual(sourceHas(window, "s.$lyricsWindowControlScalePercent.map(LyricsWindowControlScale.factor(percent:)).removeDuplicates()\n                .sink { [weak self] in self?.fullControlScale = $0 }")
-                    && sourceBytes(window, contain: "LyricsTransportMetrics(width: controlScale, requested: controlFactor)")
-                    && !sourceBytes(window, contain: "ctrl(0.")
-                    && sourceBytes(window, contain: ".frame(width: LyricsWindowControlScale.titleButtonSide * titleButtonFactor,")
-                    && sourceBytes(window, contain: "LyricsWindowControlScale.titleButtonsFactor(columnWidth: controlScale, buttons: playback.isFavorited == nil ? 2 : 3,")
-                    && sourceBytes(window, contain: "onSearch: { openLyricsSearch() }, scale: controlFactor)")
-                    && sourceBytes(window, contain: ".padding(.bottom, 11 + 36 * controlFactor + 8)"),
-                    true, "控件大小: 播放控制走共用尺寸,圆钮(放不下时收小)、右下那排、说明条位置跟着倍数")
-        expectEqual(sourceBytes(window, contain: "indicatorBottomInset: controlFactor > 1 ? 11 + 36 * controlFactor + 8 : 40,")
-                    && sourceBytes(layerList, contain: "bottomInset = spec?.indicatorBottomInset ?? 40"),
-                    true, "控件大小: 放大后歌词滚动条停在右下那排上方,100% 时照旧离底 40")
-        expectEqual(sourceHas(appSettings, "lyricsWindowControlScalePercent = Self.clamped(\n            (defaults.object(forKey: Keys.lyricsWindowControlScalePercent) as? Double)\n                ?? LyricsWindowControlScale.defaultPercent,\n            to: LyricsWindowControlScale.percentRange)")
-                    && sourceBytes(source("lyrimuse/UI/LyricsWindowControlScaleDraft.swift"),
-                                   contain: "in: LyricsWindowControlScale.percentRange, step: LyricsWindowControlScale.percentStep,")
-                    && sourceBytes(settingsView, contain: "LyricsWindowControlScaleSlider()")
-                    && SettingsSearchCatalog.lyricsWindowFullOnlyTitles.contains("控件大小"),
-                    true, "控件大小: 读盘夹回范围、默认 100%,设置页是滑杆,设置搜索只在完整尺寸")
-        // 拖动中只写草稿给设置页预览、松手才写设置(07 章决策 198):逐格写设置会连带重排真窗口、整页设置和网页歌词。
-        let scaleDraft = source("lyrimuse/UI/LyricsWindowControlScaleDraft.swift")
-        let previewStage = source("lyrimuse/UI/LyricsWindowPreviewStage.swift")
-        expectEqual(sourceHas(scaleDraft, "if dragging {\n                        if draft.percent != v { draft.percent = v }\n                    } else {\n                        commit(v)\n                    }")
-                    && sourceHas(scaleDraft, "guard !began else { return }\n                if let v = draft.percent { commit(v) }\n                draft.percent = nil"),
-                    true, "控件大小拖动: 拖动中只写草稿,松手写设置并清草稿,键盘增减直接写")
-        expectEqual(sourceBytes(previewStage, contain: ".environment(\\.lyricsWindowControlScaleOverride, controlScaleDraft.percent.map(LyricsWindowControlScale.factor(percent:)))")
-                    && sourceBytes(window, contain: "private var controlFactor: CGFloat { controlScaleOverride ?? playback.fullControlScale }"),
-                    true, "控件大小拖动: 草稿只经预览的环境值生效,真窗口照设置")
-        expectEqual(sourceBytes(settingsView, contain: "LyricsWindowControlScaleDraft")
-                    || sourceBytes(window, contain: "LyricsWindowControlScaleDraft"),
-                    false, "控件大小拖动: 整个设置页和歌词窗口都不观察草稿(只有滑杆那一行和预览舞台观察)")
-        let sizeHits = SettingsSearchMatcher.ranked(SettingsSearchCatalog.entries, query: "控件大小", title: { $0.titleKey },
-                                                    secondary: { $0.keywords + $0.pathKeys })
-        expectEqual(sizeHits.first.map { $0.sectionValue == SettingsSearchCatalog.lyricsWindowSectionValue && $0.lyricsWindowMini == false },
-                    true, "控件大小: 设置搜索搜得到,命中时预览切到完整尺寸")
-    }
-
-    // MARK: - 设置页预览照真窗口的外形:系统窗口的圆角、投影和边线(07 章决策 207)
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        func source(_ path: String) -> String {
-            (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? ""
-        }
-        let chrome = source("lyrimuse/UI/SystemWindowChrome.swift")
-        let stage = source("lyrimuse/UI/LyricsWindowPreviewStage.swift")
-        let window = source("lyrimuse/UI/LyricsWindowView.swift")
-        let overlayStage = source("lyrimuse/UI/OverlayEditorStage.swift")
-        // 投影只画在窗口外面(挖掉窗口那块,半透明窗口里面不被压暗),随缩放比缩;边线一像素、按窗口内容的不透明度调淡。
-        expectEqual(sourceHas(chrome, "shape.fill(Color.black)\n.shadow(color: .black.opacity(chrome.shadowOpacity * opacity),\nradius: chrome.shadowRadius * scale, y: chrome.shadowY * scale)\n.mask(SystemWindowOutsideShape(inner: shape, outset: outset).fill(style: FillStyle(eoFill: true)))")
-                    && sourceHas(chrome, "shape.inset(by: -pixel)\n.strokeBorder(Color.black.opacity(chrome.outerEdgeOpacity * opacity), lineWidth: pixel)")
-                    && sourceHas(chrome, "let chrome = SystemWindowChrome.of(kind, dark: colorScheme == .dark)"),
-                    true, "预览窗口外形: 投影只在窗外、按缩放比缩,外沿暗线一像素,深浅按所在那层的外观取")
-        // 歌词窗口预览:圆角是系统窗口的(随缩放比缩),外形挂 SystemWindowChrome,不再自己描一圈灰边;舞台底下按 1:1 的投影留地方。
-        let preview = sourceBody("private func preview(scale: CGFloat) -> some View {", in: stage)
-        expectEqual(sourceHas(preview, "let shape = RoundedRectangle(cornerRadius: SystemWindowChrome.titledCornerRadius * scale, style: .continuous)")
-                    && sourceHas(preview, ".clipShape(shape)")
-                    && sourceHas(preview, ".systemWindowChrome(.titled, shape: shape, scale: scale, opacity: windowOpacity)\n.allowsHitTesting(false)")
-                    && !preview.contains("strokeBorder("),
-                    true, "歌词窗口预览: 系统窗口的圆角、投影和边线,圆角和投影随缩放比缩")
-        expectEqual(sourceHas(sourceBody("private var stage: some View {", in: stage), ".padding(.bottom, Self.shadowRoom)")
-                    && sourceHas(sourceBody("private static var shadowRoom: CGFloat {", in: stage),
-                                 "SystemWindowChrome.of(.titled, dark: $0).shadowExtentBelow(scale: miniScale)"),
-                    true, "歌词窗口预览: 舞台底下给投影留地方,两档、两种外观同一个数(切档不挪位置)")
-        // 窗口透明时真窗口没有投影和边线:预览报窗口内容的不透明度,舞台照它调淡。
-        expectEqual(sourceHas(window, ".preference(key: LyricsWindowPreviewOpacityKey.self, value: previewMode ? windowContentOpacity : 1)")
-                    && sourceHas(sourceBody("private var windowContentOpacity: Double {", in: window), "case .solid:\nreturn alpha(activeBackgroundColorHex)")
-                    && sourceHas(stage, ".onPreferenceChange(LyricsWindowPreviewOpacityKey.self) { windowOpacity = $0 }"),
-                    true, "歌词窗口预览: 投影和边线按窗口内容的不透明度调淡")
-        // 悬浮歌词编辑台:背景开着时挂无边框面板那一套,外形是背景那块圆角卡片(真视图报的 .card,不含透明的按钮槽位);
-        // 深浅跟真窗口一样按系统走(挂在 followsSystemAppearance 里面)。
-        let canvas = sourceBody("private func canvas(visibleWidth: CGFloat) -> some View {", in: overlayStage)
-        let clipped = canvas.range(of: ".clipped()")
-        let chromed = canvas.range(of: ".systemWindowChrome(.borderless,")
-        let follows = canvas.range(of: ".followsSystemAppearance()")
-        expectEqual(clipped != nil && chromed != nil && follows != nil
-                    && clipped!.lowerBound < chromed!.lowerBound && chromed!.lowerBound < follows!.lowerBound
-                    && sourceHas(canvas, "if let card = contentRowRects[.card] {\nColor.clear\n.frame(width: card.width, height: card.height)\n.systemWindowChrome(.borderless,\nshape: RoundedRectangle(cornerRadius: Self.windowCornerRadius, style: .continuous),\nopacity: windowChromeOpacity)\n.offset(x: card.minX, y: card.minY)")
-                    && sourceHas(source("lyrimuse/UI/LyricsOverlayView.swift"), "Color.clear.preference(key: ContentRowRectsPreferenceKey.self,\nvalue: [.card: proxy.frame(in: .named(space))])")
-                    && sourceHas(sourceBody("private var windowChromeOpacity: Double {", in: overlayStage),
-                                 "guard settings.backgroundIsVisible else { return 0 }\nif settings.overlayBackgroundGlass { return 1 }"),
-                    true, "悬浮歌词编辑台: 背景开着时画系统窗口投影和边线(跟着系统深浅,背景关着时没有)")
     }
 
     // MARK: - 记的那块屏不在时借屏、回来时送回去
@@ -1596,73 +727,6 @@ func runLyricsWindowTests() {
         expectEqual(m1.overrides.count, 1, "喜欢列表合并: 窗口内的本机记录留着")
     }
 
-    // MARK: - 迷你顶部信息宽度(窗口宽度的百分比)
-    do {
-        typealias W = LyricsWindowMiniHeaderWidth
-        expectEqual(W.percentRange, 40...100, "迷你顶部宽度: 范围 40%…100%")
-        expectEqual(W.percentStep, 5, "迷你顶部宽度: 步长 5%")
-        expectEqual(W.percentRange.contains(W.defaultPercent), true, "迷你顶部宽度: 默认值在范围里")
-        expectEqual(W.width(windowWidth: 420, percent: W.defaultPercent), 273, "迷你顶部宽度: 默认 65% × 420 = 273pt")
-        expectEqual(W.width(windowWidth: 420, percent: 100), 420, "迷你顶部宽度: 100% = 整窗宽")
-        expectEqual(W.width(windowWidth: 600, percent: 50), 300, "迷你顶部宽度: 跟着窗口宽度走")
-        expectEqual(W.width(windowWidth: 420, percent: 10), 168, "迷你顶部宽度: 存坏的过小值按 40% 算")
-        expectEqual(W.width(windowWidth: 420, percent: 150), 420, "迷你顶部宽度: 越界的过大值按 100% 算")
-        expectEqual(W.width(windowWidth: -5, percent: 65), 0, "迷你顶部宽度: 量到负宽时给 0,不给负数 frame")
-    }
-
-    // MARK: - 「设置 › 打开」按预览的形态开窗:请求只认刚发出的
-    do {
-        let t0 = Date(timeIntervalSince1970: 1_000_000)
-        let request = LyricsWindowFormRequest(mini: true, issuedAt: t0)
-        expectEqual(LyricsWindowFormRequest.lifetime, 3, "开窗形态请求: 有效期 3 秒")
-        expectEqual(request.isFresh(now: t0), true, "开窗形态请求: 刚发出的算数")
-        expectEqual(request.isFresh(now: t0.addingTimeInterval(3)), true, "开窗形态请求: 3 秒整还算数")
-        expectEqual(request.isFresh(now: t0.addingTimeInterval(3.1)), false,
-                    "开窗形态请求: 过了 3 秒不算(那次没开成,之后别的入口打开不该被它带成迷你)")
-        expectEqual(request.isFresh(now: t0.addingTimeInterval(-1)), false, "开窗形态请求: 时钟往回拨过也不算")
-    }
-
-    // MARK: - 迷你顶部信息高度(窗口高度的百分比,内容等比缩放)
-    do {
-        typealias S = LyricsWindowMiniHeaderSize
-        func r3(_ v: CGFloat) -> Double { (Double(v) * 1000).rounded() / 1000 }
-        expectEqual(S.percentRange, 8...25, "迷你顶部高度: 范围 8%…25%")
-        expectEqual(S.percentStep, 1, "迷你顶部高度: 步长 1%")
-        expectEqual(S.percentRange.contains(S.defaultPercent), true, "迷你顶部高度: 默认值在范围里")
-        expectEqual(r3(S.referenceHeight), 44.9, "迷你顶部高度: 基准 = (12+11+10)×1.3 + 两道行距")
-        expectEqual(abs(S.scale(windowHeight: 320, percent: S.defaultPercent) - 1) < 0.01, true,
-                    "迷你顶部高度: 默认 14% 在默认 320 高的窗口里倍率约 1(跟没有这颗设置时一样大)")
-        expectEqual(r3(S.scale(windowHeight: 320, percent: 25)), r3(320 * 0.25 / S.referenceHeight),
-                    "迷你顶部高度: 倍率 = 窗口高度 × 百分比 ÷ 基准高度")
-        expectEqual(S.scale(windowHeight: 640, percent: 14) > S.scale(windowHeight: 320, percent: 14), true,
-                    "迷你顶部高度: 窗口拖高,顶部信息跟着变大")
-        expectEqual(S.scale(windowHeight: 110, percent: 8), 0.8, "迷你顶部高度: 窗口再矮也不小于 0.8 倍")
-        expectEqual(S.scale(windowHeight: 5000, percent: 25), 3, "迷你顶部高度: 窗口再高也不超过 3 倍")
-        expectEqual(S.scale(windowHeight: 320, percent: 1), S.scale(windowHeight: 320, percent: 8),
-                    "迷你顶部高度: 存坏的过小值按 8% 算")
-        expectEqual(S.scale(windowHeight: 320, percent: 90), S.scale(windowHeight: 320, percent: 25),
-                    "迷你顶部高度: 越界的过大值按 25% 算")
-    }
-
-    // MARK: - 迷你顶部显示项
-    do {
-        typealias H = LyricsWindowMiniHeaderFields
-        expectEqual(H.default.visibleValues(title: "歌", artist: "人", album: "专辑"), ["歌", "人"],
-                    "迷你顶部: 默认歌名 + 歌手")
-        expectEqual(H([.album, .title]).visibleValues(title: "歌", artist: "人", album: "专辑"), ["歌", "专辑"],
-                    "迷你顶部: 顺序固定 歌名 → 歌手 → 专辑,跟选择顺序无关")
-        expectEqual(H([.title, .artist, .album]).visibleValues(title: "歌", artist: "人", album: "  "), ["歌", "人"],
-                    "迷你顶部: 选了但值为空白的那项跳过(不画「歌 - 」尾巴)")
-        expectEqual(H([]).visibleValues(title: "歌", artist: "人", album: "专辑"), [], "迷你顶部: 全关就是空")
-        expectEqual(H([.title, .artist, .album]).visibleParts(title: "歌", artist: " 人 ", album: "专辑"),
-                    [.init(field: .title, value: "歌"), .init(field: .artist, value: "人"), .init(field: .album, value: "专辑")],
-                    "迷你顶部: 分段带上字段类型(歌手 / 专辑各自接看简介的点击),值同 visibleValues 一样收空白")
-        expectEqual(H([.artist, .album]).visibleParts(title: "歌", artist: "人", album: "").map(\.field), [.artist],
-                    "迷你顶部: 空的那项连段一起跳过")
-        expectEqual(H.default.visibleValues(title: " 歌 ", artist: "人", album: ""), ["歌", "人"],
-                    "迷你顶部: 首尾空白去掉")
-    }
-
     // MARK: - 进度外推(逐字填色 / 进度条 / 间奏点共用的时间基准)
     do {
         let t0 = Date(timeIntervalSince1970: 1_000_000)
@@ -1692,142 +756,6 @@ func runLyricsWindowTests() {
                     "进度外推: 不超过曲长")
     }
 
-    // ---- 输出设备:跟着系统切换走、列表只由监听刷新(源码契约) ----
-    do {
-        let sourcesRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let audio = (try? String(contentsOf: sourcesRoot.appendingPathComponent("lyrimuse/AudioOutputDevices.swift"),
-                                 encoding: .utf8)) ?? ""
-        let view = (try? String(contentsOf: sourcesRoot.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                encoding: .utf8)) ?? ""
-        expectEqual(audio.isEmpty || view.isEmpty, false, "输出设备(契约): 读到两份源码")
-        expectEqual(audio.contains("for selector in [kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices] {")
-                    && audio.contains("AudioObjectAddPropertyListenerBlock("), true,
-                    "输出设备(契约): 监听默认输出与设备增减,控制中心 / AirPods 自动接管时输出键跟着变")
-        expectEqual(audio.contains("guard hasOutputStreams(id), !isHidden(id), canBeDefaultOutput(id),"), true,
-                    "输出设备(契约): 隐藏设备与不能当默认输出的设备不进列表")
-        expectEqual(view.contains("AudioOutputDeviceManager.outputDevices()"), false,
-                    "输出设备(契约): 歌词窗口不在渲染时现枚举设备,只读 AudioOutputMonitor")
-        expectEqual(sourceHas(view, "output.isExternal\n                                    ? AnyShapeStyle(Color.red)"), true,
-                    "输出设备(契约): 输出键染红读监听结果")
-        expectEqual(view.contains("output.select(device.id) { ok in if ok { close() } }"), true,
-                    "输出设备(契约): 切换失败不关面板")
-    }
-
-    // ---- 窗内自绘浮层落在窗口里(输出面板、「⋯」菜单那一族) ----
-    do {
-        typealias P = FloatingPanelPlacement
-        // 输出键离窗口右缘约 210pt,面板首选从键左边 16pt 起、宽 240:原样摆右缘伸出窗口 4pt。
-        for width in [520.0, 1020.0] {
-            let frame = P.frame(preferred: CGPoint(x: width - 226, y: 58), size: CGSize(width: 240, height: 76),
-                                bounds: CGRect(x: 0, y: 0, width: width, height: 480))
-            expectEqual(frame.maxX, width - P.margin, "浮层落点: 宽 \(Int(width)) 的窗里输出面板右缘推回窗内、离边 8")
-            expectEqual(frame.minY, 58, "浮层落点: 宽 \(Int(width)) 的窗里输出面板纵向不动")
-        }
-        expectEqual(P.frame(preferred: CGPoint(x: 120, y: 58), size: CGSize(width: 240, height: 76),
-                            bounds: CGRect(x: 0, y: 0, width: 1020, height: 660)).origin, CGPoint(x: 120, y: 58),
-                    "浮层落点: 放得下就照首选位置")
-        // 设备名很长:宽度先收到 窗宽 − 16,再贴左边距。
-        let long = P.maxLength(container: 520)
-        expectEqual(long, 504, "浮层落点: 最大宽度 = 窗宽减两侧边距")
-        expectEqual(P.frame(preferred: CGPoint(x: 294, y: 58), size: CGSize(width: long, height: 76),
-                            bounds: CGRect(x: 0, y: 0, width: 520, height: 480)).minX, 8, "浮层落点: 收满宽的面板贴左边距")
-        // 向上长的面板(「⋯」那一族):可以伸进内容区上面那截标题栏(顶部 safe area 32),再往上才往下推。
-        let titled = CGRect(x: 0, y: -32, width: 640, height: 512)
-        expectEqual(P.frame(preferred: CGPoint(x: 216, y: -24), size: CGSize(width: 200, height: 316),
-                            bounds: titled).minY, -24, "浮层落点: 伸进标题栏那一截照首选")
-        expectEqual(P.frame(preferred: CGPoint(x: 216, y: -100), size: CGSize(width: 200, height: 400),
-                            bounds: titled).minY, -24, "浮层落点: 上缘不出窗口(离窗口上缘 8)")
-        expectEqual(P.maxLength(container: 10), 0, "浮层落点: 容器比两侧边距还窄时最大宽度是 0")
-
-        let sourcesRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let view = (try? String(contentsOf: sourcesRoot.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                encoding: .utf8)) ?? ""
-        expectEqual(view.isEmpty, false, "浮层落点(契约): 读到源码")
-        expectEqual(sourceHas(view, "FloatingPanelLayout(x: r.minX - 16, y: buttonBottom + 8, grows: .bottom) { outputDevicePanel"), true,
-                    "浮层落点(契约): 输出面板经 FloatingPanelLayout 摆,出了窗口往回推")
-        expectEqual(view.components(separatedBy: "FloatingPanelLayout(x: moreAnchorRect.maxX, y: moreAnchorRect.minY - 8, grows: .top,").count - 1, 4,
-                    "浮层落点(契约): 「⋯」菜单、简介、专辑简介、你的常听四块都经 FloatingPanelLayout 摆")
-        expectEqual(view.contains(".padding(.leading, moreAnchorRect.maxX)") || view.contains(".padding(.leading, max(8, r.minX - 16))"), false,
-                    "浮层落点(契约): 这几块面板不再按锚点直接 padding(那样不夹进窗口)")
-        let layoutBody = sourceBody("private struct FloatingPanelLayout: Layout", in: view)
-        expectEqual(layoutBody.contains("FloatingPanelPlacement.frame(") && layoutBody.contains("FloatingPanelPlacement.maxLength("), true,
-                    "浮层落点(契约): FloatingPanelLayout 收宽、夹位置都走 FloatingPanelPlacement")
-        expectEqual(view.components(separatedBy: "topInset: geo.safeAreaInsets.top) {").count - 1, 4,
-                    "浮层落点(契约): 向上长的四块把顶部 safe area 算进窗口,不被压到「⋯」按钮上")
-        // 点外面关:六块浮层都垫同一层捕手,它认激活窗口的那一下(App 不在前台时第一下点外面就关)。
-        for state in ["showsMoreMenu = false", "showsInfoPanel = false", "editorialPanel = nil", "showsChartsPanel = false",
-                      "showsTranslationMenu = false", "showsOutputMenu = false"] {
-            expectEqual(view.contains("FloatingPanelDismissCatcher { \(state) }"), true,
-                        "浮层点外面关(契约): \(state) 那块垫 FloatingPanelDismissCatcher")
-        }
-        expectEqual(view.contains("Color.black.opacity(0.001)"), false,
-                    "浮层点外面关(契约): 不再用 Color + onTapGesture 当捕手(收不到激活窗口的那一下)")
-        let catcherBody = sourceBody("private struct FloatingPanelDismissCatcher: NSViewRepresentable", in: view)
-        expectEqual(sourceHas(catcherBody, "override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }")
-                    && sourceHas(catcherBody, "override func mouseDown(with event: NSEvent) { press() }"), true,
-                    "浮层点外面关(契约): 捕手认第一下点击、按下就关")
-    }
-
-    // ---- 窗口控制器的收尾与窗口不可见时停表(源码契约) ----
-    do {
-        let sourcesRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let view = (try? String(contentsOf: sourcesRoot.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                encoding: .utf8)) ?? ""
-        let monitor = (try? String(contentsOf: sourcesRoot.appendingPathComponent("lyrimuse/UI/WindowCoverageMonitor.swift"),
-                                   encoding: .utf8)) ?? ""
-        // LyricsWindowController 里每个 `private var xxxObserver: NSObjectProtocol?` 都要出现在 deinit 那张摘除表里。
-        let controller = view.components(separatedBy: "private final class LyricsWindowController").dropFirst().first
-            .flatMap { $0.components(separatedBy: "\nprivate struct LyricsWindowCapture").first } ?? ""
-        let declared = controller.matches(of: #/private var (\w+Observer): NSObjectProtocol\?/#).map { String($0.1) }
-        let deinitBody = controller.components(separatedBy: "deinit {").dropFirst().first ?? ""
-        let removeList = deinitBody.components(separatedBy: "].compactMap").first ?? ""
-        expectEqual(declared.count >= 10, true, "窗口收尾(契约): 扫到了控制器里的观察者声明(\(declared.count) 个)")
-        expectEqual(declared.filter { !removeList.contains($0) }, [],
-                    "窗口收尾(契约): attach 挂的观察者 deinit 都要摘掉")
-        expectEqual(view.contains("if window.isVisible { restoreAfterReopen(window) }")
-                    && sourceHas(view, "guard win.isVisible else { return }\n                self?.restoreAfterReopen(win)")
-                    && sourceHas(view, "private func restoreAfterReopen(_ window: NSWindow) { if coverageMonitor == nil { startCoverageMonitor(window) reconcileScreens(window) } }"),
-                    true, "窗口收尾(契约): 同一扇窗关了再开(attach 不一定再走),遮挡检测要补回、屏幕补对一次账;菜单项系统自己会加回,别再加")
-        expectEqual(monitor.contains("deinit {") && monitor.contains("timer?.invalidate()"), true,
-                    "窗口收尾(契约): 遮挡检测被放手时自己停表")
-        expectEqual(view.contains("if let anchor, isVisible {")
-                    && view.contains("isVisible: windowController.isSurfaceVisible,"), true,
-                    "进度条(契约): 窗口面看不见时停掉每秒一次的推进")
-        // 设置窗口(与「歌词管理」窗口)的可见性同样要过「几乎整扇被盖住」这一关,不能只看 occlusionState
-        let surface = (try? String(contentsOf: sourcesRoot.appendingPathComponent("lyrimuse/UI/PreviewHostVisibility.swift"),
-                                   encoding: .utf8)) ?? ""
-        expectEqual(surface.contains("coverageMonitor = WindowCoverageMonitor(window: window)"), true,
-                    "设置窗口可见性(契约): 接上窗口时挂遮挡检测")
-        expectEqual(surface.contains("let visible = debugOverride ?? (occlusionVisible && !coveredByOthers)"), true,
-                    "设置窗口可见性(契约): 系统报可见、且没被整扇盖住才算看得见(只有 debug 深链能盖过它)")
-    }
-    // 快捷键回声能不能落到歌词窗口(07 章决策 132):完整那扇和迷你面板各报各的、关窗只撤自己那一条。共用一个布尔、
-    // 关窗就清的话,形态交接时旧窗后关会把新窗刚报的「看得见」抹掉。
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        func source(_ path: String) -> String {
-            (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? ""
-        }
-        let actions = source("lyrimuse/UI/LyricsWindowActions.swift")
-        let window = source("lyrimuse/UI/LyricsWindowView.swift")
-        expectEqual(actions.contains("private static let visibleOwners = NSHashTable<AnyObject>.weakObjects()")
-                    && actions.contains("static var visible: Bool { !visibleOwners.allObjects.isEmpty }"), true,
-                    "快捷键回声面(契约): 按 controller 记谁看得见,controller 放掉了自动不算")
-        expectEqual(window.contains("LyricsWindowHintSurface.report(visible, from: self)")
-                    && window.contains("if let self { LyricsWindowHintSurface.report(false, from: self) }")
-                    && !window.contains("LyricsWindowHintSurface.visible ="), true,
-                    "快捷键回声面(契约): 可见性变化报自己那一条、关窗只撤自己那一条")
-    }
-    // 「搜索歌词…」不挂在歌词窗口上:跟悬浮窗 ⚙ 那几个入口开同一扇独立窗口,尺寸、采纳后的行为只有一份。
-    do {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let window = (try? String(contentsOf: root.appendingPathComponent("lyrimuse/UI/LyricsWindowView.swift"),
-                                  encoding: .utf8)) ?? ""
-        // 「搜索歌词…」开悬浮窗 ⚙ 那几个入口同一扇独立窗口,不在歌词窗口上另挂 sheet(11 章决策 130)。
-        expectEqual(sourceHas(window, "private func openLyricsSearch() {\n        AppActions.shared.openLyricsQuickSearch?()\n    }")
-                    && !window.contains(".sheet(item:") && !window.contains("LyricsSearchSheet("),
-                    true, "搜索歌词(契约): 开「搜索歌词…」独立窗口,歌词窗口不另挂 sheet")
-    }
     // ---- HDR 高亮(LyricsWindowHDR,07 章决策 165) ----
     do {
         typealias H = LyricsWindowHDR
@@ -1851,23 +779,13 @@ func runLyricsWindowTests() {
         func source(_ path: String) -> String {
             (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? ""
         }
-        let window = source("lyrimuse/UI/LyricsWindowView.swift")
         let rows = source("lyrimuse/UI/LyricsLayerListRow.swift")
-        let appSettings = source("lyrimuse/Settings/AppSettings.swift")
-        let settingsView = source("lyrimuse/SettingsView.swift")
-        expectEqual(sourceBytes(appSettings, contain: "lyricsWindowHDRHighlight = (defaults.object(forKey: Keys.lyricsWindowHDRHighlight) as? Bool) ?? false"),
-                    true, "HDR 高亮: 没存过时默认关")
-        expectEqual(sourceBytes(window, contain: "s.$lyricsWindowHDRHighlight.removeDuplicates().sink { [weak self] in self?.fullHDRHighlight = $0 }")
-                    && sourceBytes(window, contain: "hdrHighlight: !showsMiniLayout && playback.fullHDRHighlight"),
-                    true, "HDR 高亮: 只在完整尺寸开,改了样式就重建,切换当场生效")
         expectEqual(sourceBytes(rows, contain: "self.activeText = style.hdrHighlight ? LyricsWindowHDR.boosted(activeText) : activeText")
                     && sourceHas(rows, "if LyricsWindowHDR.exceedsStandardRange(plan.activeSung) {\n            for layer in [container, fill, gradient] { Self.allowExtendedRange(layer) }"),
                     true, "HDR 高亮: 只提亮当前行已唱那一端,颜色超过普通白的那几层才声明扩展范围")
         expectEqual(sourceHas(rows, "if #available(macOS 26.0, *) { preferHighDynamicRange(layer) }")
                     && sourceHas(rows, "@available(macOS 26.0, *)\n    @inline(never)\n    private static func preferHighDynamicRange(_ layer: CALayer) {\n        layer.preferredDynamicRange = .high"),
                     true, "HDR 高亮: macOS 26 才有的 CADynamicRange.high 只在不内联的函数里读,优化器提不到版本判断之前")
-        expectEqual(sourceBytes(settingsView, contain: "hdrHighlight: $settings.lyricsWindowHDRHighlight,"),
-                    true, "HDR 高亮: 设置页只有完整尺寸那一支传这颗开关")
     }
 
     // ---- 歌词窗口审计的修复(07 章决策 167) ----
@@ -1878,13 +796,6 @@ func runLyricsWindowTests() {
         }
         let list = source("lyrimuse/UI/LyricsLayerList.swift")
         let dots = source("lyrimuse/UI/LyricsGapDots.swift")
-        let morph = source("lyrimuse/UI/LyricsWindowFormMorph.swift")
-        let window = source("lyrimuse/UI/LyricsWindowView.swift")
-        expectEqual(sourceBytes(window, contain: "var lyricsClockRunning: Bool { isPlayingNow && !(anchor?.isFrozen ?? false) }")
-                    && sourceBytes(window, contain: "isPlaying: playback.lyricsClockRunning, surfaceVisible: windowController.isSurfaceVisible,")
-                    && sourceBytes(window, contain: "isPlaying: playback.lyricsClockRunning && windowController.isSurfaceVisible,")
-                    && !sourceBytes(list, contain: "s.rate > 0"),
-                    true, "暂停回跳: 锚点冻住时图层版逐字和间奏三点按停着画;别拿速率 0 判冻住(没报速率时也是 0)")
         let playbackSource = source("LyrimuseCore/Local/LocalPlaybackSource.swift")
         expectEqual(sourceHas(playbackSource, "baseAgeMs: nil,\n            fetchedAt: now,\n            isFrozen: true)"), true,
                     "暂停回跳: 暂停通知冻住外推的那份锚点带上 isFrozen")
@@ -1899,16 +810,6 @@ func runLyricsWindowTests() {
         expectEqual(sourceBytes(list, contain: "CATransaction.setCompletionBlock { [weak layer] in")
                     && sourceBytes(list, contain: "layer.animation(forKey: Self.depthAnimationKey + \"filters.blur.inputRadius\") == nil"),
                     true, "景深: 模糊对焦到 0 收尾后摘掉滤镜,不再每帧走离屏")
-        expectEqual(sourceHas(morph, "destination.level = levelAfterMorph ?? wanted ?? level\n            levelAfterMorph = nil\n            destination.orderFrontRegardless()"),
-                    true, "形态切换: 首张截图没截到、放弃动画时也把压到桌面以下的那扇还回层级")
-        expectEqual(sourceBytes(morph, contain: "        destination.level = levelAfterMorph ?? wanted ?? destinationLevel\n        // 迷你面板不当 main")
-                    && !sourceBytes(morph, contain: "if destination.isVisible {\n            destination.level"),
-                    true, "形态切换: 落地时目标窗口被规则藏起也还层级,下次摆出来不在桌面以下")
-        expectEqual(sourceBytes(window, contain: "p.$currentLyricsOffsetMs.removeDuplicates().sink { [weak self] in self?.lyricsOffsetMs = $0 }")
-                    && sourceBytes(window, contain: "offsetMs: playback.lyricsOffsetMs)")
-                    && !sourceBytes(window, contain: "offsetMs: PlaybackCoordinator.shared.currentLyricsOffsetMs"),
-                    true, "歌词偏移: 订阅合起来那份偏移,只改全局 / 播放器那档时逐字时间基准也重算")
-        expectEqual(sourceBytes(window, contain: "_logChanges"), false, "主 body 不留 SwiftUI 诊断探针")
     }
 
     // ---- 歌词窗口第三轮审计的修复(07 章决策 179) ----
@@ -1917,71 +818,16 @@ func runLyricsWindowTests() {
         func source(_ path: String) -> String {
             (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? ""
         }
-        let window = source("lyrimuse/UI/LyricsWindowView.swift")
         let list = source("lyrimuse/UI/LyricsLayerList.swift")
-        let dots = source("lyrimuse/UI/LyricsGapDots.swift")
-        let notch = notchCardSource { source("lyrimuse/UI/" + $0) }
-        let runner = source("lyrimuse/Settings/LyrimuseActionRunner.swift")
-        let settingsView = source("lyrimuse/SettingsView.swift")
-        let appSettings = source("lyrimuse/Settings/AppSettings.swift")
         let menu = source("lyrimuse/UI/LyricsMoreMenuModel.swift")
-
-        expectEqual(window.components(separatedBy: "isPlaying: playback.lyricsClockRunning, isVisible: windowController.isSurfaceVisible,").count - 1, 2,
-                    "间奏三点: 迷你那一格和完整列表那一行都按「在播且锚点没冻」判在不在跑")
-        expectEqual(window.components(separatedBy: "rate: playback.anchor?.rate ?? 1,").count - 1 == 2
-                    && sourceBytes(dots, contain: "running: isPlaying && isVisible, rate: rate,")
-                    && sourceHas(notch, "offsetMs: playback.lyricsOffsetMs), rate: playback.playbackRate,"),
-                    true, "间奏三点: 共用视图把播放速率交给图层,歌词窗口两处、灵动岛都传")
-
-        expectEqual(sourceHas(runner, "if !LyricsWindowSession.requestForm(mini: mini) { AppActions.shared.openLyricsWindow?() }")
-                    && sourceBytes(window, contain: "if toggleMini(animated: animated) { LyricsWindowSession.noteFormSwitchStarted() }"),
-                    true, "切迷你快捷键: 开着的窗口当场接走、开始切换时不再 open(不激活 App、不多冒一扇面板)")
-        expectEqual(sourceBytes(window, contain: "first(where: \\.isMiniaturized)")
-                    && sourceBytes(window, contain: "minimized.deminiaturize(nil)"),
-                    true, "最小化时切形态: 先还原那一扇,不另开一扇")
-        expectEqual(sourceBytes(window, contain: "if !handoff, !(note.object is LyricsMiniPanel) { self?.setAlwaysOnTop(false) }"),
-                    true, "置顶: 用户关掉完整那扇时清掉,复用的窗口下次打开从不置顶开始")
-        expectEqual(sourceBytes(window, contain: "self?.closeCount += 1")
-                    && sourceHas(window, ".onChange(of: windowController.closeCount) { _, _ in showsMoreMenu = false showsInfoPanel = false showsChartsPanel = false showsTranslationMenu = false showsOutputMenu = false editorialPanel = nil }"),
-                    true, "关窗收起弹出面板: ⋯ / 简介 / 榜单 / 译文 / 输出 / 专辑简介,重开不再挂着")
-        expectEqual(sourceBytes(window, contain: "self?.forceExit()\n                self?.clearNativeFullScreen()"),
-                    true, "原生全屏里直接关窗: 关窗时清全屏状态,不靠系统一定发 didExitFullScreen")
-
-        expectEqual(sourceHas(window, "ZStack { if stats.isConnected, !title.isEmpty, let n = stats.nowPlayingCount {")
-                    && !sourceHas(window, "Group { if stats.isConnected, !title.isEmpty, let n = stats.nowPlayingCount {"),
-                    true, "收听次数徽标: 取数的 onAppear / onChange 挂在常驻容器上,不挂在条件内容的 Group 上")
-
-        expectEqual(sourceHas(window, "let smooth = progressPrimed && !reduceMotion && scrubbingFraction == nil && ProgressFillGeometry.tweens(from: shownFraction, to: f, durationMs: durationMs)"),
-                    true, "进度条: 跳变超过补间上限时直接到位")
         expectEqual(ProgressFillGeometry.tweens(from: 0.5, to: 0.5 + 1000.0 / 200_000, durationMs: 200_000), true, "进度条补间: 每秒一档照常补间")
         expectEqual(ProgressFillGeometry.tweens(from: 0.99, to: 0, durationMs: 200_000), false, "进度条补间: 换歌从末尾回到开头直接到位")
         expectEqual(ProgressFillGeometry.tweens(from: 0.2, to: 0.5, durationMs: 200_000), false, "进度条补间: 跳转直接到位")
         expectEqual(ProgressFillGeometry.tweens(from: 0.2, to: 0.2, durationMs: 0), false, "进度条补间: 没有时长不补间")
 
-        expectEqual(window.components(separatedBy: "ScrubOrigin.key(title:").count - 1 >= 3
-                    && sourceBytes(window, contain: "miniScrubOrigin.track == miniScrubTrack(total: total)")
-                    && sourceBytes(window, contain: "scrubOrigin.track == ScrubOrigin.key(title: title, artist: artist, durationMs: durationMs)"),
-                    true, "拖进度: 按下时记下是哪一首,拖到一半换了歌松手不跳(完整、迷你两条)")
-        expectEqual(sourceBytes(settingsView, contain: "miniFontSizeThrottle.update($0, commit: commit)")
-                    && sourceBytes(settingsView, contain: "miniHeaderWidthThrottle.update($0, commit: commitMiniHeaderWidth)")
-                    && sourceBytes(settingsView, contain: "miniHeaderHeightThrottle.update($0, commit: commitMiniHeaderHeight)"),
-                    true, "迷你三根滑杆: 拖动中节流提交")
         expectEqual(sourceBody("static func openCatalogPage", in: menu).components(separatedBy: "NSSound.beep()").count - 1, 2,
                     "前往专辑 / 歌手: 搜不到、换算不出链接都响一声")
-        expectEqual(sourceBytes(appSettings, contain: "to: LyricsWindowMiniHeaderWidth.percentRange)")
-                    && sourceBytes(appSettings, contain: "to: LyricsWindowMiniHeaderSize.percentRange)")
-                    && sourceBytes(appSettings, contain: "to: Self.lyricsWindowMiniFontSizeRange)"),
-                    true, "迷你字号、顶部宽 / 高: 读盘夹回滑杆范围")
-        expectEqual(sourceBytes(window, contain: "let buttonBottom = r.maxY + 6")
-                    && !sourceBytes(window, contain: "r.maxY - geo.safeAreaInsets.top"),
-                    true, "输出面板: 锚点已经是挪到窗顶之后的位置,别再减 safe area(面板会贴死胶囊)")
-        expectEqual(sourceBytes(window, contain: ".accessibilityLabel(L10n.t(\"播放进度\"))")
-                    && sourceBytes(window, contain: ".accessibilityLabel(L10n.t(\"音量\"))")
-                    && window.components(separatedBy: ".accessibilityAdjustableAction").count - 1 >= 2,
-                    true, "读屏: 进度条和音量滑杆有值、能增减")
 
-        expectEqual(sourceBytes(list, contain: "override func acceptsFirstMouse(for event: NSEvent?) -> Bool { window is LyricsMiniPanel }"),
-                    true, "图层列表: 迷你面板里认第一下点击,点行能跳")
         expectEqual(sourceHas(list, "if NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber { updateHover(at:"),
                     true, "图层列表: 滚动时重判悬停只在指针下面最上层是这扇窗时")
         expectEqual(sourceBytes(list, contain: "language: songwriters.isEmpty ? \"\" : L10n.current"),
@@ -1990,7 +836,219 @@ func runLyricsWindowTests() {
                     && sourceHas(list, "pendingRepositionWhileHidden = false relayout(next, transition: transitionStyle("),
                     true, "图层列表: 恢复可见那一拍已经滚回当前行时清掉隐藏期标记")
     }
-    checkLyricsWindowFormMorph()
 
+    checkStageLyricsWindow()
+    checkStageUntimedPage()
+    checkWebLyricsFollowsWindowStyle()
     runLyricShareContracts()
+}
+
+/// 网页歌词副屏的样式改跟歌词窗口(歌词舞台)的设置走;旧窗口留给它的几项外观设置退役(源码契约)。
+private func checkWebLyricsFollowsWindowStyle() {
+    print("\n== 网页歌词副屏跟歌词窗口的样式 ==")
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    func source(_ path: String) -> String { (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? "" }
+    let proxy = source("lyrimuse/WebLyrics/WindowPlayback.swift")
+    let screen = source("lyrimuse/WebLyrics/WebLyricsScreen.swift")
+    let settings = source("lyrimuse/Settings/AppSettings.swift")
+    let portability = source("lyrimuse/Settings/ConfigPortability.swift")
+    expectEqual(sourceHas(proxy, "s.$lyricsWindowDynamicBackground.map { $0 ? LyricsWindowBackgroundMode.artwork : .solid }.removeDuplicates()")
+                && sourceHas(proxy, "s.$lyricsWindowFontScalePercent.map(Self.fontScale(percent:)).removeDuplicates()")
+                && sourceHas(proxy, "s.$lyricsWindowFontFamily.removeDuplicates()")
+                && sourceHas(proxy, "s.$lyricsWindowLyricsAlignment.removeDuplicates()")
+                && sourceHas(proxy, "s.$showTranslation.removeDuplicates()") && sourceHas(proxy, "s.$showRomanization.removeDuplicates()"),
+                true, "网页歌词样式: 动态背景、字号倍数、字体、对齐、译文、读音都跟歌词窗口那一份")
+    expectEqual(sourceHas(screen, "return (LyricsWindowTypography.listFontSize(columnWidth: column, viewportHeight: height) * playback.fontScale).rounded()"),
+                true, "网页歌词样式: 字号倍数乘在副屏按栏宽算出的字号上")
+    let retired = ["lyricsWindowBackgroundMode", "lyricsWindowBackgroundColorHex", "lyricsWindowBackgroundColorEndHex",
+                   "lyricsWindowGradientDirection", "lyricsWindowControlScalePercent", "lyricsWindowTextColorMode",
+                   "lyricsWindowTextColorHex"]
+    expectEqual(retired.filter { settings.contains("var \($0):") || proxy.contains("s.$\($0)") }, [],
+                "网页歌词样式: 旧窗口那几项外观设置不再有属性、副屏也不读")
+    expectEqual(retired.filter { !portability.contains("\"np:\($0)\",") }, [], "网页歌词样式: 那几个键登记成死键,启动时清掉")
+}
+
+/// 没有时间轴的歌词(纯文本兜底、TTML timing="None")在歌词舞台里:静态整页、末尾小字;悬浮歌词那边的取舍。
+@MainActor
+private func checkStageUntimedPage() {
+    print("\n== 歌词窗口:没有时间轴的整页、末尾创作者 ==")
+    // ---- 纯文本 → 整页文档 ----
+    let page = StageLegacyBridge.plainDocument("\n  first line  \r\nsecond line\n\n \nthird line\n", songwriters: ["A", "B"])
+    expectEqual(page?.lines.map(\.text), ["first line", "second line", "third line"], "纯文本整页: 一行原文一行,去掉首尾空白,空行不成行")
+    expectEqual(page?.lines.map(\.startsStanza), [false, false, true], "纯文本整页: 空行记成下一行「新的一段」,开头的空行不算")
+    expectEqual(page.map { $0.timing == .none && $0.lines.allSatisfy { $0.lineSynced && $0.beginMs == 0 && $0.endMs == 0 } }, true,
+                "纯文本整页: timing = .none,行的时间都是 0(不跟播放)")
+    expectEqual(page?.songwriters, ["A", "B"], "纯文本整页: 创作者名单原样带上")
+    expectEqual(StageLegacyBridge.plainDocument(" \n\t\n") == nil && StageLegacyBridge.plainDocument("") == nil, true,
+                "纯文本整页: 全是空白时没有文档")
+    let ttml = try? StageTTMLParser.parse(#"<tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" itunes:timing="None"><body><div><p>Line one</p><p>Line two</p></div><div><p>Line three</p></div></body></tt>"#)
+    expectEqual(ttml?.timing, StageDocument.Timing.none, "TTML timing=\"None\" 解成没有时间轴的文档")
+    expectEqual(ttml?.lines.map(\.text), ["Line one", "Line two", "Line three"], "TTML timing=\"None\": 不带时间的 <p> 也收,按文档顺序")
+    expectEqual(ttml?.lines.map(\.startsStanza), [false, false, true], "TTML timing=\"None\": 第二个 <div> 起每段第一行是「新的一段」")
+    let timedTTML = try? StageTTMLParser.parse(#"<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="1.0s" end="2.0s">Timed</p><p>Untimed</p></div></body></tt>"#)
+    expectEqual(timedTTML?.lines.map(\.text), ["Timed"], "有时间轴的 TTML 里不带时间的 <p> 照旧不收")
+    if let page {
+        let timeline = StageTimeline(document: page)
+        _ = timeline.activeLines(at: 0)
+        _ = timeline.focus(at: 0, scrollTime: 0)
+        expectEqual(timeline.interludes.isEmpty, true, "整页文档建时间线不出间奏点(舞台整页模式不看时间线,这里只钉它不出怪东西)")
+    }
+
+    // ---- 整页怎么排、怎么滚(StageStaticPage) ----
+    let laid = StageStaticPage.layout(heights: [10, 10, 10], startsStanza: [false, false, true], spacing: 5, stanzaGap: 8, top: 20,
+                                      footerHeight: 0)
+    expectEqual(laid.lineY, [20, 35, 58], "整页排版: 从 top 开始,行距 5,新的一段多空 8")
+    expectEqual(laid.bottom == 68 && laid.footerY == 68, true, "整页排版: 没有小字时底边是最后一行的底")
+    let withFooter = StageStaticPage.layout(heights: [10, 10], startsStanza: [true, false], spacing: 5, stanzaGap: 8, top: 0,
+                                            footerHeight: 6)
+    expectEqual([withFooter.lineY, [withFooter.footerY, withFooter.bottom]], [[0, 15], [30, 36]],
+                "整页排版: 第一行前的「新的一段」不空;小字跟最后一行隔一个行距")
+    expectEqual([StageStaticPage.clampedOffset(-200, bottom: 300, viewportHeight: 600),
+                 StageStaticPage.clampedOffset(40, bottom: 1000, viewportHeight: 600),
+                 StageStaticPage.clampedOffset(-1000, bottom: 1000, viewportHeight: 600),
+                 StageStaticPage.clampedOffset(-100, bottom: 1000, viewportHeight: 600),
+                 StageStaticPage.clampedOffset(.nan, bottom: 1000, viewportHeight: 600)],
+                [0, 0, -550, -100, 0],
+                "整页滚动: 不够一屏不动;不往下拖出顶;往上最多滚到底边停在视口 3/4;停在哪儿就是哪儿(不弹回)")
+    let w = StageSurfaceParameters.window
+    expectEqual(w.staticFontScale < 1 && w.staticWeightSteps > 0 && w.staticTextAlpha > 0.5 && w.staticTextAlpha <= 1
+                && w.footerFontScale < w.staticFontScale && w.footerTextAlpha < w.staticTextAlpha, true,
+                "整页参数: 比跟唱小一号、细几档,小字比正文再小再淡")
+
+    // ---- 接线(源码契约) ----
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    func source(_ path: String) -> String { (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? "" }
+    let scene = source("lyrimuse/LyricsStage/StageListScene.swift")
+    let live = source("lyrimuse/LyricsStage/StageSource.swift")
+    let controller = source("lyrimuse/LyricsStage/StageLyricsWindowController.swift")
+    let floating = source("lyrimuse/LyricsStage/FloatingLyricsSource.swift")
+    let floatingController = source("lyrimuse/LyricsStage/FloatingLyricsController.swift")
+    expectEqual(sourceHas(scene, "private var isStatic: Bool { document.timing == .none }")
+                && sourceHas(scene, "if isStatic {\nupdateStatic()\nreturn\n}")
+                && sourceHas(scene, "guard !isStatic else { return nil }"), true,
+                "整页(契约): 舞台认出 .none 走静态整页,点了不跳、不出悬停")
+    expectEqual(sourceHas(scene, "node.place(x: columnX, y: CGFloat(page.lineY[i] + offset), scale: 1, opacity: params.staticTextAlpha, blur: 0)")
+                && sourceHas(scene, "let input = StageLineFrameInput(timeMs: 0, selection: 0,"), true,
+                "整页(契约): 整页不看时间、不分选中、不糊,一个不透明度")
+    expectEqual(sourceHas(scene, "if isStatic {\nuserScrollOffset = CGFloat(StageStaticPage.clampedOffset(")
+                && !sourceHas(sourceBody("private func updateStatic() {", in: scene), "isUserScrolling"), true,
+                "整页(契约): 手动滚动夹在整页范围里,不弹回跟随")
+    expectEqual(scene.contains("L10n.t(\"创作者：\")") && scene.contains("L10n.t(\"、\")")
+                && scene.contains("L10n.t(\"此歌词无时间戳，无法随播放高亮或自动滚动\")")
+                && sourceHas(scene, "placeFooter(y: CGFloat(states[last].y.value + offset) + states[last].height + spacing)"), true,
+                "末尾小字(契约): 创作者名单跟网页歌词同一组词条,跟在最后一行下面一起滚;整页再加一句没有时间轴")
+    expectEqual(sourceHas(live, "if lines.isEmpty, includesPageExtras, let page = StageLegacyBridge.plainDocument(latestPlainLyrics) {")
+                && sourceHas(live, "if !self.includesPageExtras { doc.songwriters = [] } else if doc.songwriters.isEmpty { doc.songwriters = songwriters }"),
+                true, "数据源(契约): 只有纯文本时交整页;名单 TTML 自带的优先、没有用引擎那份")
+    expectEqual(sourceHas(controller, "blanksDuringBreaks: true,\nincludesPageExtras: true)")
+                && sourceHas(controller, "let hasLines = !c.allLines.isEmpty || !c.currentTrackPlainLyrics.isEmpty"), true,
+                "歌词窗口(契约): 窗口要整页那两样;只有纯文本时不写「暂无歌词」")
+    expectEqual(floatingController.contains("includesPageExtras") || floating.contains("plainDocument"), false,
+                "悬浮歌词(契约): 不拿纯文本当歌词摆(没有「正在唱的那一句」)")
+    expectEqual(sourceHas(floating, "case .noLyrics: text = p.currentTrackPlainLyrics.isEmpty ? L10n.t(\"暂无歌词\") : L10n.t(\"纯文本（无时间戳）\")"),
+                true, "悬浮歌词(契约): 只有纯文本时那句状态说「纯文本(无时间戳)」,不说暂无歌词")
+}
+
+/// 歌词窗口(歌词舞台):设置怎么叠到参数表上、设置页预览的示例歌词、窗口控制器的接线,以及旧窗口退役干净。
+@MainActor
+private func checkStageLyricsWindow() {
+    print("\n== 歌词窗口(歌词舞台) ==")
+    // ---- 设置 → 参数表(LyricsWindowStyle) ----
+    let base = StageSurfaceParameters.window
+    let plain = LyricsWindowStyle().applied(to: base)
+    expectEqual([plain.fontSizeWidthFactor, plain.minFontSize, plain.maxFontSize, plain.paragraphSpacing, plain.translationSpacing],
+                [base.fontSizeWidthFactor, base.minFontSize, base.maxFontSize, base.paragraphSpacing, base.translationSpacing],
+                "歌词窗口设置: 默认值(100%、1×)不改参数表的字号规则和间距")
+    expectEqual(plain.lineTextAlignment == .start && plain.lineBlurEnabled && plain.showTranslation && plain.showTransliteration
+                && plain.fontFamily == base.fontFamily && plain.fontWeight == "bold", true,
+                "歌词窗口设置: 默认居左、景深开、译文读音开、系统字体加粗")
+    let big = LyricsWindowStyle(fontScalePercent: 150, lineSpacing: 1.5, alignment: .center, fontFamily: " PingFang SC ",
+                                fontWeight: .medium, showTranslation: false, showTransliteration: false, depthBlur: false).applied(to: base)
+    expectEqual(r3(big.fontSizeWidthFactor) == r3(base.fontSizeWidthFactor * 1.5) && big.minFontSize == base.minFontSize * 1.5
+                && big.maxFontSize == base.maxFontSize * 1.5, true, "歌词窗口设置: 字号倍数乘在栏宽系数和上下限上")
+    expectEqual(r3(big.paragraphSpacing) == r3(base.paragraphSpacing * 1.5) && r3(big.translationSpacing) == r3(base.translationSpacing * 1.5),
+                true, "歌词窗口设置: 行距倍数乘在行间距和译文间距上")
+    expectEqual(big.lineTextAlignment == .center && big.fontFamily == "PingFang SC" && big.fontWeight == "medium"
+                && !big.showTranslation && !big.showTransliteration && !big.lineBlurEnabled, true,
+                "歌词窗口设置: 对齐、字体(去掉首尾空白)、粗细、译文、读音、景深照设置替换")
+    let wild = LyricsWindowStyle(fontScalePercent: 900, lineSpacing: .nan, alignment: .end).applied(to: base)
+    expectEqual(wild.maxFontSize == base.maxFontSize * LyricsWindowStyle.fontScaleRange.upperBound / 100
+                && wild.paragraphSpacing == base.paragraphSpacing && wild.lineTextAlignment == .start, true,
+                "歌词窗口设置: 越界的字号夹回范围、非有限数按 1×、只认居左 / 居中")
+    var noBlurBase = base
+    noBlurBase.lineBlurEnabled = false
+    expectEqual(LyricsWindowStyle(depthBlur: true).applied(to: noBlurBase).lineBlurEnabled, false,
+                "歌词窗口设置: 调参文件关了景深,设置里开着也不开")
+    // ---- 背景(LyricsWindowBackdropStyle) ----
+    let backdrop = StageBackdropParameters.macOS
+    expectEqual(r3(LyricsWindowBackdropStyle().applied(to: backdrop).blackScrimAlpha), r3(backdrop.blackScrimAlpha),
+                "歌词窗口背景: 亮度 100% 不改压黑")
+    let bright = LyricsWindowBackdropStyle(brightnessPercent: 140).applied(to: backdrop).blackScrimAlpha
+    let dim = LyricsWindowBackdropStyle(brightnessPercent: 60).applied(to: backdrop).blackScrimAlpha
+    expectEqual(r3(1 - bright) == r3((1 - backdrop.blackScrimAlpha) * 1.4) && r3(1 - dim) == r3((1 - backdrop.blackScrimAlpha) * 0.6),
+                true, "歌词窗口背景: 亮度按「压黑之后剩下多少」缩放")
+    expectEqual(LyricsWindowBackdropStyle(brightnessPercent: 1000).applied(to: backdrop).blackScrimAlpha == bright
+                && LyricsWindowBackdropStyle(brightnessPercent: -5).applied(to: backdrop).blackScrimAlpha == dim, true,
+                "歌词窗口背景: 亮度夹在 60%–140%")
+    // ---- 设置页预览的示例歌词 ----
+    let sample = LyricsWindowPreviewSample.document([
+        .init(agent: "v1", text: "Sample line one", translation: "示例译文"),
+        .init(agent: "v2", text: "第二位演唱者", translation: "Translation", background: "echo"),
+        .init(agent: "v1", text: "Third line here", translation: "译文", transliteration: "romaji"),
+    ])
+    expectEqual(sample.lines.count == 3 && StageDuet.sides(for: sample).isDuet, true, "预览示例: 两位演唱者轮唱,按对唱分边")
+    expectEqual(sample.lines.allSatisfy { $0.translation != nil } && sample.hasTransliteration
+                && sample.lines[1].background.map(\.text).joined() == "(echo)", true, "预览示例: 每句带译文,一句带读音,一句带背景人声(带括号)")
+    expectEqual(sample.lines[1].main.count == 6 && sample.lines[0].main.count == 3 && sample.lines[0].main[0].spaceAfter
+                && !sample.lines[1].main[0].spaceAfter, true, "预览示例: 有空格按词分、没空格按字分")
+    let times = sample.lines.flatMap { $0.main.map(\.beginMs) }
+    expectEqual(zip(times, times.dropFirst()).allSatisfy { $0 < $1 } && (sample.durationMs ?? 0) > (sample.lines.last?.endMs ?? .max),
+                true, "预览示例: 音节时间单调,一遍的长度盖过最后一句")
+
+    // ---- 窗口控制器的接线、旧窗口退役(源码契约) ----
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    func source(_ path: String) -> String { (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? "" }
+    let controller = source("lyrimuse/LyricsStage/StageLyricsWindowController.swift")
+    let host = source("lyrimuse/LyricsStage/StageHostView.swift")
+    let scene = source("lyrimuse/LyricsStage/StageListScene.swift")
+    let app = source("lyrimuse/App.swift")
+    let sceneActions = source("lyrimuse/MenuBar/MenuBarSceneActions.swift")
+    let portability = source("lyrimuse/Settings/ConfigPortability.swift")
+    let settingsView = source("lyrimuse/SettingsView.swift")
+    expectEqual(controller.isEmpty || host.isEmpty || scene.isEmpty || app.isEmpty, false, "歌词窗口(契约): 读到源码")
+    expectEqual(app.contains("id: \"lyrics-window\""), false, "歌词窗口(契约): 不再是 SwiftUI 场景")
+    expectEqual(sourceHas(sceneActions, "AppActions.shared.openLyricsWindow = { StageLyricsWindowController.shared.open() }"), true,
+                "歌词窗口(契约): 菜单、快捷键、深链、Dock 都开歌词舞台那扇窗")
+    expectEqual(sourceHas(controller, "private static let frameKey = \"np:lyricsWindowFrame\"")
+                && sourceHas(controller, "private static let screenKey = \"np:lyricsWindowScreenID\"")
+                && sourceHas(controller, "static let openKey = \"np:lyricsWindowOpen\""), true,
+                "歌词窗口(契约): 位置尺寸、开着没有沿用旧窗口的键(换引擎后用户的窗口位置照旧)")
+    expectEqual(sourceHas(controller, "if !AppExit.isTerminating { UserDefaults.standard.set(false, forKey: LyricsWindowSession.openKey) }"), true,
+                "歌词窗口(契约): 退出 App 途中的关窗不算用户关的,下次启动照样重开")
+    expectEqual(sourceHas(controller, "window.collectionBehavior = [.fullScreenPrimary]")
+                && sourceHas(source("lyrimuse/LyricsStage/LyricsStageWindow.swift"), "override func cancelOperation(_ sender: Any?) {\nif styleMask.contains(.fullScreen) {"),
+                true, "歌词窗口(契约): 能进原生全屏,Esc 退出全屏")
+    expectEqual(sourceHas(controller, "guard !isFullScreen, !isFullScreenTransition else { return }")
+                && sourceHas(controller, "guard let window, window.isVisible, !isFullScreen, !isFullScreenTransition,"), true,
+                "歌词窗口(契约): 全屏(含进出过渡)时不记位置、不对屏幕的账")
+    expectEqual(sourceHas(controller, "AuxiliaryWindowActivation.windowDidAppear(Self.identifier)")
+                && sourceHas(controller, "AuxiliaryWindowActivation.windowDidDisappear(Self.identifier)"), true,
+                "歌词窗口(契约): 辅助窗口记账一开一关成对")
+    expectEqual(sourceHas(controller, "let target = max(0, line.beginMs - PlaybackCoordinator.shared.currentLyricsOffsetMs)")
+                && sourceHas(host, "override var mouseDownCanMoveWindow: Bool { kind != .window }")
+                && sourceHas(host, "window?.performDrag(with: press)") && sourceHas(scene, "func lineIndex(at point: CGPoint) -> Int? {"),
+                true, "歌词窗口(契约): 点一句跳到那一句(减掉歌词偏移),拖着照样挪窗口")
+    expectEqual(sourceHas(scene, "if i == hovered {\nopacityTarget = 1\nblurTarget = 0\n}"), true,
+                "歌词窗口(契约): 悬停那一行清晰、不透明")
+    expectEqual(sourceHas(settingsView, "case .lyricsWindow:") && sourceHas(settingsView, "LyricsWindowSettingsSection()"), true,
+                "歌词窗口(契约): 设置页那一段是歌词舞台的设置")
+    for retired in ["np:lyricsWindowMiniMode", "np:lyricsWindowMiniSize", "np:lyricsWindowLyricsKaraoke", "np:lyricsWindowHDRHighlight",
+                    "np:spotifyCanvasEnabled", "KeyboardShortcuts_toggleLyricsWindowMiniHotkey", "settings:lyricsWindowPreviewMini"] {
+        expectEqual(portability.contains("\"\(retired)\","), true, "歌词窗口退役: 旧键 \(retired) 登记为死键,启动时清掉")
+    }
+    let fm = FileManager.default
+    for gone in ["lyrimuse/UI/LyricsWindowView.swift", "lyrimuse/UI/LyricsMiniPanel.swift", "lyrimuse/UI/LyricsWindowFormMorph.swift",
+                 "lyrimuse/UI/LyricsWindowPreviewStage.swift", "lyrimuse/UI/LyricsWindowChromeFade.swift", "lyrimuse/SpotifyCanvasStore.swift"] {
+        expectEqual(fm.fileExists(atPath: root.appendingPathComponent(gone).path), false, "歌词窗口退役: \(gone) 已删")
+    }
 }

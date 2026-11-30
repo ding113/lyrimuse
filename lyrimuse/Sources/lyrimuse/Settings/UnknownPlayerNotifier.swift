@@ -38,7 +38,7 @@ import UserNotifications
 final class UnknownPlayerNotifier: NSObject {
     static let shared = UnknownPlayerNotifier()
 
-    private let log = Logger(subsystem: "me.yudaotor.lyrimuse", category: "notify")
+    private let log = Logger(subsystem: "io.github.ding113.cantilena", category: "notify")
 
     static let categoryID = "unknown-player"
     static let trustActionID = "unknown-player.trust"
@@ -299,7 +299,7 @@ extension UnknownPlayerNotifier: UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        Logger(subsystem: "me.yudaotor.lyrimuse", category: "notify")
+        Logger(subsystem: "io.github.ding113.cantilena", category: "notify")
             .notice("willPresent fired")
         return [.banner, .list, .sound]
     }
@@ -308,7 +308,7 @@ extension UnknownPlayerNotifier: UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        Logger(subsystem: "me.yudaotor.lyrimuse", category: "notify")
+        Logger(subsystem: "io.github.ding113.cantilena", category: "notify")
             .notice("didReceive action=\(response.actionIdentifier, privacy: .public)")
         // 第一件事:告诉 AppDelegate「这次激活是点通知来的」。
         // 系统点通知时会先激活 App,那会触发 applicationShouldHandleReopen —— 它是为
@@ -320,7 +320,7 @@ extension UnknownPlayerNotifier: UNUserNotificationCenterDelegate {
         // @NSApplicationDelegateAdaptor 下拿不到我们的 AppDelegate,实测无声失败。
         await MainActor.run {
             AppActions.shared.suppressLyricsOnReopenUntil = Date().addingTimeInterval(2)
-            Logger(subsystem: "me.yudaotor.lyrimuse", category: "notify")
+            Logger(subsystem: "io.github.ding113.cantilena", category: "notify")
                 .notice("suppress-lyrics flag set")
         }
         // 换歌通知:点正文打开歌词窗口。

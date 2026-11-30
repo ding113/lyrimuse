@@ -32,17 +32,20 @@ public enum LyrimuseIdentity {
     }
 
     /// 唯一的一套名字。
+    /// 这个 Fork 改名为 Cantilena(意大利语「如歌的旋律线」),跟本机装着的上游 Lyrimuse 并排安装、互不干扰:
+    /// bundle id、引擎 label 与进程名、数据目录、日志目录、URL scheme 全部换成自己的一套。见
+    /// docs/research/lyrics-rewrite/05-fork-identity.md。
     public static let current = Resolved(
-        displayName: "Lyrimuse",
-        bundleIdentifier: "me.yudaotor.lyrimuse",
-        configDirName: "lyrimuse",
-        engineLaunchdLabel: "com.lyrimuse.collector",
-        engineExecutableName: "lyrimuse-engine",
-        logFileName: "lyrimuse.log",
-        appLogFileName: "lyrimuse-app.log",
-        mainThreadStallFileName: "lyrimuse-main-thread-stall.txt",
-        defaultAppBundlePath: "/Applications/Lyrimuse.app",
-        urlScheme: "lyrimuse"
+        displayName: "Cantilena",
+        bundleIdentifier: "io.github.ding113.cantilena",
+        configDirName: "cantilena",
+        engineLaunchdLabel: "io.github.ding113.cantilena.engine",
+        engineExecutableName: "cantilena-engine",
+        logFileName: "cantilena.log",
+        appLogFileName: "cantilena-app.log",
+        mainThreadStallFileName: "cantilena-main-thread-stall.txt",
+        defaultAppBundlePath: "/Applications/Cantilena.app",
+        urlScheme: "cantilena"
     )
 
     public static var displayName: String { current.displayName }

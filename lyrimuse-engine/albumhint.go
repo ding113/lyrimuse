@@ -622,7 +622,8 @@ func albumHintHasEditionQualifier(album string) bool {
 
 // lyricResolvedArtists:歌词链路核实过的"这首歌到底是谁的",给 pickAppleAlbumHint 的 1 档当旁证。两处来源:
 //   - enrich 条目的 CanonicalArtist(网易云 / QQ 曲库核实过的官方歌手名);
-//   - 已采纳的歌词决策(LyricsDecisionApplied)里**胜出候选**所报的 artist(王子 那首:kugou 候选报「Prince」)。
+//   - 已采纳的歌词决策(LyricsDecisionApplied)里**胜出候选**所报的 artist(王子 那首:kugou 候选报「Prince」);
+//     聚合出来的歌词是 lyrics_aggregation.matched.artist(matchedOrAppliedDecision)。
 //     正文是用户给的(lyricsFromUser)时不算:决策记录记的是被换掉的那一份。见 02 章决策 95。
 //
 // 只读内存里的 enrich 缓存、不发请求;条目还没解析出来就返回空 —— appleAlbumHint 每拍重挑,晚几秒到也没事。
@@ -635,7 +636,7 @@ func lyricResolvedArtists(artist, title, album string) []string {
 	if e.CanonicalArtist != "" {
 		out = append(out, e.CanonicalArtist)
 	}
-	if a := decisionWinnerArtist(e.LyricsDecisionApplied); a != "" && !e.lyricsFromUser() {
+	if a := decisionWinnerArtist(e.matchedOrAppliedDecision()); a != "" && !e.lyricsFromUser() {
 		out = append(out, a)
 	}
 	return out
@@ -663,8 +664,8 @@ func resolvedEnrichEntryKey(artist, title, album string) (string, enrichEntry, b
 }
 
 // albumHintDurationSecs:拿去 Apple 目录配专辑的时长。MV 的时长带着片头片尾、不是这首歌的长度,拿它配
-// max(4s, 3%) 的容差基本配不上;换成已采纳歌词判决里的歌曲版时长。判决还没出来就是 0 = 这一拍不问,
-// 歌词解析出来之后下一拍自然补上。别退回 MV 时长去凑(见 02 章决策 27)。
+// max(4s, 3%) 的容差基本配不上;换成已采纳歌词判决里的歌曲版时长(聚合出来的歌词是 lyrics_aggregation.matched.duration_secs)。
+// 判决还没出来就是 0 = 这一拍不问,歌词解析出来之后下一拍自然补上。别退回 MV 时长去凑(见 02 章决策 27)。
 func albumHintDurationSecs(s snapshot) float64 {
 	if !s.NotAudio {
 		return s.Duration
@@ -672,6 +673,9 @@ func albumHintDurationSecs(s snapshot) float64 {
 	key, e, ok := resolvedEnrichEntryKey(s.Artist, s.Title, s.Album)
 	if !ok {
 		return 0
+	}
+	if d := e.aggregationMatchDecision(); d != nil {
+		return d.SongDurationSecs
 	}
 	return appliedSongDurationSecs(key, e.LyricsDecisionApplied)
 }

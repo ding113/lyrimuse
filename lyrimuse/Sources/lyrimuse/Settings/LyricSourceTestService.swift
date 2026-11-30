@@ -2,7 +2,7 @@ import Foundation
 import LyrimuseCore
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics-source-test")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lyrics-source-test")
 
 // "歌词来源可用性测试"(设置页「歌词来源」卡片的每行测试按钮 + 右上角
 // 「全部测试」用)。子进程调用引擎侧新增的 `test-lyric-sources`

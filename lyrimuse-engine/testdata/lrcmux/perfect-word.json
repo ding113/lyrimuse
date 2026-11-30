@@ -1,0 +1,227 @@
+{
+ "track": {
+  "cover": {
+   "small": "https://cdn-images.dzcdn.net/images/cover/000a9228cecfcc7c2093d9cd7bb66447/56x56-000000-80-0-0.jpg",
+   "medium": "https://cdn-images.dzcdn.net/images/cover/000a9228cecfcc7c2093d9cd7bb66447/250x250-000000-80-0-0.jpg",
+   "big": "https://cdn-images.dzcdn.net/images/cover/000a9228cecfcc7c2093d9cd7bb66447/500x500-000000-80-0-0.jpg"
+  },
+  "isrc": "GBAHS1700024",
+  "title": "Perfect",
+  "artist": "Ed Sheeran",
+  "album": "÷ (Deluxe)",
+  "duration": 263
+ },
+ "meta": {
+  "source": {
+   "id": "deezer",
+   "name": "Deezer",
+   "url": "https://www.deezer.com"
+  },
+  "level": "word"
+ },
+ "lines": [
+  {
+   "text": "golf hotel india juliet kilo lima",
+   "start": 2925,
+   "end": 7262,
+   "words": [
+    {
+     "text": "golf ",
+     "start": 2925,
+     "end": 2937
+    },
+    {
+     "text": "hotel ",
+     "start": 3150,
+     "end": 3450
+    },
+    {
+     "text": "india ",
+     "start": 3525,
+     "end": 3537
+    },
+    {
+     "text": "juliet ",
+     "start": 3637,
+     "end": 4112
+    },
+    {
+     "text": "kilo ",
+     "start": 6025,
+     "end": 6137
+    },
+    {
+     "text": "lima",
+     "start": 7175,
+     "end": 7262
+    }
+   ]
+  },
+  {
+   "text": "india juliet, kilo lima mike november alpha bravo charlie delta",
+   "start": 10250,
+   "end": 16000,
+   "words": [
+    {
+     "text": "india ",
+     "start": 10250,
+     "end": 10312
+    },
+    {
+     "text": "juliet, ",
+     "start": 10400,
+     "end": 10875
+    },
+    {
+     "text": "kilo ",
+     "start": 11050,
+     "end": 11312
+    },
+    {
+     "text": "lima ",
+     "start": 11362,
+     "end": 11950
+    },
+    {
+     "text": "mike ",
+     "start": 11987,
+     "end": 12325
+    },
+    {
+     "text": "november ",
+     "start": 12400,
+     "end": 12562
+    },
+    {
+     "text": "alpha ",
+     "start": 12987,
+     "end": 14100
+    },
+    {
+     "text": "bravo ",
+     "start": 14175,
+     "end": 14562
+    },
+    {
+     "text": "charlie ",
+     "start": 14800,
+     "end": 14875
+    },
+    {
+     "text": "delta",
+     "start": 15150,
+     "end": 16000
+    }
+   ]
+  },
+  {
+   "text": "mike, november alpha bravo charlie, delta echo foxtrot",
+   "start": 17862,
+   "end": 23862,
+   "words": [
+    {
+     "text": "mike, ",
+     "start": 17862,
+     "end": 17937
+    },
+    {
+     "text": "november ",
+     "start": 18037,
+     "end": 18050
+    },
+    {
+     "text": "alpha ",
+     "start": 18337,
+     "end": 18650
+    },
+    {
+     "text": "bravo ",
+     "start": 18700,
+     "end": 18712
+    },
+    {
+     "text": "charlie, ",
+     "start": 18825,
+     "end": 19687
+    },
+    {
+     "text": "delta ",
+     "start": 21750,
+     "end": 22787
+    },
+    {
+     "text": "echo ",
+     "start": 23087,
+     "end": 23337
+    },
+    {
+     "text": "foxtrot",
+     "start": 23562,
+     "end": 23862
+    }
+   ]
+  },
+  {
+   "text": "delta, echo foxtrot golf hotel india juliet kilo lima mike november",
+   "start": 25437,
+   "end": 30375,
+   "words": [
+    {
+     "text": "delta, ",
+     "start": 25437,
+     "end": 25450
+    },
+    {
+     "text": "echo ",
+     "start": 25600,
+     "end": 25612
+    },
+    {
+     "text": "foxtrot ",
+     "start": 25837,
+     "end": 26237
+    },
+    {
+     "text": "golf ",
+     "start": 26487,
+     "end": 26562
+    },
+    {
+     "text": "hotel ",
+     "start": 27137,
+     "end": 27212
+    },
+    {
+     "text": "india ",
+     "start": 27425,
+     "end": 27512
+    },
+    {
+     "text": "juliet ",
+     "start": 28100,
+     "end": 28150
+    },
+    {
+     "text": "kilo ",
+     "start": 28350,
+     "end": 28875
+    },
+    {
+     "text": "lima ",
+     "start": 29325,
+     "end": 29775
+    },
+    {
+     "text": "mike ",
+     "start": 29937,
+     "end": 30062
+    },
+    {
+     "text": "november",
+     "start": 30312,
+     "end": 30375
+    }
+   ]
+  }
+ ]
+}

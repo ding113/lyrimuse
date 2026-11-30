@@ -1,0 +1,7 @@
+main w2v_zh zh mix,mdx,htdemucs_ft,clean FS,SEG,LW,RT
+main dolphin_base zh mix,mdx,htdemucs_ft,clean FS,SEG,LW,RT
+main dolphin_small zh mix,mdx,htdemucs_ft,clean FS,SEG,LW,RT
+main mms_fa zh mix,mdx,htdemucs_ft,clean FS,SEG,LW,RT
+main qwen3_pt zh mix,mdx,htdemucs_ft,clean FS,SEG,LW,RT
+mlx qwen3_mlx4 zh mix,mdx,htdemucs_ft,clean FS,SEG,LW,RT
+main stable_turbo zh mix,mdx,htdemucs_ft,clean FS,SEG,LW,RT

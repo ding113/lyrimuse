@@ -1,0 +1,6 @@
+main w2v_en_base en mix,htdemucs_ft,mdx FS,SEG,LW,RT
+main w2v_en_large en mix,htdemucs_ft,mdx FS,SEG,LW,RT
+main mms_fa en mix,htdemucs_ft,mdx FS,SEG,LW,RT
+main qwen3_pt en mix,htdemucs_ft,mdx FS,SEG,LW,RT
+mlx qwen3_mlx4 en mix,htdemucs_ft,mdx FS,SEG,LW,RT
+main stable_turbo en mix,htdemucs_ft,mdx FS,SEG,LW,RT

@@ -65,17 +65,19 @@ func TestSongwritersFromScored(t *testing.T) {
 }
 
 func TestLyricsEntryFromScoredSongwriters(t *testing.T) {
-	// 胜出的是 qq,名单照样取 Apple 那条;一个能用的候选都没有时,名单也照写(它描述的是这首歌)。
+	// 名单取 Apple 那条(songwritersFromScored),跟正文来源无关;一个能用的候选都没有时,名单也照写(它描述的是这首歌)。
+	// 自动解析按聚合定正文:两份正文一样时正文来源是优先级更高的 applemusic(分数低也一样)。
+	lrc := aggTestLRC(1000, "amber birch", "cedar dune", "elm fern")
 	scored := []scoredLyricCandidateResult{
-		{Source: "qq", Score: 900, Lyrics: "[00:01.00]hi"},
-		{Source: "applemusic", Score: 600, Lyrics: "[00:01.00]hi", Songwriters: []string{"甲", "乙"}},
+		{Source: "qq", Score: 900, Lyrics: lrc},
+		{Source: "applemusic", Score: 600, Lyrics: lrc, Songwriters: []string{"甲", "乙"}},
 	}
-	e, picked := lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "a", "t", "", 0, neteaseInfo{}, scored, nil, nil, true, "", nil)
-	if picked == nil || picked.Source != "qq" || !reflect.DeepEqual(e.LyricsSongwriters, []string{"甲", "乙"}) {
+	e, picked, _ := lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "a", "t", "", 0, neteaseInfo{}, scored, nil, nil, true, "")
+	if picked == nil || picked.Source != "applemusic" || !reflect.DeepEqual(e.LyricsSongwriters, []string{"甲", "乙"}) {
 		t.Fatalf("picked=%v songwriters=%q", picked, e.LyricsSongwriters)
 	}
 	none := []scoredLyricCandidateResult{{Source: "applemusic", Score: 0, Songwriters: []string{"甲"}}}
-	if e, _ := lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "a", "t", "", 0, neteaseInfo{}, none, nil, nil, true, "", nil); !reflect.DeepEqual(e.LyricsSongwriters, []string{"甲"}) {
+	if e, _, _ := lyricsEntryFromScored(lyricsDecisionPathFirstResolve, "a", "t", "", 0, neteaseInfo{}, none, nil, nil, true, ""); !reflect.DeepEqual(e.LyricsSongwriters, []string{"甲"}) {
 		t.Fatalf("没有正文的那一轮: %q", e.LyricsSongwriters)
 	}
 }

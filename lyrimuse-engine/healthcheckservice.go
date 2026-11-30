@@ -17,7 +17,7 @@ import (
 // Swift 侧同一套文件夹判据在 LyrimuseCore 的 HomeFolderAccess,两处一起改。见 15 章决策 31。
 
 // engineLaunchdLabel 是常驻服务的 launchd label,Swift 侧对应 LyrimuseIdentity.engineLaunchdLabel。
-const engineLaunchdLabel = "com.lyrimuse.collector"
+const engineLaunchdLabel = "io.github.ding113.cantilena.engine"
 
 type launchdJobState struct {
 	registered bool

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 合成夹具(原创文字):对唱换边、合唱不换边、两行同时开始、呼应交错、部分重叠、没有演唱者的行保持当前侧。 -->
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" xmlns:lm="https://github.com/Yudaotor/lyrimuse/ns/ttml/1" itunes:timing="Word" xml:lang="en">
+<head>
+<metadata>
+<ttm:agent type="person" xml:id="v1"/>
+<ttm:agent type="person" xml:id="v2"/>
+<ttm:agent type="group" xml:id="v1000"/>
+</metadata>
+</head>
+<body dur="1:10.000">
+<div begin="0:02.000" end="1:05.000">
+<p begin="0:02.000" end="0:05.200" itunes:key="L1" ttm:agent="v1"><span begin="0:02.000" end="0:02.400">We</span> <span begin="0:02.400" end="0:02.900">walked</span> <span begin="0:02.900" end="0:03.300">the</span> <span begin="0:03.300" end="0:03.900">harbour</span> <span begin="0:03.900" end="0:05.200">road</span></p>
+<p begin="0:05.600" end="0:09.000" itunes:key="L2" ttm:agent="v2"><span begin="0:05.600" end="0:06.000">You</span> <span begin="0:06.000" end="0:06.500">kept</span> <span begin="0:06.500" end="0:06.800">the</span> <span begin="0:06.800" end="0:07.400">lantern</span> <span begin="0:07.400" end="0:09.000">low</span></p>
+<p begin="0:09.400" end="0:13.000" itunes:key="L3" ttm:agent="v1"><span begin="0:09.400" end="0:09.800">Tell</span> <span begin="0:09.800" end="0:10.100">me</span> <span begin="0:10.100" end="0:10.500">where</span> <span begin="0:10.500" end="0:10.800">the</span> <span begin="0:10.800" end="0:11.400">tide</span> <span begin="0:11.400" end="0:11.700">is</span> <span begin="0:11.700" end="0:13.000">going</span></p>
+<p begin="0:11.000" end="0:12.600" itunes:key="L4" ttm:agent="v2"><span begin="0:11.000" end="0:11.400">(going,</span> <span begin="0:11.400" end="0:12.600">going)</span></p>
+<p begin="0:13.400" end="0:17.000" itunes:key="L5" ttm:agent="v1000"><span begin="0:13.400" end="0:13.900">All</span> <span begin="0:13.900" end="0:14.300">of</span> <span begin="0:14.300" end="0:14.700">us</span> <span begin="0:14.700" end="0:15.300">singing</span> <span begin="0:15.300" end="0:17.000">now</span></p>
+<p begin="0:17.400" end="0:20.500" itunes:key="L6" ttm:agent="v1"><span begin="0:17.400" end="0:17.900">Same</span> <span begin="0:17.900" end="0:18.400">time,</span> <span begin="0:18.400" end="0:19.000">top</span> <span begin="0:19.000" end="0:20.500">voice</span></p>
+<p begin="0:17.400" end="0:20.800" itunes:key="L7" ttm:agent="v2"><span begin="0:17.400" end="0:17.900">Same</span> <span begin="0:17.900" end="0:18.400">time,</span> <span begin="0:18.400" end="0:19.200">lower</span> <span begin="0:19.200" end="0:20.800">voice</span></p>
+<p begin="0:21.000" end="0:26.000" itunes:key="L8" ttm:agent="v1"><span begin="0:21.000" end="0:21.500">Call</span> <span begin="0:21.500" end="0:22.000">across</span> <span begin="0:22.000" end="0:22.400">the</span> <span begin="0:22.400" end="0:23.000">water</span> <span begin="0:24.400" end="0:24.900">and</span> <span begin="0:24.900" end="0:26.000">wait</span></p>
+<p begin="0:23.100" end="0:24.300" itunes:key="L9" ttm:agent="v2"><span begin="0:23.100" end="0:23.600">I</span> <span begin="0:23.600" end="0:24.300">answer</span></p>
+<p begin="0:26.200" end="0:29.400" itunes:key="L10" ttm:agent="v2"><span begin="0:26.200" end="0:26.700">Partial</span> <span begin="0:26.700" end="0:27.300">overlap</span> <span begin="0:27.300" end="0:27.800">starts</span> <span begin="0:27.800" end="0:29.400">here</span></p>
+<p begin="0:29.000" end="0:32.000" itunes:key="L11" ttm:agent="v1"><span begin="0:29.000" end="0:29.500">while</span> <span begin="0:29.500" end="0:30.000">this</span> <span begin="0:30.000" end="0:30.500">one</span> <span begin="0:30.500" end="0:32.000">enters</span></p>
+<p begin="0:32.300" end="0:35.000" itunes:key="L12"><span begin="0:32.300" end="0:32.800">No</span> <span begin="0:32.800" end="0:33.300">agent</span> <span begin="0:33.300" end="0:33.700">keeps</span> <span begin="0:33.700" end="0:34.100">the</span> <span begin="0:34.100" end="0:35.000">side</span></p>
+</div>
+</body>
+</tt>

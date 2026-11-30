@@ -290,7 +290,7 @@ func refreshArtistSourceAliases(now time.Time) {
 	samples := make([]sourceCreditSample, 0, len(enrichCache))
 	for k, e := range enrichCache {
 		artist, title, _ := splitEnrichKey(k)
-		samples = append(samples, sourceCreditSample{artist: artist, title: title, credit: decisionWinnerArtist(e.LyricsDecisionApplied)})
+		samples = append(samples, sourceCreditSample{artist: artist, title: title, credit: decisionWinnerArtist(e.matchedOrAppliedDecision())})
 	}
 	enrichMu.Unlock()
 	setArtistSourceAliases(deriveArtistSourceAliases(samples), now)
@@ -316,6 +316,9 @@ func loadArtistSourceAliases(path string) {
 		Latest  *slot `json:"lyrics_decision"`
 		Applied *slot `json:"lyrics_decision_applied"`
 		Same    bool  `json:"lyrics_decision_applied_same"`
+		Agg     *struct {
+			Matched *lyricsAggMatch `json:"matched"`
+		} `json:"lyrics_aggregation"`
 	}
 	if json.Unmarshal(data, &m) != nil {
 		return
@@ -328,7 +331,10 @@ func loadArtistSourceAliases(path string) {
 		if d == nil && e.Same {
 			d = e.Latest // 两槽相同时盘上只写 lyrics_decision,见 enrichjson.go
 		}
-		if d != nil {
+		// 聚合出来的歌词:署名读 lyrics_aggregation.matched(同常驻进程的 matchedOrAppliedDecision),不看存着的旧判决。
+		if e.Agg != nil && e.Agg.Matched != nil && e.Agg.Matched.Source != "" {
+			s.credit = decisionWinnerArtist(enrichEntry{LyricsAggregation: &lyricsAggregation{Matched: e.Agg.Matched}}.aggregationMatchDecision())
+		} else if d != nil {
 			full := lyricsDecision{Winner: d.Winner, WinnerArtist: d.WinnerArtist}
 			for _, c := range d.Candidates {
 				full.Candidates = append(full.Candidates, lyricsDecisionCandidate{Source: c.Source, Artist: c.Artist})

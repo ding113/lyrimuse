@@ -2,7 +2,7 @@ import Foundation
 import LyrimuseCore
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics-manager")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lyrics-manager")
 
 /// 把一次歌词缓存改动交给引擎执行。
 ///

@@ -37,7 +37,7 @@ import (
 // # 为什么只认"胜出候选的署名",不认 CanonicalArtist
 //
 // 这一档要回答的问题是"**拿什么字符串去搜歌词源**",所以证据必须是源自己吐出来的署名 ——
-// 即 LyricsDecisionApplied 里胜出那条候选的 Artist。CanonicalArtist 回答的是另一个问题
+// 即 LyricsDecisionApplied 里胜出那条候选的 Artist(聚合出来的歌词是 lyrics_aggregation.matched.artist)。CanonicalArtist 回答的是另一个问题
 // ("显示时统一用哪个写法"),而且它刻意偏中文(见 enrichEntry.CanonicalArtist 头注:
 // "David Tao/陶喆 统一成 陶喆"、"能识别就用中文名"),拿它去搜英文源是南辕北辙;更糟的是
 // 它会污染下面那道一致性判据 —— 同一歌手有的条目给 "Prince"、有的给「王子」,normLoose
@@ -126,8 +126,9 @@ func learnedAliasSelfFrom(ctx context.Context) string {
 // winningCandidateArtist 取"这条歌词最终采纳的那个候选,源那边把歌手署成什么名"。
 // 跟 lyricResolvedArtists(albumhint.go)取的是同一份证据的同一个字段路径,只是那边
 // 还额外要 CanonicalArtist、这边刻意不要(理由见 learnedSourceArtistAlias 头注)。
+// 聚合出来的歌词读 lyrics_aggregation.matched(正文基准那一条报的署名),老条目读 LyricsDecisionApplied(matchedOrAppliedDecision)。
 func winningCandidateArtist(e enrichEntry) string {
-	return decisionWinnerArtist(e.LyricsDecisionApplied)
+	return decisionWinnerArtist(e.matchedOrAppliedDecision())
 }
 
 // loadEnrichCacheReadOnly 把 enrich 缓存读进内存供**一次性子命令**查询

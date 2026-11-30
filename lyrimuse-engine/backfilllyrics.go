@@ -22,8 +22,14 @@ func adoptBackfilledLyrics(e *enrichEntry, fresh enrichEntry) bool {
 	e.LyricsKana, e.LyricsKanaChecked, e.LyricsKanaRomaFor = fresh.LyricsKana, fresh.LyricsKanaChecked, fresh.LyricsKanaRomaFor
 	e.LyricsTrLang, e.LyricsTrSource = fresh.LyricsTrLang, fresh.LyricsTrSource
 	e.SongLanguage = fresh.SongLanguage
-	e.LyricsDecision = fresh.LyricsDecision
-	e.LyricsDecisionApplied = fresh.LyricsDecisionApplied
+	// 自动解析不再产出判决(fresh 那两槽是空的):条目上已有的旧判决原样留着,出处看 lyrics_aggregation。
+	if fresh.LyricsDecision != nil {
+		e.LyricsDecision = fresh.LyricsDecision
+	}
+	if fresh.LyricsDecisionApplied != nil {
+		e.LyricsDecisionApplied = fresh.LyricsDecisionApplied
+	}
+	e.copyLyricsAggregationFrom(fresh)
 	e.LyricsSourcesSeen = fresh.LyricsSourcesSeen
 	e.LyricsSourcesResponded = fresh.LyricsSourcesResponded
 	e.LyricsSourcesSkipped = fresh.LyricsSourcesSkipped

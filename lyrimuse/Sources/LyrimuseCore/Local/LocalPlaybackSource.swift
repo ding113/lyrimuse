@@ -413,6 +413,10 @@ public final class LocalPlaybackSource: ObservableObject {
     private var musicVideoOffsetMs = 0
     /// 此刻叠进引擎的空间音频版歌词偏移,由 applyOffsets 按 spatialAudioOffsetMs 现算,见那个函数。
     private var spatialAudioOffsetMs = 0
+    /// 实时音频对齐(`AudioAlignmentService`,决策 ①)给这首歌的整首修正:只在这次播放里有效、不落盘,连同它属于哪首歌
+    /// (`lastKey`);换歌后自然失效。跟 MV / 空间音频偏移一样只进引擎与 `currentLyricsOffsetMs`,不进 `trackLyricsOffsetMs`
+    /// (「你调了多少」)。歌词舞台从 `lyricsTimelineMs` 里把它减掉、改走自己的平滑修正入口,见 `StageLiveSource`。
+    private var audioAlignmentCorrection: (trackKey: String, ms: Int)?
     /// 上一拍的播放器 bundle id —— 只为「按播放器偏移」那一层服务(见 apply() 里那处判断)。
     /// 不能靠 lastSnapshot 反推:apply() 第一行就把它换成新快照了,等走到判断处已经比不出来。
     private var lastAppliedBundleID: String?
@@ -5521,8 +5525,9 @@ public final class LocalPlaybackSource: ObservableObject {
             let cue = syncEngine.spatialAudioCue
             logger.notice("spatial audio lyrics offset: \(spatial, privacy: .public)ms (playing \(self.playingDuration(self.lastSnapshot) ?? -1, format: .fixed(precision: 3))s, script \(self.lastSnapshot?.duration ?? -1, format: .fixed(precision: 3))s, stereo \(cue?.stereoDurationMs ?? -1, privacy: .public)ms, cue \(cue?.lyricOffsetMs ?? 0, privacy: .public)ms)")
         }
-        // MV 偏移只进引擎与 currentLyricsOffsetMs(歌词对齐用),不进 trackLyricsOffsetMs(「你调了多少」)。
-        syncEngine.offsetMs = effective + musicVideoOffsetMs + spatialAudioOffsetMs
+        // MV 偏移只进引擎与 currentLyricsOffsetMs(歌词对齐用),不进 trackLyricsOffsetMs(「你调了多少」)。音频对齐的会话修正同理。
+        let audio = currentAudioAlignmentCorrectionMs
+        syncEngine.offsetMs = effective + musicVideoOffsetMs + spatialAudioOffsetMs + audio
         // 对外报的是**引擎真正在用的那个数**,含这份歌词自己带的 `[offset:]`
         // (`syncEngine.lrcOffsetMs`,见 LRCParser.parseOffsetMs)。
         //
@@ -5531,7 +5536,7 @@ public final class LocalPlaybackSource: ObservableObject {
         // 非零 offset 的歌点行会跳到隔壁行。
         // 用户可见的那两个数(设置页的基准、菜单里的单曲值)都不含它,那是对的:LRC offset
         // 不是用户调出来的,不该出现在"你调了多少"里。
-        let effectiveWithLRC = effective + musicVideoOffsetMs + spatialAudioOffsetMs + syncEngine.lrcOffsetMs
+        let effectiveWithLRC = effective + musicVideoOffsetMs + spatialAudioOffsetMs + audio + syncEngine.lrcOffsetMs
         // 只在真的变了时才赋值:这两个都是 @Published,每次赋值都会推着订阅者重渲染,
         // 而 reloadCurrentLyrics 在"歌词还没解析出来"时会被反复调用(见那边的注释)。
         if currentLyricsOffsetMs != effectiveWithLRC { currentLyricsOffsetMs = effectiveWithLRC }
@@ -5554,6 +5559,25 @@ public final class LocalPlaybackSource: ObservableObject {
     // 空操作。
     public func refreshOffsetFromStore() {
         guard lastSnapshot != nil else { return }
+        applyOffsets()
+    }
+
+    /// 此刻在播的那首的身份(换歌判据用的那个 key);音频对齐按它认「修正属于哪首歌」。还没有快照时是空串。
+    public var currentTrackIdentityKey: String { lastKey }
+
+    /// 当前这首生效的音频对齐会话修正(毫秒);不是这首的、没有的都是 0。
+    public var currentAudioAlignmentCorrectionMs: Int {
+        guard let c = audioAlignmentCorrection, c.trackKey == lastKey, !lastKey.isEmpty else { return 0 }
+        return c.ms
+    }
+
+    /// 实时音频对齐给 `trackKey` 那首歌的整首修正(毫秒,加到歌词时间轴上:歌词比人声晚时为正)。不是此刻在播的那首就不收;
+    /// 传 0 清掉。只在内存里,不进任何存档。
+    public func setAudioAlignmentCorrection(_ ms: Int, forTrackKey trackKey: String) {
+        guard !trackKey.isEmpty, trackKey == lastKey else { return }
+        let next: (trackKey: String, ms: Int)? = ms == 0 ? nil : (trackKey, ms)
+        guard next?.ms != audioAlignmentCorrection?.ms || next?.trackKey != audioAlignmentCorrection?.trackKey else { return }
+        audioAlignmentCorrection = next
         applyOffsets()
     }
 

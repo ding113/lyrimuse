@@ -417,6 +417,13 @@ func lyricSourceForHost(host string) string {
 		// Megalobiz 的公开接口(megalobiz.go),搜索和取词都在这一个主机上,全仓只有这一源请求它。歌词页 megalobiz.com 只给 App
 		// 做来源链接、引擎不请求,不进来。
 		return "megalobiz"
+	case h == "apic-appmobile.musixmatch.com" || h == "apic.musixmatch.com":
+		// Musixmatch 的两台接口主机(sourcefallback.go 的 musixmatchBases),全仓只有这一源请求它们。封面图在 s.mxmcdn.net,
+		// 跟歌词无关,不进来;别扩成 `*.musixmatch.com`:网站、追踪像素也在那个域名下。
+		return "musixmatch"
+	case h == "api.lrcmux.dev":
+		// LRCMux 的公共实例(lrcmux.go),全仓只有这一源请求它。
+		return "lrcmux"
 	}
 	return ""
 }

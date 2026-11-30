@@ -323,17 +323,20 @@ func runSettingsInteractionTests() {
     // 老设置文件里已下线的源名:读的时候剔掉,其余源名和顺序原样;写回不再带它,但更新的版本加的未知源名照旧保留。
     do {
         typealias Retired = RetiredLyricsSources
-        let retired = Retired.names.sorted()
-        expectEqual(retired.isEmpty, false, "下线源名: 名单不为空")
+        // 名单眼下是空的(Fork 把 musixmatch 接回来了,跟引擎 retiredLyricSources 一致,引擎测试钉着两边相同),
+        // 剔除逻辑拿一个假的下线源名测;真名单不含任何在用的源。
+        expectEqual(Retired.names.isDisjoint(with: ["applemusic", "musixmatch", "amll", "netease", "qq", "soda", "kugou", "lrclib"]), true,
+                    "下线源名: 名单里没有在用的源")
+        let retired = ["oldsource"]
         let legacy = #"{"lyrics_sources":["kugou","lrclib","\#(retired[0])","netease","futuresource"],"#
             + #""lyrics_source_order":["qq","\#(retired[0])","kugou","player_local","futuresource"]}"#
         let parsed = (try? JSONSerialization.jsonObject(with: Data(legacy.utf8))) as? [String: Any]
-        let sources = Retired.dropping(parsed?["lyrics_sources"] as? [String])
-        let order = Retired.dropping(parsed?["lyrics_source_order"] as? [String])
+        let sources = Retired.dropping(parsed?["lyrics_sources"] as? [String], retired: Set(retired))
+        let order = Retired.dropping(parsed?["lyrics_source_order"] as? [String], retired: Set(retired))
         expectEqual(sources, ["kugou", "lrclib", "netease", "futuresource"], "下线源名: 启用列表剔掉它,其余原样(含未知的新源名)")
         expectEqual(order, ["qq", "kugou", "player_local", "futuresource"], "下线源名: 顺序表剔掉它,其余顺序不变")
-        expectEqual(Retired.dropping(nil), nil, "下线源名: 文件里没写这个键时仍是 nil(按全部启用 / 默认顺序)")
-        expectEqual(Retired.dropping(retired), [], "下线源名: 只剩下线源时是空列表(读设置时按全部启用)")
+        expectEqual(Retired.dropping(nil, retired: Set(retired)), nil, "下线源名: 文件里没写这个键时仍是 nil(按全部启用 / 默认顺序)")
+        expectEqual(Retired.dropping(retired, retired: Set(retired)), [], "下线源名: 只剩下线源时是空列表(读设置时按全部启用)")
         let written = try? JSONSerialization.data(withJSONObject: ["lyrics_sources": sources ?? [], "lyrics_source_order": order ?? []],
                                                   options: [.sortedKeys])
         expectEqual(written.map { String(decoding: $0, as: UTF8.self).contains(retired[0]) }, false, "下线源名: 写回的内容里不再有它")
@@ -1015,8 +1018,7 @@ func runSettingsInteractionTests() {
         let unregisterAt = importBody.range(of: "unregister(dest)")?.lowerBound
         expectEqual(copyAt != nil && unregisterAt != nil && copyAt! < unregisterAt!, true,
                     "导入字体(契约): 先复制到临时文件并校验,通过后才动旧的那份")
-        for field in ["fontFamilyName", "notchFontFamilyName", "menuBarLyricsFontFamily",
-                      "lyricsWindowFontFamily", "lyricsWindowMiniFontFamily"] {
+        for field in ["fontFamilyName", "notchFontFamilyName", "menuBarLyricsFontFamily", "lyricsWindowFontFamily"] {
             expectEqual(store.contains("if settings.\(field) == font.familyName { settings.\(field) = \"\" }"), true,
                         "删除字体(契约): \(field) 仍指向删掉的族时退回系统字体")
         }
@@ -1024,7 +1026,7 @@ func runSettingsInteractionTests() {
         let reimportAt = removeBody.range(of: "if self?.isImported(font.familyName) == true {")?.lowerBound
         let resetAt = removeBody.range(of: "settings.fontFamilyName = \"\"")?.lowerBound
         expectEqual(reimportAt != nil && resetAt != nil && reimportAt! < resetAt!, true,
-                    "删除字体(契约): 名单读回来之前又导入了同一族,不退五处设置(04 章决策 110)")
+                    "删除字体(契约): 名单读回来之前又导入了同一族,不退那几处设置(04 章决策 110)")
         expectEqual(picker.contains("!customFonts.isImported($0) && customFonts.isAvailable($0)"), true,
                     "字体选择器(契约): 系统字体区不重复列导入字体、不列已删掉的族")
         expectEqual(sourceBody("private func refresh(then done:", in: store).contains("Task.detached(priority: .utility)")
@@ -1250,9 +1252,8 @@ func runSettingsInteractionTests() {
         expectEqual(design.contains("func editorToolbarGlassGroup() -> some View {")
                     && design.contains("GlassEffectContainer(spacing: 0) { self }"), true,
                     "编辑台工具栏(契约): editorToolbarGlassGroup 在 macOS 26 上单独套一层 GlassEffectContainer")
-        let uses: [(String, Int)] = [("UI/OverlayEditorStage.swift", 2), ("UI/NotchEditorStage.swift", 2),
-                                     ("UI/MenuBarEditorStage.swift", 1), ("UI/TouchBarSettingsRows.swift", 1),
-                                     ("SettingsView.swift", 1)]
+        let uses: [(String, Int)] = [("UI/NotchEditorStage.swift", 2),
+                                     ("UI/MenuBarEditorStage.swift", 1), ("UI/TouchBarSettingsRows.swift", 1)]
         for (file, count) in uses {
             expectEqual(appSource(file).components(separatedBy: ".editorToolbarGlassGroup()").count - 1, count,
                         "编辑台工具栏(契约): \(file) 的工具栏都套了 editorToolbarGlassGroup")

@@ -2091,15 +2091,10 @@ func runNotchTests() {
         expectEqual(sourceHas(view, "controller.isAdBreakNow\n || displayedArtworkImage != nil")
                     && view.contains("radioTalkStation?.image ?? playback.highResArtworkImage ?? playback.artworkImage"),
                     true, "广告态契约: 替代方块照样算「这一格占着位置」,别放行多余的布局动画(电台口白的台标也算)")
-        let window = (try? String(contentsOfFile: ui.appendingPathComponent("LyricsWindowView.swift").path,
-                                  encoding: .utf8)) ?? ""
         let panel = (try? String(contentsOfFile: ui.deletingLastPathComponent()
                                     .appendingPathComponent("MenuBar/MenuBarPanel.swift").path,
                                  encoding: .utf8)) ?? ""
-        expectEqual(window.isEmpty, false, "广告态契约: 读到 LyricsWindowView.swift")
         expectEqual(panel.isEmpty, false, "广告态契约: 读到 MenuBarPanel.swift")
-        expectEqual(window.contains("if playback.isCurrentTrackAdBreak {") && window.contains("megaphone.fill"),
-                    true, "广告态契约: 歌词窗口封面卡在广告期间换成同一枚喇叭")
         expectEqual(panel.contains("if playback.isCurrentTrackAdBreak {") && panel.contains("megaphone.fill"),
                     true, "广告态契约: 菜单栏面板那枚封面在广告期间换成同一枚喇叭")
         // 广告计数「· 1/2」。
@@ -2550,9 +2545,9 @@ func runNotchTests() {
         expectEqual(sourceHas(notchAppSettings, "notchCollapsesDuringAds = collapsesWhenPaused\n            defaults.set(collapsesWhenPaused, forKey: Keys.notchCollapsesDuringAds)")
                     && notchStageSource(read).contains("settings.notchCollapsesDuringAds = AppSettings.defaultNotchCollapsesDuringAds"), true,
                     "广告时收起契约: 没存过时继承「暂停时收起」(原来那颗连广告一起收)并写回;「恢复默认」覆盖它")
-        let overlayController = read("LyricsOverlayWindowController.swift")
-        expectEqual(sourceHas(overlayController, "AppSettings.shared.$hideWhenNoLyrics\n            .combineLatest(PlaybackCoordinator.shared.$currentTrackLacksLyrics)")
-                    && overlayController.contains("let shouldShow = OverlayVisibility.shouldShow(isVisible: isVisible, hiddenForNoLyrics: hiddenForNoLyrics,"), true,
+        let overlayController = read("../LyricsStage/FloatingLyricsController.swift")
+        expectEqual(sourceHas(overlayController, "settings.$hideWhenNoLyrics.combineLatest(playback.$currentTrackLacksLyrics)")
+                    && overlayController.contains("return OverlayVisibility.shouldShow(isVisible: isVisible, hiddenForNoLyrics: hiddenForNoLyrics,"), true,
                     "无歌词隐藏契约: 悬浮歌词订阅自己那一份开关,并进显隐判据")
         expectEqual(sourceHas(controller, "AppSettings.shared.$notchHideInFullScreen\n            .combineLatest(FullScreenSpaceMonitor.shared.$fullScreenDisplays)"), true,
                     "全屏契约: 每个实例(含镜像副本)自己订阅开关与全屏表,值从 sink 参数拿")
@@ -2884,10 +2879,10 @@ func runNotchTests() {
             (try? String(contentsOf: ui.appendingPathComponent(name), encoding: .utf8)) ?? ""
         }
         let view = notchCardSource(read), stage = notchStageSource(read)
-        let controller = read("NotchLyricsWindowController.swift"), window = read("LyricsWindowView.swift")
+        let controller = read("NotchLyricsWindowController.swift")
         let store = read("EditorialNotes.swift")
         for (name, text) in [("NotchLyricsView", view), ("NotchEditorStage", stage), ("NotchLyricsWindowController", controller),
-                             ("LyricsWindowView", window), ("EditorialNotes", store)] {
+                             ("EditorialNotes", store)] {
             expectEqual(text.isEmpty, false, "专辑简介契约: 读到 \(name).swift")
         }
         expectEqual(sourceHas(view, "if fields && controller.expandedTrackInfoShowsAlbum {\n                trackInfoAlbumLine"), true,
@@ -2922,35 +2917,6 @@ func runNotchTests() {
                     "专辑简介契约: 编辑台预览里是空实现,不从预览弹真浮框")
         expectEqual(controller.contains("NotchEditorialPanel.shared.toggle(card: card, cardFrame: frame, owner: window)"), true,
                     "专辑简介契约: 真窗口按卡片在屏幕上的位置打开浮框")
-        expectEqual(sourceHas(window, "if editorial.album != nil {\n                MoreMenuRow(title: L10n.t(\"显示专辑简介\"))"), true,
-                    "专辑简介契约: 歌词窗口「⋯」菜单只在这首有专辑简介时出现「显示专辑简介」")
-        expectEqual(sourceHas(window, "if editorial.artist != nil {\n                MoreMenuRow(title: L10n.t(\"显示歌手简介\"))"), true,
-                    "歌手简介契约: 歌词窗口「⋯」菜单只在这首有歌手简介时出现「显示歌手简介」")
-        expectEqual(sourceHas(window, "if editorial.song != nil {\n                MoreMenuRow(title: L10n.t(\"显示歌曲简介\")) {\n                    closeMoreMenu()\n                    openEditorialPanel(.song)"), true,
-                    "歌曲简介契约: 歌词窗口「⋯」菜单只在这首有歌曲简介时出现「显示歌曲简介」")
-        expectEqual(window.contains("EditorialLinkText(text: displayTitle, available: songNotes,")
-                    && window.contains(".allowsHitTesting(songNotes)")
-                    && window.contains("editorial.song != nil && !playback.isCurrentTrackAdBreak && radioTalkStation == nil"), true,
-                    "歌曲简介契约: 歌词窗口点歌名看歌曲简介;没有简介、广告、电台口白时歌名照旧不接鼠标")
-        expectEqual(window.contains("part.field == .title && radioTalkStation == nil ? .song : nil"), true,
-                    "歌曲简介契约: 迷你尺寸顶部的歌名也能点开歌曲简介,电台口白(台名)时不接")
-        expectEqual(window.contains(".onTapGesture { if available { action() } }")
-                    && window.contains("EditorialLinkText(text: text, available: editorial.card(kind) != nil,"), true,
-                    "简介契约: 歌词窗口「歌手 — 专辑」两段各自只在有对应简介时接点击")
-        expectEqual(window.components(separatedBy: "EditorialLinkText(text:").count - 1, 3,
-                    "简介契约: 完整布局的歌名、「歌手 — 专辑」与迷你顶部都用同一个可点文字组件(悬停手形光标 + 下划线)")
-        expectEqual(window.contains("NSCursor.pointingHand.push()") && window.contains("NSCursor.pop()")
-                    && sourceHas(window, ".onDisappear {\n                if cursorPushed {"), true,
-                    "简介契约: 手形光标成对 push / pop,视图消失时也还回去")
-        expectEqual(window.contains("miniHeaderPart(lines[i][j], color: color)")
-                    && window.contains(".popover(isPresented: Binding(get: { miniEditorialKind != nil },"), true,
-                    "简介契约: 迷你尺寸顶部的歌手 / 专辑也能点开简介")
-        expectEqual(window.contains("editorialSegment(playback.displayArtist, kind: .artist)")
-                    && window.contains("editorialSegment(playback.displayAlbum, kind: .album)"), true,
-                    "简介契约: 歌词窗口点歌手看歌手简介、点专辑看专辑简介")
-        expectEqual(window.contains(".onAppear { if !previewMode { EditorialNotesStore.shared.retain() } }")
-                    && window.contains(".onDisappear { if !previewMode { EditorialNotesStore.shared.release() } }"), true,
-                    "专辑简介契约: 歌词窗口开着才预取,设置页预览不算")
         expectEqual(store.components(separatedBy: "AlbumEditorialNotes.fetchAlbumPage(").count - 1, 1,
                     "简介契约: 专辑页只有一处发请求")
         expectEqual(sourceHas(store, "album = nil\n            fallback(.album, track)\n            resolveArtistFromSiblings(track)"), true,

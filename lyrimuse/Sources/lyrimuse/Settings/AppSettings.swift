@@ -339,7 +339,6 @@ final class AppSettings: ObservableObject {
         static let overlayDuetAlignmentOverride = "np:overlayDuetAlignmentOverride"
         static let overlayLineOverflow = "np:overlayLineOverflow"
         static let overlayLineChangeAnimation = "np:overlayLineChangeAnimation"
-        static let overlayNextLineArrangement = "np:overlayNextLineArrangement"
         static let overlayRomanizationSpacing = "np:overlayRomanizationSpacing"
         static let overlayTranslationSpacing = "np:overlayTranslationSpacing"
         static let overlayNextLineSpacing = "np:overlayNextLineSpacing"
@@ -422,7 +421,6 @@ final class AppSettings: ObservableObject {
         // 浓淡该停在用户上次选的档,不因为玻璃关过一次就丢。
         static let overlayGlassIntensity = "np:overlayGlassIntensity"
         // 悬浮歌词文字的不透明度(0.2~1),见 `OverlayTextOpacity`。
-        static let overlayTextOpacity = "np:overlayTextOpacity"
         // "跟随封面"——桌面悬浮歌词的前景色改用当前曲目封面算出的动态高亮色,见
         // PlaybackCoordinator.displayForegroundColor。跟 foregroundColorHex 是独立的
         // 两个字段:开着这个模式时 foregroundColorHex 仍然保留、当"没有封面数据时的
@@ -447,7 +445,6 @@ final class AppSettings: ObservableObject {
         static let notchCollapseLyricsWhenNoLyrics = "np:notchHideWhenNoLyrics"
         // 「广告时隐藏」(悬浮歌词)/「广告时收起」(灵动岛)。灵动岛那份第一次读取时从「暂停时收起」继承(那颗开关原来连广告一起收),见 init。
         static let hideDuringAds = "np:hideDuringAds"
-        static let overlayShowsTitleWhenNoLyrics = "np:overlayShowsTitleWhenNoLyrics"
         static let notchCollapsesDuringAds = "np:notchCollapsesDuringAds"
         // 收听里程碑:灵动岛自己撑开报喜(ListenMilestoneCenter)。
         static let notchListenMilestones = "np:notchListenMilestones"
@@ -458,14 +455,20 @@ final class AppSettings: ObservableObject {
         static let notchFadeLyricRowOnHover = "np:notchFadeLyricRowOnHover"
         static let notchShowsProgressLine = "np:notchShowsProgressLine"
         static let notchProgressLineStyle = "np:notchProgressLineStyle"
-        static let overlayFadeOnHover = "np:overlayFadeOnHover"
-        static let overlayDragNeedsLongPress = "np:overlayDragNeedsLongPress"
         // 悬浮歌词跟不跟着当前窗口换屏,见 overlayFollowsActiveScreen。
         static let overlayFollowsActiveScreen = "np:overlayFollowsActiveScreen"
-        // 悬停时露不露出那排播放控制按钮。默认 true = 改动前的行为。
-        static let overlayShowHoverControls = "np:overlayShowHoverControls"
-        // 悬浮歌词位置预设,取值见 OverlayPlacementMode。
-        static let overlayPlacementMode = "np:overlayPlacementMode"
+        // 悬浮歌词(新歌词引擎)的样式,见 `FloatingLyricsStyle`。旧悬浮歌词那几项的键不复用:默认值和含义都变了。
+        static let floatingLyricsFontSize = "np:floatingLyricsFontSize"
+        static let floatingLyricsLineSpacing = "np:floatingLyricsLineSpacing"
+        static let floatingLyricsMaxWidth = "np:floatingLyricsMaxWidth"
+        static let floatingLyricsMaxRows = "np:floatingLyricsMaxRows"
+        static let floatingLyricsAlignment = "np:floatingLyricsAlignment"
+        static let floatingLyricsNextLine = "np:floatingLyricsNextLine"
+        static let floatingLyricsDuetLayout = "np:floatingLyricsDuetLayout"
+        static let floatingLyricsShadow = "np:floatingLyricsShadow"
+        static let floatingLyricsUnsungOpacity = "np:floatingLyricsUnsungOpacity"
+        static let floatingLyricsSnapsToCenter = "np:floatingLyricsSnapsToCenter"
+        static let floatingLyricsAdaptiveShadow = "np:floatingLyricsAdaptiveShadow"
         // 跟 L10n.swift 里的 languageOverrideKey 必须是同一个字符串——那边只读、这里
         // 只写(负责持久化+驱动"通用"tab 的语言 Picker),两处各自独立实现,不要互相
         // import,理由见 L10n.swift 顶部注释(L10n 不依赖 @MainActor 的 AppSettings)。
@@ -486,55 +489,30 @@ final class AppSettings: ObservableObject {
         static let notchExpandedCardStyle = "np:notchExpandedCardStyle"
         static let notchShowLyrics = "np:notchShowLyrics"
         static let motionCoverEnabled = "np:motionCoverEnabled"
-        static let spotifyCanvasEnabled = "np:spotifyCanvasEnabled"
-        static let lyricsWindowBackgroundMode = "np:lyricsWindowBackgroundMode"
-        static let lyricsWindowBackgroundColorHex = "np:lyricsWindowBackgroundColorHex"
-        static let lyricsWindowBackgroundColorEndHex = "np:lyricsWindowBackgroundColorEndHex"
-        static let lyricsWindowGradientDirection = "np:lyricsWindowGradientDirection"
         static let lyricsWindowFontFamily = "np:lyricsWindowFontFamily"
-        static let lyricsWindowLyricsKaraoke = "np:lyricsWindowLyricsKaraoke"
         static let lyricsWindowFontWeight = "np:lyricsWindowFontWeight"
-        static let lyricsWindowKaraokeFill = "np:lyricsWindowKaraokeFill"
-        static let lyricsWindowKaraokeFillColorHex = "np:lyricsWindowKaraokeFillColorHex"
-        static let lyricsWindowHDRHighlight = "np:lyricsWindowHDRHighlight"
         static let lyricsWindowLyricsAlignment = "np:lyricsWindowLyricsAlignment"
-        static let lyricsWindowControlScalePercent = "np:lyricsWindowControlScalePercent"
-        static let lyricsWindowMiniHeaderFields = "np:lyricsWindowMiniHeaderFields"
-        static let lyricsWindowMiniShowsTime = "np:lyricsWindowMiniShowsTime"
-        static let lyricsWindowMiniShowsCover = "np:lyricsWindowMiniShowsCover"
-        static let lyricsWindowMiniLineOverflow = "np:lyricsWindowMiniLineOverflow"
-        static let lyricsWindowMiniLyricsLayout = "np:lyricsWindowMiniLyricsLayout"
-        static let lyricsWindowMiniLyricsKaraoke = "np:lyricsWindowMiniLyricsKaraoke"
-        static let lyricsWindowMiniFontWeight = "np:lyricsWindowMiniFontWeight"
-        static let lyricsWindowMiniKaraokeFill = "np:lyricsWindowMiniKaraokeFill"
-        static let lyricsWindowMiniKaraokeFillColorHex = "np:lyricsWindowMiniKaraokeFillColorHex"
-        static let lyricsWindowMiniShowsControls = "np:lyricsWindowMiniShowsControls"
-        static let lyricsWindowMiniShowsProgress = "np:lyricsWindowMiniShowsProgress"
-        static let lyricsWindowMiniFadeOnHover = "np:lyricsWindowMiniFadeOnHover"
-        static let lyricsWindowMiniFadeClickThrough = "np:lyricsWindowMiniFadeClickThrough"
-        static let lyricsWindowMiniHideWhenNotPlaying = "np:lyricsWindowMiniHideWhenNotPlaying"
-        static let lyricsWindowMiniHideInFullScreen = "np:lyricsWindowMiniHideInFullScreen"
-        static let lyricsWindowMiniHideWhenNoLyrics = "np:lyricsWindowMiniHideWhenNoLyrics"
-        static let lyricsWindowMiniHideDuringScreenCapture = "np:lyricsWindowMiniHideDuringScreenCapture"
-        static let lyricsWindowMiniHideDuringAds = "np:lyricsWindowMiniHideDuringAds"
-        static let lyricsWindowTextColorMode = "np:lyricsWindowTextColorMode"
-        static let lyricsWindowTextColorHex = "np:lyricsWindowTextColorHex"
-        static let lyricsWindowMiniTextColorMode = "np:lyricsWindowMiniTextColorMode"
-        static let lyricsWindowMiniTextColorHex = "np:lyricsWindowMiniTextColorHex"
-        static let lyricsWindowMiniBackgroundMode = "np:lyricsWindowMiniBackgroundMode"
-        static let lyricsWindowMiniBackgroundColorHex = "np:lyricsWindowMiniBackgroundColorHex"
-        static let lyricsWindowMiniBackgroundColorEndHex = "np:lyricsWindowMiniBackgroundColorEndHex"
-        static let lyricsWindowMiniGradientDirection = "np:lyricsWindowMiniGradientDirection"
-        static let lyricsWindowMiniFontFamily = "np:lyricsWindowMiniFontFamily"
-        static let lyricsWindowGlassIntensity = "np:lyricsWindowGlassIntensity"
-        static let lyricsWindowMiniGlassIntensity = "np:lyricsWindowMiniGlassIntensity"
-        static let lyricsWindowMiniFontSize = "np:lyricsWindowMiniFontSize"
-        static let lyricsWindowMiniHeaderWidthPercent = "np:lyricsWindowMiniHeaderWidthPercent"
-        static let lyricsWindowMiniHeaderHeightPercent = "np:lyricsWindowMiniHeaderHeightPercent"
+        // 歌词窗口(歌词舞台)的几项,见 `LyricsWindowStyle` / `LyricsWindowBackdropStyle`。
+        static let lyricsWindowFontScalePercent = "np:lyricsWindowFontScalePercent"
+        static let lyricsWindowLineSpacing = "np:lyricsWindowLineSpacing"
+        static let lyricsWindowDepthBlur = "np:lyricsWindowDepthBlur"
+        static let lyricsWindowDynamicBackground = "np:lyricsWindowDynamicBackground"
+        static let lyricsWindowBackgroundBrightness = "np:lyricsWindowBackgroundBrightness"
+        /// 动态背景「随音乐律动」。这台机器的偏好、不随配置搬家(要这台机器的「仅系统录音」授权,同 notchEqualizerFollowsAudio)。
+        static let lyricsWindowBackgroundFollowsMusic = "np:lyricsWindowBackgroundFollowsMusic"
+        // 歌词窗口左栏「播放器」(封面、歌名、进度条、播放控制、音量),见 `LyricsWindowPaneOptions`。
+        static let lyricsWindowShowsArtwork = "np:lyricsWindowShowsArtwork"
+        static let lyricsWindowShowsControls = "np:lyricsWindowShowsControls"
+        static let lyricsWindowControlsAutoHide = "np:lyricsWindowControlsAutoHide"
         static let notchCollapsesWhenPaused = "np:notchCollapsesWhenPaused"
         static let notchShowsEqualizer = "np:notchShowsEqualizer"
         /// 音浪「跟随音乐跳动」。这台机器的偏好、不随配置搬家(授权是每台机器各自的,见 ConfigPortability.machineLocalDefaultsKeys)。
         static let notchEqualizerFollowsAudio = "np:notchEqualizerFollowsAudio"
+        /// 音频对齐(按播放器放出的声音校正歌词时间)、用电池时也做整首逐字对齐。这台机器的偏好、不随配置搬家(授权和模型都是这台机器的)。
+        static let audioAlignmentEnabled = "np:audioAlignmentEnabled"
+        static let audioAlignmentOnBattery = "np:audioAlignmentOnBattery"
+        /// 音频对齐的方案二(播完后在后台算整首的逐字时间、交给引擎仲裁写回)。这台机器的偏好,同上。
+        static let audioAlignmentFullSong = "np:audioAlignmentFullSong"
         static let notchEqualizerEar = "np:notchEqualizerEar"
         static let notchExpandedShowsNextLine = "np:notchExpandedShowsNextLine"
         static let notchExpandedShowsControls = "np:notchExpandedShowsControls"
@@ -687,13 +665,20 @@ final class AppSettings: ObservableObject {
     /// (`LyricsWindowView.artworkCard`,视图环境值只能在视图里判);④ 之后唯一的
     /// 消费面是歌词窗口那张按需打开的卡,窗口没开就完全不存在这回事。
     static let defaultMotionCoverEnabled = true
-    /// Spotify Canvas 当背景:默认关。打开后只有 Spotify 本机缓存里有短片的歌才换,别的照旧。
-    static let defaultSpotifyCanvasEnabled = false
     /// 暂停时是否收起成一条:默认不收,暂停时卡片留在原地比缩回去更容易接着看。
     static let defaultNotchCollapsesWhenPaused = false
     static let defaultNotchShowsEqualizer = true
     /// 音浪跟随真实音频:默认关,打开时才要「仅系统录音」授权。
     static let defaultNotchEqualizerFollowsAudio = false
+    /// 歌词窗口动态背景随音乐律动:默认关,同上。
+    static let defaultLyricsWindowBackgroundFollowsMusic = false
+    /// 音频对齐:默认开,装好模型、给了「仅系统录音」授权才真的生效(`AudioAlignmentService.effectiveEnabled`)。
+    static let defaultAudioAlignmentEnabled = true
+    /// 整首逐字对齐默认只在接着电源时做。
+    static let defaultAudioAlignmentOnBattery = false
+    /// 计算完整逐字时间(方案二):默认关。关着时只做开头几句的校正(含沿用上次测得的偏移),出结论后采集就停;
+    /// 打开后播完才在后台算整首的逐字时间,代价是整首边播边分离人声(默认只在接着电源时做)。这是新键,以前没存过,不用迁移。
+    static let defaultAudioAlignmentFullSong = false
     static let defaultNotchEqualizerEar = NotchEqualizerEar.right
     static let defaultNotchExpandedShowsNextLine = true
     static let defaultNotchExpandedShowsControls = true
@@ -755,8 +740,6 @@ final class AppSettings: ObservableObject {
     static let defaultMenuBarHoverShowsControls = false
     /// 见 `menuBarShowsTitleWhenNoLyrics`。默认开:固定宽度模式下有词没词几何完全不变,这是主要收益。
     static let defaultMenuBarShowsTitleWhenNoLyrics = true
-    /// 见 `overlayShowsTitleWhenNoLyrics`。默认关(菜单栏那颗默认开,两颗各管各的)。
-    static let defaultOverlayShowsTitleWhenNoLyrics = false
     /// 见 `menuBarKeepsLyricsWhenPaused`。默认关:暂停收回图标是既有行为。在「重置」范围内。
     static let defaultMenuBarKeepsLyricsWhenPaused = false
     /// 菜单栏那一格显示歌词还是歌名。在「重置」范围内(`MenuBarStyleDefaults.restoreDefaults()`)。
@@ -813,8 +796,7 @@ final class AppSettings: ObservableObject {
     ///
     /// 按形态各一颗(悬浮歌词 →「文字」浮层,灵动岛 →「歌词行」浮层,菜单栏 → 既有的
     /// `menuBarLyricsKaraoke`):卡拉OK是某个面怎么画的问题,跟繁简 / 罗马音那类改歌词内容本身的
-    /// 设置不是一类,所以不做成引擎层的全局开关。歌词窗口完整 / 迷你尺寸各一颗:`lyricsWindowLyricsKaraoke` /
-    /// `lyricsWindowMiniLyricsKaraoke`。
+    /// 设置不是一类,所以不做成引擎层的全局开关。歌词窗口(歌词舞台)恒按逐字填色,没有这一颗。
     ///
     /// didSet 只写 UserDefaults;生效靠各展示面的 playback 模型订阅这个 @Published 重新压行,
     /// 见 `OverlayPlayback` / `NotchPlayback` 的 `currentLine` 订阅。
@@ -1128,10 +1110,6 @@ final class AppSettings: ObservableObject {
     /// 悬浮歌词换句时,下一句从它的位置移到当前行(仿 LyricsX)。只有 `LyricsOverlayView` 读它,见 04 章决策 52。
     @Published var overlayLineChangeAnimation: Bool {
         didSet { defaults.set(overlayLineChangeAnimation, forKey: Keys.overlayLineChangeAnimation) }
-    }
-    /// 悬浮歌词的下一句跟在下面,还是跟当前句上下交替(见 `OverlayNextLineArrangement`)。只有 `LyricsOverlayView` 读它。
-    @Published var overlayNextLineArrangement: OverlayNextLineArrangement {
-        didSet { defaults.set(overlayNextLineArrangement.rawValue, forKey: Keys.overlayNextLineArrangement) }
     }
     /// 悬浮歌词卡片里读音 / 译文 / 下一句各自离上一行多远(pt)。存原值,读的地方夹回范围,见 `OverlayRowSpacing`。
     @Published var overlayRomanizationSpacing: Double {
@@ -1548,12 +1526,6 @@ final class AppSettings: ObservableObject {
     @Published var hideDuringAds: Bool {
         didSet { defaults.set(hideDuringAds, forKey: Keys.hideDuringAds) }
     }
-    /// 悬浮歌词「无歌词时显示歌名」:这首没有能同步显示的歌词时主行写「♪ 歌名 — 歌手」,不写「纯音乐」「暂无歌词」
-    /// (判据 Core `OverlayNoLyricsTitle`)。「纯音乐/无歌词时隐藏」开着时窗口整扇藏起来,这一项不起作用、设置里置灰。
-    /// 跟菜单栏那颗 `menuBarShowsTitleWhenNoLyrics` 各管各的。见 04 章决策 104。
-    @Published var overlayShowsTitleWhenNoLyrics: Bool {
-        didSet { defaults.set(overlayShowsTitleWhenNoLyrics, forKey: Keys.overlayShowsTitleWhenNoLyrics) }
-    }
     @Published var notchCollapsesDuringAds: Bool {
         didSet { defaults.set(notchCollapsesDuringAds, forKey: Keys.notchCollapsesDuringAds) }
     }
@@ -1590,60 +1562,51 @@ final class AppSettings: ObservableObject {
     @Published var notchProgressLineStyle: NotchProgressLineStyle {
         didSet { defaults.set(notchProgressLineStyle.rawValue, forKey: Keys.notchProgressLineStyle) }
     }
-    // 指针划过悬浮歌词时让它淡下去,离开再恢复。**只对桌面悬浮歌词生效**(灵动岛贴在刘海
-    // 上、hover 是它展开的手势,让开会互相打架)。
-    //
-    // 它跟「点击穿透」解的是同一个痛点的两半:穿透保证"点得到下层",这个保证"看得到下层"。
-    // 开了背景卡片或把字号调大之后,悬浮窗仍会实打实盖住下面窗口的内容,而穿透对此无能为力。
-    //
-    // 开着它会改变鼠标监听器的生命周期:见 LyricsOverlayWindowController.syncMouseMonitors
-    // ——开着它时「锁定位置」不能把监听器整个卸掉,"锁定位置 + 划过让开"恰恰是最常见的组合。
-    // 只负责持久化,"生效"在 controller 那边(它直读这个开关)。默认 false。
-    @Published var overlayFadeOnHover: Bool {
-        didSet { defaults.set(overlayFadeOnHover, forKey: Keys.overlayFadeOnHover) }
-    }
-    /// 拖动悬浮歌词前要不要先长按 0.35 秒。
-    ///
-    /// 关掉时只有**压在歌词文字上**才立刻武装拖动,四周空白照旧穿透 —— 精准歌词热区已经能
-    /// 区分"想拖窗口"和"想点桌面",不需要再用按压时长去区分。
-    ///
-    /// 默认 false(按住歌词直接拖)。代价说清楚:压在字上的那一次点击会被窗口吃掉,穿不到
-    /// 下层 —— 想要"点哪儿都能穿透、只有长按才拖"就打开它。
-    @Published var overlayDragNeedsLongPress: Bool {
-        didSet { defaults.set(overlayDragNeedsLongPress, forKey: Keys.overlayDragNeedsLongPress) }
-    }
-    /// 指针悬停到歌词上时,要不要露出上方那排播放控制按钮。
-    ///
-    /// 这排按钮**什么时候**该出来由 `OverlayControlHitTest.chromeHoverHit` 决定(带滞后的文字
-    /// 矩形)。这个开关回答的是另一个问题:有人压根就不想要它出来 —— 再怎么调触发区域也解决不了。
-    ///
-    /// 只负责持久化,"生效"两处都是现读(View 侧经 `OverlayPlayback` 订阅这个 @Published,
-    /// 控制器侧每次鼠标事件直读 `AppSettings.shared`),所以 set 里不需要那句控制器调用,
-    /// 同 `overlayDragNeedsLongPress`。关掉的那一刻若控制排正显示着也会自愈:两侧判据
-    /// 下一拍就算出 false,热区随之不再拦截点击。
-    ///
-    /// 关掉**不影响**锁定态的解锁提示 —— 判据合并在 `OverlayControlHitTest.controlsShown`,
-    /// 那一支走的是互斥的 `hovering && lockPosition`。否则"锁定位置 + 关掉这个开关"的用户
-    /// 在悬浮窗上就再没有解锁出路了。
-    ///
-    /// 默认 true。
-    @Published var overlayShowHoverControls: Bool {
-        didSet { defaults.set(overlayShowHoverControls, forKey: Keys.overlayShowHoverControls) }
-    }
     /// 悬浮歌词「所在屏幕」:false = 固定(待在拖到的那块屏,改动前的行为),true = 跟随当前窗口(有键盘焦点的窗口
     /// 换到另一块屏时跟过去)。只负责持久化,`LyricsOverlayWindowController` 订阅它自己落位。默认 false。
     @Published var overlayFollowsActiveScreen: Bool {
         didSet { defaults.set(overlayFollowsActiveScreen, forKey: Keys.overlayFollowsActiveScreen) }
     }
-    /// 悬浮歌词的位置模式:自由拖动 / 顶部居中 / 底部居中(Dock 之上)。
-    ///
-    /// 只负责持久化,"生效"在 `LyricsOverlayWindowController` 那边 —— 它订阅这个 @Published
-    /// 自己落位(跟 lockPosition 那种"设置行的 set 里顺手调控制器"不同:位置要在屏幕 / Dock
-    /// 变化时反复重算,控制器本来就得持有这个值,直接订阅比让每个入口都记得调一次稳)。
-    /// 视图侧 `OverlayPlayback` 也读它决定内容在窗口里贴顶还是贴底。默认 `.free`。
-    @Published var overlayPlacementMode: OverlayPlacementMode {
-        didSet { defaults.set(overlayPlacementMode.rawValue, forKey: Keys.overlayPlacementMode) }
+    // 悬浮歌词(新歌词引擎)的样式:只负责持久化,`FloatingLyricsController` 订阅这几项、叠到参数表上
+    //(`FloatingLyricsStyle.applied(to:)`),改了当场生效;设置页的预览读同一份。取值范围、默认值都在 `FloatingLyricsStyle`。
+    @Published var floatingLyricsFontSize: Double {
+        didSet { defaults.set(floatingLyricsFontSize, forKey: Keys.floatingLyricsFontSize) }
     }
+    @Published var floatingLyricsLineSpacing: Double {
+        didSet { defaults.set(floatingLyricsLineSpacing, forKey: Keys.floatingLyricsLineSpacing) }
+    }
+    @Published var floatingLyricsMaxWidth: Double {
+        didSet { defaults.set(floatingLyricsMaxWidth, forKey: Keys.floatingLyricsMaxWidth) }
+    }
+    @Published var floatingLyricsMaxRows: Int {
+        didSet { defaults.set(floatingLyricsMaxRows, forKey: Keys.floatingLyricsMaxRows) }
+    }
+    @Published var floatingLyricsAlignment: StageAlignment {
+        didSet { defaults.set(floatingLyricsAlignment.rawValue, forKey: Keys.floatingLyricsAlignment) }
+    }
+    @Published var floatingLyricsNextLine: FloatingLyricsNextLine {
+        didSet { defaults.set(floatingLyricsNextLine.rawValue, forKey: Keys.floatingLyricsNextLine) }
+    }
+    @Published var floatingLyricsDuetLayout: FloatingLyricsDuetLayout {
+        didSet { defaults.set(floatingLyricsDuetLayout.rawValue, forKey: Keys.floatingLyricsDuetLayout) }
+    }
+    @Published var floatingLyricsShadow: FloatingLyricsShadow {
+        didSet { defaults.set(floatingLyricsShadow.rawValue, forKey: Keys.floatingLyricsShadow) }
+    }
+    @Published var floatingLyricsUnsungOpacity: Double {
+        didSet { defaults.set(floatingLyricsUnsungOpacity, forKey: Keys.floatingLyricsUnsungOpacity) }
+    }
+    /// 拖动时吸附到屏幕竖直中线、默认高度。拖动的时候现读。默认开。
+    @Published var floatingLyricsSnapsToCenter: Bool {
+        didSet { defaults.set(floatingLyricsSnapsToCenter, forKey: Keys.floatingLyricsSnapsToCenter) }
+    }
+    /// 悬浮歌词「随背景自动调整」阴影(`FloatingLyricsBackdropSampler`):要屏幕录制权限,没授权时安静地用固定强度、不弹框。
+    /// 默认开(`FloatingLyricsStyle.defaultAdaptiveShadow`)。随配置导出:它不会自己请求授权,带去新机器只是那边也开着。
+    @Published var floatingLyricsAdaptiveShadow: Bool {
+        didSet { defaults.set(floatingLyricsAdaptiveShadow, forKey: Keys.floatingLyricsAdaptiveShadow) }
+    }
+    /// 上面那个键,给只想盯这一项的视图用(`@AppStorage`,不用为了它观察整个 AppSettings)。
+    static let floatingLyricsAdaptiveShadowKey = Keys.floatingLyricsAdaptiveShadow
     /// App 普通窗口的外观,改了当场生效(`AppAppearanceMode.apply`)。启动时那一次在 AppDelegate。默认 `.system`。
     @Published var appearanceMode: AppAppearanceMode {
         didSet {
@@ -1798,273 +1761,67 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(motionCoverEnabled, forKey: Keys.motionCoverEnabled) }
     }
 
-    /// 歌词窗口完整尺寸「封面」背景下,有 Spotify Canvas 的歌用它的短片当背景(`PlaybackCoordinator.refreshSpotifyCanvas`)。
-    @Published var spotifyCanvasEnabled: Bool {
-        didSet { defaults.set(spotifyCanvasEnabled, forKey: Keys.spotifyCanvasEnabled) }
-    }
-
-    /// 歌词窗口的背景。默认 `.artwork`。
-    @Published var lyricsWindowBackgroundMode: LyricsWindowBackgroundMode {
-        didSet { defaults.set(lyricsWindowBackgroundMode.rawValue, forKey: Keys.lyricsWindowBackgroundMode) }
-    }
-    /// #RRGGBBAA。纯色档的颜色,也是渐变档的**起点**(上端)。
-    ///
-    /// 跟 `foregroundColorHex` 一样 didSet 缓存成 `Color`:消费点 `artworkBackground` 在 body 里,
-    /// 而这扇窗的 body 会被逐字填色的时钟带着高频求值,不该每次都重解析一遍字符串。
-    @Published var lyricsWindowBackgroundColorHex: String {
-        didSet {
-            defaults.set(lyricsWindowBackgroundColorHex, forKey: Keys.lyricsWindowBackgroundColorHex)
-            lyricsWindowBackgroundColor = Color(hexWithAlpha: lyricsWindowBackgroundColorHex,
-                                                fallback: Self.defaultLyricsWindowBackgroundColorFallback)
-        }
-    }
-    /// #RRGGBBAA。渐变档的**终点**(下端)。纯色档不读它。
-    @Published var lyricsWindowBackgroundColorEndHex: String {
-        didSet {
-            defaults.set(lyricsWindowBackgroundColorEndHex, forKey: Keys.lyricsWindowBackgroundColorEndHex)
-            lyricsWindowBackgroundColorEnd = Color(hexWithAlpha: lyricsWindowBackgroundColorEndHex,
-                                                   fallback: Self.defaultLyricsWindowBackgroundColorEndFallback)
-        }
-    }
     /// 歌词窗口的歌词字体族。**空串 = 跟随系统**,跟 `fontFamilyName`(悬浮歌词)/
     /// `notchFontFamilyName`(灵动岛)/ `menuBarLyricsFontFamily`(菜单栏)同一条规则,别为这一面
     /// 另起一套。只作用于**歌词文字**(正文 / 译文 / 罗马音),播控、时间、曲目信息那些界面元素
     /// 照旧走系统字体 —— 跟悬浮歌词那边的取舍一致:字体是给"要读的内容"配的,不是给控件配的。
     ///
-    /// 不缓存成 Font:这扇窗的字号是**跟着窗口尺寸算**的(见 LyricsWindowView.lyricFontSize),
-    /// 不像悬浮歌词那样有个固定的 fontSize 可以在 didSet 里预先派生好,只能在视图里现算。
+    /// 不缓存成 Font:这扇窗的字号是**跟着栏宽算**的(歌词舞台,见 `StageSurfaceParameters.fontSize`),网页歌词副屏
+    /// 也读这一份。
     @Published var lyricsWindowFontFamily: String {
         didSet { defaults.set(lyricsWindowFontFamily, forKey: Keys.lyricsWindowFontFamily) }
     }
-    /// 完整尺寸的「卡拉OK效果」「粗细」「已唱颜色」,跟迷你那三项同名同结构、各存各的(07 章决策 161)。卡拉OK关着时完整尺寸
-    /// 那份歌词压成整行高亮(`MiniLyricsSelection.lines`),生效靠歌词窗口的 `WindowPlayback.fullLines` 订阅它重新压行。
-    @Published var lyricsWindowLyricsKaraoke: Bool {
-        didSet { defaults.set(lyricsWindowLyricsKaraoke, forKey: Keys.lyricsWindowLyricsKaraoke) }
-    }
+    /// 歌词窗口歌词的粗细(正文;译文、读音跟着细一档)。
     @Published var lyricsWindowFontWeight: OverlayFontWeight {
         didSet { defaults.set(lyricsWindowFontWeight.rawValue, forKey: Keys.lyricsWindowFontWeight) }
     }
-    @Published var lyricsWindowKaraokeFill: LyricsWindowKaraokeFill {
-        didSet { defaults.set(lyricsWindowKaraokeFill.rawValue, forKey: Keys.lyricsWindowKaraokeFill) }
-    }
-    /// 「已唱颜色 › 自定义颜色」那一色(`custom` 档才读),默认同迷你那一色。
-    @Published var lyricsWindowKaraokeFillColorHex: String {
-        didSet {
-            defaults.set(lyricsWindowKaraokeFillColorHex, forKey: Keys.lyricsWindowKaraokeFillColorHex)
-            lyricsWindowKaraokeFillColor = Color(hexWithAlpha: lyricsWindowKaraokeFillColorHex,
-                                                 fallback: Self.defaultLyricsWindowMiniKaraokeFillColorFallback)
-        }
-    }
-    private(set) var lyricsWindowKaraokeFillColor: Color = AppSettings.defaultLyricsWindowMiniKaraokeFillColorFallback
-    /// 完整尺寸「HDR 高亮」:当前行已唱那一端在支持 HDR 的屏幕上提亮到普通白以上(`LyricsWindowHDR`),默认关。
-    /// 开着且窗口在屏上唱着时屏幕保持提亮,更耗电。迷你尺寸没有这一项。
-    @Published var lyricsWindowHDRHighlight: Bool {
-        didSet { defaults.set(lyricsWindowHDRHighlight, forKey: Keys.lyricsWindowHDRHighlight) }
-    }
-    /// 完整尺寸歌词的对齐方式。「自动」= 有对唱标记的行按声部、其余靠左;左 / 中 / 右三档所有行一律按它排,不再按声部
-    /// 分左右(`LyricsRestingAlignment.forcedDuetSide`)。迷你尺寸没有这一项。
+    /// 歌词窗口的对齐方式:设置页给「左对齐」「居中」两档,居左时对唱照旧按演唱者分左右(`LyricsWindowStyle`)。
+    /// 网页歌词副屏跟着同一份(`LyricsRestingAlignment.forcedDuetSide`)。
     @Published var lyricsWindowLyricsAlignment: LyricsRestingAlignment {
         didSet { defaults.set(lyricsWindowLyricsAlignment.rawValue, forKey: Keys.lyricsWindowLyricsAlignment) }
     }
-    /// 完整尺寸能点的控件(播放控制、歌名旁圆钮、右下那排按钮)多大,网页歌词跟着同一档。迷你尺寸没有这一项。
-    @Published var lyricsWindowControlScalePercent: Double {
-        didSet { defaults.set(lyricsWindowControlScalePercent, forKey: Keys.lyricsWindowControlScalePercent) }
-    }
-    // MARK: 迷你尺寸自己那一套外观
+    // MARK: 歌词窗口(歌词舞台)
     //
-    // 跟上面完整尺寸那组**同名同结构、各存各的**。两种尺寸是两种用法:完整尺寸多半是摊开来看的,
-    // 跟随封面好看;迷你常年钉在角落里当个小挂件,很多人要的是一块安静的纯色。共用一份配置就得
-    // 二选一,所以分开。
-    //
-    // 默认值跟完整那套逐字一致 —— 第一次切到迷你时观感不变,想改再改。
-    @Published var lyricsWindowMiniBackgroundMode: LyricsWindowBackgroundMode {
-        didSet {
-            defaults.set(lyricsWindowMiniBackgroundMode.rawValue, forKey: Keys.lyricsWindowMiniBackgroundMode)
-        }
+    // 字体族、粗细、对齐沿用上面旧窗口那三个键(用户选过的字体、粗细、居中换引擎后照旧,网页歌词副屏也跟着同一份,
+    // 连同下面的字号倍数、动态背景;见 `WindowPlayback`);
+    // 译文、读音是 `showTranslation` / `showRomanization`。下面五项是新引擎才有的,怎么叠到参数表上见 `LyricsWindowStyle`。
+    /// 字号倍数(百分比):窗口的字号跟着栏宽走,这里在那条规则上整体放大缩小。
+    @Published var lyricsWindowFontScalePercent: Double {
+        didSet { defaults.set(lyricsWindowFontScalePercent, forKey: Keys.lyricsWindowFontScalePercent) }
     }
-    @Published var lyricsWindowMiniBackgroundColorHex: String {
-        didSet {
-            defaults.set(lyricsWindowMiniBackgroundColorHex, forKey: Keys.lyricsWindowMiniBackgroundColorHex)
-            lyricsWindowMiniBackgroundColor = Color(
-                hexWithAlpha: lyricsWindowMiniBackgroundColorHex,
-                fallback: Self.defaultLyricsWindowBackgroundColorFallback)
-        }
+    /// 行距倍数(1 = 参数表原样)。
+    @Published var lyricsWindowLineSpacing: Double {
+        didSet { defaults.set(lyricsWindowLineSpacing, forKey: Keys.lyricsWindowLineSpacing) }
     }
-    @Published var lyricsWindowMiniBackgroundColorEndHex: String {
-        didSet {
-            defaults.set(lyricsWindowMiniBackgroundColorEndHex, forKey: Keys.lyricsWindowMiniBackgroundColorEndHex)
-            lyricsWindowMiniBackgroundColorEnd = Color(
-                hexWithAlpha: lyricsWindowMiniBackgroundColorEndHex,
-                fallback: Self.defaultLyricsWindowBackgroundColorEndFallback)
-        }
+    /// 景深模糊:非当前行按离焦点的距离虚化,默认开。
+    @Published var lyricsWindowDepthBlur: Bool {
+        didSet { defaults.set(lyricsWindowDepthBlur, forKey: Keys.lyricsWindowDepthBlur) }
     }
-    @Published var lyricsWindowMiniGradientDirection: LyricsWindowGradientDirection {
-        didSet {
-            defaults.set(lyricsWindowMiniGradientDirection.rawValue, forKey: Keys.lyricsWindowMiniGradientDirection)
-        }
+    /// 动态背景(Metal,跟随封面),默认开;关掉垫近黑的纯色。
+    @Published var lyricsWindowDynamicBackground: Bool {
+        didSet { defaults.set(lyricsWindowDynamicBackground, forKey: Keys.lyricsWindowDynamicBackground) }
     }
-    @Published var lyricsWindowMiniFontFamily: String {
-        didSet { defaults.set(lyricsWindowMiniFontFamily, forKey: Keys.lyricsWindowMiniFontFamily) }
+    /// 动态背景的亮度(百分比,100 = 原样)。
+    @Published var lyricsWindowBackgroundBrightness: Double {
+        didSet { defaults.set(lyricsWindowBackgroundBrightness, forKey: Keys.lyricsWindowBackgroundBrightness) }
     }
-    private(set) var lyricsWindowMiniBackgroundColor: Color = .black
-    private(set) var lyricsWindowMiniBackgroundColorEnd: Color = .black
-
-    /// 迷你尺寸顶部那一行显示哪几样(歌名/歌手/专辑)。只管迷你,完整尺寸的曲目信息在左栏、另一套。
-    @Published var lyricsWindowMiniHeaderFields: LyricsWindowMiniHeaderFields {
-        didSet {
-            defaults.set(lyricsWindowMiniHeaderFields.rawValue, forKey: Keys.lyricsWindowMiniHeaderFields)
-        }
+    /// 动态背景随音乐律动:跟着播放器放出的鼓点和低音整体轻轻放大(`RealAudioMeter` 读声音、`StageBackdropView` 画)。
+    /// 默认关,打开时才要「仅系统录音」授权。见 docs/research/lyrics-rewrite/12-backdrop-audio-pulse.md。
+    @Published var lyricsWindowBackgroundFollowsMusic: Bool {
+        didSet { defaults.set(lyricsWindowBackgroundFollowsMusic, forKey: Keys.lyricsWindowBackgroundFollowsMusic) }
     }
-    /// 迷你尺寸顶部那行下面要不要再摆一行「已播 / 总长」。
-    ///
-    /// **单独一颗设置,不并进 `lyricsWindowMiniHeaderFields`**:那个 OptionSet 管的是"这首歌的
-    /// 哪几样元数据",三样是同质的、拼在同一行里用「-」隔开;时间不是元数据、也不排在那一行里
-    /// (它自己一行、更小更淡)。并进去还会让老用户升级后默认拿不到 —— 那个键他们早就有值了,
-    /// 新加的位一律是 0;单开一颗键则是"没存过就按默认 true",所有人升级即可见。
-    @Published var lyricsWindowMiniShowsTime: Bool {
-        didSet { defaults.set(lyricsWindowMiniShowsTime, forKey: Keys.lyricsWindowMiniShowsTime) }
+    /// 歌词窗口左栏显示专辑封面(连同歌名那一行),默认开(同 Apple Music 歌词页)。跟下面「显示播放控制」都关掉就只剩歌词。
+    @Published var lyricsWindowShowsArtwork: Bool {
+        didSet { defaults.set(lyricsWindowShowsArtwork, forKey: Keys.lyricsWindowShowsArtwork) }
     }
-    /// 迷你顶部信息那一组占窗口宽度的百分之几,范围与默认见 `LyricsWindowMiniHeaderWidth`。
-    @Published var lyricsWindowMiniHeaderWidthPercent: Double {
-        didSet { defaults.set(lyricsWindowMiniHeaderWidthPercent, forKey: Keys.lyricsWindowMiniHeaderWidthPercent) }
+    /// 歌词窗口左栏显示进度条、播放控制和音量,默认开。
+    @Published var lyricsWindowShowsControls: Bool {
+        didSet { defaults.set(lyricsWindowShowsControls, forKey: Keys.lyricsWindowShowsControls) }
     }
-    /// 迷你顶部信息那一组占窗口高度的百分之几(字号和封面跟着缩放),范围与默认见 `LyricsWindowMiniHeaderSize`。
-    @Published var lyricsWindowMiniHeaderHeightPercent: Double {
-        didSet { defaults.set(lyricsWindowMiniHeaderHeightPercent, forKey: Keys.lyricsWindowMiniHeaderHeightPercent) }
+    /// 歌词窗口左栏的进度条、播放控制、音量(连同红绿灯)在指针静止或移出窗口时淡出,默认关。
+    @Published var lyricsWindowControlsAutoHide: Bool {
+        didSet { defaults.set(lyricsWindowControlsAutoHide, forKey: Keys.lyricsWindowControlsAutoHide) }
     }
-    /// 迷你顶部信息那一组左边要不要摆一枚封面小图。
-    ///
-    /// 只有迷你有这一项 —— 完整尺寸的封面是左栏那张大的,跟进度条、播控排在一起,是另一套排版。
-    @Published var lyricsWindowMiniShowsCover: Bool {
-        didSet { defaults.set(lyricsWindowMiniShowsCover, forKey: Keys.lyricsWindowMiniShowsCover) }
-    }
-    /// 迷你窗一行放不下时换行还是滚动(同悬浮歌词那颗,取舍见 `OverlayLineOverflow`)。
-    /// 完整尺寸是一整页正文,恒换行,没有这一项。
-    @Published var lyricsWindowMiniLineOverflow: OverlayLineOverflow {
-        didSet { defaults.set(lyricsWindowMiniLineOverflow.rawValue, forKey: Keys.lyricsWindowMiniLineOverflow) }
-    }
-    /// 迷你窗中间的歌词排成单行、双行还是整页列表(多行),见 `LyricsWindowMiniLyricsLayout`。
-    @Published var lyricsWindowMiniLyricsLayout: LyricsWindowMiniLyricsLayout {
-        didSet { defaults.set(lyricsWindowMiniLyricsLayout.rawValue, forKey: Keys.lyricsWindowMiniLyricsLayout) }
-    }
-    /// 迷你尺寸的「卡拉OK效果」:关掉时迷你那份歌词压成整行高亮(`MiniLyricsSelection.lines`),单行 / 双行 / 多行一样;
-    /// 完整尺寸另有一颗 `lyricsWindowLyricsKaraoke`(见 07 章决策 116)。生效靠歌词窗口的 `WindowPlayback.miniLines` 订阅它重新压行。
-    @Published var lyricsWindowMiniLyricsKaraoke: Bool {
-        didSet { defaults.set(lyricsWindowMiniLyricsKaraoke, forKey: Keys.lyricsWindowMiniLyricsKaraoke) }
-    }
-    /// 迷你尺寸歌词的粗细:选的是正文那一档,读音 / 译文按 `OverlayFontWeight.lyricsWindow*Steps` 跟着细;完整尺寸另有一颗
-    /// `lyricsWindowFontWeight`(见 07 章决策 117)。
-    @Published var lyricsWindowMiniFontWeight: OverlayFontWeight {
-        didSet { defaults.set(lyricsWindowMiniFontWeight.rawValue, forKey: Keys.lyricsWindowMiniFontWeight) }
-    }
-    /// 迷你尺寸逐字填色时已唱那一端的颜色,见 `LyricsWindowKaraokeFill`(07 章决策 117)。
-    @Published var lyricsWindowMiniKaraokeFill: LyricsWindowKaraokeFill {
-        didSet { defaults.set(lyricsWindowMiniKaraokeFill.rawValue, forKey: Keys.lyricsWindowMiniKaraokeFill) }
-    }
-    /// 「已唱颜色 › 自定义颜色」那一色(`custom` 档才读)。
-    @Published var lyricsWindowMiniKaraokeFillColorHex: String {
-        didSet {
-            defaults.set(lyricsWindowMiniKaraokeFillColorHex, forKey: Keys.lyricsWindowMiniKaraokeFillColorHex)
-            lyricsWindowMiniKaraokeFillColor = Color(hexWithAlpha: lyricsWindowMiniKaraokeFillColorHex,
-                                                     fallback: Self.defaultLyricsWindowMiniKaraokeFillColorFallback)
-        }
-    }
-    private(set) var lyricsWindowMiniKaraokeFillColor: Color = AppSettings.defaultLyricsWindowMiniKaraokeFillColorFallback
-    static let defaultLyricsWindowMiniKaraokeFillColorHex = "#FC3C44FF"
-    static let defaultLyricsWindowMiniKaraokeFillColorFallback = Color(red: 0.988, green: 0.235, blue: 0.267)
-    /// 迷你窗鼠标移上去要不要浮出那条控制条(走带三键 / 音量 / 歌词时间轴)。
-    ///
-    /// 给一颗开关而不是"想不要就别把鼠标放上去":这扇小窗常年钉在角落,指针路过它是常事,
-    /// 每次路过都弹一排按钮对"只想看歌词"的人是纯打扰。关掉之后悬停只剩窗口控件那颗胶囊。
-    @Published var lyricsWindowMiniShowsControls: Bool {
-        didSet { defaults.set(lyricsWindowMiniShowsControls, forKey: Keys.lyricsWindowMiniShowsControls) }
-    }
-    /// 迷你窗底边那条进度条平时画不画。关掉之后只在悬停浮出控制条时跟着出现(照样能拖),默认开(07 章决策 178)。
-    @Published var lyricsWindowMiniShowsProgress: Bool {
-        didSet { defaults.set(lyricsWindowMiniShowsProgress, forKey: Keys.lyricsWindowMiniShowsProgress) }
-    }
-    /// 迷你窗「悬浮淡化」:指针一进窗要不要整扇窗变透明(07 章决策 118)。默认关,同悬浮歌词那颗。
-    /// 开关在设置页迷你「行为」里,「重置」恢复成关。
-    @Published var lyricsWindowMiniFadeOnHover: Bool {
-        didSet { defaults.set(lyricsWindowMiniFadeOnHover, forKey: Keys.lyricsWindowMiniFadeOnHover) }
-    }
-    /// 「悬浮淡化」的从属项「淡化时点按穿透」(07 章决策 144):淡着的时候点按落到下面的窗口,按住 ⌥ 恢复。默认关。
-    @Published var lyricsWindowMiniFadeClickThrough: Bool {
-        didSet { defaults.set(lyricsWindowMiniFadeClickThrough, forKey: Keys.lyricsWindowMiniFadeClickThrough) }
-    }
-    /// 迷你窗「暂停时隐藏」「全屏时隐藏」(07 章决策 142),默认都关。跟悬浮歌词、灵动岛那几颗同名开关各管各的。
-    /// 开关在设置页迷你「行为」里,「重置」恢复成关;执行在 `LyricsMiniPanelAutoHide`。
-    @Published var lyricsWindowMiniHideWhenNotPlaying: Bool {
-        didSet { defaults.set(lyricsWindowMiniHideWhenNotPlaying, forKey: Keys.lyricsWindowMiniHideWhenNotPlaying) }
-    }
-    @Published var lyricsWindowMiniHideInFullScreen: Bool {
-        didSet { defaults.set(lyricsWindowMiniHideInFullScreen, forKey: Keys.lyricsWindowMiniHideInFullScreen) }
-    }
-    /// 迷你窗「纯音乐/无歌词时隐藏」(07 章决策 190),默认关;判据同悬浮歌词那颗 `hideWhenNoLyrics`,开关各管各的。
-    @Published var lyricsWindowMiniHideWhenNoLyrics: Bool {
-        didSet { defaults.set(lyricsWindowMiniHideWhenNoLyrics, forKey: Keys.lyricsWindowMiniHideWhenNoLyrics) }
-    }
-    /// 迷你窗「截屏时隐藏」(面板 `sharingType = .none`,接线在 `LyricsMiniPanelHost.make`)、「广告时隐藏」(执行在
-    /// `LyricsMiniPanelAutoHide`),默认都关,同悬浮歌词那两颗;开关各管各的。见 07 章决策 209。
-    @Published var lyricsWindowMiniHideDuringScreenCapture: Bool {
-        didSet { defaults.set(lyricsWindowMiniHideDuringScreenCapture, forKey: Keys.lyricsWindowMiniHideDuringScreenCapture) }
-    }
-    @Published var lyricsWindowMiniHideDuringAds: Bool {
-        didSet { defaults.set(lyricsWindowMiniHideDuringAds, forKey: Keys.lyricsWindowMiniHideDuringAds) }
-    }
-    /// 歌词文字色怎么定(完整 / 迷你各一套,同这一族其余外观设置)。判据与边界见
-    /// `LyricsWindowTextColorMode`;`.custom` 档才读下面那个 hex。
-    @Published var lyricsWindowTextColorMode: LyricsWindowTextColorMode {
-        didSet { defaults.set(lyricsWindowTextColorMode.rawValue, forKey: Keys.lyricsWindowTextColorMode) }
-    }
-    @Published var lyricsWindowTextColorHex: String {
-        didSet {
-            defaults.set(lyricsWindowTextColorHex, forKey: Keys.lyricsWindowTextColorHex)
-            lyricsWindowTextColor = Color(hexWithAlpha: lyricsWindowTextColorHex,
-                                          fallback: Self.defaultLyricsWindowTextColorFallback)
-        }
-    }
-    @Published var lyricsWindowMiniTextColorMode: LyricsWindowTextColorMode {
-        didSet {
-            defaults.set(lyricsWindowMiniTextColorMode.rawValue, forKey: Keys.lyricsWindowMiniTextColorMode)
-        }
-    }
-    @Published var lyricsWindowMiniTextColorHex: String {
-        didSet {
-            defaults.set(lyricsWindowMiniTextColorHex, forKey: Keys.lyricsWindowMiniTextColorHex)
-            lyricsWindowMiniTextColor = Color(hexWithAlpha: lyricsWindowMiniTextColorHex,
-                                              fallback: Self.defaultLyricsWindowTextColorFallback)
-        }
-    }
-    private(set) var lyricsWindowTextColor: Color = .white
-    private(set) var lyricsWindowMiniTextColor: Color = .white
-    /// 迷你尺寸的歌词字号**上限**。
-    ///
-    /// 不是"最终字号"。迷你的字号一直是跟着窗口尺寸算的(窗口拖小时字得跟着小,否则一句话
-    /// 要占三行),这颗设置给的是那个算式的上限 —— 窗口够大时按用户设定,窗口小了仍被宽高压下来
-    /// (见 LyricsWindowView.miniFontSize)。默认 34 = 460pt 宽的窗口按那个算式算出来的值。
-    ///
-    /// 完整尺寸**不给**这颗:那边一屏排七行、字号由视口高度反推(lyricFontSize),再加一根滑杆
-    /// 就是两套规则打架 —— 拖窗口会把用户调好的数悄悄改掉。
-    @Published var lyricsWindowMiniFontSize: Double {
-        didSet { defaults.set(lyricsWindowMiniFontSize, forKey: Keys.lyricsWindowMiniFontSize) }
-    }
-    /// 毛玻璃浓淡。只有 `.glass` 档读它;复用悬浮歌词那套五档 Material,不另起一套档位。
-    @Published var lyricsWindowGlassIntensity: OverlayGlassIntensity {
-        didSet { defaults.set(lyricsWindowGlassIntensity.rawValue, forKey: Keys.lyricsWindowGlassIntensity) }
-    }
-    @Published var lyricsWindowMiniGlassIntensity: OverlayGlassIntensity {
-        didSet {
-            defaults.set(lyricsWindowMiniGlassIntensity.rawValue, forKey: Keys.lyricsWindowMiniGlassIntensity)
-        }
-    }
-    /// 渐变方向。只有 `.gradient` 档读它。
-    @Published var lyricsWindowGradientDirection: LyricsWindowGradientDirection {
-        didSet { defaults.set(lyricsWindowGradientDirection.rawValue, forKey: Keys.lyricsWindowGradientDirection) }
-    }
-    /// 上面两个 hex 的 Color 缓存(didSet 维护,别直接写)。
-    private(set) var lyricsWindowBackgroundColor: Color = .black
-    private(set) var lyricsWindowBackgroundColorEnd: Color = .black
     /// 暂停时灵动岛要不要缩到最小(广告时另有一颗 `notchCollapsesDuringAds`)—— 只剩贴着刘海的一小块,两只耳朵退化成
     /// "左封面、右音浪"的 iPhone 灵动岛式极简形态。关掉之后暂停时卡片保持暂停前的稳态/
     /// 展开尺寸不收缩,跟正常播放时一样显示歌名/歌词(位置冻结在暂停那一刻)。
@@ -2085,6 +1842,18 @@ final class AppSettings: ObservableObject {
     /// 音浪按播放器此刻的声音跳(`RealAudioMeter`),读不到时照旧按歌词时间轴。默认 `false`。
     @Published var notchEqualizerFollowsAudio: Bool {
         didSet { defaults.set(notchEqualizerFollowsAudio, forKey: Keys.notchEqualizerFollowsAudio) }
+    }
+    /// 音频对齐(`AudioAlignmentService`):开播后用开头几句的人声校正整首歌词时间,第一次完整播完后在后台算逐字时间交给引擎。默认 `true`。
+    @Published var audioAlignmentEnabled: Bool {
+        didSet { defaults.set(audioAlignmentEnabled, forKey: Keys.audioAlignmentEnabled) }
+    }
+    /// 用电池时也做整首逐字对齐(边播边分离一整首,耗电)。默认 `false`。
+    @Published var audioAlignmentOnBattery: Bool {
+        didSet { defaults.set(audioAlignmentOnBattery, forKey: Keys.audioAlignmentOnBattery) }
+    }
+    /// 计算完整逐字时间(方案二,`AudioAlignmentService`):播完一首在后台算整首的逐字时间、交给引擎仲裁写回。默认 `false`。
+    @Published var audioAlignmentFullSong: Bool {
+        didSet { defaults.set(audioAlignmentFullSong, forKey: Keys.audioAlignmentFullSong) }
     }
     /// 音浪贴哪只耳朵的外缘。默认 `.right`。
     @Published var notchEqualizerEar: NotchEqualizerEar {
@@ -2382,34 +2151,10 @@ final class AppSettings: ObservableObject {
     @Published var overlayGlassIntensity: OverlayGlassIntensity {
         didSet { defaults.set(overlayGlassIntensity.rawValue, forKey: Keys.overlayGlassIntensity) }
     }
-    /// 悬浮歌词文字整块的不透明度,跟文字颜色从哪来无关,跟自定义颜色自带的透明度相乘。读的时候已夹回范围,
-    /// 没存过是 1(`OverlayTextOpacity.defaultValue`)。见 04 章决策 99。
-    @Published var overlayTextOpacity: Double {
-        didSet { defaults.set(overlayTextOpacity, forKey: Keys.overlayTextOpacity) }
-    }
-    /// 「自定义」档那颗调色盘没被改过时的起点。取白色 = 这扇窗一直以来的正文色,从它开始调
-    /// 比从一个随机颜色开始更接近用户心里的"现在这样,我微调一下"。
-    static let defaultLyricsWindowTextColorHex = "#FFFFFFFF"
-    static let defaultLyricsWindowTextColorFallback = Color.white
-    /// 迷你字号上限的默认值 / 可调区间。区间两头都有实测依据:14 以下在 460pt 宽里已经小到
-    /// 不如去看菜单栏那一行;48 以上一句中文就顶到两行、把下一行和译文挤出窗外。
-    static let defaultLyricsWindowMiniFontSize: Double = 34
-    static let lyricsWindowMiniFontSizeRange: ClosedRange<Double> = 14...48
-
     /// 读盘时把数值夹进滑杆的范围。
     static func clamped(_ value: Double, to range: ClosedRange<Double>) -> Double {
         min(max(value, range.lowerBound), range.upperBound)
     }
-
-    /// 自定义背景的默认配色:深蓝灰到近黑的竖向渐变。
-    ///
-    /// 默认档位是「跟随封面」,所以这两个值只在用户**主动切到**纯色/渐变那一刻才第一次被看到 ——
-    /// 给一个能直接用的深色,而不是纯黑或透明:切过去看到一片全黑会让人以为设置坏了,而透明
-    /// 又会撞上"白字配浅底"(这扇窗的文字默认是白的,见 LyricsWindowBackgroundLuma)。
-    static let defaultLyricsWindowBackgroundColorHex = "#2B2D42FF"
-    static let defaultLyricsWindowBackgroundColorEndHex = "#12131AFF"
-    static let defaultLyricsWindowBackgroundColorFallback = Color(red: 0.169, green: 0.176, blue: 0.259)
-    static let defaultLyricsWindowBackgroundColorEndFallback = Color(red: 0.071, green: 0.075, blue: 0.102)
 
     /// 「背景可见」= 背景色 alpha > 0.02 **或**毛玻璃开着。三处联动都读它:窗口阴影
     /// (LyricsOverlayWindowController)、拖拽捕获层(LyricsOverlayView.overlayBackground)、
@@ -2652,7 +2397,8 @@ final class AppSettings: ObservableObject {
         silentLaunch = (defaults.object(forKey: Keys.silentLaunch) as? Bool) ?? false
         receiveBetaUpdates = (defaults.object(forKey: Keys.receiveBetaUpdates) as? Bool) ?? false
         youTubeMusicAutoSkipAds = (defaults.object(forKey: Keys.youTubeMusicAutoSkipAds) as? Bool) ?? false
-        telemetryEnabled = (defaults.object(forKey: Keys.telemetryEnabled) as? Bool) ?? true
+        // Fork 默认不发遥测:上游的统计端点(telemetry.yudaotor.me)不该收到改了名的 Fork 的数据。
+        telemetryEnabled = (defaults.object(forKey: Keys.telemetryEnabled) as? Bool) ?? false
         if let raw = defaults.array(forKey: Keys.launchPlayersOnLyrimuseOpen) as? [String] {
             launchPlayersOnLyrimuseOpen = Set(raw.compactMap(PlaybackPlayer.init(rawValue:)))
         } else {
@@ -2729,8 +2475,6 @@ final class AppSettings: ObservableObject {
             .flatMap(OverlayLineOverflow.init(rawValue:)) ?? .wrap
         // 默认关:换句一直是直接换掉,升级上来的人看到的不变。
         overlayLineChangeAnimation = (defaults.object(forKey: Keys.overlayLineChangeAnimation) as? Bool) ?? false
-        overlayNextLineArrangement = defaults.string(forKey: Keys.overlayNextLineArrangement)
-            .flatMap(OverlayNextLineArrangement.init(rawValue:)) ?? .below
         overlayRomanizationSpacing = (defaults.object(forKey: Keys.overlayRomanizationSpacing) as? Double)
             ?? OverlayRowSpacing.defaultValue
         overlayTranslationSpacing = (defaults.object(forKey: Keys.overlayTranslationSpacing) as? Double)
@@ -2846,19 +2590,25 @@ final class AppSettings: ObservableObject {
         overlayRainbow = (defaults.object(forKey: Keys.overlayRainbow) as? Bool) ?? false
         overlayGlassIntensity = defaults.string(forKey: Keys.overlayGlassIntensity)
             .flatMap(OverlayGlassIntensity.init(rawValue:)) ?? .default
-        overlayTextOpacity = OverlayTextOpacity.clamped(defaults.object(forKey: Keys.overlayTextOpacity) as? Double)
         textStrokeColorHex = defaults.string(forKey: Keys.textStrokeColorHex) ?? ColorTheme.defaultTheme.textStrokeColorHex
         textStrokeWidth = defaults.string(forKey: Keys.textStrokeWidth).flatMap(OverlayTextStrokeWidth.init(rawValue:)) ?? .default
         lockPosition = (defaults.object(forKey: Keys.lockPosition) as? Bool) ?? false
-        overlayFadeOnHover = (defaults.object(forKey: Keys.overlayFadeOnHover) as? Bool) ?? false
-        overlayDragNeedsLongPress =
-            (defaults.object(forKey: Keys.overlayDragNeedsLongPress) as? Bool) ?? false
-        overlayShowHoverControls =
-            (defaults.object(forKey: Keys.overlayShowHoverControls) as? Bool) ?? true
         overlayFollowsActiveScreen = defaults.bool(forKey: Keys.overlayFollowsActiveScreen)
-        // 默认自由拖动:这是改动前唯一的行为,老用户的窗口不能因为升级自己跑去居中。
-        overlayPlacementMode = defaults.string(forKey: Keys.overlayPlacementMode)
-            .flatMap(OverlayPlacementMode.init(rawValue:)) ?? .free
+        floatingLyricsFontSize = (defaults.object(forKey: Keys.floatingLyricsFontSize) as? Double) ?? FloatingLyricsStyle.defaultFontSize
+        floatingLyricsLineSpacing = (defaults.object(forKey: Keys.floatingLyricsLineSpacing) as? Double) ?? 1
+        floatingLyricsMaxWidth = (defaults.object(forKey: Keys.floatingLyricsMaxWidth) as? Double) ?? FloatingLyricsStyle.defaultMaxWidth
+        floatingLyricsMaxRows = (defaults.object(forKey: Keys.floatingLyricsMaxRows) as? Int) ?? 2
+        floatingLyricsAlignment = defaults.string(forKey: Keys.floatingLyricsAlignment).flatMap(StageAlignment.init(rawValue:)) ?? .center
+        floatingLyricsNextLine = defaults.string(forKey: Keys.floatingLyricsNextLine)
+            .flatMap(FloatingLyricsNextLine.init(rawValue:)) ?? .auto
+        floatingLyricsDuetLayout = defaults.string(forKey: Keys.floatingLyricsDuetLayout)
+            .flatMap(FloatingLyricsDuetLayout.init(rawValue:)) ?? .split
+        floatingLyricsShadow = defaults.string(forKey: Keys.floatingLyricsShadow).flatMap(FloatingLyricsShadow.init(rawValue:)) ?? .standard
+        floatingLyricsUnsungOpacity = (defaults.object(forKey: Keys.floatingLyricsUnsungOpacity) as? Double)
+            ?? FloatingLyricsStyle.defaultUnsungOpacity
+        floatingLyricsSnapsToCenter = (defaults.object(forKey: Keys.floatingLyricsSnapsToCenter) as? Bool) ?? true
+        // 默认开,同 `FloatingLyricsStyle.defaultAdaptiveShadow`(功能清单的生成脚本按这里的字面量核默认值,selftest 核两处一致)。
+        floatingLyricsAdaptiveShadow = (defaults.object(forKey: Keys.floatingLyricsAdaptiveShadow) as? Bool) ?? true
         // 灵动岛那两个的**兜底不是 false,而是悬浮歌词那一份的值**(拆分时的
         // 迁移)。拆之前两个形态共用一份,老用户如果配的是"截屏时隐藏",拆完必须两边都还
         // 隐藏 —— 兜底写 false 的话,他的灵动岛会在某次升级后**悄悄开始出现在截图里**,而他
@@ -2955,116 +2705,33 @@ final class AppSettings: ObservableObject {
             .flatMap(NotchCardStyle.init(rawValue:)) ?? Self.defaultNotchExpandedCardStyle
         notchShowLyrics = (defaults.object(forKey: Keys.notchShowLyrics) as? Bool) ?? Self.defaultNotchShowLyrics
         motionCoverEnabled = (defaults.object(forKey: Keys.motionCoverEnabled) as? Bool) ?? Self.defaultMotionCoverEnabled
-        spotifyCanvasEnabled = (defaults.object(forKey: Keys.spotifyCanvasEnabled) as? Bool) ?? Self.defaultSpotifyCanvasEnabled
-        lyricsWindowBackgroundMode = defaults.string(forKey: Keys.lyricsWindowBackgroundMode)
-            .flatMap(LyricsWindowBackgroundMode.init(rawValue:)) ?? .artwork
-        lyricsWindowBackgroundColorHex = defaults.string(forKey: Keys.lyricsWindowBackgroundColorHex)
-            ?? Self.defaultLyricsWindowBackgroundColorHex
-        lyricsWindowBackgroundColorEndHex = defaults.string(forKey: Keys.lyricsWindowBackgroundColorEndHex)
-            ?? Self.defaultLyricsWindowBackgroundColorEndHex
-        lyricsWindowGradientDirection = defaults.string(forKey: Keys.lyricsWindowGradientDirection)
-            .flatMap(LyricsWindowGradientDirection.init(rawValue:)) ?? .vertical
         lyricsWindowFontFamily = defaults.string(forKey: Keys.lyricsWindowFontFamily) ?? ""
-        // 没存过时:卡拉 OK 开、加粗、跟随文字颜色、自动对齐。
-        lyricsWindowLyricsKaraoke = (defaults.object(forKey: Keys.lyricsWindowLyricsKaraoke) as? Bool) ?? true
+        // 没存过时:加粗、自动对齐(歌词舞台按居左排)。
         lyricsWindowFontWeight = defaults.string(forKey: Keys.lyricsWindowFontWeight)
             .flatMap(OverlayFontWeight.init(rawValue:)) ?? .bold
-        lyricsWindowKaraokeFill = defaults.string(forKey: Keys.lyricsWindowKaraokeFill)
-            .flatMap(LyricsWindowKaraokeFill.init(rawValue:)) ?? .text
-        let fullFillHex = defaults.string(forKey: Keys.lyricsWindowKaraokeFillColorHex)
-            ?? Self.defaultLyricsWindowMiniKaraokeFillColorHex
-        lyricsWindowKaraokeFillColorHex = fullFillHex
-        lyricsWindowKaraokeFillColor = Color(hexWithAlpha: fullFillHex,
-                                             fallback: Self.defaultLyricsWindowMiniKaraokeFillColorFallback)
         lyricsWindowLyricsAlignment = defaults.string(forKey: Keys.lyricsWindowLyricsAlignment)
             .flatMap(LyricsRestingAlignment.init(rawValue:)) ?? .automatic
-        lyricsWindowControlScalePercent = Self.clamped(
-            (defaults.object(forKey: Keys.lyricsWindowControlScalePercent) as? Double)
-                ?? LyricsWindowControlScale.defaultPercent,
-            to: LyricsWindowControlScale.percentRange)
-        lyricsWindowHDRHighlight = (defaults.object(forKey: Keys.lyricsWindowHDRHighlight) as? Bool) ?? false
-        // 没存过(全新安装 / 老用户升级)才落默认档。不能用 `integer(forKey:)` 直接取 ——
-        // 它对"没存过"和"存了 0(一样都不显示)"返回同一个 0,后者是合法选择,会被悄悄改回默认。
-        lyricsWindowMiniHeaderFields = (defaults.object(forKey: Keys.lyricsWindowMiniHeaderFields) as? Int)
-            .map(LyricsWindowMiniHeaderFields.init(rawValue:)) ?? .default
-        // 同上那条"没存过才落默认"的写法:`bool(forKey:)` 对没存过也返回 false,会让默认变成关。
-        lyricsWindowMiniShowsTime = (defaults.object(forKey: Keys.lyricsWindowMiniShowsTime) as? Bool) ?? true
-        // 这三项读盘夹回滑杆的范围(同悬浮歌词字号):手改过、导入的越界值会让读数跟实际生效的对不上。
-        lyricsWindowMiniHeaderWidthPercent = Self.clamped(
-            (defaults.object(forKey: Keys.lyricsWindowMiniHeaderWidthPercent) as? Double)
-                ?? LyricsWindowMiniHeaderWidth.defaultPercent,
-            to: LyricsWindowMiniHeaderWidth.percentRange)
-        lyricsWindowMiniHeaderHeightPercent = Self.clamped(
-            (defaults.object(forKey: Keys.lyricsWindowMiniHeaderHeightPercent) as? Double)
-                ?? LyricsWindowMiniHeaderSize.defaultPercent,
-            to: LyricsWindowMiniHeaderSize.percentRange)
-        lyricsWindowMiniShowsCover =
-            (defaults.object(forKey: Keys.lyricsWindowMiniShowsCover) as? Bool) ?? true
-        // 默认 .wrap:换行是迷你窗一直以来的排法,升级上来的人排版不变。
-        lyricsWindowMiniLineOverflow = defaults.string(forKey: Keys.lyricsWindowMiniLineOverflow)
-            .flatMap(OverlayLineOverflow.init(rawValue:)) ?? .wrap
-        // 默认 .twoLines(存盘值 compact):两行是迷你窗一直以来的样子,升级上来的人不变。
-        lyricsWindowMiniLyricsLayout = defaults.string(forKey: Keys.lyricsWindowMiniLyricsLayout)
-            .flatMap(LyricsWindowMiniLyricsLayout.init(rawValue:)) ?? .twoLines
-        // 默认开:迷你的歌词本来就逐字填色,升级上来的人不变。
-        lyricsWindowMiniLyricsKaraoke = (defaults.object(forKey: Keys.lyricsWindowMiniLyricsKaraoke) as? Bool) ?? true
-        // 默认加粗、跟随文字颜色:迷你的歌词一直是这样画的,升级上来的人不变。
-        lyricsWindowMiniFontWeight = defaults.string(forKey: Keys.lyricsWindowMiniFontWeight)
-            .flatMap(OverlayFontWeight.init(rawValue:)) ?? .bold
-        lyricsWindowMiniKaraokeFill = defaults.string(forKey: Keys.lyricsWindowMiniKaraokeFill)
-            .flatMap(LyricsWindowKaraokeFill.init(rawValue:)) ?? .text
-        let miniFillHex = defaults.string(forKey: Keys.lyricsWindowMiniKaraokeFillColorHex)
-            ?? Self.defaultLyricsWindowMiniKaraokeFillColorHex
-        lyricsWindowMiniKaraokeFillColorHex = miniFillHex
-        lyricsWindowMiniKaraokeFillColor = Color(hexWithAlpha: miniFillHex,
-                                                 fallback: Self.defaultLyricsWindowMiniKaraokeFillColorFallback)
-        lyricsWindowMiniShowsControls =
-            (defaults.object(forKey: Keys.lyricsWindowMiniShowsControls) as? Bool) ?? true
-        lyricsWindowMiniShowsProgress =
-            (defaults.object(forKey: Keys.lyricsWindowMiniShowsProgress) as? Bool) ?? true
-        lyricsWindowMiniFadeOnHover = (defaults.object(forKey: Keys.lyricsWindowMiniFadeOnHover) as? Bool) ?? false
-        lyricsWindowMiniFadeClickThrough =
-            (defaults.object(forKey: Keys.lyricsWindowMiniFadeClickThrough) as? Bool) ?? false
-        lyricsWindowMiniHideWhenNotPlaying =
-            (defaults.object(forKey: Keys.lyricsWindowMiniHideWhenNotPlaying) as? Bool) ?? false
-        lyricsWindowMiniHideInFullScreen =
-            (defaults.object(forKey: Keys.lyricsWindowMiniHideInFullScreen) as? Bool) ?? false
-        lyricsWindowMiniHideWhenNoLyrics =
-            (defaults.object(forKey: Keys.lyricsWindowMiniHideWhenNoLyrics) as? Bool) ?? false
-        lyricsWindowMiniHideDuringScreenCapture =
-            (defaults.object(forKey: Keys.lyricsWindowMiniHideDuringScreenCapture) as? Bool) ?? false
-        lyricsWindowMiniHideDuringAds =
-            (defaults.object(forKey: Keys.lyricsWindowMiniHideDuringAds) as? Bool) ?? false
-        lyricsWindowTextColorMode = defaults.string(forKey: Keys.lyricsWindowTextColorMode)
-            .flatMap(LyricsWindowTextColorMode.init(rawValue:)) ?? .auto
-        lyricsWindowTextColorHex = defaults.string(forKey: Keys.lyricsWindowTextColorHex)
-            ?? Self.defaultLyricsWindowTextColorHex
-        lyricsWindowMiniTextColorMode = defaults.string(forKey: Keys.lyricsWindowMiniTextColorMode)
-            .flatMap(LyricsWindowTextColorMode.init(rawValue:)) ?? .auto
-        lyricsWindowMiniTextColorHex = defaults.string(forKey: Keys.lyricsWindowMiniTextColorHex)
-            ?? Self.defaultLyricsWindowTextColorHex
-        lyricsWindowMiniBackgroundMode = defaults.string(forKey: Keys.lyricsWindowMiniBackgroundMode)
-            .flatMap(LyricsWindowBackgroundMode.init(rawValue:)) ?? .artwork
-        lyricsWindowMiniBackgroundColorHex = defaults.string(forKey: Keys.lyricsWindowMiniBackgroundColorHex)
-            ?? Self.defaultLyricsWindowBackgroundColorHex
-        lyricsWindowMiniBackgroundColorEndHex = defaults.string(forKey: Keys.lyricsWindowMiniBackgroundColorEndHex)
-            ?? Self.defaultLyricsWindowBackgroundColorEndHex
-        lyricsWindowMiniGradientDirection = defaults.string(forKey: Keys.lyricsWindowMiniGradientDirection)
-            .flatMap(LyricsWindowGradientDirection.init(rawValue:)) ?? .vertical
-        lyricsWindowMiniFontFamily = defaults.string(forKey: Keys.lyricsWindowMiniFontFamily) ?? ""
-        lyricsWindowGlassIntensity = defaults.string(forKey: Keys.lyricsWindowGlassIntensity)
-            .flatMap(OverlayGlassIntensity.init(rawValue:)) ?? .default
-        lyricsWindowMiniGlassIntensity = defaults.string(forKey: Keys.lyricsWindowMiniGlassIntensity)
-            .flatMap(OverlayGlassIntensity.init(rawValue:)) ?? .default
-        lyricsWindowMiniFontSize = Self.clamped(
-            (defaults.object(forKey: Keys.lyricsWindowMiniFontSize) as? Double) ?? Self.defaultLyricsWindowMiniFontSize,
-            to: Self.lyricsWindowMiniFontSizeRange)
+        // 读盘夹回滑杆的范围:手改过、导入的越界值会让读数跟实际生效的对不上。
+        lyricsWindowFontScalePercent = Self.clamped(
+            (defaults.object(forKey: Keys.lyricsWindowFontScalePercent) as? Double) ?? LyricsWindowStyle.defaultFontScale,
+            to: LyricsWindowStyle.fontScaleRange)
+        lyricsWindowLineSpacing = Self.clamped((defaults.object(forKey: Keys.lyricsWindowLineSpacing) as? Double) ?? 1,
+                                               to: LyricsWindowStyle.lineSpacingRange)
+        lyricsWindowDepthBlur = (defaults.object(forKey: Keys.lyricsWindowDepthBlur) as? Bool) ?? true
+        lyricsWindowDynamicBackground = (defaults.object(forKey: Keys.lyricsWindowDynamicBackground) as? Bool) ?? true
+        lyricsWindowBackgroundBrightness = Self.clamped(
+            (defaults.object(forKey: Keys.lyricsWindowBackgroundBrightness) as? Double)
+                ?? LyricsWindowBackdropStyle.defaultBrightness,
+            to: LyricsWindowBackdropStyle.brightnessRange)
+        lyricsWindowBackgroundFollowsMusic = (defaults.object(forKey: Keys.lyricsWindowBackgroundFollowsMusic) as? Bool)
+            ?? Self.defaultLyricsWindowBackgroundFollowsMusic
+        lyricsWindowShowsArtwork = (defaults.object(forKey: Keys.lyricsWindowShowsArtwork) as? Bool) ?? true
+        lyricsWindowShowsControls = (defaults.object(forKey: Keys.lyricsWindowShowsControls) as? Bool) ?? true
+        lyricsWindowControlsAutoHide = (defaults.object(forKey: Keys.lyricsWindowControlsAutoHide) as? Bool) ?? false
         let collapsesWhenPaused = (defaults.object(forKey: Keys.notchCollapsesWhenPaused) as? Bool)
             ?? Self.defaultNotchCollapsesWhenPaused
         notchCollapsesWhenPaused = collapsesWhenPaused
         hideDuringAds = (defaults.object(forKey: Keys.hideDuringAds) as? Bool) ?? false
-        overlayShowsTitleWhenNoLyrics = (defaults.object(forKey: Keys.overlayShowsTitleWhenNoLyrics) as? Bool)
-            ?? Self.defaultOverlayShowsTitleWhenNoLyrics
         // 「暂停时收起」原来连广告一起收:没存过这一颗时照它的值,开着它的人广告时照旧收起。写回去,之后各管各的。
         if let stored = defaults.object(forKey: Keys.notchCollapsesDuringAds) as? Bool {
             notchCollapsesDuringAds = stored
@@ -3075,6 +2742,9 @@ final class AppSettings: ObservableObject {
         notchShowsEqualizer = (defaults.object(forKey: Keys.notchShowsEqualizer) as? Bool) ?? Self.defaultNotchShowsEqualizer
         notchEqualizerFollowsAudio = (defaults.object(forKey: Keys.notchEqualizerFollowsAudio) as? Bool)
             ?? Self.defaultNotchEqualizerFollowsAudio
+        audioAlignmentEnabled = (defaults.object(forKey: Keys.audioAlignmentEnabled) as? Bool) ?? Self.defaultAudioAlignmentEnabled
+        audioAlignmentOnBattery = (defaults.object(forKey: Keys.audioAlignmentOnBattery) as? Bool) ?? Self.defaultAudioAlignmentOnBattery
+        audioAlignmentFullSong = (defaults.object(forKey: Keys.audioAlignmentFullSong) as? Bool) ?? Self.defaultAudioAlignmentFullSong
         notchEqualizerEar = defaults.string(forKey: Keys.notchEqualizerEar)
             .flatMap(NotchEqualizerEar.init(rawValue:)) ?? Self.defaultNotchEqualizerEar
         notchExpandedShowsNextLine = (defaults.object(forKey: Keys.notchExpandedShowsNextLine) as? Bool)
@@ -3138,9 +2808,9 @@ final class AppSettings: ObservableObject {
         // 默认 488pt(从 640 改下来 —— 用户把自己在用的这一版悬浮歌词配置定为默认,
         // 他的宽度调整条停在 488)。 宽度**不在**「恢复默认」的范围里(跟锁定位置一起排除,
         // 见 OverlayStyleDefaults.restoreTextAndColors 的头注),所以这个数字只对新装 / 没存过
-        // 这个键的配置生效。合法区间的唯一真源是 OverlayEditorStage.widthRange(300…1400)。
+        // 这个键的配置生效。合法区间的唯一真源是 OverlayStyleWidth.range(300…1400)。
         let storedWidth = (defaults.object(forKey: Keys.overlayWidth) as? Double) ?? 488
-        overlayWidth = min(max(storedWidth, OverlayEditorStage.widthRange.lowerBound), OverlayEditorStage.widthRange.upperBound)
+        overlayWidth = min(max(storedWidth, OverlayStyleWidth.range.lowerBound), OverlayStyleWidth.range.upperBound)
         // 手改过、导入的越界值夹回滑杆的范围(同悬浮歌词宽度),不然窗口按它画、滑杆顶在头上。
         let notchRange = NotchWidthBounds.storageRange
         let storedNotchWidth = (defaults.object(forKey: Keys.notchContentWidth) as? Double) ?? Self.defaultNotchContentWidth
@@ -3206,18 +2876,6 @@ final class AppSettings: ObservableObject {
         backgroundColor = Color(hexWithAlpha: backgroundColorHex, fallback: .clear)
         backgroundIsVisible = Self.backgroundVisible(hex: backgroundColorHex, glass: overlayBackgroundGlass)
         textStrokeColor = Color(hexWithAlpha: textStrokeColorHex, fallback: .black.opacity(0.65))
-        lyricsWindowBackgroundColor = Color(hexWithAlpha: lyricsWindowBackgroundColorHex,
-                                            fallback: Self.defaultLyricsWindowBackgroundColorFallback)
-        lyricsWindowBackgroundColorEnd = Color(hexWithAlpha: lyricsWindowBackgroundColorEndHex,
-                                               fallback: Self.defaultLyricsWindowBackgroundColorEndFallback)
-        lyricsWindowMiniBackgroundColor = Color(hexWithAlpha: lyricsWindowMiniBackgroundColorHex,
-                                                fallback: Self.defaultLyricsWindowBackgroundColorFallback)
-        lyricsWindowMiniBackgroundColorEnd = Color(hexWithAlpha: lyricsWindowMiniBackgroundColorEndHex,
-                                                   fallback: Self.defaultLyricsWindowBackgroundColorEndFallback)
-        lyricsWindowTextColor = Color(hexWithAlpha: lyricsWindowTextColorHex,
-                                      fallback: Self.defaultLyricsWindowTextColorFallback)
-        lyricsWindowMiniTextColor = Color(hexWithAlpha: lyricsWindowMiniTextColorHex,
-                                          fallback: Self.defaultLyricsWindowTextColorFallback)
         // 没存过这个键(全新装这个字段 / 老用户升级)才在这里补上真正的默认值——现在所有
         // 属性都已经赋过值,读 foregroundColorHex 是安全的(上面 storedKaraokeUnsungColorHex
         // 那条注释解释了为什么不能在加载阶段就读)。这一次赋值是 init() 里的第二次赋值,

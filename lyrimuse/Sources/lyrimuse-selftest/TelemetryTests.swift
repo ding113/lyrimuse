@@ -235,7 +235,8 @@ func runTelemetryTests() {
         activity.noteLyricsResult(track: "c", result: .instrumental, source: "qq", language: nil, now: day1)
         activity.noteLyricsResult(track: "d", result: .plain, source: "lrclib", language: .en, now: day1)
         activity.noteLyricsResult(track: "e", result: .line, source: "", language: .zh, now: day1)
-        activity.noteLyricsResult(track: "f", result: .line, source: "musixmatch", language: .en, now: day1)
+        // Fork 把 musixmatch 接回成了正式来源,"认不出的源"换一个从没有过的名字。
+        activity.noteLyricsResult(track: "f", result: .line, source: "futuresource", language: .en, now: day1)
         activity.noteLyricsResult(track: "g", result: .line, source: TelemetryLyricSource.subtitles, language: .zh, now: day1)
         got = activity.completedDays(before: d2).first
         expectEqual(got?.lyricSources, ["applemusic:word": 1, "kugou:line": 1, "lrclib:plain": 1, "unknown:line": 1, "other:line": 1,
@@ -1286,8 +1287,9 @@ func runTelemetryTests() {
         expectEqual(sourceHas(sourceText("lyrimuse/OnboardingView.swift"), "isOn: $settings.telemetryEnabled"), true,
                     "接线: 引导欢迎页开关")
         let settings = sourceText("lyrimuse/Settings/AppSettings.swift")
-        expectEqual(sourceHas(settings, "telemetryEnabled = (defaults.object(forKey: Keys.telemetryEnabled) as? Bool) ?? true"),
-                    true, "接线: 默认开")
+        // Fork(Cantilena)默认关:上游的统计端点不该收到改了名的 Fork 的数据(docs/research/lyrics-rewrite/05-fork-identity.md §3)。
+        expectEqual(sourceHas(settings, "telemetryEnabled = (defaults.object(forKey: Keys.telemetryEnabled) as? Bool) ?? false"),
+                    true, "接线: Fork 默认关")
         expectEqual(sourceHas(settings, "TelemetryService.shared.preferenceChanged(enabled: telemetryEnabled)"), true,
                     "接线: 改开关通知发送端")
         let service = sourceText("lyrimuse/Settings/TelemetryService.swift")
@@ -1378,7 +1380,7 @@ func runTelemetryTests() {
                               "source: playerVersion?.source ?? found?.lyricsSource, plainSource: found?.plainLyricsSource")
                     && sourceHas(sourceBody("private func noteLyricsTelemetry(", in: source), "source: result == .plain ? plainSource : source"),
                     true, "接线: 来源取显示的那份(播放器自家那份优先),纯文本档取纯文本的来源")
-        let window = sourceText("lyrimuse/UI/LyricsWindowView.swift")
+        let window = sourceText("lyrimuse/LyricsStage/StageLyricsWindowController.swift")
         expectEqual(sourceHas(sourceBody("static func markOpen()", in: window), "guard !UserDefaults.standard.bool(forKey: openKey) else { return }")
                     && sourceHas(sourceBody("static func markOpen()", in: window), "TelemetryActivity.shared.noteAction(.lyricsWindow)"),
                     true, "接线: 歌词窗口从没开变成开着才记一次")

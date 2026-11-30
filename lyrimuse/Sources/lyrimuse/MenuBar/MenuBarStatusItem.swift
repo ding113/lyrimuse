@@ -4,7 +4,7 @@ import LyrimuseCore
 import os
 import SwiftUI
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "menubar-item")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "menubar-item")
 
 // 菜单栏那一项的总控:自建 NSStatusItem,不用 MenuBarExtra —— 后者把 label 快照成一张图塞进
 // 状态栏按钮,视图侧没有活的图层,滚动只能逐帧换图,顺滑度受主线程调度摆布(见 MenuBarScrollingLabel
@@ -676,7 +676,7 @@ final class MenuBarStatusItem: NSObject {
     /// 暂停时歌词会在原地冻约 3 秒才收回图标,广告插播开头同理会多挂 ≤3s 上一句(06 章决策 11)。
     ///
     /// 重建、锚点占着时挡下重建各落一条 notice 级日志(info 不落盘,事后取不到现场),推迟 / 跳过 /
-    /// 落定是 debug 级。再出错位,`/usr/bin/log show --predicate 'subsystem == "me.yudaotor.lyrimuse"
+    /// 落定是 debug 级。再出错位,`/usr/bin/log show --predicate 'subsystem == "io.github.ding113.cantilena"
     /// && category == "menubar-item"'` 能对出重建的时间线。
     /// - Parameter targetIsProvisional: 这一刻算出来的目标宽度**还不作数**(内容是占位 ——「♪ 歌名」
     ///   或间奏那三点 —— 或者刚换歌、槽宽地板刚重置)。见下面落定窗那段:占位那一刻新歌的第一句

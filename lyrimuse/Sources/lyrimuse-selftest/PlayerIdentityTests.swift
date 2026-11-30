@@ -626,8 +626,7 @@ func runPlayerIdentityTests() {
                         "拖进度(契约): 实例属性带上这一刻是不是广告")
             expectEqual(source.contains("        noteSeekSent(target: seconds, previous: trackPosSeconds, route: route, at: now)\n"), true,
                         "跳转核对(契约): 发出去之后记日志、排一次核对")
-            for (path, label) in [("lyrimuse/UI/NotchLyricsView.swift", "灵动岛"), ("lyrimuse/MenuBar/MenuBarPanel.swift", "菜单栏面板"),
-                                  ("lyrimuse/UI/LyricsWindowView.swift", "歌词窗口")] {
+            for (path, label) in [("lyrimuse/UI/NotchLyricsView.swift", "灵动岛"), ("lyrimuse/MenuBar/MenuBarPanel.swift", "菜单栏面板")] {
                 let s = path.hasSuffix("/NotchLyricsView.swift") ? notchCardSource { src("lyrimuse/UI/" + $0) } : src(path)
                 expectEqual(s.contains(".allowsHitTesting(seekable)") && s.contains("seekable: PlaybackCoordinator.shared.acceptsSeek"), true,
                             "拖进度(契约): \(label)的进度条子视图由父视图传入能不能拖")
@@ -1562,7 +1561,6 @@ func runPlayerIdentityTests() {
         let client = code("LyrimuseCore/Local/MediaControlClient.swift")
         let controller = code("LyrimuseCore/Local/MusicPlaybackController.swift")
         let idle = code("lyrimuse/UI/IdlePlaybackActions.swift")
-        let window = code("lyrimuse/UI/LyricsWindowView.swift")
         let switches: [(name: String, body: String, column: On)] = [
             ("snapshotAfterFocusLost",
              sourceBody("private static func snapshotAfterFocusLost() -> MediaControlSnapshot? {", in: client), .appleScriptSnapshot),
@@ -1629,8 +1627,7 @@ func runPlayerIdentityTests() {
                     "决定表(源码): snapshotWhileChannelBroken 的 switch(连同 default 问的那一家)就是表里「\(On.channelFallback.rawValue)」那几家")
         expectEqual(named(sourceBody("static func canResume(_ player: PlaybackPlayer) -> Bool {", in: idle)), players(.resume),
                     "决定表(源码): IdlePlaybackActions.canResume 点名的就是表里「\(On.resume.rawValue)」那几家")
-        for path in ["lyrimuse/UI/LyricsWindowView.swift", "lyrimuse/UI/IdleStandbyView.swift", "lyrimuse/UI/MiniIdleStandby.swift",
-                     "lyrimuse/UI/NotchLyricsView.swift", "lyrimuse/MenuBar/MenuBarPanel.swift"] {
+        for path in ["lyrimuse/UI/NotchLyricsView.swift", "lyrimuse/MenuBar/MenuBarPanel.swift"] {
             let text = path.hasSuffix("/NotchLyricsView.swift") ? notchCardSource { code("lyrimuse/UI/" + $0) } : code(path)
             expectEqual(text.contains("IdlePlaybackActions.canResume(") && !text.contains("player == .appleMusic || player == .spotify"),
                         true, "决定表(源码): \(path) 的「继续播放」按 IdlePlaybackActions.canResume 给,不自己点名播放器")
@@ -1644,7 +1641,7 @@ func runPlayerIdentityTests() {
     //
     // 这是"排除自动识别之后,选中集合里能不能唯一确定一个具体播放器"的判据——
     // PlaybackPlayerPreference.soleExplicitPlayer(读共享文件)、SettingsView 的
-    // companionCard("打开 Lyrimuse 时启动 X")、LyricsWindowView 的 idlePlayer、
+    // companionCard("打开 Lyrimuse 时启动 X")、IdlePlaybackActions.player、
     // AppDelegate 的"打开 Lyrimuse 时唤起播放器"都靠它决定"有没有一个唯一答案可以显示/
     // 动作"。只测这份不碰磁盘的纯逻辑,不测 PlaybackPlayerPreference.selected 本身
     // (那个读的是真实共享文件,写测试数据进去会干扰这台机器上真的在跑的引擎/App)。

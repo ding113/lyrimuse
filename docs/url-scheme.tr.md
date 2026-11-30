@@ -23,7 +23,7 @@ Sık kullanılanları Ayarlar › Klavye Kestirmeleri sayfasının altındaki **
 | `lyrimuse://lyrics-manager` | Şarkı Sözü Yöneticisi’ni açar |
 | `lyrimuse://lyrics-search` | Çalan parça için “Şarkı Sözü Ara” penceresini açar |
 | `lyrimuse://menubar-panel` | Menü çubuğu panelini açar veya kapatır |
-| `lyrimuse://menubar-panel?quick=overlay` | Menü çubuğu panelini bir kutucuğun hızlı ayarlarıyla açar (yalnızca açar, hiçbir zaman kapatmaz). `quick` şunlardan biridir: `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `mini-window`, `volume` |
+| `lyrimuse://menubar-panel?quick=overlay` | Menü çubuğu panelini bir kutucuğun hızlı ayarlarıyla açar (yalnızca açar, hiçbir zaman kapatmaz). `quick` şunlardan biridir: `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `volume` |
 | `lyrimuse://menubar-menu` | Menü çubuğu simgesinin menüsünü açar |
 | `lyrimuse://onboarding` | Kurulum kılavuzunu açar |
 | `lyrimuse://whats-new` | Yüklü sürümdeki yenilikleri gösterir |
@@ -77,7 +77,6 @@ Bunlar Ayarlar › Klavye Kestirmeleri’ndeki klavye kestirmeleriyle aynı eyle
 |---|---|---|
 | `open-lyrics-manager` | Şarkı Sözü Yöneticisi’ni açar | — |
 | `open-lyrics-window` | Şarkı sözü penceresini açar | — |
-| `toggle-lyrics-window-mini` | Şarkı sözü penceresini mini ve tam boyut arasında değiştirir; pencere kapalıysa mini boyutta açar | `on` (`1` mini, `0` tam boyut) |
 | `search-lyrics` | “Şarkı Sözü Ara” penceresini açar | — |
 | `open-settings` | Ayarlar’ı açar | — |
 | `open-player` | Kullandığınız çaları öne getirir | — |

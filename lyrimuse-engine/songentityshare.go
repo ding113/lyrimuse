@@ -238,6 +238,7 @@ func songShareLyricsFields(dst *enrichEntry, src enrichEntry) {
 	dst.LyricsSourcesSeen, dst.LyricsSourcesResponded, dst.LyricsSourcesSkipped = src.LyricsSourcesSeen, src.LyricsSourcesResponded, src.LyricsSourcesSkipped
 	dst.LyricsSourcesEnabled = src.LyricsSourcesEnabled
 	dst.LyricsDecisionApplied = src.LyricsDecisionApplied
+	dst.copyLyricsAggregationFrom(src)
 }
 
 // songShareOwnLyrics:这条写法的词是用户自己给的(手改过或者采纳的那一份还在),不是同步过来的副本。标 / 撤纯音乐整组跟时
@@ -514,9 +515,10 @@ var searchShareRound = func(ctx context.Context, key, artist, title, album strin
 	}
 }
 
-// songShareApplyChoice:把这一轮的冠军 c 写进 e,字段跟自动重评换词那一支(rescoreLyricsWith)一样,当前歌词的出处记成 d。
-// roma 是在锁外按冠军正文预先生成的罗马音(冠军自己带了就是空串)。
-func songShareApplyChoice(e *enrichEntry, c *scoredLyricCandidateResult, r *songShareRound, roma string, d *lyricsDecision) {
+// songShareApplyChoice:把这一轮聚合出来的那一份 al 写进 e,字段跟自动重评换词那一支(rescoreLyricsWith)一样,出处记进
+// lyrics_aggregation(不再写判决)。roma 是在锁外按正文预先生成的罗马音(聚合结果自己带了就是空串)。
+func songShareApplyChoice(e *enrichEntry, al *autoLyrics, r *songShareRound, roma string) {
+	c := al.picked()
 	e.Lyrics = bt(c.Lyrics)
 	e.LyricsTr, e.LyricsRoma, e.LyricsYRC = bt(c.LyricsTr), bt(c.LyricsRoma), bt(c.LyricsYRC)
 	e.LyricsBG, e.LyricsBGChecked = bt(c.LyricsBG), lyricsBGParserVersion
@@ -543,7 +545,7 @@ func songShareApplyChoice(e *enrichEntry, c *scoredLyricCandidateResult, r *song
 	}
 	refreshKana(e, r.Scored)
 	e.LyricsEntityOrigin = ""
-	e.LyricsDecisionApplied = d
+	e.setLyricsAggregation(al)
 }
 
 // removeStagedSongSharePresLocked:stageSongSharePre 这一轮新建的留底里,没有换成(不在 applied 里)的删掉。开搜之后别的路径
@@ -591,7 +593,10 @@ func songShareGroupStateLocked(keys []string, now, retry time.Time) *songShareGr
 // 留底,已有的原样留着。
 func applyShareRound(keys []string, own []*songPlanLyrics, snap []enrichEntry, stamp uint64, round songShareRound, now time.Time) songShareGroupOutcome {
 	var out songShareGroupOutcome
-	top := pickLyricCandidatePreferring(round.Scored, "")
+	// 整组用哪一份按聚合定(autoLyricsFor),不按分数。
+	qa, qt, qal := searchQueryFields(round.Artist, round.Title, round.Album)
+	al := autoLyricsFor(qa, qt, qal, round.Duration, round.Scored, "")
+	top := al.picked()
 	if top == nil {
 		out.noWinner = true
 		enrichMu.Lock()
@@ -608,7 +613,7 @@ func applyShareRound(keys []string, own []*songPlanLyrics, snap []enrichEntry, s
 	heldNoUpgrade := false
 	var targets []int
 	created := map[string]bool{}
-	for _, l := range shareEvalPlan(keys, snap, own, round.Scored, top, features().LyricsAutoUpgrade) {
+	for _, l := range shareEvalPlan(keys, snap, own, round.Scored, al, features().LyricsAutoUpgrade) {
 		i := index[l.key]
 		switch {
 		case l.action == "留":
@@ -636,15 +641,24 @@ func applyShareRound(keys []string, own []*songPlanLyrics, snap []enrichEntry, s
 		}
 	}
 	var roma string
-	var d *lyricsDecision
 	if len(targets) > 0 {
 		if top.LyricsRoma == "" {
 			roma = generatedRomaFor(top.Lyrics, "", entrySongLanguage(top.Lyrics, top.LyricsRoma, round.Scored),
 				nextLyricsKana("", top.Lyrics, top.LyricsYRC, round.Scored))
 		}
-		d = buildLyricsDecision(lyricsDecisionPathSongEntityShare, round.Artist, round.Title, round.Album, round.Duration, round.Scored, top, true)
+		// 这一轮的判决只进各源近况统计和日志,不再写进条目(lyrics_decision / lyrics_decision_applied 退役)。
+		d := autoLyricsRoundDecision(lyricsDecisionPathSongEntityShare, round.Artist, round.Title, round.Album, round.Duration, round.Scored, al)
 		d.SourcesSkipped, d.statsSkips, d.QueriesTried = round.skipped, round.statsSkips, round.queries
-		traceLyricsDecision(round.Key, d)
+		logLyricsAggregation(lyricsDecisionPathSongEntityShare, round.Artist, round.Title, round.Album, round.Scored, al, false)
+		noteLyricSourceDecision(d)
+	}
+	// 对过音频的写法:各自存着的对齐结果按这一轮的聚合结果再仲裁一遍(正文没变时),写进去的是它自己那一份(reapplyStoredAudio,
+	// 读时间材料,在上锁之前做)。
+	memberAl := make(map[string]*autoLyrics, len(targets))
+	for _, i := range targets {
+		if snap[i].LyricsAggregation != nil && snap[i].LyricsAggregation.Audio != nil {
+			memberAl[keys[i]] = reapplyStoredAudio(keys[i], al)
+		}
 	}
 	// 组里钉着、手改或采纳的写法进不了这一轮(shareEvalGroups),开搜之后才钉住的、组里现在有手改或采纳的(开搜之前就改了的
 	// 快照里也带着,光比快照跟现在比不出来)整轮作废。
@@ -678,14 +692,17 @@ func applyShareRound(keys []string, own []*songPlanLyrics, snap []enrichEntry, s
 			}
 		}
 		applied[k] = true
-		dd := *d
-		if k != round.Key {
-			dd.ReusedFrom = round.Key
+		alk, romak := al, roma
+		if a := memberAl[k]; a != nil && a != al {
+			// 预先生成的罗马音按这一轮聚合的主句时间戳配对;并过音频的这一份主句时间变了,跟着挪过去。
+			alk, romak = a, retimeSideLRC(roma, al.pick.Lyrics, a.pick.Lyrics)
 		}
-		songShareApplyChoice(&e, top, &round, roma, &dd)
-		if k == round.Key {
-			// 搜的就是这一条的名字:这一轮也是它最近一次评估,两槽同一份(同自动重评换词那一支)。见 18 章决策 71。
-			e.LyricsDecision = e.LyricsDecisionApplied
+		songShareApplyChoice(&e, alk, &round, romak)
+		// 出处标成按组重搜(songShareFollower、songShareAutoCopyOf、songOwnLyricsEntry 认这条标记),搜的不是这一条的名字时记上
+		// 搜的那一条。只是标记、不带候选(同 songShareCopyManual):自动解析不再写判决,这一轮聚合的出处在 lyrics_aggregation 里。
+		e.LyricsDecisionApplied = &lyricsDecision{Path: lyricsDecisionPathSongEntityShare, DecidedAt: now.Unix()}
+		if k != round.Key {
+			e.LyricsDecisionApplied.ReusedFrom = round.Key
 		}
 		enrichCache[k] = e
 		translateAfterLyricsSwapLocked(k)
@@ -706,7 +723,7 @@ func applyShareRound(keys []string, own []*songPlanLyrics, snap []enrichEntry, s
 	enrichMu.Unlock()
 	if len(changed) > 0 {
 		flushShareChanges(changed)
-		slog.Info("song entities: shared group lyrics", "searched", round.Key, "winner", top.Source, "score", top.Score,
+		slog.Info("song entities: shared group lyrics", "searched", round.Key, "text_source", top.Source,
 			"changed", out.changed, "filled", out.filled, "kept", out.kept)
 	}
 	return out

@@ -23,7 +23,7 @@
 | `lyrimuse://lyrics-manager` | เปิดตัวจัดการเนื้อเพลง |
 | `lyrimuse://lyrics-search` | เปิดหน้าต่าง “ค้นหาเนื้อเพลง” สำหรับเพลงปัจจุบัน |
 | `lyrimuse://menubar-panel` | เปิดหรือปิดแผงในแถบเมนู |
-| `lyrimuse://menubar-panel?quick=overlay` | เปิดแผงในแถบเมนูที่การตั้งค่าด่วนของการ์ดหนึ่ง (เปิดอย่างเดียว ไม่ปิด) `quick` เป็นค่าใดค่าหนึ่งใน `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `mini-window`, `volume` |
+| `lyrimuse://menubar-panel?quick=overlay` | เปิดแผงในแถบเมนูที่การตั้งค่าด่วนของการ์ดหนึ่ง (เปิดอย่างเดียว ไม่ปิด) `quick` เป็นค่าใดค่าหนึ่งใน `overlay`, `notch`, `menubar`, `touchbar`, `lyrics-window`, `lyrics-manager`, `translation`, `romanization`, `overlay-font`, `lyrics-offset`, `lock-position`, `volume` |
 | `lyrimuse://menubar-menu` | แสดงเมนูของไอคอนในแถบเมนู |
 | `lyrimuse://onboarding` | เปิดตัวช่วยตั้งค่า |
 | `lyrimuse://whats-new` | แสดงว่ามีอะไรใหม่ในเวอร์ชั่นที่ติดตั้งอยู่ |
@@ -77,7 +77,6 @@
 |---|---|---|
 | `open-lyrics-manager` | เปิดตัวจัดการเนื้อเพลง | — |
 | `open-lyrics-window` | เปิดหน้าต่างเนื้อเพลง | — |
-| `toggle-lyrics-window-mini` | สลับหน้าต่างเนื้อเพลงระหว่างขนาดมินิกับขนาดเต็ม หากปิดอยู่ จะเปิดในขนาดมินิ | `on` (`1` ขนาดมินิ, `0` ขนาดเต็ม) |
 | `search-lyrics` | เปิดหน้าต่าง “ค้นหาเนื้อเพลง” | — |
 | `open-settings` | เปิดการตั้งค่า | — |
 | `open-player` | นำเครื่องเล่นที่กำลังใช้อยู่มาไว้ด้านหน้า | — |

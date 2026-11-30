@@ -87,6 +87,13 @@ func hostRateFor(host string) hostRate {
 	case "api.megalobiz.com":
 		// 不带 key 时每个 IP 每分钟 30 次:攒满 6 个再按每秒 0.4 个补,任意一分钟里最多 6 + 24 = 30 个(megalobiz.go 头注)。
 		return hostRate{perSec: 0.4, burst: 6, reserve: 2}
+	case "apic-appmobile.musixmatch.com", "apic.musixmatch.com":
+		// Musixmatch 的反爬按出口 IP 的请求频率拦(musixmatch.go 头注)。一首歌一次 macro、外加至多一两次译文 / 罗马音,
+		// 每秒 1 个、攒 8 个够首轮加一轮别名;全量扫库、专辑预取的尖峰在这里排队,累计量另有小时额度(lyricSourceHourlyBudget)。
+		return hostRate{perSec: 1, burst: 8, reserve: 3}
+	case "api.lrcmux.dev":
+		// 公共实例按 IP 限流,配置样例是每小时 45 次、一次最多 10 个(lrcmux.go 头注):攒 8 个,再按每小时 40 个补。
+		return hostRate{perSec: 40.0 / 3600, burst: 8, reserve: 3}
 	}
 	return hostRateDefault
 }

@@ -224,15 +224,17 @@ type songEvalLine struct {
 	found, contradicted      bool
 }
 
-// shareEvalPlan:整组改用 choice 时每条写法的去留。先判不变式 6 里自动重评没有的两条:自己的手改、校准;当前这份是靠在放
-// 播放器自家源加分选出来的。其余跟自动重评(rescoreLyricsWith)同一套:现有那份的来源这一轮没应答的比不了(rescoreDecidable),
-// 跟这一轮哪一份都对不上的另一首歌的词除外(rescoreCurrentContradicted);rescoreKeepsLyrics 判留的留。最后是有时间轴换成
-// 纯文本的,只有署名的不算。自动重评的判据直接调,不另抄一份。
+// shareEvalPlan:整组改用 choice(这一轮的聚合结果,autoLyricsFor)时每条写法的去留。先判不变式 6 里自动重评没有的两条:
+// 自己的手改、校准;当前这份是在放播放器自家的词。其余跟自动重评(rescoreLyricsWith)同一套、都不比分数:现有那份依赖的来源
+// 这一轮没回话的比不了(autoLyricsDecidable),跟这一轮哪一份都对不上的另一首歌的词除外(rescoreCurrentContradicted,看的是
+// 聚合正文来源那条候选的证据);autoLyricsKeeps 判留的留(换过去屏上看不出差别、用户采纳的那份)。最后是有时间轴换成纯文本的,
+// 只有署名的不算。自动重评的判据直接调,不另抄一份。
 // upgrade:「算法更新后重新选择」开着(features().LyricsAutoUpgrade);关着时已经有词的不换(补逐字也不补),只补没词的
 // (18 章决策 59)。
-func shareEvalPlan(keys []string, entries []enrichEntry, own []*songPlanLyrics, scored []scoredLyricCandidateResult, choice *scoredLyricCandidateResult,
+func shareEvalPlan(keys []string, entries []enrichEntry, own []*songPlanLyrics, scored []scoredLyricCandidateResult, choice *autoLyrics,
 	upgrade bool) []songEvalLine {
 	var out []songEvalLine
+	pick := choice.picked()
 	for i, e := range entries {
 		switch {
 		case e.Lyrics.IsZero() && e.Instrumental:
@@ -240,18 +242,18 @@ func shareEvalPlan(keys []string, entries []enrichEntry, own []*songPlanLyrics, 
 		case e.Lyrics.IsZero():
 			out = append(out, songEvalLine{key: keys[i], action: "补"})
 			continue
-		case e.Lyrics.EqualString(choice.Lyrics):
-			if upgrade && gainsWordTiming(e, choice) {
+		case e.Lyrics.EqualString(pick.Lyrics):
+			if upgrade && gainsWordTiming(e, pick) {
 				out = append(out, songEvalLine{key: keys[i], action: "补逐字"})
 			}
 			continue
 		}
-		curScore, _, found := currentLyricsRoundScore(e, scored, true)
+		_, _, found := currentLyricsRoundScore(e, scored, true)
 		before := fmt.Sprintf("%s 这一轮没找到 %s", e.LyricsSource, songEvalKind(e.Lyrics.String(), e.LyricsYRC.String()))
 		if found {
-			before = fmt.Sprintf("%s %d 分 %s", e.LyricsSource, curScore, songEvalKind(e.Lyrics.String(), e.LyricsYRC.String()))
+			before = fmt.Sprintf("%s %s", e.LyricsSource, songEvalKind(e.Lyrics.String(), e.LyricsYRC.String()))
 		}
-		contradicted := rescoreCurrentContradicted(e.Lyrics.String(), scored, choice)
+		contradicted := rescoreCurrentContradicted(e.Lyrics.String(), scored, choice.leadCandidate())
 		why := ""
 		switch {
 		case own[i] != nil && (own[i].manual || own[i].pinned):
@@ -262,11 +264,11 @@ func shareEvalPlan(keys []string, entries []enrichEntry, own []*songPlanLyrics, 
 			why = songKeepInherited
 		case own[i] != nil && own[i].native:
 			why = songKeepNative
-		case !contradicted && !rescoreDecidable(scored, e.LyricsSource, false):
+		case !contradicted && !autoLyricsDecidable(e, keys[i], scored):
 			why = songKeepUndecidable
-		case rescoreKeepsLyrics(e, scored, choice, false, contradicted):
-			why = shareEvalKeepWhy(e, scored, choice)
-		case !lyricsAreCreditsOnly(e.Lyrics.String()) && isTimedLRC(e.Lyrics.String()) && !isTimedLRC(choice.Lyrics):
+		case autoLyricsKeeps(e, choice, false, contradicted):
+			why = songKeepShown
+		case !lyricsAreCreditsOnly(e.Lyrics.String()) && isTimedLRC(e.Lyrics.String()) && !isTimedLRC(pick.Lyrics):
 			why = songKeepTimed
 		}
 		action := "换"
@@ -276,17 +278,6 @@ func shareEvalPlan(keys []string, entries []enrichEntry, own []*songPlanLyrics, 
 		out = append(out, songEvalLine{key: keys[i], action: action, before: before, why: why, found: found, contradicted: contradicted})
 	}
 	return out
-}
-
-// shareEvalKeepWhy:rescoreKeepsLyrics 判留时是它里面的哪一条,顺序跟它一致。
-func shareEvalKeepWhy(e enrichEntry, scored []scoredLyricCandidateResult, choice *scoredLyricCandidateResult) string {
-	switch {
-	case rescoreKeepsCurrent(e, scored, choice):
-		return songKeepUnscored
-	case rescoreWouldLoseWordTiming(e, scored, choice):
-		return songKeepWords
-	}
-	return songKeepShown
 }
 
 // shareEvalRound:正式空跑一组这一轮的检索:搜的名字、时长和打过分的全部候选。存进 -share-eval-candidates 的文件,改了判据

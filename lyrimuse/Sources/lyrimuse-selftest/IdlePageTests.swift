@@ -392,37 +392,26 @@ func runIdlePageTests() {
         }
         let uiDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("lyrimuse/UI")
-        let window = (try? String(contentsOf: uiDir.appendingPathComponent("LyricsWindowView.swift"), encoding: .utf8)) ?? ""
+        let windowMenu = (try? String(contentsOf: uiDir.deletingLastPathComponent()
+            .appendingPathComponent("LyricsStage/StageLyricsWindowController.swift"), encoding: .utf8)) ?? ""
+        let webScreen = (try? String(contentsOf: uiDir.deletingLastPathComponent()
+            .appendingPathComponent("WebLyrics/WebLyricsScreen.swift"), encoding: .utf8)) ?? ""
         let menuModel = (try? String(contentsOf: uiDir.appendingPathComponent("LyricsMoreMenuModel.swift"), encoding: .utf8)) ?? ""
-        expectEqual(window.isEmpty || menuModel.isEmpty, false, "↗ 落点(契约): 读到源码")
+        expectEqual(windowMenu.isEmpty || webScreen.isEmpty || menuModel.isEmpty, false, "↗ 落点(契约): 读到源码")
         expectEqual(sourceBytes(menuModel, contain: "PlatformLinks.opensInBrowser(row.url) ? row.title + \" ↗\" : row.title")
-                    && sourceBytes(window, contain: "MoreMenuRow(title: LyricsMoreMenuModel.title(of: row)) {"),
-                    true, "↗ 落点(契约): 「⋯」菜单按链接判带不带 ↗,不是每行都拼")
+                    && sourceBytes(windowMenu, contain: "menu.addItem(item(LyricsMoreMenuModel.title(of: row)) { NSWorkspace.shared.open(url) })")
+                    && sourceBytes(webScreen, contain: "items.append(row(LyricsMoreMenuModel.title(of: r), .platform(r.id), link: r.url))"),
+                    true, "↗ 落点(契约): 歌词窗口右键菜单、副屏「⋯」菜单按链接判带不带 ↗,不是每行都拼")
         expectEqual(sourceBytes(menuModel, contain: "\"kkbox-song\""), false,
                     "↗ 落点(契约): KKBOX 这首歌不在目录入口里另占一行(跟下面「在 KKBOX 中显示」同名)")
         expectEqual(sourceHas(menuModel, "let song = platformLinks?.kkboxSong {\n            NSWorkspace.shared.open(song)"),
                     true, "↗ 落点(契约): 「在 KKBOX 中显示」有歌曲深链时打开它")
 
-        // 设置页那张歌词窗口预览是 scaleEffect 缩小画的,玻璃里的内容不吃这层缩放和裁切(07 章决策 156)。预览里关玻璃靠
-        // `settingsGlassDisabled`,它只管住三个修饰符:停播页这几份视图里出现别的玻璃写法,预览会再次按原尺寸画到框外。
+        // `settingsGlassDisabled` 只管住这几个修饰符(07 章决策 156):缩小画的预览打开它时,这几处都要退回旧系统那一档。
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("lyrimuse")
-        func source(_ rel: String) -> String {
-            (try? String(contentsOf: sources.appendingPathComponent(rel), encoding: .utf8)) ?? ""
-        }
-        let otherGlass = ["glassEffect(", "buttonStyle(.glass)", "buttonStyle(.glassProminent", "lyricsWindowFloatingPanelBackground(",
-                          "settingsFloatingBarBackground(", "settingsGlassMenu(", "settingsGlassMenuCapsule(",
-                          "editorToolbarButtonStyle(", "onboardingCardBackground(", "SettingsGlassTabPicker("]
-        for rel in ["UI/IdleStandbyView.swift", "UI/RecentListensPanel.swift", "UI/MiniIdleStandby.swift"] {
-            let text = source(rel)
-            expectEqual(text.isEmpty, false, "预览关玻璃(契约): 读到 \(rel)")
-            expectEqual(otherGlass.filter { sourceBytes(text, contain: $0) }, [],
-                        "预览关玻璃(契约): \(rel) 只经 settingsCardBackground / settingsGlassButtons / settingsProminentGlassButton 用玻璃")
-        }
-        expectEqual(sourceBytes(source("UI/LyricsWindowPreviewStage.swift"), contain: ".environment(\\.settingsGlassDisabled, true)"),
-                    true, "预览关玻璃(契约): 歌词窗口预览打开 settingsGlassDisabled")
-        expectEqual(source("Settings/SettingsDesignSystem.swift")
-                        .components(separatedBy: "if #available(macOS 26.0, *), !glassDisabled {").count - 1, 5,
-                    "预览关玻璃(契约): 五个修饰符(设置页三个 + 菜单栏面板卡片 + 歌词窗口浮动胶囊)都按 settingsGlassDisabled 退回旧系统那一档")
+        expectEqual(((try? String(contentsOf: sources.appendingPathComponent("Settings/SettingsDesignSystem.swift"), encoding: .utf8)) ?? "")
+                        .components(separatedBy: "if #available(macOS 26.0, *), !glassDisabled {").count - 1, 4,
+                    "预览关玻璃(契约): 四个修饰符(设置页三个 + 菜单栏面板卡片)都按 settingsGlassDisabled 退回旧系统那一档")
     }
 }

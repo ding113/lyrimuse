@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Yudaotor/lyrimuse/lyrimuse-engine/lyricsagg"
 )
 
 // 新增歌词源时的完整性守卫。
@@ -22,7 +25,7 @@ func allLyricSourceConstants() []string {
 		lyricSourceLRCLIB, lyricSourceAMLL, lyricSourceLyricFind,
 		lyricSourceKuwo, lyricSourceMigu, lyricSourceDeezer, lyricSourceAppleMusic,
 		lyricSourceSoda, lyricSourceVibe, lyricSourceGenie, lyricSourcePetitLyrics, lyricSourceZing,
-		lyricSourceMegalobiz,
+		lyricSourceMegalobiz, lyricSourceMusixmatch, lyricSourceLRCMux,
 	}
 }
 
@@ -62,10 +65,12 @@ func TestEveryLyricSourceIsRegistered(t *testing.T) {
 		}
 	}
 
-	// ④ 引擎只认列表:老配置补新源的迁移标记(xxx_lyrics)只 App 读,补完写进 lyrics_sources。
+	// ④ 用户的列表照常读、不再起作用(06-engine-integration.md):列了几个都是全开。
 	listed := resolveLyricsSources([]string{"netease", "qq"})
-	if len(listed) != 2 || !listed[lyricSourceNetease] || !listed[lyricSourceQQ] {
-		t.Errorf("列了几个就开几个,不按迁移标记补源: %v", listed)
+	for _, s := range all {
+		if !listed[s] {
+			t.Errorf("设置里的 lyrics_sources 不再关源,%q 也要开着: %v", s, listed)
+		}
 	}
 }
 
@@ -129,39 +134,44 @@ func TestSwiftLyricsSourceEnumCoversAllSources(t *testing.T) {
 	}
 }
 
-// 后来加的源(最早五个之外的)在老配置的 lyrics_sources 白名单里不可能出现,只靠 App 那份迁移标记(`xxx_lyrics`)
-// 补进启用集合;引擎只认 lyrics_sources。所以每个后来加的源在 Swift 侧都要有标记,三处一处都不能少:
-// CodingKeys 里有键、保存时按集合写回、读取时有 `f.xxx == nil` 补源那一支。少了写回,每次加载都把这个源补回来、
-// 再整份写回文件,用户取消勾选无效;少了补源那一支,老配置升级后这个源一直是关的。
-//
-// 标记的键名是「源名 + _lyrics」;Swift 的 case 名反推不出来(amllLyrics / lyricFindLyrics),先从 CodingKeys
-// 行里按键名读出 case 名,再拿它去核另外两处。
-func TestLyricsMigrationFlagsCoverNewerSources(t *testing.T) {
+// 聚合管线之后(Cantilena)来源没有开关:App 读设置时一律全开,引擎也不按 lyrics_sources 挑源,老配置补新源的
+// 迁移标记(xxx_lyrics)不再需要读(它们原来钉在这里:CodingKeys 有键、保存时写回、读取时 f.xxx == nil 补源)。
+// 现在钉的是 App 侧「一律全开」那一句,防止勾选框连同"只开一部分"的读法被加回来。
+func TestSwiftStoreEnablesAllLyricSources(t *testing.T) {
 	const swiftPath = "../lyrimuse/Sources/lyrimuse/Settings/FeatureSettingsStore.swift"
 	swiftRaw, err := os.ReadFile(swiftPath)
 	if err != nil {
 		t.Skipf("读不到 %s: %v", swiftPath, err)
 	}
-	swift := string(swiftRaw)
-	original := map[string]bool{lyricSourceNetease: true, lyricSourceQQ: true, lyricSourceKugou: true,
-		lyricSourceLRCLIB: true}
-	for _, src := range lyricSourceNames {
-		if original[src] {
-			continue
+	if !strings.Contains(string(swiftRaw), "let enabled = Set(LyricsSource.allCases)") {
+		t.Error("Swift 侧读设置时不再一律全开歌词源 —— 聚合管线下来源没有开关")
+	}
+}
+
+// 设置页「歌词来源」卡按 LyricsSource.aggregationOrder 列名次,必须跟聚合器的 lyricsagg.DefaultPriority 同序;
+// 不在那张表里的源(LRCMux:它回的是别家的词,只作后备)按 lyricSourceNames 的次序排在最后。
+func TestSwiftAggregationOrderMatchesDefaultPriority(t *testing.T) {
+	const swiftPath = "../lyrimuse/Sources/lyrimuse/Settings/FeatureSettingsStore.swift"
+	swiftRaw, err := os.ReadFile(swiftPath)
+	if err != nil {
+		t.Skipf("读不到 %s: %v", swiftPath, err)
+	}
+	m := regexp.MustCompile(`aggregationOrder: \[LyricsSource\] = \[([^\]]*)\]`).FindStringSubmatch(string(swiftRaw))
+	if m == nil {
+		t.Fatal("Swift 侧找不到 LyricsSource.aggregationOrder")
+	}
+	var swift []string
+	for _, tok := range regexp.MustCompile(`\.(\w+)`).FindAllStringSubmatch(m[1], -1) {
+		swift = append(swift, tok[1])
+	}
+	want := slices.Clone(lyricsagg.DefaultPriority)
+	for _, s := range lyricSourceNames {
+		if !slices.Contains(want, s) {
+			want = append(want, s)
 		}
-		tag := src + "_lyrics"
-		cm := regexp.MustCompile(`case (\w+) = "` + regexp.QuoteMeta(tag) + `"`).FindStringSubmatch(swift)
-		if cm == nil {
-			t.Errorf("Swift 侧 CodingKeys 缺 %q —— 老配置升级后 %s 一直是关的", tag, src)
-			continue
-		}
-		name := cm[1]
-		if !strings.Contains(swift, name+": lyricsSources.contains(.") {
-			t.Errorf("Swift 侧保存时没写回 %s(%s)—— 标记永远为 nil,每次加载都会把这个源补回来", name, tag)
-		}
-		if !strings.Contains(swift, "f."+name+" == nil") {
-			t.Errorf("Swift 侧读取时没有 f.%s == nil 那一支(%s)—— 老配置升级后这个源一直是关的", name, tag)
-		}
+	}
+	if !slices.Equal(swift, want) {
+		t.Errorf("名次对不上:\n  App:    %v\n  聚合器: %v", swift, want)
 	}
 }
 
@@ -178,7 +188,7 @@ func TestLyricsMigrationFlagsCoverNewerSources(t *testing.T) {
 func TestLyricSourceFailureReasonWiredInBothConsumers(t *testing.T) {
 	// 有专属失败原因的源 → 它在两处 switch/check 里的源名。没有专属原因的源不在此列
 	// (它们只走传输层通用代码),新接的源如果加了 xxxLastFailureReasonNow,这里也要补一行。
-	sources := []string{"netease", "lyricfind", "deezer", "soda"}
+	sources := []string{"netease", "lyricfind", "deezer", "soda", "musixmatch"}
 	files := map[string]string{
 		"searchcli.go":           `check("%s"`,
 		"testlyricsourcescli.go": `case "%s":`,
@@ -246,7 +256,7 @@ func TestSwiftSourceDisplayNameCoversAllSources(t *testing.T) {
 // 不是"某句文案里的数字过期了")。现在这两句改成不带数字的「启用的歌词源……」(用户关掉几个源时
 // 写全部源数本来就不对),没有数字就没有可过期的;这里守的是以后谁再把数字写回来时它得对。
 func TestSwiftSearchEmptyStateCountMatchesSourceCount(t *testing.T) {
-	chineseDigits := map[int]string{5: "五", 6: "六", 7: "七", 8: "八", 9: "九", 10: "十", 11: "十一", 12: "十二", 13: "十三", 14: "十四", 15: "十五", 16: "十六"}
+	chineseDigits := map[int]string{5: "五", 6: "六", 7: "七", 8: "八", 9: "九", 10: "十", 11: "十一", 12: "十二", 13: "十三", 14: "十四", 15: "十五", 16: "十六", 17: "十七", 18: "十八"}
 	n := len(allLyricSourceConstants())
 	digit, ok := chineseDigits[n]
 	if !ok {
@@ -273,9 +283,9 @@ func TestSwiftSearchEmptyStateCountMatchesSourceCount(t *testing.T) {
 // 「%d/8」(表现是界面上「歌词源数量还是 8」)。这里把**带具体数字的现状描述**钉死;其它地方从此
 // 一律写"全部源 / 各源",不带数字(带日期的历史记录除外),新加源时就不会再有第二批漏网。
 func TestDocsSourceCountMatchesSourceCount(t *testing.T) {
-	chineseDigits := map[int]string{5: "五", 6: "六", 7: "七", 8: "八", 9: "九", 10: "十", 11: "十一", 12: "十二", 13: "十三", 14: "十四", 15: "十五", 16: "十六"}
-	englishWords := map[int]string{5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten", 11: "Eleven", 12: "Twelve", 13: "Thirteen", 14: "Fourteen", 15: "Fifteen", 16: "Sixteen"}
-	spanishWords := map[int]string{5: "cinco", 6: "seis", 7: "siete", 8: "ocho", 9: "nueve", 10: "diez", 11: "once", 12: "doce", 13: "trece", 14: "catorce", 15: "quince", 16: "dieciséis"}
+	chineseDigits := map[int]string{5: "五", 6: "六", 7: "七", 8: "八", 9: "九", 10: "十", 11: "十一", 12: "十二", 13: "十三", 14: "十四", 15: "十五", 16: "十六", 17: "十七", 18: "十八"}
+	englishWords := map[int]string{5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten", 11: "Eleven", 12: "Twelve", 13: "Thirteen", 14: "Fourteen", 15: "Fifteen", 16: "Sixteen", 17: "Seventeen", 18: "Eighteen"}
+	spanishWords := map[int]string{5: "cinco", 6: "seis", 7: "siete", 8: "ocho", 9: "nueve", 10: "diez", 11: "once", 12: "doce", 13: "trece", 14: "catorce", 15: "quince", 16: "dieciséis", 17: "diecisiete", 18: "dieciocho"}
 	n := len(allLyricSourceConstants())
 	zh, okZh := chineseDigits[n]
 	en, okEn := englishWords[n]
@@ -321,12 +331,12 @@ func TestDocsSourceCountMatchesSourceCount(t *testing.T) {
 		re   *regexp.Regexp
 		want string
 	}{
-		{"../README.md", regexp.MustCompile(`(?i)\b(five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|\d+) lyrics? sources?\b`), strings.ToLower(en)},
+		{"../README.md", regexp.MustCompile(`(?i)\b(five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|\d+) lyrics? sources?\b`), strings.ToLower(en)},
 		{"../README.zh-CN.md", regexp.MustCompile(`([一二三四五六七八九十]+|\d+)个歌词源`), zh},
 		{"../README.zh-Hant.md", regexp.MustCompile(`([一二三四五六七八九十]+|\d+)個歌詞來?源`), zh},
 		{"../README.ja.md", regexp.MustCompile(`(\d+)の歌詞ソース`), strconv.Itoa(n)},
 		{"../README.ko.md", regexp.MustCompile(`(\d+)개 가사 소스`), strconv.Itoa(n)},
-		{"../README.es.md", regexp.MustCompile(`(?i)\b(cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciséis|\d+) fuentes de letras\b`), es},
+		{"../README.es.md", regexp.MustCompile(`(?i)\b(cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciséis|diecisiete|dieciocho|\d+) fuentes de letras\b`), es},
 		{"../README.fr.md", regexp.MustCompile(`\b(\d+) sources de paroles\b`), strconv.Itoa(n)},
 		{"../README.de.md", regexp.MustCompile(`\b(\d+) Liedtextquellen\b`), strconv.Itoa(n)},
 		{"../README.it.md", regexp.MustCompile(`\b(\d+) fonti dei testi\b`), strconv.Itoa(n)},

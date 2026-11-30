@@ -3,7 +3,7 @@ import LyrimuseCore
 import OSLog
 import Sparkle
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "updates")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "updates")
 
 // 检查更新——用 Sparkle(macOS 生态里事实标准的自动更新框架),不是自己手写"查 GitHub
 // API+弹 Alert+跳转浏览器"那套(见本文件替换掉的旧 UpdateChecker.swift)。跟这个项目里

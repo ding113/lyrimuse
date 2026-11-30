@@ -5,7 +5,7 @@ import LyrimuseCore
 import SwiftUI
 import os
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "lyrics-import-library")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "lyrics-import-library")
 
 /// 导入库(引擎 importstore.go)的只读视图:读 index.json 和每份记录,给「导入库」面板列出来。删除走引擎改动请求
 /// `drop_imported_lyrics`(`EnrichCacheStore.dropImportedLyrics`),App 不自己改引擎的文件。见 11 章决策 152。

@@ -575,9 +575,9 @@ func runOpsDiagnosticsTests() {
         expectEqual(P.processName(pid: getpid()), ownName, "引擎探针: 读到的是完整进程名、没截成 15 个字符")
         expectEqual(P.daemonPID(names: [ownName]) == nil, true, "引擎探针: 父进程不是 launchd 的同名进程不算")
         let engineNames = LyrimuseIdentity.engineProcessNames
-        expectEqual(P.isDaemon(ppid: 1, name: "lyrimuse-engine", names: engineNames), true, "引擎探针: launchd 起的引擎认得出")
+        expectEqual(P.isDaemon(ppid: 1, name: "cantilena-engine", names: engineNames), true, "引擎探针: launchd 起的引擎认得出")
         expectEqual(P.isDaemon(ppid: 1, name: "collector", names: engineNames), true, "引擎探针: 旧名的引擎也认得出")
-        expectEqual(P.isDaemon(ppid: 4242, name: "lyrimuse-engine", names: engineNames), false,
+        expectEqual(P.isDaemon(ppid: 4242, name: "cantilena-engine", names: engineNames), false,
                     "引擎探针: App 起的一次性子命令不算")
         expectEqual(P.isDaemon(ppid: 1, name: "lyrimuse", names: engineNames), false, "引擎探针: 名字不对不算")
     }
@@ -816,8 +816,8 @@ func runOpsDiagnosticsTests() {
 
     // ---- LogFiles(两侧日志文件的落点)----
     do {
-        expectEqual(LogFiles.appStderr.lastPathComponent, "lyrimuse-app.log", "日志文件: App stderr 单独一份")
-        expectEqual(LogFiles.engine.lastPathComponent, "lyrimuse.log", "日志文件: 引擎日志路径不变")
+        expectEqual(LogFiles.appStderr.lastPathComponent, "cantilena-app.log", "日志文件: App stderr 单独一份")
+        expectEqual(LogFiles.engine.lastPathComponent, "cantilena.log", "日志文件: 引擎日志路径不变")
     }
 
     // ---- CrashReportSummary(诊断导出的崩溃报告段)----
@@ -1016,11 +1016,11 @@ func runOpsDiagnosticsTests() {
         expectEqual(foreign?.belongsToApp(executableName: "lyrimuse", bundleIdentifier: prod.bundleIdentifier, appDisplayName: prod.displayName), false,
                     "崩溃报告归属: 别家叫 collector 的进程被排除")
         let engineBody = """
-        {"procName":"lyrimuse-engine","procPath":"/Applications/\(prod.displayName).app/Contents/Resources/lyrimuse-engine","termination":{"namespace":"SIGNAL","indicator":"Abort trap: 6"}}
+        {"procName":"cantilena-engine","procPath":"/Applications/\(prod.displayName).app/Contents/Resources/cantilena-engine","termination":{"namespace":"SIGNAL","indicator":"Abort trap: 6"}}
         """
-        let engine = CrashReportSummary.parse(fileName: "lyrimuse-engine-2026-10-01-010000.ips", data: ips("{\"app_name\":\"lyrimuse-engine\"}", engineBody))
+        let engine = CrashReportSummary.parse(fileName: "cantilena-engine-2026-10-01-010000.ips", data: ips("{\"app_name\":\"cantilena-engine\"}", engineBody))
         expectEqual(engine?.belongsToApp(executableName: "lyrimuse", bundleIdentifier: prod.bundleIdentifier, appDisplayName: prod.displayName), true,
-                    "崩溃报告归属: 包里的引擎(lyrimuse-engine)算本 App")
+                    "崩溃报告归属: 包里的引擎(cantilena-engine)算本 App")
 
         // 宽容解析的边界
         let headerOnly = CrashReportSummary.parse(fileName: "x.ips", data: ips(dyldHeader, "garbage {"))
@@ -1372,8 +1372,8 @@ func runOpsDiagnosticsTests() {
                         "发布签名: package.sh 还有「必须固定证书」那道闸")
             expectEqual(pkg.contains("*\"certificate root\"*"), true,
                         "发布签名: package.sh 的闸按签名要求里的 certificate root 判")
-            expectEqual(pkg.contains("\"$app/Contents/Resources/lyrimuse-engine\""), true,
-                        "发布签名: 引擎(lyrimuse-engine)也过闸(签名要求跟 App 本体一致)")
+            expectEqual(pkg.contains("\"$app/Contents/Resources/$ENGINE_NAME\""), true,
+                        "发布签名: 引擎($ENGINE_NAME,Fork 叫 cantilena-engine)也过闸(签名要求跟 App 本体一致)")
             expectEqual(wf.contains("echo \"LYRIMUSE_SIGN_ID=$SHA\" >> \"$GITHUB_ENV\""), true,
                         "发布签名: release.yml 把导入的证书交给 build.sh")
             expectEqual(wf.contains("set-key-partition-list"), true,
@@ -1400,7 +1400,7 @@ func runOpsDiagnosticsTests() {
             for rel in ["Resources/media-control/bin/media-control",
                         "Resources/media-control/lib/media-control/mediaremote-adapter.pl",
                         "Resources/media-control/Frameworks/MediaRemoteAdapter.framework",
-                        "Resources/lyrimuse-engine",
+                        "Resources/$ENGINE_NAME",
                         "Resources/zh-hant.lproj/Localizable.strings"] {
                 expectEqual(sourceBytes(pkg, contain: "\"\(rel)\""), true, "发布包必备组件: 清单里有 \(rel)")
             }

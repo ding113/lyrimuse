@@ -53,11 +53,6 @@ func runLyricsManagerTests() {
 
         let src = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         func read(_ rel: String) -> String { (try? String(contentsOf: src.appendingPathComponent(rel), encoding: .utf8)) ?? "" }
-        let window = read("lyrimuse/UI/LyricsWindowView.swift")
-        expectEqual(sourceHas(window, "infoLyricsSourceLink = sourceInfo?.lyricsSourceLink")
-                    && sourceHas(window, "if let link = infoLyricsSourceLink { InfoPanelLinksRow(label: L10n.t(\"来源\"), name: sourceDisplayName(source), url: link, help: LyricsSourceLinkOpener.help(source: source)")
-                    && sourceHas(window, "LyricsSourceLinkOpener.open(link)"), true,
-                    "来源链接: 歌词窗口简介的「来源」行有链接时写成「平台名 ↗」,点了经 LyricsSourceLinkOpener 打开")
         let web = read("lyrimuse/WebLyrics/WebLyricsScreen.swift")
         expectEqual(sourceHas(web, "rows.append(.init(label: L10n.t(\"来源\"), value: sourceDisplayName(source), link: infoDetails?.sourceLink))")
                     && sourceHas(web, "sourceInfo?.lyricsSource, sourceInfo?.lyricsSourceLink,"), true,
@@ -1932,13 +1927,13 @@ func runLyricsManagerTests() {
                     "扫库状态(契约): 两份状态文件只在后台读;判 pending 用传进来的状态、不跟读文件抢同一把锁")
         let managerSource = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("lyrimuse/LyricsManager/LyricsManagerView.swift"), encoding: .utf8)) ?? ""
-        let decisionSource = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("lyrimuse/LyricsManager/LyricsDecisionSheet.swift"), encoding: .utf8)) ?? ""
+        // 「解析决策」面板(要用歌词管理读好的打分版本判"旧规则")随打分选源一起退役,换成「聚合来源」,
+        // 它只读条目上的 lyrics_aggregation,不看扫库状态。
         expectEqual(sourceCount(managerSource, "await LyricsFillSweep.readWithFullScan()") == 2
                     && sourceHas(managerSource, "LyricsFillSweep.isPending(status: sweep)")
-                    && sourceHas(managerSource, "fullScan: fullScanState)")
-                    && sourceHas(decisionSource, "let current = fullScan, current.scoringVersion > 0"), true,
-                    "歌词管理(契约): 窗口可见时的轮询在后台读状态文件,决策面板用歌词管理读好的打分版本")
+                    && sourceHas(managerSource, "LyricsAggregationSheet(summary: summary, record: record)")
+                    && !sourceHas(managerSource, "LyricsDecisionSheet("), true,
+                    "歌词管理(契约): 窗口可见时的轮询在后台读状态文件,「聚合来源」面板取代「解析决策」")
         let statsSource = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("lyrimuse/Settings/LyricsLibraryStats.swift"), encoding: .utf8)) ?? ""
         expectEqual(sourceCount(statsSource, "await LyricsFillSweep.readWithFullScan()") == 2

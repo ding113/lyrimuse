@@ -92,8 +92,8 @@ func TestLyricQueryLogIsWiredIntoEveryRound(t *testing.T) {
 		"aliasReason := lyricQueryReasonAliasMissing",
 		"withLyricQueryReason(ctx, lyricQueryReasonPrimaryVar)",
 		"titleCtx := withLyricQueryReason(ctx, retryMethod)",
-		// 三处写缓存点回填。
-		"e.LyricsDecision.QueriesTried = queries.queries()",
+		// 写缓存那几处回填(判决只在内存里,给各源近况统计用)。
+		"d.QueriesTried = queries.queries()",
 	} {
 		if !strings.Contains(src, needle) {
 			t.Errorf("enrich.go 缺 %q —— 少一处标注,决策留痕里那一轮就会被记成「首轮」", needle)

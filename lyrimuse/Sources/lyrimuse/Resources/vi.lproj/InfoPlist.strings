@@ -1,4 +1,4 @@
 /* 由 Localization/Localizable.xcstrings 生成(键表见 generate-strings.py 的 INFO_PLIST_KEYS)—— 不要手改这个文件。 */
 
-"NSAppleEventsUsageDescription" = "Lyrimuse cần đọc bài hát đang phát trong trình phát và trình duyệt để hiển thị lời đồng bộ.";
-"NSAudioCaptureUsageDescription" = "Lyrimuse chỉ đọc âm lượng của trình phát để sóng âm ở notch nhảy theo nhạc. Không lưu âm thanh";
+"NSAppleEventsUsageDescription" = "Cantilena cần đọc bài hát đang phát trong trình phát và trình duyệt để hiển thị lời đồng bộ.";
+"NSAudioCaptureUsageDescription" = "Cantilena chỉ phân tích trên máy Mac này âm thanh mà trình phát đang phát, để hiệu chỉnh thời gian lời bài hát và cho sóng âm ở tai thỏ cùng nền cửa sổ lời chuyển động theo nhạc. Âm thanh không bao giờ được ghi lại, lưu hay tải lên";

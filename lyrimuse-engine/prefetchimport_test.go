@@ -151,6 +151,10 @@ func TestPrefetchImportOneResolves(t *testing.T) {
 	enrichMu.Lock()
 	enrichCache = map[string]enrichEntry{}
 	enrichMu.Unlock()
+	// 各源近况统计:自动解析不再把判决写进条目(06-engine-integration.md),改看统计本身有没有记这一轮。
+	stats := loadLyricSourceStats(filepath.Join(t.TempDir(), lyricSourceStatsFileName), time.Now)
+	lyricSourceStatsShared.Store(stats)
+	t.Cleanup(func() { lyricSourceStatsShared.Store(nil) })
 	out := prefetchImportOne(context.Background(), it)
 	if !claimed {
 		t.Error("解析期间这首要标成在途,别的路径才不会重复起")
@@ -165,8 +169,11 @@ func TestPrefetchImportOneResolves(t *testing.T) {
 	if !ok || !e.Lyrics.EqualString(rescoreTestNewBody) || inflight {
 		t.Fatalf("条目 %v / 在途 %v", ok, inflight)
 	}
-	if e.LyricsDecision == nil || !e.LyricsDecision.skipStats {
-		t.Error("导入的那一轮不进各源近况统计")
+	stats.mu.Lock()
+	day := stats.data.Days[time.Now().Format(lyricSourceStatsDayLayout)]
+	stats.mu.Unlock()
+	if e.LyricsDecision != nil || (day != nil && day.Rounds != 0) {
+		t.Errorf("导入的那一轮不进各源近况统计、不写判决: decision=%+v day=%+v", e.LyricsDecision, day)
 	}
 	if out := prefetchImportOne(context.Background(), prefetchImportItem{Artist: rescoreTestArtist, Title: "IMPORT SONG", Album: "Import Album"}); out.started {
 		t.Fatal("已有等价写法的不该再起")

@@ -2,7 +2,7 @@ import Foundation
 import LyrimuseCore
 import OSLog
 
-private let logger = Logger(subsystem: "me.yudaotor.lyrimuse", category: "backfill")
+private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: "backfill")
 
 /// 「待补提交的历史收听」那一行的状态机 —— 驱动引擎的 `backfill-lastfm` 子命令。
 /// (之前界面上确实有个标题叫「补提交历史收听」的独立行,已合并掉,见下。)
