@@ -458,7 +458,7 @@ private func checkAMParityContent() {
                 && sourceHas(host, "NSAccessibility.post(element: self, notification: .selectedChildrenChanged)")
                 && sourceHas(scene, "current: !isStatic && active.contains(i), pressable: !isStatic))"), true,
                 "读屏(契约): 每行一个元素,正在唱的标选中、换行时告诉读屏(只在读屏开着时),按一下跳过去,整页不能按")
-    expectEqual(sourceHas(pane, "subtitleLayer.show(s.subtitle, font: Self.subtitleFont, color: Self.vibrantColor(colors.subtitle, tint: tint),")
+    expectEqual(sourceHas(pane, "(subtitleLayer, s.subtitle, Self.subtitleFont, Self.vibrantColor(colors.subtitle, tint: tint)),")
                 && sourceHas(pane, "barFill.backgroundColor = Self.vibrantColor(colors.progressFill, tint: tint).cgColor")
                 && pane.components(separatedBy: "let color = Self.vibrantColor(colors.time, tint: tint)").count == 3
                 && sourceHas(pane, "guard let tint, tint.saturation > 0.01 else { return NSColor(white: 1, alpha: CGFloat(tier.fallbackAlpha)) }")

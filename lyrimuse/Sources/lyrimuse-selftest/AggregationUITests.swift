@@ -83,6 +83,19 @@ func runAggregationUITests() {
         let kinds = R.Kind.allCases
         expectEqual(kinds.firstIndex(of: .subwordTiming), kinds.firstIndex(of: .syllableTiming).map { $0 + 1 },
                     "聚合记录: 「逐音节时间」紧跟在「逐字时间」后面")
+
+        // 背景人声按行从几家挑(06 章 §13):主来源之外各家各取了几行记在 others 里;老记录没有这个键。
+        let mixedRaw: [String: Any] = [
+            "features": [
+                ["name": "background", "source": "applemusic", "note": "mixed:applemusic,netease,qq",
+                 "others": [["source": "netease", "lines": 3], ["source": "qq", "lines": 1]]],
+            ],
+        ]
+        let mixed = R.decode(mixedRaw)?.feature(.backgroundVocals)
+        expectEqual(mixed?.source, "applemusic", "聚合记录: 背景人声的主来源")
+        expectEqual(mixed?.others?.map(\.source), ["netease", "qq"], "聚合记录: others 按引擎给的次序")
+        expectEqual(mixed?.others?.first?.lines, 3, "聚合记录: others 的行数")
+        expectEqual(record?.feature(.syllableTiming)?.others == nil, true, "聚合记录: 没有 others 键时为 nil")
     }
 
     // ---- 歌词舞台换用聚合 TTML 的判据 ----

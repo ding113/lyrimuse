@@ -782,6 +782,8 @@
 "另一时长" = "Other length";
 "另一轮扫描正在进行，请在完成后再试" = "Another scan is in progress. Try again when it finishes";
 "另外两项均开启时不显示" = "Hidden when the other two are on";
+"另有 %1$@ 行取自 %2$@" = "%1$@ more lines from %2$@";
+"另有 %1$@ 行取自 %2$@#one" = "%1$@ more line from %2$@";
 "另有 %@ 个文件" = "%@ more files";
 "另有 %@ 个文件#one" = "%@ more file";
 "另有 %@ 个文件存入导入库，播放到对应歌曲时使用" = "%@ more files were saved to the import library and will be used when you play the matching songs";

@@ -733,6 +733,7 @@
 "另一时长" = "Farklı süre";
 "另一轮扫描正在进行，请在完成后再试" = "Başka bir tarama sürüyor. Bittiğinde yeniden deneyin";
 "另外两项均开启时不显示" = "Diğer ikisi açıkken gizlenir";
+"另有 %1$@ 行取自 %2$@" = "%2$@ kaynağından %1$@ satır daha";
 "另有 %@ 个文件" = "%@ dosya daha";
 "另有 %@ 个文件存入导入库，播放到对应歌曲时使用" = "%@ dosya daha içe aktarma arşivine kaydedildi; eşleşen parça çalındığında kullanılacak";
 "另有 %@ 条记录过旧，Last.fm 不再接受" = "Ayrıca %@ skroplama, Last.fm’in kabul edemeyeceği kadar eski";

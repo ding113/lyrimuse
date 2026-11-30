@@ -418,44 +418,13 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 	// 时间仲裁(ApplyAudio),跟引擎事后拿 App 交来的对齐结果走同一条路;背景人声、逐音节读音也就跟着整体偏移一起搬。
 	finishLineBounds(out, track.DurationMs)
 
-	// 10. 演唱者、背景人声:各按自己那一部分的名次,取最靠前、带这一项、对得上的源。背景人声一份歌词只取一个来源:有结构化
-	// 背景人声(逐字 TTML 的 x-bg)的来源优先,没有再按名次(包括第 1 步从括号拆出来的)。
-	agentSrc, bgSrc := -1, -1
+	// 10. 演唱者:按演唱者这一部分的名次,取最靠前、带这一项、对得上的源。
+	agentSrc := -1
 	for _, i := range orderFor("agents") {
 		if usable(i) && hasAgents(cands[i].c) {
 			agentSrc = i
 			break
 		}
-	}
-	bgOrder := orderFor("backgroundVocals")
-	for _, structured := range []bool{true, false} {
-		for _, i := range bgOrder {
-			if usable(i) && al[i].timing && hasBG(cands[i].c) && (!structured || cands[i].bgStructured) {
-				bgSrc = i
-				break
-			}
-		}
-		if bgSrc >= 0 {
-			break
-		}
-	}
-	// wordTimedBG:背景人声来源在第 j 行只有逐行时间(比如 LRC 里单独成行的括号行)时,找别家同一行(1:1 对上)文字一样、
-	// 带逐字的背景人声,借它的时间;文字归一后要一样,内容照旧是背景人声来源给的那一句。
-	wordTimedBG := func(j int, ref Vocal) *OutVocal {
-		key := norm.NormString(ref.Text)
-		for _, i := range bgOrder {
-			if i == bgSrc || !usable(i) || !al[i].timing {
-				continue
-			}
-			p, ok := al[i].byBase[j]
-			if !ok || len(p.Base) != 1 || len(p.Cand) != 1 {
-				continue
-			}
-			if v := al[i].c.Lines[p.Cand[0]].BG; v != nil && len(v.Syl) > 0 && key != "" && norm.NormString(v.Text) == key {
-				return vocalPieces(*v, toFinal(i))
-			}
-		}
-		return nil
 	}
 	if agentSrc >= 0 {
 		a := al[agentSrc]
@@ -467,44 +436,18 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 			}
 		}
 	}
-	if bgSrc >= 0 {
-		a := al[bgSrc]
-		f := toFinal(bgSrc)
-		for j := range out {
-			p, ok := a.byBase[j]
-			if !ok || p.Base[0] != j {
-				continue
-			}
-			v := a.c.Lines[p.Cand[0]].BG
-			if v == nil || strings.TrimSpace(v.Text) == "" {
-				continue
-			}
-			bg := vocalPieces(*v, f)
-			if len(v.Syl) == 0 {
-				if wt := wordTimedBG(j, *v); wt != nil {
-					bg = wt
-				}
-			}
-			if bg.End <= bg.Start {
-				// 逐行来源没有行尾的括号行:背景人声唱到下一行开始(没有下一行就到这一行的行尾)。
-				end := out[j].End
-				if j+1 < len(out) {
-					end = max(end, out[j+1].Start)
-				}
-				bg.End = max(bg.Start, end)
-				for k := range bg.Pieces {
-					if bg.Pieces[k].Timed && bg.Pieces[k].End <= bg.Pieces[k].Start {
-						bg.Pieces[k].End = bg.End
-					}
-				}
-			}
-			if bgRepeatsMain(norm, out, j, bg) {
-				continue
-			}
-			out[j].BG = bg
-			out[j].End = max(out[j].End, bg.End)
+	// 10b. 背景人声:每一行单独挑,不同的行可以来自不同的来源(结构化的 x-bg 在前,再按背景人声这一部分的名次;括号拆出来的
+	// 也算),相邻两行重复的只留一份(bgmerge.go,06 章 §13)。
+	var bgSources []bgSource
+	for _, i := range orderFor("backgroundVocals") {
+		if !usable(i) || !al[i].timing || !hasBG(cands[i].c) {
+			continue
 		}
+		bgSources = append(bgSources, bgSource{src: cands[i].c.Source, structured: cands[i].bgStructured,
+			placed: placeBG(out, al[i], toFinal(i), i == T)})
 	}
+	sortBGSources(bgSources)
+	pickBackgroundVocals(norm, out, bgSources)
 
 	// 11. 译文:按译文这一部分的名次取一个来源(FeaturePriority 里有一张:网易云 › QQ › Apple Music › 其余照全局名次)。
 	chineseSong := script == ScriptChinese
@@ -605,8 +548,8 @@ romaLoop:
 	if agentSrc >= 0 {
 		prov.Features = append(prov.Features, FeatureProv{Name: "agents", Source: cands[agentSrc].c.Source})
 	}
-	if bgSrc >= 0 {
-		prov.Features = append(prov.Features, FeatureProv{Name: "backgroundVocals", Source: cands[bgSrc].c.Source})
+	if f, ok := bgFeature(out); ok {
+		prov.Features = append(prov.Features, f)
 	}
 	for i, k := range cands {
 		cp := CandidateProv{Source: k.c.Source, Lines: len(k.c.Lines), Syllables: hasSyllables(k.c), Subword: k.subword}

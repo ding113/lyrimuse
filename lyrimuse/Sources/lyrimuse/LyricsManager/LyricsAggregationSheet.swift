@@ -66,22 +66,31 @@ struct LyricsAggregationSheet: View {
             sectionTitle(L10n.t("各部分取自"))
             ForEach(LyricsAggregationRecord.Kind.allCases, id: \.self) { kind in
                 if let feature = record.feature(kind), let source = feature.source, !source.isEmpty {
-                    HStack(spacing: 8) {
-                        Text(Self.title(kind))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 92, alignment: .leading)
-                        sourceLabel(source)
-                        if let lang = feature.lang, !lang.isEmpty, kind == .translation || kind == .transliteration {
-                            Text(lang)
-                                .font(.caption.monospaced())
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 8) {
+                            Text(Self.title(kind))
                                 .foregroundStyle(.secondary)
+                                .frame(width: 92, alignment: .leading)
+                            sourceLabel(source)
+                            if let lang = feature.lang, !lang.isEmpty, kind == .translation || kind == .transliteration {
+                                Text(lang)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                            }
+                            if let coverage = feature.coverage, coverage > 0, coverage < 0.995 {
+                                Text(String(format: L10n.t("覆盖 %@"), Self.percent(coverage)))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
                         }
-                        if let coverage = feature.coverage, coverage > 0, coverage < 0.995 {
-                            Text(String(format: L10n.t("覆盖 %@"), Self.percent(coverage)))
+                        // 按行混用了几家(背景人声按行挑,06 章 §13):其余各家各取了几行。
+                        ForEach(Array((feature.others ?? []).enumerated()), id: \.offset) { _, part in
+                            Text(Self.othersText(part))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .padding(.leading, 100)
                         }
-                        Spacer(minLength: 0)
                     }
                 }
             }
@@ -185,6 +194,12 @@ struct LyricsAggregationSheet: View {
         case .agents: return L10n.t("演唱者")
         case .backgroundVocals: return L10n.t("背景人声")
         }
+    }
+
+    /// 「另有 N 行取自 X」:一部分按行混用了几家时,主来源之外的一家。
+    static func othersText(_ part: LyricsAggregationRecord.Feature.Part) -> String {
+        let lines = part.lines ?? 0
+        return String(format: L10n.plural("另有 %1$@ 行取自 %2$@", count: lines), "\(lines)", sourceDisplayName(part.source))
     }
 
     /// 剔除原因:聚合器(lyricsagg)和引擎身份闸给的机器代码翻成人话;不认识的代码原样显示,比"未知原因"好查。

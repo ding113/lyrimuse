@@ -733,6 +733,7 @@
 "另一时长" = "Thời lượng khác";
 "另一轮扫描正在进行，请在完成后再试" = "Đang có một lượt quét khác, hãy thử lại khi xong";
 "另外两项均开启时不显示" = "Ẩn khi cả hai mục kia đều bật";
+"另有 %1$@ 行取自 %2$@" = "Thêm %1$@ dòng từ %2$@";
 "另有 %@ 个文件" = "Còn %@ tệp";
 "另有 %@ 个文件存入导入库，播放到对应歌曲时使用" = "Còn %@ tệp được lưu vào thư viện nhập, dùng khi phát bài tương ứng";
 "另有 %@ 条记录过旧，Last.fm 不再接受" = "Còn %@ mục khác quá cũ, Last.fm không nhận nữa";

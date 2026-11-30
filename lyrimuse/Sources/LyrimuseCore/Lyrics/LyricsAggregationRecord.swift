@@ -17,15 +17,30 @@ public struct LyricsAggregationRecord: Codable, Equatable, Sendable {
         public var coverage: Double?
         public var confidence: Double?
         public var note: String?
+        /// 这一部分按行混用了几家时,`source`(行数最多的那家)之外各家各取了几行(引擎 `FeatureProv.Others`,目前只有
+        /// 背景人声会有)。老记录没有这个键时为 nil。
+        public var others: [Part]?
+
+        /// `others` 的一项:某个来源在这一部分里取了几行。
+        public struct Part: Codable, Equatable, Sendable {
+            public var source: String
+            public var lines: Int?
+
+            public init(source: String, lines: Int? = nil) {
+                self.source = source
+                self.lines = lines
+            }
+        }
 
         public init(name: String, source: String? = nil, lang: String? = nil, coverage: Double? = nil,
-                    confidence: Double? = nil, note: String? = nil) {
+                    confidence: Double? = nil, note: String? = nil, others: [Part]? = nil) {
             self.name = name
             self.source = source
             self.lang = lang
             self.coverage = coverage
             self.confidence = confidence
             self.note = note
+            self.others = others
         }
 
         /// 引擎早期契约里的写法(snake_case)和 lyricsagg 的写法(camelCase)都认,归到同一个种类上。

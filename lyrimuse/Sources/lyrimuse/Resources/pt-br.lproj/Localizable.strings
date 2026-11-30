@@ -782,6 +782,8 @@
 "另一时长" = "Outra duração";
 "另一轮扫描正在进行，请在完成后再试" = "Outra análise está em andamento. Tente de novo quando terminar";
 "另外两项均开启时不显示" = "Oculto quando os outros dois estão ativados";
+"另有 %1$@ 行取自 %2$@" = "Mais %1$@ linhas de %2$@";
+"另有 %1$@ 行取自 %2$@#one" = "Mais %1$@ linha de %2$@";
 "另有 %@ 个文件" = "Mais %@ arquivos";
 "另有 %@ 个文件#one" = "Mais %@ arquivo";
 "另有 %@ 个文件存入导入库，播放到对应歌曲时使用" = "Mais %@ arquivos foram salvos na biblioteca de importação e serão usados quando você tocar as músicas correspondentes";

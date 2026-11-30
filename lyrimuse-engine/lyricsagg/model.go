@@ -10,9 +10,10 @@ package lyricsagg
 //
 // 2 = 2026-11-30 加了逐音节层(docs/research/lyrics-rewrite/21-syllable-layer.md):判哪份候选是逐音节来源,把它的词内切分
 // 并进逐字层。3 = 同一天:括号写的背景人声(行内的、单独成行的)拆出来挂成背景人声(bgparen.go,06 章 §11);译文行数对不上的
-// 按逗号拆 / 补空行、译文逗号换成空格(translation.go,06 章 §12),两样都还没装到用户机器上,跟着 3 一起发。引擎按条目上记的
-// 版本号,在播到时重新合成落后的条目(needsLyricsReaggregate),不扫库;2、3 同一版发的话老条目只重新合成一次。
-const PipelineVersion = 3
+// 按逗号拆 / 补空行、译文逗号换成空格(translation.go,06 章 §12)。4 = 同一天,管线 3 已经装到用户机器上之后:背景人声
+// 按行从多个来源挑、相邻两行重复的去重(bgmerge.go,06 章 §13)。引擎按条目上记的版本号,在播到时重新合成落后的条目
+// (needsLyricsReaggregate),不扫库。
+const PipelineVersion = 4
 
 // Syllable 是一个计时单元:可能是一个字、一个音节或一个词,粒度跟来源走。时间是整曲绝对毫秒,End 不含。
 type Syllable struct {
@@ -109,6 +110,8 @@ type OutLine struct {
 	Agent  string    `json:"agent,omitempty"`
 	Pieces []Piece   `json:"pieces"`
 	BG     *OutVocal `json:"bg,omitempty"`
+	// BGSource 是这一行背景人声取自哪个来源(背景人声按行挑,不同的行可以来自不同的来源,06 章 §13);没有背景人声为空。
+	BGSource string `json:"bg_source,omitempty"`
 	// SylSource 是这一行逐字时间的来源;逐行歌词为空。
 	SylSource string `json:"syl_source,omitempty"`
 	// SubwordSource 是这一行逐音节(词内再切开的那一级)取自哪个来源:跟 SylSource 同一家(它本身是逐音节来源),或者名次
@@ -153,6 +156,15 @@ type FeatureProv struct {
 	Coverage   float64 `json:"coverage,omitempty"`
 	Confidence float64 `json:"confidence,omitempty"`
 	Note       string  `json:"note,omitempty"`
+	// Others:这一项按行混用了几家时,Source(行数最多的那家)之外各家各取了几行,按行数从多到少。可选键,老版本 App
+	// 不认识就跳过。现在只有背景人声填(06 章 §13)。
+	Others []FeaturePart `json:"others,omitempty"`
+}
+
+// FeaturePart 是 FeatureProv.Others 的一项:某个来源在这一项里取了几行。
+type FeaturePart struct {
+	Source string `json:"source"`
+	Lines  int    `json:"lines"`
 }
 
 // CandidateProv 记一个候选这一轮的结局:对上了(偏移、行匹配率、残差)、还是被剔除(原因)。
