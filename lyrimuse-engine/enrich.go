@@ -1132,11 +1132,17 @@ func trackEnrichment(artist, title, album, bundleID string, durationSecs float64
 			localFileLyrics: localFileLyricsAvail, lxMusicLyrics: lxMusicLyricsAvail,
 		})
 		// 一次只跑一路后台任务(都会重新取锁改同一条记录),下次播放时轮到下一个。
-		// 设备直送封面排最前面:只在"新曲目开始播放" + 现有封面还不是设备直送 / 播放器自带这两档时才
+		// 按旧的来源名次或旧的合成规则(管线版本)聚合的条目重新合成排最前面(只在播到时,见 needsLyricsReaggregate):那是屏上
+		// 看得出的歌词改动(括号背景人声、译文……)。排在封面、外围补全后面时,装上新版本后第一次播到多半被别的任务占了这一拍,
+		// 这几路任务只在换曲那一拍起,用户不换歌就一直看不到新规则(2026-11-30 用户报的那首就是这样,06 章 §14)。
+		// 接着是设备直送封面:只在"新曲目开始播放" + 现有封面还不是设备直送 / 播放器自带这两档时才
 		// 起——后一条门槛避免同一首歌每次重播都重新取一遍设备封面(coverSource 一旦
 		// 变成 "device" 或 "player" 就此定案,不再需要每次播放都重新验证,见 applyDeviceCoverUpgrade
 		// 头注)。后台补封面给专辑定下的封面(coverSettled)设备封面不再顶掉,也不起。
-		if isNewTrack && e.CoverSource != "device" && e.CoverSource != "player" && !coverSettled(e) && !enrichInflight[key] {
+		if needsLyricsReaggregate(e, pinned, features().LyricsAutoUpgrade, time.Now()) && !enrichInflight[key] {
+			enrichInflight[key] = true
+			go rescoreLyrics(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), key, artist, title, album, durationSecs)
+		} else if isNewTrack && e.CoverSource != "device" && e.CoverSource != "player" && !coverSettled(e) && !enrichInflight[key] {
 			enrichInflight[key] = true
 			go applyDeviceCoverUpgrade(withPlayerCover(withOnDemandLyricRound(context.Background()), playerCover), key, artist, title, album, bundleID)
 		} else if isNewTrack && e.CoverSource == "device" && !deviceCoverUpgradeTried[key] && !enrichInflight[key] &&
@@ -1179,9 +1185,8 @@ func trackEnrichment(artist, title, album, bundleID string, durationSecs float64
 			// 预取、补空存下的没词条目正被能给纯音乐信号的播放器放着:它说没有人声就不等退避补一轮(见 playernovocals.go)。
 			enrichInflight[key] = true
 			go playerNoVocalsFill(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), key, bundleID, artist, title, album, durationSecs)
-		} else if (needsLyricsRescore(e, pinned, features().LyricsAutoUpgrade) ||
-			needsLyricsReaggregate(e, pinned, features().LyricsAutoUpgrade, time.Now())) && !enrichInflight[key] {
-			// 后一条:按旧的来源名次或旧的合成规则(管线版本)聚合的条目播到时按现在的重新合成(只在播到时,见 needsLyricsReaggregate)。
+		} else if needsLyricsRescore(e, pinned, features().LyricsAutoUpgrade) && !enrichInflight[key] {
+			// 按旧名次、旧合成规则聚合的那条(needsLyricsReaggregate)已经挪到这条分支链的最前面。
 			enrichInflight[key] = true
 			go rescoreLyrics(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), key, artist, title, album, durationSecs)
 		} else if recheck.due() && !enrichInflight[key] {

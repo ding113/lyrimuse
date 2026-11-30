@@ -183,7 +183,30 @@ func pickBackgroundVocals(norm Normalizer, out []OutLine, sources []bgSource) {
 		out[j].BG = bgs[j]
 		out[j].BGSource = sources[chosen[j]].src
 		out[j].End = max(out[j].End, bgs[j].End)
+		if bgs[j].Start < out[j].Start && (j == 0 || bgs[j].Start > out[j-1].Start) {
+			// 背景人声在主唱之前就开始唱(开头的括号行挂到了这一行):这一行从背景人声开唱算起,TTML 的 <p> 包住它(同 Apple 的
+			// 写法);不往前越过上一行的开头。上一行的行尾要是补出来的(补到了这一行原来的开头)、它自己的主唱和背景人声早就唱完了,
+			// 收回到新的开头。
+			out[j].Start = bgs[j].Start
+			if j > 0 && out[j-1].End > out[j].Start && lineContentEnd(out[j-1]) <= out[j].Start {
+				out[j-1].End = out[j].Start
+			}
+		}
 	}
+}
+
+// lineContentEnd:一行真正唱到哪儿(主唱计时段和背景人声里最晚的终点);只有逐行时间的看不出来,按行首算。
+func lineContentEnd(l OutLine) int {
+	end := l.Start
+	for _, p := range l.Pieces {
+		if p.Timed {
+			end = max(end, p.End)
+		}
+	}
+	if l.BG != nil {
+		end = max(end, l.BG.End)
+	}
+	return end
 }
 
 // bgFeature:出处里背景人声那一项:Source 是挂了最多行的那家;几家混用时 Others 记其余各家各挂了几行(行数从多到少),

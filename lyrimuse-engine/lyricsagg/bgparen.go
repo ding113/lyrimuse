@@ -7,17 +7,19 @@ import (
 	"unicode/utf8"
 )
 
-// 括号写的背景人声(和声、回声)。除了带结构化背景人声的 TTML 来源(AMLL、Apple Music 的逐字 TTML,背景人声是
-// <span ttm:role="x-bg">),多数来源把背景人声写在括号里,有两种写法:
+// 括号写的背景人声(和声、回声)。没有用结构化标记(TTML 的 <span ttm:role="x-bg">)标成背景人声、但写在括号里的,一律当背景人声
+// (2026-11-30 用户定),有两种写法:
 //
 //   - 写在主句行内:「main words (echo)」;
-//   - 单独成一行、整行都在括号里,时间跟上一行主句相同、重叠,或者紧挨着它的行尾。
+//   - 单独成一行、整行都在括号里。
 //
-// 聚合前(Clean 之后)把它们从正文里拆出来、挂成那一行主句的背景人声(Line.BG),行对齐、逐字投影、背景人声都按拆过的算;
-// 不拆的话,单独成行的那几行会被当成主唱行(行数对不上、叠唱时几行同时亮),别家把同一句挂成背景人声时还会重复一遍。
+// 聚合前(Clean 之后)把它们从正文里拆出来、挂成主句的背景人声(Line.BG),行对齐、逐字投影、背景人声都按拆过的算;不拆的话,
+// 单独成行的那几行会被当成主唱行(行数对不上、叠唱时几行同时亮),别家把同一句挂成背景人声时还会重复一遍。所有来源都拆,
+// 逐字 TTML 来源(AMLL、Apple Music)也一样:它们的 x-bg 照旧算结构化的背景人声、挑的时候优先,没标 x-bg 的括号同样拆出来。
 // 括号段能不能拆的判据同引擎 bgparen.go 的 parenBGLine:标注(Live、Remix、x2、间奏……)、演唱者标签、署名与标题行、紧贴
-// 前一个字的注释、嵌套或不成对的括号都不拆,拿不准就整行不拆。单独成行的括号行跟上一行主句隔得远(独白、旁白)时照旧
-// 当主唱行。见 docs/research/lyrics-rewrite/06-engine-integration.md §11。
+// 前一个字的注释、嵌套或不成对的括号都不拆,拿不准就整行不拆。整行括号行挂到上一行主句(紧跟着它的),挂不上的挂到离得近的
+// 那一行(下一行主句的开头也行);两边都隔得很远的(间奏里单独唱的一句)照旧当主唱行。见 docs/research/lyrics-rewrite/
+// 06-engine-integration.md §11、§14。
 
 const (
 	// parenSameStartMs:括号行跟上一行主句的行首差这么多以内算「同一时刻」(LRC 把主句和背景人声写成两行同一个时间戳)。
@@ -25,8 +27,11 @@ const (
 	// parenAdjacentMs:括号行的行首晚于上一行主句的行尾不超过这么多算「紧挨着」(唱完一句接一句回声);早于行尾就是重叠。
 	parenAdjacentMs = 300
 	// parenLRCWindowMs:只有逐行时间、没有行尾的来源(LRC)看不出重叠,括号行的行首在上一行主句开唱后这么久以内就算跟着它的
-	// 背景人声;隔得更久的(间奏之后单独念的一句)照旧当主唱行。
+	// 背景人声。
 	parenLRCWindowMs = 10000
+	// parenFarMs:挂不到上一行的整行括号行,挂到离得近的那一行(上一行主句之后、或者下一行主句之前),这么远以内才挂;两边都
+	// 隔得更远的(间奏里单独唱的一句)照旧当主唱行,免得给某一行拖出一大段尾巴、或者让它提前十几秒亮起来。
+	parenFarMs = 10000
 	// parenTrackToleranceMs:译文、读音里跟括号行同一时刻的那一行(时间戳差这么多以内)。
 	parenTrackToleranceMs = 30
 )
@@ -259,10 +264,14 @@ func vocalOfLine(l Line) Vocal {
 	return v
 }
 
-// mergeVocal:把 b 接在已有的背景人声 a 后面(一行主句下面有两段和声)。两边都有逐字才保留逐字,否则按整段的起止。
+// mergeVocal:把两段背景人声按时间先后接成一段(一行主句下面有两段和声)。两边都有逐字才保留逐字,否则按整段的起止。
 func mergeVocal(a *Vocal, b Vocal) *Vocal {
 	if a == nil || strings.TrimSpace(a.Text) == "" {
 		return &b
+	}
+	if b.Start < a.Start {
+		first := b
+		return mergeVocal(&first, *a)
 	}
 	out := Vocal{Start: min(a.Start, b.Start), End: max(a.End, b.End), Text: strings.TrimSpace(a.Text) + " " + strings.TrimSpace(b.Text)}
 	if len(a.Syl) > 0 && len(b.Syl) > 0 {
@@ -343,61 +352,134 @@ func hasStructuredBG(c Candidate) bool {
 }
 
 // SplitParenBackground 把一份候选里括号写的背景人声拆出来挂成背景人声(见本文件头注),返回拆过的一份和有没有拆。c 不改。
-// 逐字 TTML 来源(AMLL、Apple Music 逐字)不动:它们的背景人声有结构化标记,没有标记的括号是它们判成主唱的。
+// 所有来源都拆,逐字 TTML 来源已有的 x-bg 保留(拆出来的接在后面)。
 //
-// 单独成行的括号行挂到上一行主句上,要满足之一:行首跟主句的行首差不超过 parenSameStartMs;主句(连同它已经挂上的背景人声)
+// 单独成行的括号行先看能不能挂到上一行主句上:行首跟主句的行首差不超过 parenSameStartMs;主句(连同它已经挂上的背景人声)
 // 有行尾时,早于行尾(重叠)或者晚于行尾不超过 parenAdjacentMs(紧挨着);主句没有行尾(LRC)时,在主句开唱后
-// parenLRCWindowMs 以内。都不满足(独白、旁白)、或者前面没有主句的,照旧当主唱行。
+// parenLRCWindowMs 以内。挂不上的(开头那几行、间隔长一点的)等下一行主句出现,挂到离得近的那一边:上一行主句之后、
+// 或者下一行主句之前,隔着 parenFarMs 以内;两边都更远的照旧当主唱行。
 // 挂走的括号行在译文、读音里对应的那一行一起去掉(按 itunes:key,或者同一时刻的那一行),免得它们挂到别的行上;行内拆过的,
 // 译文、读音同一行里的括号段一起去掉。
 func SplitParenBackground(c Candidate) (Candidate, bool) {
-	if parenStructuredBG[c.Source] && hasSyllables(c) {
-		return c, false
-	}
 	type moved struct {
 		start     int
 		key       string
 		sameStart bool
 	}
+	type waitingLine struct {
+		line Line
+		key  string
+	}
 	var gone, inline []moved
+	var waiting []waitingLine // 挂不到上一行的整行括号行,等下一行主句出现再按远近定
 	lines := make([]Line, 0, len(c.Lines))
 	keys := make([]string, 0, len(c.Lines))
 	anchor := -1 // lines 里最近的一行主句
+	// prevEnd:上一行主句(连同它已经挂上的背景人声)的行尾;没有行尾的(LRC)按行首算。
+	prevEnd := func() int {
+		p := lines[anchor]
+		end := p.End
+		if p.BG != nil {
+			end = max(end, p.BG.End)
+		}
+		if end <= 0 {
+			end = p.Start
+		}
+		return end
+	}
+	// nearPrev:括号行紧跟着上一行主句:同一时刻、重叠、紧挨着行尾,或者(LRC)在主句开唱后 parenLRCWindowMs 以内。
+	nearPrev := func(l Line) (near, same bool) {
+		p := lines[anchor]
+		pEnd := p.End
+		if p.BG != nil {
+			pEnd = max(pEnd, p.BG.End)
+		}
+		same = abs(l.Start-p.Start) <= parenSameStartMs
+		near = l.Start-p.Start <= parenLRCWindowMs
+		if pEnd > 0 {
+			near = l.Start-pEnd <= parenAdjacentMs
+		}
+		return near || same, same
+	}
+	// resolve:等着的括号行在下一行主句 next 出现时(next 为 nil:后面没有主句了)定下来。连着的几行括号(相邻两行隔
+	// parenFarMs 以内;没有行尾的按行首算)当一组:挂到离得近的那一边 —— 上一行主句之后、或者下一行主句之前,隔着 parenFarMs
+	// 以内;两边都更远的(间奏里单独唱的几句)照旧当主唱行。组跟组之间隔得远的,前一组只看上一行、后一组只看下一行,中间的留着。
+	resolve := func(next *Line) {
+		end := func(l Line) int {
+			if l.End > 0 {
+				return l.End
+			}
+			return l.Start
+		}
+		var groups [][]waitingLine
+		for _, w := range waiting {
+			if n := len(groups); n > 0 {
+				last := groups[n-1][len(groups[n-1])-1].line
+				if w.line.Start-end(last) <= parenFarMs {
+					groups[n-1] = append(groups[n-1], w)
+					continue
+				}
+			}
+			groups = append(groups, []waitingLine{w})
+		}
+		for gi, g := range groups {
+			dPrev, dNext := 1<<31-1, 1<<31-1
+			if gi == 0 && anchor >= 0 {
+				dPrev = max(0, g[0].line.Start-prevEnd())
+			}
+			if gi == len(groups)-1 && next != nil {
+				dNext = max(0, next.Start-end(g[len(g)-1].line))
+			}
+			for _, w := range g {
+				switch {
+				case dNext <= dPrev && dNext <= parenFarMs:
+					next.BG = mergeVocal(next.BG, vocalOfLine(w.line))
+					gone = append(gone, moved{start: w.line.Start, key: w.key})
+				case dPrev <= parenFarMs:
+					lines[anchor].BG = mergeVocal(lines[anchor].BG, vocalOfLine(w.line))
+					gone = append(gone, moved{start: w.line.Start, key: w.key})
+				default:
+					lines = append(lines, w.line)
+					keys = append(keys, w.key)
+				}
+			}
+		}
+		waiting = nil
+	}
 	for i, l := range c.Lines {
 		key := ""
 		if i < len(c.Keys) {
 			key = c.Keys[i]
 		}
 		if parenOnlyLine(l.Text) {
-			if anchor >= 0 {
-				p := &lines[anchor]
-				pEnd := p.End
-				if p.BG != nil {
-					pEnd = max(pEnd, p.BG.End)
+			// 跟后面那一行主句同一时刻(LRC 把背景人声写在主句前面、同一个时间戳):挂那一行,不看上一行。
+			sameAsNext := false
+			for k := i + 1; k < len(c.Lines); k++ {
+				if !parenOnlyLine(c.Lines[k].Text) {
+					sameAsNext = abs(c.Lines[k].Start-l.Start) <= parenSameStartMs
+					break
 				}
-				same := abs(l.Start-p.Start) <= parenSameStartMs
-				near := l.Start-p.Start <= parenLRCWindowMs
-				if pEnd > 0 {
-					near = l.Start-pEnd <= parenAdjacentMs
-				}
-				if same || near {
-					p.BG = mergeVocal(p.BG, vocalOfLine(l))
+			}
+			if anchor >= 0 && len(waiting) == 0 && !sameAsNext {
+				if near, same := nearPrev(l); near {
+					lines[anchor].BG = mergeVocal(lines[anchor].BG, vocalOfLine(l))
 					gone = append(gone, moved{l.Start, key, same})
 					continue
 				}
 			}
-			lines = append(lines, l)
-			keys = append(keys, key)
+			waiting = append(waiting, waitingLine{l, key})
 			continue
 		}
 		if nl, ok := splitInlineParen(l); ok {
 			l = nl
 			inline = append(inline, moved{start: l.Start, key: key})
 		}
+		resolve(&l)
 		lines = append(lines, l)
 		keys = append(keys, key)
 		anchor = len(lines) - 1
 	}
+	resolve(nil)
 	if len(gone) == 0 && len(inline) == 0 {
 		return c, false
 	}
@@ -440,9 +522,10 @@ func SplitParenBackground(c Candidate) (Candidate, bool) {
 	return out, true
 }
 
-// bgRepeatsMain:要挂到第 j 行的背景人声跟附近(前两行到后三行)另一行主句的正文一样、时间又重叠 —— 那一句正文里已经有了
-// (背景人声来源把它挂成和声,正文基准却把它当主唱写成了单独一行),再挂上去同一时刻就显示两遍。时间不重叠的不算:先唱一句
-// 括号里的回声、下一行主唱再唱一遍是常见的写法。跟自己这一行一样的也不算(「Kills me slowly (slowly)」这种回声本来就该挂)。
+// bgRepeatsMain:要挂到第 j 行的背景人声跟附近(前两行到后三行)另一行主句的正文一样、时间又重叠,而且几乎同时开始(行首差
+// 1 秒以内)—— 那是同一句被两家写成了两样(背景人声来源把它挂成和声,正文基准却把它当主唱写成了单独一行),再挂上去同一时刻
+// 就显示两遍。开头隔得开的不算:接在一句后面、把整句再唱一遍的回声(哪怕跟那一句的尾巴重叠)本来就该挂;时间不重叠的也不算;
+// 跟自己这一行一样的也不算(「Kills me slowly (slowly)」)。
 func bgRepeatsMain(norm Normalizer, out []OutLine, j int, bg *OutVocal) bool {
 	var b strings.Builder
 	for _, p := range bg.Pieces {
@@ -456,7 +539,7 @@ func bgRepeatsMain(norm Normalizer, out []OutLine, j int, bg *OutVocal) bool {
 		if k == j {
 			continue
 		}
-		if out[k].Start < bg.End && out[k].End > bg.Start && norm.NormString(out[k].Text()) == key {
+		if out[k].Start < bg.End && out[k].End > bg.Start && abs(out[k].Start-bg.Start) <= 1000 && norm.NormString(out[k].Text()) == key {
 			return true
 		}
 	}

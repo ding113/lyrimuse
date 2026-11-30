@@ -180,8 +180,8 @@ func TestBGTwoToOnePlacedByTime(t *testing.T) {
 	}
 }
 
-// 结构化来源把括号留在了主唱正文里(它判成主唱):别家同一句的背景人声不再挂。
-func TestBGBracketKeptInMainNotRepeated(t *testing.T) {
+// 逐字的正文基准(Apple Music)把括号写在主唱里、没标 x-bg:照样拆成它自己的背景人声,别家同一句不再重复挂。
+func TestBGBracketInWordTimedBaseSplit(t *testing.T) {
 	apple := Candidate{Source: "applemusic"}
 	ne := Candidate{Source: "netease"}
 	for i, s := range parenSpecs {
@@ -196,7 +196,71 @@ func TestBGBracketKeptInMainNotRepeated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if doc.Lines[0].BG != nil || !strings.Contains(doc.Lines[0].Text(), "(echo)") {
-		t.Fatalf("主唱里已经有这段括号,不再挂成背景人声: %q %+v", doc.Lines[0].Text(), doc.Lines[0].BG)
+	l := doc.Lines[0]
+	if strings.ContainsAny(l.Text(), "()") || l.BG == nil || bgText(l.BG) != "(echo)" || l.BGSource != "applemusic" {
+		t.Fatalf("括号拆成背景人声、取正文基准那一家: %q %+v %s", l.Text(), l.BG, l.BGSource)
+	}
+	if doc.Lines[1].BG != nil {
+		t.Errorf("网易云同一句不该再挂到别的行: %+v", doc.Lines[1].BG)
+	}
+}
+
+// 开头的括号行(前面没有主句)挂到第一行主句的开头:这一行从背景人声开唱算起,不当主唱行;两边都隔 10 秒以上的照旧当主唱行。
+func TestBGLeadingBracketLinesJoinNextLine(t *testing.T) {
+	apple := Candidate{Source: "applemusic", Lines: []Line{
+		{Start: 1000, Text: "(hum hum hum)"}, {Start: 3000, Text: "(hum hum hum)"},
+		{Start: 5000, Text: "amber glow rising"}, {Start: 9000, Text: "cedar dune fern"},
+		{Start: 40000, Text: "(lonely aside)"}, // 前后都隔 30 秒:间奏里单独唱的,留着
+		{Start: 70000, Text: "grove heath iris"}, {Start: 74000, Text: "kelp larch maple"},
+	}}
+	doc, err := Aggregate(Track{DurationMs: 120000}, []Candidate{apple}, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var texts []string
+	for _, l := range doc.Lines {
+		texts = append(texts, l.Text())
+	}
+	if strings.Join(texts, "|") != "amber glow rising|cedar dune fern|(lonely aside)|grove heath iris|kelp larch maple" {
+		t.Fatalf("行: %q", texts)
+	}
+	first := doc.Lines[0]
+	if first.BG == nil || first.Start != 1000 || bgText(first.BG) != "(hum hum hum) (hum hum hum)" {
+		t.Errorf("开头的两行括号挂到第一行、第一行从它们开唱算起: start=%d %+v", first.Start, first.BG)
+	}
+}
+
+// LRC 把背景人声写在主句前面、跟主句同一个时间戳:挂那一行主句,不挂上一行。
+func TestBGBracketSameStampAsNextLine(t *testing.T) {
+	apple := Candidate{Source: "applemusic", Lines: []Line{
+		{Start: 1000, Text: "amber glow rising"}, {Start: 5000, Text: "(dune dune)"}, {Start: 5000, Text: "cedar dune fern"},
+		{Start: 9000, Text: "grove heath iris"}, {Start: 13000, Text: "kelp larch maple"},
+	}}
+	doc, err := Aggregate(Track{DurationMs: 60000}, []Candidate{apple}, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Lines) != 4 || doc.Lines[0].BG != nil || doc.Lines[1].BG == nil || bgText(doc.Lines[1].BG) != "(dune dune)" {
+		t.Fatalf("同一时刻的括号挂到后面那一行: %d 行 %+v / %+v", len(doc.Lines), doc.Lines[0].BG, doc.Lines[1].BG)
+	}
+}
+
+// 接在一句后面、把整句再唱一遍的回声(挂在下一行的开头),哪怕跟那一句的尾巴重叠也照挂;几乎同时开始的同一句才算重复。
+func TestBGEchoOfPreviousLineKept(t *testing.T) {
+	ne := bgWordSource("netease", 0)
+	// 第 1 行 7000 开始、唱到 8800;它的回声 8500 起唱,挂在第 2 行(13000 开始)的开头。
+	ne.Lines[2].BG = bgVocal(8500, "(cedar dune fern)")
+	doc, err := Aggregate(Track{DurationMs: 60000}, []Candidate{bgBase(), ne}, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Lines[2].BG == nil || doc.Lines[2].Start != 8500 {
+		t.Fatalf("回声照挂,这一行从回声开唱算起: %+v start=%d", doc.Lines[2].BG, doc.Lines[2].Start)
+	}
+	// 同一句、几乎同时开始(差 500ms):是重复,不挂。
+	ne.Lines[2].BG = bgVocal(7500, "(cedar dune fern)")
+	doc, _ = Aggregate(Track{DurationMs: 60000}, []Candidate{bgBase(), ne}, opts())
+	if doc.Lines[2].BG != nil {
+		t.Errorf("同时开始的同一句不挂: %+v", doc.Lines[2].BG)
 	}
 }

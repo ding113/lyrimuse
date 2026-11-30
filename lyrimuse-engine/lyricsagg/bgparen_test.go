@@ -78,17 +78,18 @@ func TestSplitParenInline(t *testing.T) {
 	}
 }
 
-// 单独成行的括号行:紧挨着、重叠、同一时刻的挂到上一行主句;隔得远的(独白)、开头那一行照旧当主唱行;只有逐行时间的看
-// 主句开唱后 10 秒以内。挂走的括号行在译文里对应的那一行一起去掉。
+// 单独成行的括号行:紧挨着、重叠、同一时刻的挂到上一行主句;挂不上的挂到离得近的那一行(开头那一行挂到下一行主句,隔几秒的
+// 挂回上一行);嵌套的不拆;只有逐行时间的看主句开唱后 10 秒以内,两边都隔 10 秒以上的照旧当主唱行。挂走的括号行在译文里
+// 对应的那一行一起去掉。
 func TestSplitParenWholeLines(t *testing.T) {
 	c := Candidate{Source: "qq", Lines: []Line{
-		{Start: 500, End: 900, Text: "(prelude hum)"},       // 开头的括号行,前面没有主句:留着
+		{Start: 500, End: 900, Text: "(prelude hum)"},       // 开头的括号行,前面没有主句:挂到下一行主句
 		{Start: 1000, End: 3000, Text: "amber glow rising"}, // 主句
 		{Start: 3000, End: 3800, Text: "(glow rising)"},     // 紧挨着行尾:挂上
 		{Start: 4000, End: 6000, Text: "cedar dune fern"},
 		{Start: 5500, End: 6500, Text: "(dune fern)"}, // 早于行尾(重叠):挂上
 		{Start: 7000, End: 9000, Text: "grove heath iris"},
-		{Start: 12000, End: 13000, Text: "(whispered aside)"}, // 行尾之后 3 秒:独白,留着
+		{Start: 12000, End: 13000, Text: "(whispered aside)"}, // 行尾之后 3 秒、离下一行 7 秒:挂回上一行
 		{Start: 20000, End: 22000, Text: "kelp larch maple"},
 		{Start: 20000, End: 21000, Text: "（山水木火）"},     // 同一时刻:挂上
 		{Start: 24000, End: 26000, Text: "((nested))"}, // 嵌套:留着
@@ -104,21 +105,21 @@ func TestSplitParenWholeLines(t *testing.T) {
 	for _, l := range got.Lines {
 		texts = append(texts, l.Text)
 	}
-	want := []string{"(prelude hum)", "amber glow rising", "cedar dune fern", "grove heath iris", "(whispered aside)", "kelp larch maple", "((nested))"}
+	want := []string{"amber glow rising", "cedar dune fern", "grove heath iris", "kelp larch maple", "((nested))"}
 	if strings.Join(texts, "|") != strings.Join(want, "|") {
 		t.Fatalf("行: %q", texts)
 	}
-	if bg := got.Lines[1].BG; bg == nil || bg.Text != "(glow rising)" || bg.Start != 3000 || bg.End != 3800 {
-		t.Errorf("紧挨着: %+v", got.Lines[1].BG)
+	if bg := got.Lines[0].BG; bg == nil || bg.Text != "(prelude hum) (glow rising)" || bg.Start != 500 || bg.End != 3800 {
+		t.Errorf("开头的括号行挂到下一行主句、接着是紧挨着的那句,按时间先后: %+v", got.Lines[0].BG)
 	}
-	if bg := got.Lines[2].BG; bg == nil || bg.Text != "(dune fern)" {
-		t.Errorf("重叠: %+v", got.Lines[2].BG)
+	if bg := got.Lines[1].BG; bg == nil || bg.Text != "(dune fern)" {
+		t.Errorf("重叠: %+v", got.Lines[1].BG)
 	}
-	if bg := got.Lines[5].BG; bg == nil || bg.Text != "（山水木火）" {
-		t.Errorf("同一时刻: %+v", got.Lines[5].BG)
+	if bg := got.Lines[2].BG; bg == nil || bg.Text != "(whispered aside)" {
+		t.Errorf("离上一行近:挂回上一行: %+v", got.Lines[2].BG)
 	}
-	if got.Lines[3].BG != nil || got.Lines[0].BG != nil {
-		t.Errorf("独白、开头的括号行不挂: %+v %+v", got.Lines[3].BG, got.Lines[0].BG)
+	if bg := got.Lines[3].BG; bg == nil || bg.Text != "（山水木火）" {
+		t.Errorf("同一时刻: %+v", got.Lines[3].BG)
 	}
 	var tr []string
 	for _, l := range got.Trans[0].Lines {
@@ -141,8 +142,9 @@ func TestSplitParenWholeLines(t *testing.T) {
 	}
 }
 
-// 逐字 TTML 来源(AMLL、Apple Music 逐字)不拆:有 x-bg 的,背景人声以它为准;没有的,正文里的括号是它判成主唱的。
-func TestSplitParenSkipsStructuredTTML(t *testing.T) {
+// 逐字 TTML 来源(AMLL、Apple Music 逐字)没标 x-bg 的括号同样拆(2026-11-30 用户定:括号一律当背景人声);已有的 x-bg 保留,
+// 拆出来的按时间接在后面,挑的时候它照旧算结构化的背景人声。
+func TestSplitParenStructuredTTML(t *testing.T) {
 	amll := Candidate{Source: "amll", Lines: []Line{
 		sylLine(1000, "glow ", "and ", "(fade)"),
 		sylLine(5000, "cedar ", "dune"),
@@ -150,8 +152,12 @@ func TestSplitParenSkipsStructuredTTML(t *testing.T) {
 	}}
 	amll.Lines[0].Text = "glow and (fade)"
 	amll.Lines[1].Text = "cedar dune"
-	if _, ok := SplitParenBackground(amll); ok {
-		t.Error("AMLL 逐字:不拆")
+	got, ok := SplitParenBackground(amll)
+	if !ok || len(got.Lines) != 2 || got.Lines[0].Text != "glow and" || got.Lines[0].BG == nil || got.Lines[0].BG.Text != "(fade)" {
+		t.Fatalf("AMLL 逐字的括号照样拆: ok=%v %+v", ok, got.Lines)
+	}
+	if bg := got.Lines[1].BG; bg == nil || bg.Text != "(dune fern)" || len(bg.Syl) != 2 {
+		t.Errorf("整行括号行挂到上一行,带自己的逐字: %+v", bg)
 	}
 	apple := amll
 	apple.Source = "applemusic"
@@ -160,8 +166,9 @@ func TestSplitParenSkipsStructuredTTML(t *testing.T) {
 	if !hasStructuredBG(apple) {
 		t.Fatal("测试前提:逐字 + x-bg")
 	}
-	if _, ok := SplitParenBackground(apple); ok {
-		t.Error("Apple Music 逐字:不拆")
+	got, ok = SplitParenBackground(apple)
+	if !ok || got.Lines[1].BG == nil || got.Lines[1].BG.Text != "(oh) (dune fern)" || got.Lines[1].BG.Start != 6000 {
+		t.Errorf("Apple Music 逐字:已有的 x-bg 保留,括号行接在后面: %+v", got.Lines[1].BG)
 	}
 	// Apple Music 只有逐行的那份(没有逐字)照样拆。
 	lineOnly := Candidate{Source: "applemusic", Lines: []Line{{Start: 1000, Text: "amber glow rising"}, {Start: 3000, Text: "(glow rising)"}}}

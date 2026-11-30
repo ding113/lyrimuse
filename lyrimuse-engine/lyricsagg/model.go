@@ -11,9 +11,10 @@ package lyricsagg
 // 2 = 2026-11-30 加了逐音节层(docs/research/lyrics-rewrite/21-syllable-layer.md):判哪份候选是逐音节来源,把它的词内切分
 // 并进逐字层。3 = 同一天:括号写的背景人声(行内的、单独成行的)拆出来挂成背景人声(bgparen.go,06 章 §11);译文行数对不上的
 // 按逗号拆 / 补空行、译文逗号换成空格(translation.go,06 章 §12)。4 = 同一天,管线 3 已经装到用户机器上之后:背景人声
-// 按行从多个来源挑、相邻两行重复的去重(bgmerge.go,06 章 §13)。引擎按条目上记的版本号,在播到时重新合成落后的条目
-// (needsLyricsReaggregate),不扫库。
-const PipelineVersion = 4
+// 按行从多个来源挑、相邻两行重复的去重(bgmerge.go,06 章 §13)。5 = 同一天,管线 4 装上之后:没标 x-bg 的括号一律当背景人声
+// (逐字 TTML 来源也拆),挂不到上一行的整行括号行挂到离得近的那一行(06 章 §14)。引擎按条目上记的版本号,在播到时重新合成
+// 落后的条目(needsLyricsReaggregate),不扫库。
+const PipelineVersion = 5
 
 // Syllable 是一个计时单元:可能是一个字、一个音节或一个词,粒度跟来源走。时间是整曲绝对毫秒,End 不含。
 type Syllable struct {
