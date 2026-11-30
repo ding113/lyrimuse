@@ -9,7 +9,7 @@ struct EngineFolderAccessNote: View {
     @State private var copied = false
 
     var body: some View {
-        Text(L10n.t("Lyrimuse 无法写入以下位置，歌词引擎因此无法启动："))
+        Text(L10n.t("Cantilena 无法写入以下位置，歌词引擎因此无法启动："))
         ForEach(findings, id: \.path) { finding in
             Text(Self.describe(finding))
                 .font(.system(size: 11, design: .monospaced))

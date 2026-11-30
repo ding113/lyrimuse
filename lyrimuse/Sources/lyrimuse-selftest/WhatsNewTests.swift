@@ -200,7 +200,7 @@ func runWhatsNewTests() {
                     && sourceHas(center, "isExistingUser: lastLaunched != nil || AppSettings.shared.hasCompletedOnboarding"), true,
                     "接线: 启动时先算提示、再记下这一版的语言包")
         let offerPanel = sourceText("lyrimuse/MenuBar/MenuBarPanel.swift")
-        expectEqual(sourceHas(offerPanel, "L10n.t(\"Lyrimuse 现已支持简体中文\", language: pack)")
+        expectEqual(sourceHas(offerPanel, "L10n.t(\"Cantilena 现已支持简体中文\", language: pack)")
                     && sourceHas(offerPanel, "L10n.t(\"切换\", language: pack)")
                     && sourceHas(offerPanel, "LanguageOfferBanner(pack: pack)"), true, "接线: 面板顶部的横条用那种语言写")
     }

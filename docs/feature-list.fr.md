@@ -40,7 +40,6 @@ Ces fonctionnalités restent désactivées après l’installation. Activez-les 
 | [Paroles Touch Bar](#feature-touch-bar-lyrics) | Réglages › Affichage des paroles › Touch Bar › Paroles Touch Bar |
 | [La Touch Bar s’efface pendant la saisie](#feature-touch-bar-collapse-while-typing) | Réglages › Affichage des paroles › Touch Bar › Comportement › Réduire pendant la saisie |
 | [Fond de la fenêtre des paroles qui pulse avec la musique](#feature-lyrics-window-music-pulse) | Réglages › Affichage des paroles › Fenêtre des paroles › Fond › Pulser avec la musique |
-| [Transition des lignes](#feature-line-transition) | Réglages › Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Transition des lignes |
 | [Verrouiller la position](#feature-lock-position) | Réglages › Affichage des paroles › Paroles flottantes › Position › Verrouiller la position |
 | [Commandes au survol](#feature-hover-controls) | Réglages › Affichage des paroles › Barre des menus › Comportement › Commandes au survol |
 | [Masquées dans les captures et le partage d’écran](#feature-hide-in-screenshots) | Réglages › Affichage des paroles › Paroles flottantes › Masquage auto › Masquer dans les captures |
@@ -99,7 +98,7 @@ Connectez votre compte Apple Music dans Sources de paroles pour utiliser les par
 
 ### Agrégation en ordre fixe
 
-Toutes les sources sont interrogées en même temps. Les résultats qui ne correspondent pas au morceau (durée, version ou texte) sont écartés, les autres sont alignés sur une même chronologie ; le texte, le minutage par ligne et par mot, la traduction et la prononciation viennent chacun de la source la mieux classée qui concorde avec les autres : Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, puis les autres.
+Toutes les sources sont interrogées en même temps. Les résultats qui ne correspondent pas au morceau (durée, version ou texte) sont écartés, les autres sont alignés sur une même chronologie ; le texte, le minutage par ligne et par mot, la traduction et la prononciation viennent chacun de la source la mieux classée qui concorde avec les autres : Apple Music, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, Musixmatch, puis les autres. La traduction suit son propre ordre : d’abord NetEase Cloud Music, QQ Music et Apple Music, puis le même classement.
 
 - Réglages : Paroles › Source › Toutes les sources sont interrogées en même temps et fusionnées dans un ordre fixe
 
@@ -256,7 +255,7 @@ Affiche toutes les paroles chinoises en caractères simplifiés ou traditionnels
 
 ### Couper les lignes longues, joindre les courtes
 
-Les paroles flottantes, l’encoche, la barre des menus et la Touch Bar coupent les lignes trop longues pour leur largeur et joignent celles qui défilent trop vite, chacune selon sa propre largeur. La fenêtre des paroles garde une ligne par ligne. Deux options distinctes.
+Les paroles flottantes, la barre des menus et la Touch Bar coupent les lignes trop longues pour leur largeur et joignent celles qui défilent trop vite, chacune selon sa propre largeur. La fenêtre des paroles garde une ligne par ligne. Deux options distinctes.
 
 - Désactivée par défaut
 - Réglages : Paroles › Minutage et coupures › Couper les lignes longues
@@ -304,7 +303,7 @@ Avec « Calculer le minutage mot à mot complet » activé, le minutage mot à m
 
 ### Paroles flottantes
 
-Des paroles qui flottent au-dessus de toutes les fenêtres, toujours au premier plan, s’allument mot à mot et reposent sur un halo sombre et doux qui les garde lisibles sur fond clair, sombre ou photo. Elles apparaissent centrées près du bas de l’écran ; maintenez-les et faites-les glisser pour les déplacer, elles s’alignent sur l’axe central quand vous passez dessus. Chaque écran mémorise sa propre position, ou les paroles peuvent suivre l’écran de la fenêtre que vous utilisez. Les lignes longues passent d’abord à la ligne, puis rétrécissent en entier, sans jamais être coupées ; en duo, les deux voix se placent à gauche et à droite ou prennent des couleurs différentes. La romanisation, la traduction et la ligne suivante peuvent s’afficher en même temps, et le raccourci global ⇧⌘F les affiche ou les masque à tout moment.
+Des paroles qui flottent au-dessus de toutes les fenêtres, toujours au premier plan, s’allument mot à mot et reposent sur un halo sombre et doux qui les garde lisibles sur fond clair, sombre ou photo. Elles apparaissent centrées près du bas de l’écran ; maintenez-les et faites-les glisser pour les déplacer, elles s’alignent sur l’axe central quand vous passez dessus. Chaque écran mémorise sa propre position, ou les paroles peuvent suivre l’écran de la fenêtre que vous utilisez. Les lignes longues passent d’abord à la ligne, puis rétrécissent en entier, sans jamais être coupées ; en duo, les deux voix se placent à gauche et à droite ou prennent des couleurs différentes. La romanisation, la traduction et la ligne suivante peuvent s’afficher en même temps, chacune à sa propre taille, et le raccourci global ⇧⌘F les affiche ou les masque à tout moment.
 
 - Activée par défaut
 - Réglages : Affichage des paroles › Paroles flottantes › Paroles flottantes
@@ -315,6 +314,9 @@ Des paroles qui flottent au-dessus de toutes les fenêtres, toujours au premier 
 - Réglages : Affichage des paroles › Paroles flottantes › Disposition › Rangées max. par ligne
 - Réglages : Affichage des paroles › Paroles flottantes › Disposition › Duos
 - Réglages : Affichage des paroles › Paroles flottantes › Texte › Ombre
+- Réglages : Affichage des paroles › Paroles flottantes › Texte › Taille de la traduction
+- Réglages : Affichage des paroles › Paroles flottantes › Texte › Taille de la romanisation
+- Réglages : Affichage des paroles › Paroles flottantes › Texte › Taille de la ligne suivante
 - Réglages : Affichage des paroles › Paroles flottantes › Contenu › Ligne suivante
 - Réglages : Raccourcis clavier › Afficher/masquer les paroles flottantes
 
@@ -332,7 +334,7 @@ L’ombre des paroles flottantes suit en temps réel ce qui se trouve derrière 
 
 ### Paroles de l’encoche
 
-Une capsule façon Dynamic Island près de l’encoche, en haut de l’écran ; les Mac sans encoche et les écrans externes y ont droit aussi. Chaque côté peut afficher le titre, l’artiste, l’album, l’illustration, les commandes de lecture, ou le temps écoulé ou restant, à côté d’une onde audio animée. Survolez-la pour la développer et accéder aux commandes, à une barre de progression cliquable, au minutage des paroles et à des boutons rapides comme Favori ou Rechercher les paroles. Pendant les pubs, elle affiche un compte à rebours du temps restant.
+Une capsule façon Dynamic Island près de l’encoche, en haut de l’écran ; les Mac sans encoche et les écrans externes y ont droit aussi. Les paroles reprennent le surlignage mot à mot et les transitions de ligne des paroles flottantes, avec une seconde ligne facultative pour la ligne suivante, la traduction ou la prononciation ; les lignes trop longues rétrécissent d’abord, puis défilent au fil du chant. Chaque côté peut afficher le titre, l’artiste, l’album, l’illustration, les commandes de lecture, ou le temps écoulé ou restant, à côté d’une onde audio animée. Survolez-la pour la développer et accéder aux commandes, à une barre de progression cliquable, au minutage des paroles et à des boutons rapides comme Favori ou Rechercher les paroles. Pendant les pubs, elle affiche un compte à rebours du temps restant.
 
 - Désactivée par défaut
 - Réglages : Affichage des paroles › Encoche › Paroles de l’encoche
@@ -388,6 +390,7 @@ Des paroles en pleine page inspirées de la vue paroles d’Apple Music : l’il
 - Réglages : Raccourcis clavier › Ouvrir la fenêtre des paroles
 - Réglages : Affichage des paroles › Fenêtre des paroles › Fond › Fond dynamique
 - Réglages : Affichage des paroles › Fenêtre des paroles › Disposition › Flou de profondeur
+- Réglages : Affichage des paroles › Fenêtre des paroles › Contenu › Romanisation en grand
 - Réglages : Affichage des paroles › Fenêtre des paroles › Disposition › Alignement
 - Réglages : Affichage des paroles › Fenêtre des paroles › Texte › Taille
 - Réglages : Affichage des paroles › Fenêtre des paroles › Disposition › Afficher l’illustration
@@ -425,15 +428,11 @@ Quand rien ne joue, le panneau de la barre des menus et l’encoche développée
 
 ### Apparence
 
-Police (celle du système, ou votre propre .ttf / .otf), taille, graisse, couleurs du texte et du fond, contour et verre dépoli. La sortie OBS a des thèmes de couleurs et peut enregistrer les vôtres ; la couleur du texte peut suivre l’illustration de l’album, et la sortie OBS, l’encoche, la barre des menus et la Touch Bar peuvent aussi défiler en arc-en-ciel. Des raccourcis agrandissent ou réduisent aussi les paroles flottantes à la volée.
+La fenêtre des paroles, l’encoche et la barre des menus ont chacune leur police (celle du système, ou votre propre .ttf / .otf), leur taille et leur graisse ; le texte de l’encoche, de la barre des menus et de la Touch Bar peut suivre l’illustration de l’album ou défiler en arc-en-ciel. Des raccourcis agrandissent ou réduisent aussi les paroles flottantes à la volée.
 
-- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Thème
-- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Mes thèmes
+- Réglages : Affichage des paroles › Fenêtre des paroles › Texte › Police
 - Réglages : Affichage des paroles › Encoche › Ligne de paroles › Couleur des paroles
 - Réglages : Affichage des paroles › Barre des menus › Couleur › Arc-en-ciel
-- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Police
-- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Fond dépoli
-- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Épaisseur du contour
 - Réglages : Raccourcis clavier › Agrandir les paroles flottantes
 - Réglages : Raccourcis clavier › Réduire les paroles flottantes
 
@@ -441,22 +440,12 @@ Police (celle du système, ou votre propre .ttf / .otf), taille, graisse, couleu
 
 ### Remplissage karaoké mot à mot
 
-Chaque mot s’allume au moment où il est chanté. Les paroles flottantes et la fenêtre des paroles s’allument toujours mot à mot ; la sortie OBS, l’encoche, la barre des menus et la Touch Bar ont chacune leur option ; désactivée, toute la ligne s’allume d’un coup.
+Chaque mot s’allume au moment où il est chanté. Les paroles flottantes, la fenêtre des paroles et la sortie OBS s’allument toujours mot à mot ; l’encoche, la barre des menus et la Touch Bar ont chacune leur option ; désactivée, toute la ligne s’allume d’un coup.
 
 - Activée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Effet karaoké
 - Réglages : Affichage des paroles › Encoche › Ligne de paroles › Effet karaoké
 - Réglages : Affichage des paroles › Barre des menus › Couleur › Effet karaoké
 - Réglages : Affichage des paroles › Touch Bar › Couleur › Effet karaoké
-
-<a id="feature-line-transition"></a>
-
-### Transition des lignes
-
-Quand la sortie OBS passe à la ligne suivante, l’ancienne ligne glisse vers le haut et la nouvelle suit, au lieu d’être remplacée sur place.
-
-- Désactivée par défaut
-- Réglages : Affichage des paroles › Paroles flottantes › Style de la sortie OBS › Transition des lignes
 
 <a id="feature-lock-position"></a>
 
@@ -616,13 +605,14 @@ L’onde audio de l’encoche suit le son réellement joué par le lecteur, rép
 
 ### Paroles web : un téléphone ou une tablette en second écran, ou une source navigateur OBS
 
-Les paroles dans un navigateur web. « Paroles web » affiche en pleine page l’illustration, les infos du morceau et les paroles qui défilent ; « Sortie OBS » a un fond transparent et ses propres polices et couleurs (réglées dans « Style de la sortie OBS »), plus une carte de titre (titre, artiste et pochette) dans le coin supérieur gauche, affichée en permanence, aux changements de morceau ou jamais. Chacune a son propre port et son propre réglage de réseau local. Les deux ne sont disponibles que sur ce Mac tant que vous n’activez pas « Autoriser l’accès du réseau local » ; les appareils du même réseau peuvent alors scanner un code QR pour se connecter, via un lien avec une clé d’accès. Avec « Autoriser le contrôle à distance », la page peut aussi contrôler la lecture et sauter à une ligne.
+Les paroles dans un navigateur web. Paroles web affiche une page complète avec la pochette, les informations du morceau et les paroles qui défilent. La sortie OBS donne une adresse de source navigateur par style : le style paroles flottantes, sur fond transparent, et le style fenêtre des paroles, avec le fond animé et la pochette à gauche ; les deux sont dessinés par le même moteur de paroles que l’app, suivent les réglages des paroles flottantes et de la fenêtre des paroles, et ont leur propre taille et fréquence d’images. Chaque service a son propre port et son réglage réseau local. Par défaut, ils ne sont accessibles que sur ce Mac ; une fois « Autoriser l’accès depuis le réseau local » activé, les appareils du même réseau peuvent les ouvrir via un lien muni d’une clé d’accès (Paroles web affiche aussi un code QR). Avec « Autoriser le contrôle à distance », la page peut aussi piloter la lecture et sauter à une ligne.
 
 - Désactivée par défaut
 - Réglages : Affichage des paroles › Fenêtre des paroles › Paroles web
 - Réglages : Affichage des paroles › Fenêtre des paroles › Paroles web › Autoriser l’accès du réseau local
 - Réglages : Affichage des paroles › Paroles flottantes › OBS › Sortie OBS
-- Réglages : Affichage des paroles › Paroles flottantes › OBS › Carte titre
+- Réglages : Affichage des paroles › Paroles flottantes › OBS › Style paroles flottantes
+- Réglages : Affichage des paroles › Paroles flottantes › OBS › Style fenêtre des paroles
 - Réglages : Affichage des paroles › Fenêtre des paroles › Paroles web › Autoriser le contrôle à distance
 
 <a id="section-players"></a>
@@ -927,8 +917,7 @@ Recherche les nouvelles versions de lui-même ; lisez les notes et installez de
 
 Regroupe journaux, rapports de plantage et état de l’app dans un seul fichier, sans identifiants ni nom d’utilisateur. « Signaler un problème » ouvre une issue GitHub avec votre version, macOS et votre lecteur déjà renseignés.
 
-- Réglages : À propos › Diagnostic et données › Exporter le diagnostic
-- Réglages : À propos › Mises à jour et aide › Signaler un problème
+- Réglages : Général › Diagnostic et données › Exporter le diagnostic
 
 <a id="feature-telemetry"></a>
 
@@ -936,18 +925,18 @@ Regroupe journaux, rapports de plantage et état de l’app dans un seul fichier
 
 Au plus une fois par jour, envoie la version, macOS, les fonctions activées et des résumés de plantage au propre serveur de l’auteur, pour savoir quoi corriger en priorité. Jamais de titres, d’artistes, de chemins locaux ni de comptes. Activé par défaut ; désactivez-le dans les Réglages ou sur l’écran d’accueil.
 
-- Réglages : À propos › Diagnostic et données › Partager des données d’utilisation anonymes
+- Réglages : Général › Diagnostic et données › Partager des données d’utilisation anonymes
 
 <a id="section-all-settings"></a>
 
 ## Tous les réglages
 
-Tous les réglages de la fenêtre Réglages, classés par emplacement : 320 au total. Tapez un nom dans le champ de recherche en haut de la barre latérale des Réglages pour y aller directement.
+Tous les réglages de la fenêtre Réglages, classés par emplacement : 296 au total. Tapez un nom dans le champ de recherche en haut de la barre latérale des Réglages pour y aller directement.
 
 ### Paroles › Source
 
 - **Sources de paroles**
-- **Toutes les sources sont interrogées en même temps et fusionnées dans un ordre fixe** : Le texte, le minutage par ligne et par mot, la traduction et la prononciation viennent chacun de la source la mieux classée qui concorde avec les autres, puis sont alignés sur une même chronologie et combinés
+- **Toutes les sources sont interrogées en même temps et fusionnées dans un ordre fixe** : Le texte, le minutage par ligne et par mot, la traduction et la prononciation viennent chacun de la source la mieux classée qui concorde avec les autres, puis sont alignés sur une même chronologie et combinés. La traduction suit son propre ordre : d’abord NetEase Cloud Music, QQ Music et Apple Music, puis le classement ci-dessous
 - **Privilégier les paroles du fichier** : Pour un fichier local, utiliser d’abord le .lrc du même nom ou les paroles intégrées
 - **Rechoisir après mise à jour de l’algorithme** : Réévaluées en arrière-plan ; peuvent passer à une meilleure version
 - **Partager les paroles entre entrées d’un morceau** : Une seule copie par enregistrement, quels que soient le lecteur et l’édition de l’album ; les modifications suivent
@@ -1007,8 +996,8 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 320 au 
 - **Accessibilité**
 - **Enregistrement de l’audio système**
 - **Enregistrement de l’écran**
-- **Open API de LX Music** : Lyrimuse lit la position de lecture de LX Music et règle son volume via cette API
-- **API de Pear Desktop** : Lyrimuse lit dans Pear Desktop l’identifiant et le type du morceau en cours et la file d’attente via cette API
+- **Open API de LX Music** : Cantilena lit la position de lecture de LX Music et règle son volume via cette API
+- **API de Pear Desktop** : Cantilena lit dans Pear Desktop l’identifiant et le type du morceau en cours et la file d’attente via cette API
 - **Moteur de paroles** : Lit l’état de lecture et récupère paroles et illustrations
 
 ### Lecteur › Lancer et quitter
@@ -1027,6 +1016,9 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 320 au 
 ### Affichage des paroles › Paroles flottantes › Texte
 
 - **Taille**
+- **Taille de la traduction** : Pourcentage de « Taille », suivi de la taille obtenue. Suit les changements de « Taille »
+- **Taille de la romanisation** : Pourcentage de « Taille », suivi de la taille obtenue. Suit les changements de « Taille »
+- **Taille de la ligne suivante** : Pourcentage de « Taille », suivi de la taille obtenue. Suit les changements de « Taille »
 - **Interligne**
 - **Opacité du non chanté** : Luminosité des mots pas encore chantés pendant le karaoké
 - **Ombre** : Un halo sombre et doux est placé sous le texte. Presque invisible sur du noir, il garde le texte lisible sur du blanc ou des fonds chargés ; choisissez Forte si la lecture reste difficile
@@ -1043,7 +1035,7 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 320 au 
 
 - **Romanisation**
 - **Traduction**
-- **Ligne suivante**
+- **Ligne suivante** : « Sans traduction » masque la ligne suivante quand la ligne en cours a une traduction, pour ne pas empiler quatre rangées
 
 ### Affichage des paroles › Paroles flottantes › Position
 
@@ -1062,40 +1054,19 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 320 au 
 
 ### Affichage des paroles › Paroles flottantes › OBS
 
-- **Sortie OBS** : Superposez les paroles à votre diffusion comme source navigateur. Réglez sa largeur et sa hauteur sur la taille du canevas OBS
+- **Sortie OBS** : Ajoutez une source navigateur dans OBS avec l’une des adresses ci-dessous ; le rendu est identique aux paroles flottantes ou à la fenêtre des paroles de l’app
+- **Style paroles flottantes**
+- **Style fenêtre des paroles**
 - **URL de la source navigateur**
-- **Carte titre** : Affiche le titre, l’artiste et l’illustration en haut à gauche
+- **Dimensions**
+- **Fréquence d’images** : 30 i/s est déjà fluide ; 60 i/s l’est encore plus, mais double la charge de l’app et d’OBS
+- **Afficher la pochette et le titre** : Affiche à gauche la pochette, le titre et l’artiste, comme le panneau gauche de la fenêtre des paroles ; les commandes de lecture ne sont pas cliquables dans un direct, elles ne sont donc pas affichées
+- **Fond transparent** : Pas de fond : les paroles se posent directement sur le direct. Le texte de la fenêtre des paroles n’a pas d’ombre et se lit mal sur une image claire ; pour une superposition, préférez le style paroles flottantes
 - **Autoriser l’accès du réseau local** : Les appareils du même réseau peuvent se connecter avec un lien incluant une clé d’accès
 - **Lien d’accès**
 - **Lien de secours (adresse IP)**
 - **Réinitialiser la clé d’accès** : Les liens déjà partagés cesseront de fonctionner
 - **Port** : Après modification, mettez à jour l’URL dans OBS
-- **Style de la sortie OBS**
-
-### Affichage des paroles › Paroles flottantes › Style de la sortie OBS
-
-- **Thème**
-- **Mes thèmes**
-- **Police**
-- **Graisse**
-- **Taille romanisation**
-- **Taille traduction**
-- **Taille ligne suivante**
-- **Effet karaoké**
-- **Couleur du texte**
-- **Contour du texte**
-- **Couleur du contour**
-- **Épaisseur du contour**
-- **Couleur non chantée**
-- **Couleur de fond**
-- **Fond dépoli**
-- **Densité du verre**
-- **Lignes longues** : À la ligne (par défaut) : les lignes longues passent à la ligne et la fenêtre s’agrandit Défiler : chaque ligne tient sur une ligne et le surplus défile horizontalement, au rythme du chant si la ligne a un minutage mot à mot
-- **Transition des lignes** : Au changement de ligne, la suivante monte en place. Désactivé : les lignes changent instantanément
-- **Romanisation**
-- **Traduction**
-- **Ligne suivante**
-- **Largeur**
 
 ### Affichage des paroles › Encoche
 
@@ -1268,6 +1239,7 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 320 au 
 
 - **Traduction**
 - **Romanisation**
+- **Romanisation en grand** : Lorsque les paroles d’origine et la romanisation sont affichées, la romanisation apparaît en taille normale et l’original passe en dessous, en plus petit
 
 ### Affichage des paroles › Fenêtre des paroles › Fond
 
@@ -1346,6 +1318,14 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 320 au 
 - **Fichier de réglages** : Contient des identifiants en clair. Exporte les réglages et la bibliothèque de paroles en deux fichiers ; l’importation remplace tous les réglages
 - **Effacer tous les réglages** : Efface seulement les réglages de ce Mac ; sauvegardes et fichiers exportés conservés. Action irréversible
 
+### Général › Diagnostic et données
+
+- **Exporter le diagnostic** : Journaux, rapports de plantage et état de l’app en un fichier, sans identifiants de compte. Les noms de morceaux et chemins locaux restent : relisez-le avant de le publier
+- **Journal d’activité** : Le journal brut du moteur de paroles, pour vos propres diagnostics
+- **Dossier de données** : Texte brut. Sans identifiants de compte, apparence ni raccourcis ; pour tout migrer, utilisez « Sauvegarde et migration »
+- **Partager des données d’utilisation anonymes** : Aide à améliorer Cantilena : version, système, fonctions utilisées et rapports de plantage. Jamais de titres ni de comptes
+- **Cache** : Illustrations et recherches récupérables à nouveau
+
 ### Labo
 
 - **Écrire automatiquement dans les fichiers des morceaux** : Pendant la lecture d’un morceau local, écrit les paroles retenues dans le fichier
@@ -1358,32 +1338,8 @@ Tous les réglages de la fenêtre Réglages, classés par emplacement : 320 au 
 ### Mise à jour du logiciel › Réglages de mise à jour
 
 - **Vérifier automatiquement** : Recherche une nouvelle version une fois par jour
-- **Télécharger et installer automatiquement** : Téléchargement en arrière-plan, installation à la fermeture de Lyrimuse
+- **Télécharger et installer automatiquement** : Téléchargement en arrière-plan, installation à la fermeture de Cantilena
 - **Mises à jour bêta** : Préversions, parfois instables
-
-### À propos › Mises à jour et aide
-
-- **Signaler un problème** : Ouvre un ticket GitHub avec votre version, macOS et lecteur déjà renseignés
-- **Obtenir de l’aide** : Posez votre question dans la catégorie Q&A de GitHub Discussions
-- **Liste des fonctionnalités** : Toutes les fonctionnalités, où les trouver dans Réglages et leur état par défaut
-
-### À propos
-
-- **Site web**
-- **Communauté Discord** : Discutez avec d’autres utilisateurs, posez vos questions ou proposez des idées
-- **Groupe Telegram** : Discutez avec d’autres utilisateurs, posez vos questions ou proposez des idées
-- **Groupe QQ** : Discutez avec d’autres utilisateurs, posez vos questions ou proposez des idées
-- **Avis de copyright**
-- **Licences de tiers** : Composants et dictionnaires open source
-- **Licence open source** : GPL-3.0
-
-### À propos › Diagnostic et données
-
-- **Exporter le diagnostic** : Journaux, rapports de plantage et état de l’app en un fichier, sans identifiants de compte. Les noms de morceaux et chemins locaux restent : relisez-le avant de le publier
-- **Journal d’activité** : Le journal brut du moteur de paroles, pour vos propres diagnostics
-- **Dossier de données** : Texte brut. Sans identifiants de compte, apparence ni raccourcis ; pour tout migrer, utilisez « Sauvegarde et migration »
-- **Partager des données d’utilisation anonymes** : Aide à améliorer Lyrimuse : version, système, fonctions utilisées et rapports de plantage. Jamais de titres ni de comptes
-- **Cache** : Illustrations et recherches récupérables à nouveau
 
 ### Labo › ListenBrainz
 

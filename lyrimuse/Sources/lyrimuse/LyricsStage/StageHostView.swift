@@ -10,12 +10,14 @@ import QuartzCore
 @MainActor
 final class StageHostView: NSView {
     enum Kind {
-        case window, overlay
+        /// notch:灵动岛那一行(`StageNotchScene`);灵动岛展开后的多行歌词用 window。
+        case window, overlay, notch
     }
 
     let kind: Kind
     let listScene: StageListScene?
     let overlayScene: StageOverlayScene?
+    let notchScene: StageNotchScene?
     var source: StageSource? {
         didSet {
             documentVersion = -1
@@ -53,9 +55,15 @@ final class StageHostView: NSView {
         case .window:
             listScene = StageListScene(params: params)
             overlayScene = nil
+            notchScene = nil
         case .overlay:
             listScene = nil
             overlayScene = StageOverlayScene(params: params)
+            notchScene = nil
+        case .notch:
+            listScene = nil
+            overlayScene = nil
+            notchScene = StageNotchScene(params: params)
         }
         clock = StageClock(parameters: params.clock)
         super.init(frame: .zero)
@@ -66,11 +74,20 @@ final class StageHostView: NSView {
         wantsLayer = true
         if let listScene { host.addSublayer(listScene.root) }
         if let overlayScene { host.addSublayer(overlayScene.root) }
+        if let notchScene { host.addSublayer(notchScene.root) }
         listScene?.needsDisplay = { [weak self] in self?.wake() }
         overlayScene?.needsDisplay = { [weak self] in self?.wake() }
+        notchScene?.needsDisplay = { [weak self] in self?.wake() }
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         listScene?.reduceMotion = reduce
         overlayScene?.reduceMotion = reduce
+        notchScene?.reduceMotion = reduce
+        if kind == .window {
+            // 读屏:整块是一张「歌词」列表,每一行一个元素(见下面「读屏」)。
+            setAccessibilityElement(true)
+            setAccessibilityRole(.list)
+            setAccessibilityLabel(L10n.t("歌词"))
+        }
     }
 
     @available(*, unavailable)
@@ -86,6 +103,7 @@ final class StageHostView: NSView {
         clock.parameters = p.clock
         listScene?.setParameters(p)
         overlayScene?.setParameters(p)
+        notchScene?.setParameters(p)
         wake()
     }
 
@@ -111,11 +129,28 @@ final class StageHostView: NSView {
         guard window != nil else { return }
         let l = displayLink(target: self, selector: #selector(step(_:)))
         l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 120)
+        l.isPaused = isSuspended
         l.add(to: .main, forMode: .common)
         link = l
         idle = false
         updateViewport()
     }
+
+    /// 停表:显示链接整个暂停,画面停在最后一帧(淡出途中停住的那一份照样是对的);放开时从下一帧接着走。灵动岛用:藏着的
+    /// 那一块、窗口看不见、停着且场景停稳了一会儿(见 `NotchStageNSView`)。别的表面不用。
+    var isSuspended = false {
+        didSet {
+            guard isSuspended != oldValue else { return }
+            link?.isPaused = isSuspended
+            if !isSuspended {
+                lastTimestamp = nil
+                wake()
+            }
+        }
+    }
+
+    /// 停着、场景停稳(显示链接已经降到 10fps)。
+    var isIdle: Bool { idle }
 
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
@@ -134,6 +169,7 @@ final class StageHostView: NSView {
             listScene.setViewport(bounds.size, scale: scale, region: region, animated: animated && window != nil)
         }
         overlayScene?.setViewport(bounds.size, scale: scale)
+        notchScene?.setViewport(bounds.size, scale: scale)
         wake()
     }
 
@@ -165,6 +201,7 @@ final class StageHostView: NSView {
             documentVersion = source.documentVersion
             listScene?.setDocument(source.document)
             overlayScene?.setDocument(source.document)
+            notchScene?.setDocument(source.document)
             clock.invalidate()
             clock.resetExternalCorrection(immediately: true)
             documentChanged = true
@@ -187,9 +224,11 @@ final class StageHostView: NSView {
         let tick = clock.advance(sampleMs: sample.timeMs, rate: sample.rate, playing: sample.playing, dtMs: dtMs)
         listScene?.update(timeMs: tick.timeMs, dtMs: tick.dtMs, jumped: tick.jumped, now: now)
         overlayScene?.update(timeMs: tick.timeMs, dtMs: tick.dtMs, jumped: tick.jumped, now: now)
+        notchScene?.update(timeMs: tick.timeMs, dtMs: tick.dtMs, jumped: tick.jumped, now: now)
+        if listScene != nil { noteAccessibilityChanges(documentChanged: documentChanged) }
         framesDrawn += 1
         onFrame?(sample)
-        let settled = listScene?.isSettled(now: now) ?? overlayScene?.isSettled(now: now) ?? true
+        let settled = listScene?.isSettled(now: now) ?? overlayScene?.isSettled(now: now) ?? notchScene?.isSettled(now: now) ?? true
         let shouldIdle = !sample.playing && settled && clock.currentCorrectionMs == clock.correctionTargetMs
         if shouldIdle != idle, let link {
             idle = shouldIdle
@@ -239,6 +278,9 @@ final class StageHostView: NSView {
         guard kind == .window else { return super.mouseDown(with: event) }
         pressEvent = event
         pressDragged = false
+        // 按下的那一行缩一点(AM `touchDownTransform`),松手、拖走时弹回。
+        listScene?.setPressed(scenePoint(event))
+        wake()
     }
 
     /// 按下后挪过 3pt 就当拖窗:交给系统按按下那一下挪窗口(它自己跟到松手)。
@@ -250,6 +292,7 @@ final class StageHostView: NSView {
         guard dx * dx + dy * dy > 9 else { return }
         pressDragged = true
         pressEvent = nil
+        listScene?.setPressed(nil)
         window?.performDrag(with: press)
     }
 
@@ -258,9 +301,33 @@ final class StageHostView: NSView {
         defer {
             pressEvent = nil
             pressDragged = false
+            listScene?.setPressed(nil)
+            wake()
         }
         guard pressEvent != nil, !pressDragged, let listScene, let index = listScene.lineIndex(at: scenePoint(event)) else {
             return
+        }
+        tapLine(index)
+    }
+
+    /// 点了一句(鼠标点、读屏按下):交给窗口跳转(`onLineClick`);舞台当场落到那一句行首,之后
+    /// `lineTapProgressFreezeDuration` 内不采纳播放器给的时间(AM 日志「less than 1 second since last tap, ignoring」),
+    /// 手动滚动的那一段作废、滚回去。播放器不让跳时不冻结,照常跟播放器;调试数据源直接跳。
+    func tapLine(_ index: Int) {
+        if let listScene, listScene.document.timing != .none, listScene.document.lines.indices.contains(index) {
+            let beginMs = Double(listScene.document.lines[index].beginMs)
+            var seeks = false
+            if let file = source as? StageFileSource {
+                file.seek(toMs: beginMs)
+                seeks = true
+            } else if source is StageLiveSource {
+                seeks = PlaybackCoordinator.shared.acceptsSeek
+            }
+            if seeks {
+                clock.tap(toMs: beginMs)
+                listScene.noteLineTap()
+                wake()
+            }
         }
         onLineClick?(index)
     }
@@ -274,6 +341,70 @@ final class StageHostView: NSView {
         wake()
     }
 
+    // MARK: - 读屏(窗口)
+
+    /// 每一行一个读屏元素(AM `SyncedLyricsLineAccessibilityElement`,README §6.2):读原文,屏上画着读音、译文时接着读;
+    /// 正在唱的行标成选中(列表的 `accessibilitySelectedChildren`),读屏开着时换行发一次「选中的子项变了」;按一下跳到
+    /// 那一句(整页没有时间轴,不能按)。元素按行复用(读屏焦点不丢),框每次被问时按此刻的位置现算(行一直在滚)。
+    private var lineElements: [StageLineAccessibilityElement] = []
+    private var lineElementsVersion = -1
+    private var announcedActiveLines: [Int] = []
+
+    override func accessibilityChildren() -> [Any]? {
+        guard kind == .window, let listScene else { return super.accessibilityChildren() }
+        let lines = listScene.accessibilityLines()
+        if lineElementsVersion != documentVersion || lineElements.count != lines.count {
+            lineElementsVersion = documentVersion
+            lineElements = lines.map { _ in
+                let e = StageLineAccessibilityElement()
+                e.setAccessibilityParent(self)
+                e.setAccessibilityRole(.staticText)
+                e.frameProvider = { [weak self] i in self?.accessibilityScreenFrame(line: i) }
+                return e
+            }
+        }
+        for (e, line) in zip(lineElements, lines) {
+            e.index = line.index
+            e.setAccessibilityIndex(line.index)
+            e.setAccessibilityLabel(line.secondary.map { line.text + "\n" + $0 } ?? line.text)
+            e.setAccessibilitySelected(line.current)
+            if line.pressable {
+                e.press = { [weak self] i in self?.tapLine(i) }
+            } else {
+                e.press = nil
+            }
+        }
+        return lineElements
+    }
+
+    override func accessibilitySelectedChildren() -> [Any]? {
+        guard kind == .window else { return super.accessibilitySelectedChildren() }
+        return lineElements.filter { $0.isAccessibilitySelected() }
+    }
+
+    /// 第 `line` 行此刻的屏幕框(场景 y 向下 → 视图 y 向上 → 屏幕);不在窗口里给 nil。
+    private func accessibilityScreenFrame(line: Int) -> NSRect? {
+        guard let listScene, let window, let r = listScene.accessibilityFrame(line: line) else { return nil }
+        let inView = NSRect(x: r.minX, y: bounds.height - r.maxY, width: r.width, height: r.height)
+        return window.convertToScreen(convert(inView, to: nil))
+    }
+
+    /// 每帧画完:正在唱的行变了、换了文档时告诉读屏。平时只比一下数组;读屏开着、而且它问过这些行时才发通知。
+    private func noteAccessibilityChanges(documentChanged: Bool) {
+        guard let listScene else { return }
+        let active = listScene.activeLines
+        guard documentChanged || active != announcedActiveLines else { return }
+        announcedActiveLines = active
+        guard !lineElements.isEmpty, NSWorkspace.shared.isVoiceOverEnabled else { return }
+        if documentChanged || lineElementsVersion != documentVersion {
+            // 换了歌:行全换了,让读屏重新取一遍。
+            NSAccessibility.post(element: self, notification: .layoutChanged)
+            return
+        }
+        for e in lineElements { e.setAccessibilitySelected(active.contains(e.index)) }
+        NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
+    }
+
     var debugState: [String: Any] {
         var out: [String: Any] = [
             "timeMs": Int(lastSample.timeMs), "playing": lastSample.playing, "frames": framesDrawn, "idle": idle,
@@ -281,6 +412,29 @@ final class StageHostView: NSView {
         ]
         if let listScene { out["scene"] = listScene.debugState }
         if let overlayScene { out["scene"] = overlayScene.debugState }
+        if let notchScene { out["scene"] = notchScene.debugState }
+        out["suspended"] = isSuspended
         return out
+    }
+}
+
+/// 歌词窗口读屏的一行:框按此刻的位置现算,按下跳到这一句(同左栏 `StagePaneAccessibilityElement` 的写法)。
+private final class StageLineAccessibilityElement: NSAccessibilityElement {
+    var index = 0
+    var frameProvider: (@MainActor (Int) -> NSRect?)?
+    var press: (@MainActor (Int) -> Void)?
+
+    override func accessibilityFrame() -> NSRect {
+        guard let frameProvider else { return super.accessibilityFrame() }
+        let line = index
+        if let rect = MainActor.assumeIsolated({ frameProvider(line) }) { return rect }
+        return super.accessibilityFrame()
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let press else { return false }
+        let line = index
+        MainActor.assumeIsolated { press(line) }
+        return true
     }
 }

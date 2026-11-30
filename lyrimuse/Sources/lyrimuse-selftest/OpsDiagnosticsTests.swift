@@ -221,7 +221,7 @@ func runOpsDiagnosticsTests() {
         let prompt = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("lyrimuse/Settings/ICloudConfigImportPrompt.swift"),
             encoding: .utf8)) ?? ""
-        expectEqual(portability.contains("guard ImportPolicy.isConfigBundle(bundle) else {"), true,
+        expectEqual(portability.contains("guard ImportPolicy.isConfigBundle(rawBundle) else {"), true,
                     "设置备份(契约): importData 认不出就返回 false")
         expectEqual(prompt.contains("guard await ConfigPortability.importData(data) else {")
                     && prompt.contains("let failed = ConfigPortability.lastImportFailures"), true,
@@ -765,53 +765,140 @@ func runOpsDiagnosticsTests() {
         expectEqual(gate.isInFlight("a"), false, "闸门: 没有调用在飞时 isInFlight 为 false")
     }
 
-    // ---- GitHub star 数(「关于」页那个角标的判据) ----
+    // ---- GitHub 限流退避(测试版更新查 Release 列表;原 star 数那一组,star 数随关于页精简删掉了) ----
     //
-    // 守的是两件会静默坏掉的事:①解析出一个"看起来很确定"的错数字(Last.fm 那边 API key
-    // 失效返回 200 + error、不识别就显示 0 scrobble 的翻版);②缓存新鲜度判据被时钟异常
-    // 骗住——同一天 Last.fm 统计那边真栽过:`fresh` 只算 now - fetchedAt < ttl,
-    // fetchedAt 落在未来时差值恒为负、恒判新鲜,数字就永远冻在十几个小时前。
+    // 守的是:限流时认 `X-RateLimit-Reset`,拿不到、解析不出、已经过去了才退回固定退避 —— 不是立刻重试把配额撞穿。
     do {
-        print("\n== GitHub star 数 ==")
-        typealias G = GitHubStars
+        print("\n== GitHub 限流退避 ==")
+        typealias U = UpdateChannel
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-
-        // 解析:只认 stargazers_count 一个字段
-        expectEqual(G.parseStarCount(Data(#"{"stargazers_count":5,"forks_count":0}"#.utf8)), 5,
-                    "star 解析: 正常响应取 stargazers_count")
-        expectEqual(G.parseStarCount(Data(#"{"stargazers_count":0}"#.utf8)), 0,
-                    "star 解析: 0 是合法值(新仓库),不该跟解析失败混为一谈")
-        expectEqual(G.parseStarCount(Data(#"{"forks_count":3}"#.utf8)), nil,
-                    "star 解析: 缺字段 → nil,不是 0")
-        expectEqual(G.parseStarCount(Data(#"{"stargazers_count":-1}"#.utf8)), nil,
-                    "star 解析: 负数 → nil(宁可不显示也不显示错数字)")
-        expectEqual(G.parseStarCount(Data("not json at all".utf8)), nil,
-                    "star 解析: 坏 JSON → nil")
-
-        // 新鲜度
-        expectEqual(G.shouldRefresh(now: now, fetchedAt: nil, retryNotBefore: nil), true,
-                    "star 刷新: 从没取过 → 取")
-        expectEqual(G.shouldRefresh(now: now, fetchedAt: now.addingTimeInterval(-60), retryNotBefore: nil), false,
-                    "star 刷新: 一分钟前刚取过 → 不取")
-        expectEqual(G.shouldRefresh(now: now, fetchedAt: now.addingTimeInterval(-G.refreshTTL - 1), retryNotBefore: nil), true,
-                    "star 刷新: 超过 TTL → 取")
-        expectEqual(G.shouldRefresh(now: now, fetchedAt: now.addingTimeInterval(3600), retryNotBefore: nil), true,
-                    "star 刷新: 取数时间在未来(时钟异常)→ 当过期,别让数字永远冻住")
-        expectEqual(G.shouldRefresh(now: now, fetchedAt: nil, retryNotBefore: now.addingTimeInterval(60)), false,
-                    "star 刷新: 退避期内即使从没取过也不发请求")
-        expectEqual(G.shouldRefresh(now: now, fetchedAt: nil, retryNotBefore: now.addingTimeInterval(-1)), true,
-                    "star 刷新: 退避期已过 → 取")
-
-        // 限流退避:认 X-RateLimit-Reset,拿不到才退回固定退避
-        expectEqual(G.retryDate(now: now, rateLimitReset: "\(Int(now.timeIntervalSince1970) + 120)"),
+        expectEqual(U.retryDate(now: now, rateLimitReset: "\(Int(now.timeIntervalSince1970) + 120)"),
                     now.addingTimeInterval(120),
-                    "star 退避: 按 X-RateLimit-Reset 定下次重试时刻")
-        expectEqual(G.retryDate(now: now, rateLimitReset: nil), now.addingTimeInterval(G.failureBackoff),
-                    "star 退避: 没有 X-RateLimit-Reset → 固定退避")
-        expectEqual(G.retryDate(now: now, rateLimitReset: "garbage"), now.addingTimeInterval(G.failureBackoff),
-                    "star 退避: 头解析不出 → 固定退避")
-        expectEqual(G.retryDate(now: now, rateLimitReset: "1"), now.addingTimeInterval(G.failureBackoff),
-                    "star 退避: 重置点已经过去 → 固定退避,不是立刻重试")
+                    "限流退避: 按 X-RateLimit-Reset 定下次重试时刻")
+        expectEqual(U.retryDate(now: now, rateLimitReset: nil), now.addingTimeInterval(U.failureBackoff),
+                    "限流退避: 没有 X-RateLimit-Reset → 固定退避")
+        expectEqual(U.retryDate(now: now, rateLimitReset: "garbage"), now.addingTimeInterval(U.failureBackoff),
+                    "限流退避: 头解析不出 → 固定退避")
+        expectEqual(U.retryDate(now: now, rateLimitReset: "1"), now.addingTimeInterval(U.failureBackoff),
+                    "限流退避: 重置点已经过去 → 固定退避,不是立刻重试")
+        expectEqual([U.shouldRefresh(now: now, fetchedAt: now.addingTimeInterval(3600), retryNotBefore: nil),
+                     U.shouldRefresh(now: now, fetchedAt: nil, retryNotBefore: now.addingTimeInterval(60))], [true, false],
+                    "Release 列表刷新: 取数时间在未来当过期;退避期内即使从没取过也不发")
+    }
+
+    // ---- 配置备份:Apple Music 登录、格式版本、键分类(07 章 §8.1) ----
+    //
+    // 只用合成的假令牌。
+    do {
+        print("\n== 配置备份 ==")
+        typealias B = AppleMusicBackup
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let fake = "FAKE-TOKEN-FOR-SELFTEST"
+        let file = Data(#"{"storefront":"cn","saved_at":1799990000,"expires_at":1810000000}"#.utf8)
+        let section = B.section(tokenFile: file, vaultToken: fake)
+        expectEqual(section?[CredentialVault.mediaUserTokenKey] as? String, fake, "Apple Music 备份: 令牌取保险箱的")
+        expectEqual([section?["storefront"] as? String, (section?["expires_at"] as? Int).map { String($0) }], ["cn", "1810000000"],
+                    "Apple Music 备份: 店面、到期时间一起带上")
+        expectEqual(B.section(tokenFile: file, vaultToken: nil) == nil, true, "Apple Music 备份: 没连(没有令牌)就不写这一段")
+        expectEqual(B.section(tokenFile: Data(#"{"media_user_token":"FILE-FAKE","storefront":"us"}"#.utf8),
+                              vaultToken: fake)?[CredentialVault.mediaUserTokenKey] as? String, "FILE-FAKE",
+                    "Apple Music 备份: 文件里还留着的令牌(钥匙串写不进时留下的)优先,同登录窗口和引擎")
+        // 往返:导出的这一段经 JSON 导回来能写回,写回后的令牌文件不带令牌。
+        let roundTrip = section.flatMap { s -> Data? in try? JSONSerialization.data(withJSONObject: s) }
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) }
+        if case .restore(let login)? = roundTrip.map({ B.decide($0, now: now) }) {
+            expectEqual([login.token, login.storefront], [fake, "cn"], "Apple Music 备份: 往返之后令牌、店面一致")
+            expectEqual(login.expiresAt, Date(timeIntervalSince1970: 1_810_000_000), "Apple Music 备份: 往返之后到期时间一致")
+            let payload = B.tokenFilePayload(login, now: now)
+            expectEqual(payload[CredentialVault.mediaUserTokenKey] == nil, true, "Apple Music 备份: 写回的令牌文件不带令牌(令牌进钥匙串)")
+            expectEqual(payload["saved_at"] as? Int, 1_799_990_000, "Apple Music 备份: 保存时间照包里的")
+            expectEqual("\(login)".contains(fake), false, "Apple Music 备份: 打日志时令牌打码")
+        } else {
+            expectEqual(true, false, "Apple Music 备份: 导出的那一段导回来应能写回")
+        }
+        expectEqual(B.decide(nil, now: now), .absent, "Apple Music 备份: 版本 1 的包没有这一段,本机登录不动")
+        expectEqual(B.decide(NSNull(), now: now), .absent, "Apple Music 备份: 这一段是 null 也当没有")
+        let broken: [Any] = [["media_user_token": ""] as [String: Any], ["media_user_token": 5] as [String: Any],
+                             ["media_user_token": fake, "storefront": 3] as [String: Any],
+                             ["media_user_token": fake, "expires_at": "soon"] as [String: Any],
+                             ["media_user_token": fake, "saved_at": true] as [String: Any], "garbage"]
+        expectEqual(broken.map { B.decide($0, now: now) }, Array(repeating: B.ImportDecision.invalid, count: broken.count),
+                    "Apple Music 备份: 坏段一律跳过,不碰本机登录")
+        expectEqual(B.decide(["media_user_token": fake, "expires_at": 1_700_000_000] as [String: Any], now: now), .expired,
+                    "Apple Music 备份: 过期的不写回")
+
+        // 格式版本
+        typealias M = ConfigBundleMigration
+        expectEqual(M.currentVersion, 2, "备份格式: 当前版本 2(多一段 appleMusic)")
+        let v1: [String: Any] = ["version": 1, "appSettings": ["np:x": 1]]
+        expectEqual([M.version(of: v1), M.version(of: M.migrate(v1)), M.version(of: [:])], [1, 2, 0], "备份格式: 1 → 2 只改版本号")
+        expectEqual((M.migrate(v1)["appSettings"] as? [String: Int]) ?? [:], ["np:x": 1], "备份格式: 迁移不动数据")
+        expectEqual(M.version(of: M.migrate(["version": 9])), 9, "备份格式: 比本版还新的包原样留着")
+
+        // 键分类守卫的判据
+        let report = DefaultsKeyAudit.audit(usedKeys: ["np:a", "KeyboardShortcuts_b", "settings:c", "loose", "dead"],
+                                            machineLocal: ["np:m", "both"], obsolete: ["dead", "both"], notExported: ["settings:c"])
+        expectEqual(report, DefaultsKeyAudit.Report(unclassified: ["loose"], conflicting: ["both"]),
+                    "键分类: 不带前缀又没登记的键报出来;同时在机器本地和死键名单里的报冲突")
+
+        // 真代码:AppSettings 的键、各处 @AppStorage 的键,对 ConfigPortability 的几张名单过一遍。
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("lyrimuse")
+        func read(_ rel: String) -> String { (try? String(contentsOf: app.appendingPathComponent(rel), encoding: .utf8)) ?? "" }
+        var used = Set(sourceBody("private enum Keys {", in: read("Settings/AppSettings.swift"))
+            .matches(of: #/static let \w+\s*=\s*"([^"]+)"/#).map { String($0.1) })
+        let enumerator = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
+        while let url = enumerator?.nextObject() as? URL {
+            guard url.pathExtension == "swift", let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            for match in text.matches(of: #/@AppStorage\("([^"]+)"\)/#) { used.insert(String(match.1)) }
+        }
+        let portability = read("Settings/ConfigPortability.swift")
+        // 名单里的字面量:从标记那一行起,跳过注释行,数中括号到这张表结尾。
+        func literals(after marker: String) -> Set<String> {
+            guard let start = portability.range(of: marker) else { return [] }
+            var depth = 1
+            var out = Set<String>()
+            for line in portability[start.upperBound...].split(separator: "\n", omittingEmptySubsequences: false) {
+                let code = line.trimmingCharacters(in: .whitespaces)
+                if code.hasPrefix("//") { continue }
+                for match in code.matches(of: #/"([^"]+)"/#) { out.insert(String(match.1)) }
+                depth += code.filter { $0 == "[" }.count - code.filter { $0 == "]" }.count
+                if depth <= 0 { break }
+            }
+            return out
+        }
+        let machineLocal = literals(after: "private static let machineLocalDefaultsKeys: Set<String> = [")
+        let obsolete = literals(after: "static let obsoleteDefaultsKeys: Set<String> = [")
+        let unprefixed = literals(after: "static let unprefixedDefaultsKeys: Set<String> = [")
+        expectEqual(used.count > 150 && machineLocal.contains("np:hasCompletedOnboarding") && unprefixed.contains("settings:lastTab"), true,
+                    "键分类守卫: 扫得到 AppSettings 的键、各处 @AppStorage 的键和 ConfigPortability 的几张名单")
+        let real = DefaultsKeyAudit.audit(usedKeys: used, machineLocal: machineLocal, obsolete: obsolete, notExported: unprefixed)
+        expectEqual(real.unclassified, [],
+                    "键分类守卫: 不带 np: / KeyboardShortcuts_ 前缀的设置键,要列进 ConfigPortability 的机器本地、死键或不导出名单")
+        expectEqual(real.conflicting, [], "键分类守卫: 一个键不能同时是机器本地和死键")
+        expectEqual([obsolete.contains("np:unsavedColorThemeSnapshotJSON"), obsolete.contains("githubStarCount"),
+                     obsolete.contains("githubStarCountFetchedAt"), machineLocal.contains("np:overlayWidth"), obsolete.contains("np:overlayWidth")],
+                    [true, true, true, true, false],
+                    "键分类: 主题草稿、star 数缓存是死键;旧悬浮窗宽度是机器本地(迁移读完就删),不能是死键(死键启动就删,会抢在迁移前)")
+        expectEqual(sourceHas(read("LyricsStage/FloatingLyricsController.swift"),
+                              "let legacyWidth = defaults.object(forKey: \"np:overlayWidth\") as? Double\ndefaults.removeObject(forKey: \"np:overlayWidth\")"),
+                    true, "键分类: 旧悬浮窗宽度迁移时读完就删")
+
+        // 接线:导出带这一段、导入先迁移再写回;写回先保险箱后令牌文件;令牌不进日志和诊断。
+        expectEqual([sourceHas(portability, "static let exportFormatVersion = ConfigBundleMigration.currentVersion"),
+                     sourceHas(portability, "bundle[AppleMusicBackup.sectionKey] = section"),
+                     sourceHas(portability, "let bundle = ConfigBundleMigration.migrate(rawBundle)"),
+                     sourceHas(portability, "AppleMusicConnection.restoreLogin(login)")], [true, true, true, true],
+                    "配置备份: 版本 2、导出带 Apple Music 一段、导入先迁移再按段写回登录")
+        let restore = sourceBody("static func restoreLogin(_ login: AppleMusicBackup.Login) -> Bool {", in: read("Settings/AppleMusicConnection.swift"))
+        let vaultWrite = restore.range(of: "CredentialVaultStore.shared.update { $0[CredentialVault.mediaUserTokenKey] = login.token }")
+        let fileWrite = restore.range(of: "writeCredentialFile(data, to: tokenURL)")
+        expectEqual(vaultWrite != nil && fileWrite != nil && vaultWrite!.lowerBound < fileWrite!.lowerBound, true,
+                    "Apple Music 备份: 先写保险箱、再写令牌文件(引擎按令牌文件的修改时间重读保险箱);失败还原见 restoreLogin")
+        expectEqual([restore.contains("\\(login"), restore.contains("login.token)"), restore.contains("previousToken)")], [false, false, false],
+                    "Apple Music 备份: 写回登录的日志里不带令牌")
+        let exporter = read("Settings/DiagnosticsExporter.swift")
+        expectEqual(exporter.isEmpty || exporter.contains("mediaUserTokenKey") || exporter.contains("AppleMusicBackup"), false,
+                    "Apple Music 备份: 诊断导出不碰令牌")
     }
 
     // ---- LogFiles(两侧日志文件的落点)----

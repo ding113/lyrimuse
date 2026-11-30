@@ -23,7 +23,8 @@ type SourceTiming struct {
 // Aggregate 的 AudioTiming(applyAudio、AudioOptions):先按音频估整体(分段)偏移,把文本整体搬到音频的时间轴上,再逐行
 // 比局部偏差。整首判不用模型(Applied=false:对上的行太少,或判模型错的行太多)时正文的时间一点都不动,只交回仲裁摘要;
 // 用了的话行界按并进来的音节再修一遍(finishLineBounds),换成音频音节的那几行逐音节读音丢掉(对不上新的音节了,整行读音
-// 留着),出处里逐字那一项按各行现在的来源重算。d 不改,返回新的一份;tt、aa 不改。
+// 留着),换成音频音节的行原来有逐音节的记成音频的,出处里逐字、逐音节两项按各行现在的来源重算。d 不改,返回新的一份;
+// tt、aa 不改。
 func ApplyAudio(d Doc, tt TextTimings, aa AudioAlignment, opt Options) Doc {
 	lines := cloneLines(d.Lines)
 	perLine := make([][]textTiming, len(lines))
@@ -43,6 +44,11 @@ func ApplyAudio(d Doc, tt TextTimings, aa AudioAlignment, opt Options) Doc {
 	for j := range lines {
 		if lines[j].SylSource != "audio" {
 			continue
+		}
+		// App 交来的 atom 照 TTML 的 <span> 切(词被切成音节时在音节边界切开,10-audio-alignment.md §4):原来有逐音节的行,
+		// 并进来的音频时间也是逐音节的(21-syllable-layer.md §4.6)。
+		if lines[j].SubwordSource != "" {
+			lines[j].SubwordSource = "audio"
 		}
 		// 音频的音节只带「基准正文里的那几个字」,词间空格、标点不一定在里面(对齐的一方照 TTML 的 <span> 切,空格是
 		// span 之间的文本节点):按音节的时间投回这一行原来的正文,空格和标点照原样留着。投不上的(不该有)才用音节原样拼的那份。
@@ -105,6 +111,16 @@ func syllableFeature(out []OutLine) (FeatureProv, bool) {
 	if total == 0 {
 		return FeatureProv{}, false
 	}
+	srcs := sourcesByCount(count)
+	note := ""
+	if len(srcs) > 1 {
+		note = "mixed:" + strings.Join(srcs, ",")
+	}
+	return FeatureProv{Name: "syllableTiming", Source: srcs[0], Coverage: ratio(total, len(out)), Note: note}, true
+}
+
+// sourcesByCount:来源名按行数从多到少排,一样多按名字。
+func sourcesByCount(count map[string]int) []string {
 	srcs := make([]string, 0, len(count))
 	for s := range count {
 		srcs = append(srcs, s)
@@ -115,35 +131,38 @@ func syllableFeature(out []OutLine) (FeatureProv, bool) {
 		}
 		return srcs[a] < srcs[b]
 	})
-	note := ""
-	if len(srcs) > 1 {
-		note = "mixed:" + strings.Join(srcs, ",")
-	}
-	return FeatureProv{Name: "syllableTiming", Source: srcs[0], Coverage: ratio(total, len(out)), Note: note}, true
+	return srcs
 }
 
-// withSyllableFeature:features 里逐字那一项换成按 lines 重算的(原来没有的话插在演唱者、背景人声之前)。不改 features。
+// withSyllableFeature:features 里逐字、逐音节那两项换成按 lines 重算的,逐音节紧跟在逐字后面;原来没有的话插在演唱者、
+// 背景人声之前。重算出来没有的那一项就去掉。不改 features。
 func withSyllableFeature(features []FeatureProv, lines []OutLine) []FeatureProv {
-	f, ok := syllableFeature(lines)
-	out := make([]FeatureProv, 0, len(features)+1)
+	var fresh []FeatureProv
+	if f, ok := syllableFeature(lines); ok {
+		fresh = append(fresh, f)
+	}
+	if f, ok := subwordFeature(lines); ok {
+		fresh = append(fresh, f)
+	}
+	out := make([]FeatureProv, 0, len(features)+len(fresh))
 	placed := false
-	for _, x := range features {
-		switch {
-		case x.Name == "syllableTiming":
-			if ok && !placed {
-				out = append(out, f)
-				placed = true
-			}
-			continue
-		case !placed && ok && (x.Name == "agents" || x.Name == "backgroundVocals"):
-			out = append(out, f)
+	place := func() {
+		if !placed {
+			out = append(out, fresh...)
 			placed = true
+		}
+	}
+	for _, x := range features {
+		switch x.Name {
+		case "syllableTiming", "subwordTiming":
+			place()
+			continue
+		case "agents", "backgroundVocals":
+			place()
 		}
 		out = append(out, x)
 	}
-	if ok && !placed {
-		out = append(out, f)
-	}
+	place()
 	return out
 }
 

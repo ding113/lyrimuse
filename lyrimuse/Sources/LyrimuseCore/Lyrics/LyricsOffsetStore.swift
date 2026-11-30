@@ -21,7 +21,7 @@ private let logger = Logger(subsystem: LyrimuseIdentity.logSubsystem, category: 
 // 解析出来的歌词内容,这里存的是用户自己手动校准出来的时间校正值,是更宝贵的个人偏好,
 // 不该被"清缓存"这类操作连带清掉。
 //
-// 跟 AppSettings.customColorThemes 同样的持久化选择:字典编码成 JSON 字符串存进
+// 持久化:字典编码成 JSON 字符串存进
 // UserDefaults(不是裸 Data blob),`defaults read` 还能看懂内容方便调试。
 @MainActor
 // ObservableObject 只为下面那个**全局**偏移:设置页要能实时显示它。按曲目那份字典不

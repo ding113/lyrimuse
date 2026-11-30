@@ -501,8 +501,8 @@ public final class BassPulseTimeline: @unchecked Sendable {
         }
     }
 
-    /// 默认 4 秒(120 份 / 秒)。
-    public static let defaultCapacity = 480
+    /// 默认 8 秒(120 份 / 秒)。背景每帧只取最近零点几秒的;调试状态的 `recent`(`BassPulseRecentSummary`)看最近 8 秒。
+    public static let defaultCapacity = 960
 
     private let capacity: Int
     private var entries: [Entry] = []
@@ -579,6 +579,76 @@ public final class BassPulseTimeline: @unchecked Sendable {
         os_unfair_lock_lock(&lock)
         entries.removeAll(keepingCapacity: true)
         os_unfair_lock_unlock(&lock)
+    }
+}
+
+/// 最近一段响应的概况:调试状态 `debug/state` 里背景脉冲的 `recent`,被动观察「脉冲跟不跟拍子」用。只用于显示,
+/// 不参与律动(画面只吃逐份响应,见 `StageBackdropPulseFollower`)。
+/// - 窗口按「此刻」截(`make(timeline:now:)`):声音停了、tap 不再出结果时,`window` 秒之后就空了,不会一直挂着停之前的数。
+/// - 数脉冲:响应 ≥ `peakThreshold` 记一下,回落到 `rearmThreshold` 以下才再上膛(迟滞);离上一下不到 `minimumInterval`
+///   的不算 —— 同一拍里底鼓之后贝斯又冒一下,旧的读法会把它数成两下,间隔 0.19 秒,就是 313 BPM 那种读数。
+/// - 每分钟几下(`pulsesPerMinute`)= 60 / 间隔中位数,只在间隔够多(`minimumIntervals`)并且大多落在中位数 ±`tolerance`
+///   以内(占比 ≥ `minimumSteadyShare`)时给;漏了几拍还算齐(漏拍那一下是两倍间隔,占少数),乱的给 nil,不给一个跳来跳去的数。
+public struct BassPulseRecentSummary: Equatable, Sendable {
+    /// 窗口里的份数、数到的脉冲。
+    public var entries: Int
+    public var peaks: Int
+    /// 相邻脉冲间隔的中位数(秒);不到两下时 nil。
+    public var medianInterval: Double?
+    /// 落在中位数 ±`tolerance` 以内的间隔占比;没有间隔时 0。
+    public var steadyShare: Double
+    /// 每分钟几下;不够齐、不够多时 nil。
+    public var pulsesPerMinute: Double?
+    /// 窗口里响应的均值、最大值。
+    public var mean: Double
+    public var max: Double
+
+    public static let window = 8.0
+    public static let peakThreshold = 0.5
+    public static let rearmThreshold = 0.25
+    /// 两下脉冲最短隔多久(秒):0.3 秒 = 每分钟最多 200 下。
+    public static let minimumInterval = 0.3
+    public static let minimumIntervals = 4
+    public static let tolerance = 0.15
+    public static let minimumSteadyShare = 0.6
+
+    /// 时间线里 (now − window, now] 那一段的概况。
+    public static func make(timeline: BassPulseTimeline, now: Double) -> BassPulseRecentSummary {
+        guard now.isFinite else { return make([]) }
+        return make(timeline.entries(after: now - window, through: now))
+    }
+
+    /// 一段按时间顺序的响应的概况。
+    public static func make(_ entries: [BassPulseTimeline.Entry]) -> BassPulseRecentSummary {
+        var peaks: [Double] = []
+        var armed = true
+        for entry in entries {
+            if armed, entry.response >= peakThreshold {
+                armed = false
+                if let last = peaks.last, entry.time - last < minimumInterval { continue }
+                peaks.append(entry.time)
+            } else if !armed, entry.response < rearmThreshold {
+                armed = true
+            }
+        }
+        let intervals = zip(peaks.dropFirst(), peaks).map { $0 - $1 }.sorted()
+        var median: Double?
+        if !intervals.isEmpty {
+            let mid = intervals.count / 2
+            median = intervals.count % 2 == 1 ? intervals[mid] : (intervals[mid - 1] + intervals[mid]) / 2
+        }
+        var share = 0.0
+        if let median, median > 0 {
+            share = Double(intervals.filter { abs($0 - median) <= tolerance * median }.count) / Double(intervals.count)
+        }
+        var perMinute: Double?
+        if let median, median > 0, intervals.count >= minimumIntervals, share >= minimumSteadyShare {
+            perMinute = 60 / median
+        }
+        let responses = entries.map(\.response)
+        return BassPulseRecentSummary(
+            entries: entries.count, peaks: peaks.count, medianInterval: median, steadyShare: share, pulsesPerMinute: perMinute,
+            mean: responses.isEmpty ? 0 : responses.reduce(0, +) / Double(responses.count), max: responses.max() ?? 0)
     }
 }
 

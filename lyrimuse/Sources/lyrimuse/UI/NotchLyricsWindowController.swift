@@ -238,7 +238,7 @@ final class NotchLyricsWindowController: NSWindowController, ObservableObject, N
     /// 回读 AppSettings 拿到的是旧值),再重算几何。
     @Published private(set) var lyricRowHeight: CGFloat = AppSettings.shared.notchEffectiveLyricRowHeight
     // 宽度是固定值,不随当前歌词文字宽度动态变化。默认值和用户可调的设置项都在 AppSettings.notchContentWidth
-    // (这里不重复放一份、避免两处数字不同步)。超长歌词交给 NotchLyricsView 的跑马灯滚动展示,
+    // (这里不重复放一份、避免两处数字不同步)。超长歌词交给歌词舞台先缩小、再跟唱横滚(`StageNotchScene`),
     // 不靠加宽窗口解决。
     /// 顶行一只"耳朵"的最低可用宽度。算卡片宽度下限时要把**两只**耳朵 + 刘海本身宽度 +
     /// 左右 padding 都算进去(见 `contentWidth`)。
@@ -316,9 +316,6 @@ final class NotchLyricsWindowController: NSWindowController, ObservableObject, N
     /// 锁屏那一份(`NotchLockScreenPresenter` 建,窗口在锁屏之上的 Space 里)。跟别的实例只差三处:显不显示由 presenter 经
     /// `syncStateFromSettings(notchEnabled:)` 定、不认「全屏时隐藏」(锁屏上没有全屏 App)、不接鼠标。
     private(set) var presentsOnLockScreen = false
-    /// 「按宽度断句」的歌词列宽度由这个实例报(只有主实例报,见 `NotchWindowRoot.body`)。
-    var reportsLineLayoutWidth: Bool { pinnedScreenID == nil }
-
     /// pinnedScreenID **必须**在这里传进来,不能等构造完再赋值:init() 一开头就会
     /// recomputeGeometry() 一次、随后订阅播放状态(订阅那一瞬间就会触发一次
     /// updateActualVisibility → orderFront)。晚设一步的话,新建的副本会先按
@@ -1043,7 +1040,7 @@ final class NotchLyricsWindowController: NSWindowController, ObservableObject, N
                 "secondaryLine": settings.notchSecondaryLine.rawValue,
                 "shownSecondaryLine": PlaybackCoordinator.shared.shownSecondaryLine(
                     settings.notchSecondaryLine, fallback: settings.notchSecondaryFallback).rawValue,
-                "lyricRowHeight": lyricRowHeight]
+                "lyricRowHeight": lyricRowHeight, "stage": NotchStageLyrics.shared.debugState]
     }
 
     /// 指针在卡片或简介浮框上时光标钉成箭头。App 在后台,不开 `BackgroundCursor` 时 `NSCursor.set()` 不生效,

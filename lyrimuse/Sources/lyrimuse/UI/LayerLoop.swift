@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 把一块**静态**的 SwiftUI 内容交给 Core Animation 做横向往复:靠左伸缩(`stretch`),或左右平移(`slide`)。
 ///
-/// 跟 `LayerBreathing` / `LayerFloating` 同一个思路:内容只画一次(`NSHostingView`),往复挂在宿主图层的
+/// 思路:内容只画一次(`NSHostingView`),往复挂在宿主图层的
 /// `sublayerTransform` 上(原点在图层左下角,所以横向缩放天然靠左),装好之后由渲染服务播,主线程不参与。
 /// 别换回 SwiftUI 的 `.repeatForever`:那是主线程逐帧推进,窗口被挡住、最小化也照跑(引导页四张示意图
 /// 实测屏幕外的窗口里仍占约 1.3% CPU,见 14 章决策 109)。

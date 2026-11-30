@@ -331,12 +331,22 @@ struct UncheckedSendable<T>: @unchecked Sendable {
 
 /// 舞台背景的状态:当前显示的封面(过渡中是新旧两张)、过渡进度、待做的 GPU 杂活(生成 mipmap、烘混合结果)、
 /// 离屏面。视图每帧调 `encodeFrame`;截图和 selftest 用同一个类。只在主线程用。
+///
+/// 每张封面带自己的转角偏移(`phaseOffset`,秒):三份副本按「动画时钟 + 偏移」转。换歌时视图按原版给新封面一个
+/// 起转时刻(`StageBackdropPhase`,审计第 46 条),过渡途中新旧两张各按各的转角叠。
 public final class StageBackdropScene {
     public let encoder: StageBackdropEncoder
     public var parameters: StageBackdropParameters {
-        didSet { crossfade.duration = parameters.textureTransitionDuration }
+        didSet {
+            crossfade.duration = parameters.textureTransitionDuration
+            crossfade.easesInOut = parameters.textureTransitionEasesInOut
+        }
     }
     public private(set) var crossfade: StageBackdropCrossfade
+    /// 目标那张的转角偏移(秒):它的三份副本按 `time + phaseOffset` 转。
+    public private(set) var phaseOffset: Double = 0
+    /// 过渡里「旧」那张的转角偏移;不在过渡时没有意义。
+    public private(set) var fromPhaseOffset: Double = 0
     /// 过渡里的「旧」那张;不在过渡时 nil。
     private var fromTexture: MTLTexture?
     /// 目标(过渡走完后只剩它)。
@@ -357,7 +367,7 @@ public final class StageBackdropScene {
         self.encoder = encoder
         let p = parameters.sanitized()
         self.parameters = p
-        crossfade = StageBackdropCrossfade(duration: p.textureTransitionDuration)
+        crossfade = StageBackdropCrossfade(duration: p.textureTransitionDuration, easesInOut: p.textureTransitionEasesInOut)
         let neutral = Self.neutralArtwork(p)
         toTexture = try encoder.makeArtworkTexture(neutral)
         targetHash = neutral.contentHash
@@ -371,11 +381,14 @@ public final class StageBackdropScene {
     /// 还在过渡。
     public var isTransitioning: Bool { crossfade.isTransitioning }
 
-    /// 换封面(nil = 中性渐变)。内容跟当前目标一样时什么都不做,返回 false。`animated` = false 时直接换上。
+    /// 换封面(nil = 中性渐变)。`phaseOffset` 是新封面的转角偏移(nil = 跟当前目标一样,接着转)。内容和转角都跟
+    /// 当前目标一样时什么都不做,返回 false;内容一样、转角不一样(同一张专辑封面换了一首歌)照样过渡过去。
+    /// `animated` = false 时直接换上。
     @discardableResult
-    public func setArtwork(_ artwork: StageBackdropArtwork?, at now: Double, animated: Bool) -> Bool {
+    public func setArtwork(_ artwork: StageBackdropArtwork?, at now: Double, animated: Bool, phaseOffset offset: Double? = nil) -> Bool {
         let target = artwork ?? Self.neutralArtwork(parameters)
-        guard target.contentHash != targetHash else { return false }
+        let phase = offset.flatMap { $0.isFinite ? $0 : nil } ?? phaseOffset
+        guard target.contentHash != targetHash || phase != phaseOffset else { return false }
         let texture: MTLTexture
         do {
             texture = try encoder.makeArtworkTexture(target)
@@ -384,14 +397,38 @@ public final class StageBackdropScene {
             return false
         }
         pending.append(.mipmaps(texture))
+        if animated, crossfade.isTransitioning, fromTexture != nil, fromPhaseOffset != phaseOffset {
+            // 过渡途中、新旧两张转角不同:混合结果烘不成一张封面(两张的几何不一样)。
+            if phase == phaseOffset {
+                // 同一首歌又来一张(比如高清版到了):目标原地换掉,过渡接着走。
+                toTexture = texture
+                targetHash = target.contentHash
+                return true
+            }
+            // 又换了一首:屏上占多数的那张留下当「旧」那张,从它过渡到新的(另一张那一小部分直接撤掉)。
+            if (crossfade.displayedMix ?? 0) >= 0.5 {
+                fromTexture = toTexture
+                fromPhaseOffset = phaseOffset
+            }
+            if case .drop = crossfade.retarget(at: now, animated: true) { fromTexture = nil }
+            toTexture = texture
+            targetHash = target.contentHash
+            phaseOffset = phase
+            return true
+        }
         switch crossfade.retarget(at: now, animated: animated) {
         case .drop:
             fromTexture = nil
         case .promote:
             fromTexture = toTexture
+            fromPhaseOffset = phaseOffset
         case .keep:
-            if fromTexture == nil { fromTexture = toTexture }
+            if fromTexture == nil {
+                fromTexture = toTexture
+                fromPhaseOffset = phaseOffset
+            }
         case .bake(let mix):
+            // 走到这里时新旧两张转角一样(不一样的上面处理了),烘出来的那张也是这个转角。
             if let from = fromTexture, let into = try? encoder.makeBakeTarget(side: max(from.width, toTexture.width)) {
                 pending.append(.bake(from: from, to: toTexture, mix: mix, into: into))
                 pending.append(.mipmaps(into))
@@ -399,13 +436,16 @@ public final class StageBackdropScene {
             } else {
                 fromTexture = toTexture
             }
+            fromPhaseOffset = phaseOffset
         }
         toTexture = texture
         targetHash = target.contentHash
+        phaseOffset = phase
         return true
     }
 
-    /// 编一帧到 `target`(drawable 或离屏纹理)。`time` 是动画时钟(决定转角和扭曲),`now` 是过渡用的墙钟;
+    /// 编一帧到 `target`(drawable 或离屏纹理)。`time` 是动画时钟(决定转角和扭曲;转角再加上每张封面自己的
+    /// `phaseOffset`),`now` 是过渡用的墙钟;
     /// `pulseScale` / `pulseLevel` 是低频脉冲(见 `StageBackdropUniforms.make`)。
     public func encodeFrame(_ commandBuffer: MTLCommandBuffer, target: MTLTexture, viewSize: CGSize, backingScale: Double,
                             time: Double, now: Double, schemeMix: Double, pulseScale: Double = 1,
@@ -438,7 +478,8 @@ public final class StageBackdropScene {
         let isFloat = target.pixelFormat == .rgba16Float || target.pixelFormat == .rgba32Float
         let uniforms = StageBackdropUniforms.make(layout: layout, parameters: parameters, time: time, transitionMix: mix,
                                                   schemeMix: schemeMix, ditherScale: isFloat ? 0 : 1,
-                                                  pulseScale: pulseScale, pulseLevel: pulseLevel)
+                                                  pulseScale: pulseScale, pulseLevel: pulseLevel, modelTimeOffset: phaseOffset,
+                                                  fromModelTimeOffset: fromTexture == nil ? nil : fromPhaseOffset)
         guard let offscreen, let kernel else { return }
         try encoder.encodeFrame(commandBuffer, target: target, offscreen: offscreen, uniforms: uniforms,
                                 kernel: kernel.kernel, from: fromTexture ?? toTexture, to: toTexture)
@@ -484,14 +525,8 @@ public enum StageBackdropSnapshot {
         if let from {
             scene.setArtwork(from, at: 0, animated: false)
             scene.setArtwork(to, at: 0, animated: true)
-            // 按 ease-in-out 反解出线性进度,让这一帧的混合值正好是 transitionMix。
-            let mix = min(1, max(0, transitionMix))
-            var lo = 0.0, hi = 1.0
-            for _ in 0..<50 {
-                let t = (lo + hi) / 2
-                if StageBackdropEasing.easeInOut(t) < mix { lo = t } else { hi = t }
-            }
-            now = min((lo + hi) / 2, 0.999_999) * scene.parameters.textureTransitionDuration
+            // 按过渡曲线反解出线性进度,让这一帧的混合值正好是 transitionMix。
+            now = min(scene.crossfade.progress(forMix: transitionMix), 0.999_999) * scene.parameters.textureTransitionDuration
         } else {
             scene.setArtwork(to, at: 0, animated: false)
         }

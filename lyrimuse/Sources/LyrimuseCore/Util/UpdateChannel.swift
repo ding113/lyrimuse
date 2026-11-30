@@ -11,8 +11,8 @@ import Foundation
 /// 开关关着的实例即使被手动 `defaults write` 指到一份 beta appcast 也看不见它。
 public enum UpdateChannel {
     public static let repository = "ding113/lyrimuse"
-    /// 匿名读公开仓库的 Release 列表,**不带凭据**;30 条足够覆盖最近若干正式版 + 预发布。跟 star 数同一个 host,
-    /// 01 章「对外请求」那张表登记的是 host 级别。
+    /// 匿名读公开仓库的 Release 列表,**不带凭据**;30 条足够覆盖最近若干正式版 + 预发布。01 章「对外请求」那张表登记的是
+    /// host 级别。
     public static let releasesAPIURL = URL(string: "https://api.github.com/repos/\(repository)/releases?per_page=30")!
 
     /// 某一版的 GitHub Release 页。tag = "v" + 展示版本(build-version.sh 的映射:vX.Y.Z / vX.Y.Z-beta.N 去掉 v
@@ -72,12 +72,24 @@ public enum UpdateChannel {
         newestRelease(releases).map { appcastURL(forTag: $0.tag) }
     }
 
-    /// 该不该现在重查一次。判据同 `GitHubStars.shouldRefresh`:退避优先;取数时间在未来(时钟回拨)当过期。
+    /// 该不该现在重查一次:退避优先(限流期内连「从没取到过」也不发);取数时间在未来(时钟回拨、时间戳写坏)当过期 ——
+    /// 只算 `now - fetchedAt < ttl` 的话差值恒为负、恒判新鲜,缓存就永远冻住。
     public static func shouldRefresh(now: Date, fetchedAt: Date?, retryNotBefore: Date?) -> Bool {
         if let retryNotBefore, now < retryNotBefore { return false }
         guard let fetchedAt else { return true }
         let age = now.timeIntervalSince(fetchedAt)
         if age < 0 { return true }
         return age >= refreshTTL
+    }
+
+    /// 被限流(403/429)时,下一次最早什么时候再试。GitHub 在限流响应里给 `X-RateLimit-Reset`(配额重置的 Unix 秒),认它而
+    /// 不是一律退避:重置点可能就在一分钟后,也可能在一小时后。头缺失、解析不出或已经过去了,才退回 `failureBackoff`。
+    /// (原在 `GitHubStars`,关于页的 star 数随关于页精简删掉后挪到这里,见 07 章。)
+    public static func retryDate(now: Date, rateLimitReset: String?) -> Date {
+        let fallback = now.addingTimeInterval(failureBackoff)
+        guard let rateLimitReset, let epoch = TimeInterval(rateLimitReset.trimmingCharacters(in: .whitespaces))
+        else { return fallback }
+        let reset = Date(timeIntervalSince1970: epoch)
+        return reset > now ? reset : fallback
     }
 }

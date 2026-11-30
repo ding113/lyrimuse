@@ -192,8 +192,7 @@ func runSettingsSearchTests() {
         "权限与服务",                                       // 播放器 › 权限与服务 的卡头(跟分段同名,分段本身已可搜到这一页)
         "歌词行", "展开时",                                 // 歌词显示 › 灵动岛「全部设置」抽屉的卡头(跟工具栏入口同名)
         "图标样式",                                         // 菜单栏「歌词旁的图标」下面那行跳转链接,搜它落到通用页「菜单栏图标」(关键词)
-        "菜单栏与 Dock", "外观与语言", "启动与通知", "网络", "备份与迁移", // 通用页卡头
-        "更新与帮助", "诊断与数据",                                   // 关于页卡头
+        "菜单栏与 Dock", "外观与语言", "启动与通知", "网络", "备份与迁移", "诊断与数据", // 通用页卡头(「诊断与数据」原在关于页)
         "更新设置",                                                   // 软件更新页的卡头
         "已改用自定义位置",                                           // 歌词文件夹的状态子行
         "此 Mac 未配备触控栏",                                         // 歌词显示 › 触控栏:没有触控栏时的说明卡
@@ -203,11 +202,12 @@ func runSettingsSearchTests() {
         "上一轮扫描尚未完成，稍后将自动继续",
         "网络不可用，已暂停，稍后将自动继续",
         "需要 Discord 桌面版", "请打开 Discord", "Discord 尚未就绪",   // Discord 页的引导行(没装 / 没开 / 连不上时才有)
+        "系统防火墙挡住了其他设备",                                   // 网页歌词 / OBS 开了局域网、防火墙挡着时才有的提示行
     ]
     let scannedFiles = [
         "SettingsView.swift", "AccountLinkingTab.swift",
         "UI/FloatingLyricsSettings.swift", "UI/LyricsWindowSettings.swift", "UI/NotchEditorStage.swift", "UI/MenuBarEditorStage.swift",
-        "UI/OverlayStyleSettingsRows.swift", "UI/AutoHideSettingsRows.swift",
+        "Settings/WebLyricsSettingsCard.swift", "UI/AutoHideSettingsRows.swift",
         "UI/TouchBarSettingsRows.swift",
         "Settings/LanguagePackRow.swift", "Settings/PlayerLinkageRow.swift", "Settings/LyricsLibraryStats.swift",
         "Settings/SoftwareUpdatePage.swift", "AudioAlign/AudioAlignSettingsCard.swift",
@@ -270,7 +270,7 @@ func runSettingsSearchTests() {
         sourceBody(marker, in: text)
     }
     let contentRows = [
-        memberBody(source("UI/OverlayStyleSettingsRows.swift"), after: "struct OverlayContentSettingsRows: View {"),
+        memberBody(source("UI/FloatingLyricsSettings.swift"), after: "@ViewBuilder private var contentRows: some View {"),
         memberBody(source("UI/LyricsWindowSettings.swift"), after: "@ViewBuilder private var contentRows: some View {"),
     ]
     expectEqual(contentRows.map { $0.contains("L10n.t(\"读音\")") && !$0.localizedCaseInsensitiveContains("romanizationScripts") && !$0.contains("标注") },
@@ -281,8 +281,8 @@ func runSettingsSearchTests() {
     }
     expectEqual(contentGroupTitles(LyricsSurface.overlay.appearanceSectionRawValue), ["读音", "译文", "下一句"],
                 "设置搜索: 悬浮歌词「内容」几行都登记在悬浮歌词那一段")
-    expectEqual(contentGroupTitles(SettingsSearchCatalog.lyricsWindowSectionValue), ["读音", "译文"],
-                "设置搜索: 歌词窗口「内容」两行都登记在歌词窗口那一段")
+    expectEqual(contentGroupTitles(SettingsSearchCatalog.lyricsWindowSectionValue), ["读音", "译文", "放大读音"],
+                "设置搜索: 歌词窗口「内容」三行都登记在歌词窗口那一段")
     let allowlistedButIndexed = intentionallyUnindexed.filter { indexedTitles.contains($0) }.sorted()
     expectEqual(allowlistedButIndexed, [], "设置搜索: 白名单与目录不重叠")
 
@@ -360,10 +360,13 @@ func runSettingsSearchTests() {
     expectEqual(SettingsSearchMatcher.ranked([("a", [String]())], query: "", title: { $0.0 }, secondary: { $0.1 }).count, 0,
                 "匹配: 空查询零结果")
 
-    // 目录层面的抽查:五个面的「字号」都能被同一个词搜到,且顺序跟目录一致;快捷键页那两格也搜得到。
+    // 目录层面的抽查:五个面的「字号」都能被同一个词搜到,且顺序跟目录一致;悬浮歌词译文、读音、下一句那三行排在它们后面
+    // (标题含「字号」比标题以它开头低一级);快捷键页那两格也搜得到。
     let fontSizeHits = SettingsSearchMatcher.ranked(entries, query: "字号", title: { $0.titleKey }, secondary: { $0.keywords + $0.pathKeys })
-    expectEqual(fontSizeHits.filter { $0.pathKeys != ["快捷键"] }.map(\.sectionValue), ["overlay", "notch", "menuBar", "touchBar", "lyricsWindow"],
-                "目录: 「字号」命中悬浮歌词、灵动岛、菜单栏、触控栏、歌词窗口迷你尺寸五条,按目录顺序")
+    expectEqual(fontSizeHits.filter { $0.pathKeys != ["快捷键"] }.map { "\($0.sectionValue ?? "") \($0.titleKey)" },
+                ["overlay 字号", "notch 字号", "menuBar 字号", "touchBar 字号", "lyricsWindow 字号",
+                 "overlay 译文字号", "overlay 读音字号", "overlay 下一句字号"],
+                "目录: 「字号」先命中悬浮歌词、灵动岛、菜单栏、触控栏、歌词窗口五条(按目录顺序),再是悬浮歌词的译文、读音、下一句字号")
     expectEqual(fontSizeHits.filter { $0.pathKeys == ["快捷键"] }.map(\.titleKey), ["放大悬浮歌词字号", "缩小悬浮歌词字号"],
                 "目录: 「字号」也命中快捷键页的放大 / 缩小悬浮歌词字号")
     let lastfmHits = SettingsSearchMatcher.ranked(entries, query: "lastfm", title: { $0.titleKey }, secondary: { $0.keywords + $0.pathKeys })
@@ -444,11 +447,21 @@ func runSettingsSearchTests() {
         }
         expectEqual(gate(["歌词", "语言"], "翻译语言包", false: ["translation.machine"]), "无译文时自动翻译",
                     "搜索门: 语言包落到「无译文时自动翻译」")
+        let overlayText = ["歌词显示", "悬浮歌词", "文字"]
+        expectEqual([gate(overlayText, "译文字号", false: ["overlay.translation"]), gate(overlayText, "读音字号", false: ["overlay.romanization"]),
+                     gate(overlayText, "下一句字号", false: ["overlay.nextLine"]), gate(overlayText, "译文字号", false: [])],
+                    ["译文", "读音", "下一句", nil], "搜索门: 悬浮歌词译文、读音关着或下一句不显示时,那一行大小落到「内容」组的对应开关")
         let menuBarColor = ["歌词显示", "菜单栏", "颜色"]
         expectEqual(gate(menuBarColor, "文字颜色", false: ["menuBar.colorRowsShown"]), "彩虹",
                     "搜索门: 彩虹且没开图标时菜单栏文字颜色落到「彩虹」")
-        expectEqual(gate(overlay, "未唱颜色", false: ["overlay.notRainbow"]), "文字颜色",
-                    "搜索门: 彩虹时悬浮歌词未唱颜色落到「文字颜色」")
+        // 旧 OBS 输出样式(主题、描边、毛玻璃、未唱颜色)随旧 OBS 样式退役,目录里不再登记,也不再有门(15 章)。
+        let obsRows = entries.filter { $0.pathKeys.starts(with: ["歌词显示", "悬浮歌词"]) }.map(\.titleKey)
+        for retired in ["OBS 输出样式", "歌名卡", "未唱颜色", "文字描边", "描边颜色", "玻璃浓淡", "下一句间距"] {
+            expectEqual(obsRows.contains(retired), false, "OBS: 旧 OBS 输出样式的「\(retired)」不再登记")
+        }
+        for title in ["悬浮歌词样式", "歌词窗口样式", "尺寸", "帧率", "显示封面和歌名", "透明背景"] {
+            expectEqual(obsRows.contains(title), true, "OBS: 「\(title)」登记在目录的 OBS 那一段")
+        }
         // 表里每一条:那一行和落点在目录里同一段都有登记(点亮得到),条件在 App 侧有对应分支(认不出的名字会被当真、门失效)。
         let search = source("Settings/SettingsSearch.swift")
         for rule in SettingsSearchCatalog.rowGates {
@@ -473,6 +486,14 @@ func runSettingsSearchTests() {
                     && sourceHas(search, "case \"menuBar.colorRowsShown\": return !s.menuBarLyricsRainbow || s.menuBarLyricsIconPosition != .off")
                     && sourceHas(search, "highlightedTitles = hit.highlightTitles.union(Self.gateTitles(for: hit.entry))"),
                     true, "搜索门: 菜单栏各行显隐条件与搜索喂的条件同步")
+        let floating = source("UI/FloatingLyricsSettings.swift")
+        expectEqual(sourceHas(floating, "if settings.overlayShowTranslation {\nCardDivider()\nSettingsRow(icon: \"character.book.closed\", title: L10n.t(\"译文字号\")")
+                    && sourceHas(floating, "if settings.overlayShowRomanization {\nCardDivider()\nSettingsRow(icon: \"character.phonetic\", title: L10n.t(\"读音字号\")")
+                    && sourceHas(floating, "if settings.floatingLyricsNextLine != .off {\nCardDivider()\nSettingsRow(icon: \"text.line.last.and.arrowtriangle.forward\", title: L10n.t(\"下一句字号\")")
+                    && sourceHas(search, "case \"overlay.translation\": return s.overlayShowTranslation")
+                    && sourceHas(search, "case \"overlay.romanization\": return s.overlayShowRomanization")
+                    && sourceHas(search, "case \"overlay.nextLine\": return s.floatingLyricsNextLine != .off"),
+                    true, "搜索门: 悬浮歌词译文、读音、下一句字号三行的显隐条件与搜索喂的条件同步")
     }
 
     // 「歌词 › 语言」:译文、繁简、读音各一张卡,顶上不再挂跳去「歌词显示」的链接。

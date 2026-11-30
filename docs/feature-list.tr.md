@@ -40,7 +40,6 @@ Bu özellikler yüklendikten sonra kapalıdır. Önce ayarlardan açın (bazıla
 | [Touch Bar sözleri](#feature-touch-bar-lyrics) | Ayarlar › Şarkı Sözü Görünümü › Touch Bar › Touch Bar Sözleri |
 | [Yazarken Touch Bar kenara çekilir](#feature-touch-bar-collapse-while-typing) | Ayarlar › Şarkı Sözü Görünümü › Touch Bar › Davranış › Yazarken Daralt |
 | [Müzikle nabız gibi atan şarkı sözü penceresi arka planı](#feature-lyrics-window-music-pulse) | Ayarlar › Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Arka Plan › Müzikle Nabız At |
-| [Satır geçişi](#feature-line-transition) | Ayarlar › Şarkı Sözü Görünümü › Yüzen Sözler › OBS Çıkışı Stili › Satır Geçişi |
 | [Konumu kilitleme](#feature-lock-position) | Ayarlar › Şarkı Sözü Görünümü › Yüzen Sözler › Konum › Konumu Kilitle |
 | [Üzerine gelince denetimler](#feature-hover-controls) | Ayarlar › Şarkı Sözü Görünümü › Menü Çubuğu › Davranış › Üzerine Gelince Denetimleri Göster |
 | [Ekran görüntülerinde ve ekran paylaşımında gizli](#feature-hide-in-screenshots) | Ayarlar › Şarkı Sözü Görünümü › Yüzen Sözler › Otomatik Gizle › Ekran Resimlerinde Gizle |
@@ -99,7 +98,7 @@ Apple Music’in kendi şarkı sözlerini kullanmak için Apple Music hesabını
 
 ### Sabit sırayla birleştirme
 
-Tüm kaynaklar aynı anda sorgulanır. Şarkıya uymayan sonuçlar (süre, sürüm veya metin) elenir, kalanlar tek bir zaman çizelgesine hizalanır; metin, satır ve kelime zamanlaması, çeviri ve okunuşun her biri diğerleriyle uyuşan en üst sıradaki kaynaktan alınır: Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, ardından diğerleri.
+Tüm kaynaklar aynı anda sorgulanır. Şarkıya uymayan sonuçlar (süre, sürüm veya metin) elenir, kalanlar tek bir zaman çizelgesine hizalanır; metin, satır ve kelime zamanlaması, çeviri ve okunuşun her biri diğerleriyle uyuşan en üst sıradaki kaynaktan alınır: Apple Music, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, Musixmatch, ardından diğerleri. Çeviri için ayrı bir sıra vardır: önce NetEase Cloud Music, QQ Music ve Apple Music, ardından aynı sıralama.
 
 - Ayarlar: Şarkı Sözleri › Kaynak › Tüm kaynaklar aynı anda sorgulanır ve sabit bir sırayla birleştirilir
 
@@ -256,7 +255,7 @@ Uygulamanın kendi dili ne olursa olsun, tüm Çince şarkı sözlerini Basitle�
 
 ### Uzun satırları bölme, kısa satırları birleştirme
 
-Yüzen sözler, çentik, menü çubuğu ve Touch Bar, genişliklerine sığmayacak kadar uzun satırları böler ve çok hızlı geçen satırları birleştirir; her biri kendi genişliğine göre. Şarkı sözü penceresi her satırı tek satır olarak tutar. Bölme ve birleştirme ayrı ayrı açılıp kapatılır.
+Yüzen sözler, menü çubuğu ve Touch Bar, genişliklerine sığmayacak kadar uzun satırları böler ve çok hızlı geçen satırları birleştirir; her biri kendi genişliğine göre. Şarkı sözü penceresi her satırı tek satır olarak tutar. Bölme ve birleştirme ayrı ayrı açılıp kapatılır.
 
 - Saptanmış olarak kapalı
 - Ayarlar: Şarkı Sözleri › Zamanlama ve Satır Bölme › Uzun Satırları Böl
@@ -304,7 +303,7 @@ Tüm şarkı sözlerini daha erken veya daha geç gösterin; isterseniz yalnızc
 
 ### Masaüstünde yüzen sözler
 
-Tüm pencerelerin üstünde, her zaman en önde duran ve kelime kelime vurgulanan şarkı sözleri; altlarındaki yumuşak koyu hale sayesinde açık, koyu ve fotoğraflı arka planlarda okunaklı kalır. Başta ekranın alt kısmında ortalanmış durur; taşımak için basılı tutup sürükleyin, ekranın orta çizgisinden geçerken kendiliğinden hizalanır. Her ekran kendi konumunu hatırlar ya da sözler kullandığınız pencerenin bulunduğu ekranı izleyebilir. Uzun satırlar önce alt satıra geçer, sonra bütünüyle küçülür, asla kesilmez; düetlerde iki şarkıcı sola ve sağa yerleşir ya da farklı renk alır. Telaffuz, çeviri ve sonraki satır da birlikte gösterilebilir; genel kestirme ⇧⌘F sözleri istediğiniz an gösterir veya gizler.
+Tüm pencerelerin üstünde, her zaman en önde duran ve kelime kelime vurgulanan şarkı sözleri; altlarındaki yumuşak koyu hale sayesinde açık, koyu ve fotoğraflı arka planlarda okunaklı kalır. Başta ekranın alt kısmında ortalanmış durur; taşımak için basılı tutup sürükleyin, ekranın orta çizgisinden geçerken kendiliğinden hizalanır. Her ekran kendi konumunu hatırlar ya da sözler kullandığınız pencerenin bulunduğu ekranı izleyebilir. Uzun satırlar önce alt satıra geçer, sonra bütünüyle küçülür, asla kesilmez; düetlerde iki şarkıcı sola ve sağa yerleşir ya da farklı renk alır. Telaffuz, çeviri ve sonraki satır da her biri kendi boyutunda birlikte gösterilebilir; genel kestirme ⇧⌘F sözleri istediğiniz an gösterir veya gizler.
 
 - Saptanmış olarak açık
 - Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › Yüzen Sözler
@@ -315,6 +314,9 @@ Tüm pencerelerin üstünde, her zaman en önde duran ve kelime kelime vurgulana
 - Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › Yerleşim › Satır Başına En Fazla Sıra
 - Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › Yerleşim › Düetler
 - Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › Metin › Gölge
+- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › Metin › Çeviri Puntosu
+- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › Metin › Telaffuz Puntosu
+- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › Metin › Sonraki Satır Puntosu
 - Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › İçerik › Sonraki Satır
 - Ayarlar: Klavye Kestirmeleri › Yüzen Sözleri Göster/Gizle
 
@@ -332,7 +334,7 @@ Yüzen sözlerin gölgesi, arkasındaki şeye göre anlık olarak ayarlanır: ko
 
 ### Çentik sözleri
 
-Ekranın üstünde, çentiğin yanında Dynamic Island tarzında bir kapsül; çentiği olmayan Mac’lerde ve harici ekranlarda da çıkar. Her iki yanda parça adı, sanatçı, albüm, kapak, oynatma denetimleri veya geçen ya da kalan süre, hareketli bir ses dalgasının yanında gösterilebilir. Denetimler, sürüklenebilir ilerleme çubuğu, şarkı sözü zamanlaması ve beğenme, şarkı sözü arama gibi hızlı düğmeler için üzerine gelerek genişletin. Reklamlar sırasında kalan süreyi geri sayar.
+Ekranın üstünde, çentiğin yanında Dynamic Island tarzında bir kapsül; çentiği olmayan Mac’lerde ve harici ekranlarda da çıkar. Sözler, yüzen sözlerle aynı kelime kelime vurgulamayı ve satır geçişlerini kullanır; altına sonraki satır, çeviri ya da okunuş için isteğe bağlı ikinci bir satır eklenebilir. Sığmayan uzun satırlar önce küçülür, sonra şarkıyla birlikte yatay kayar. Her iki yanda parça adı, sanatçı, albüm, kapak, oynatma denetimleri veya geçen ya da kalan süre, hareketli bir ses dalgasının yanında gösterilebilir. Denetimler, sürüklenebilir ilerleme çubuğu, şarkı sözü zamanlaması ve beğenme, şarkı sözü arama gibi hızlı düğmeler için üzerine gelerek genişletin. Reklamlar sırasında kalan süreyi geri sayar.
 
 - Saptanmış olarak kapalı
 - Ayarlar: Şarkı Sözü Görünümü › Çentik › Çentik Sözleri
@@ -388,6 +390,7 @@ Apple Music’in şarkı sözü görünümünden esinlenen tam sayfa şarkı sö
 - Ayarlar: Klavye Kestirmeleri › Şarkı Sözü Penceresini Aç
 - Ayarlar: Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Arka Plan › Dinamik Arka Plan
 - Ayarlar: Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Yerleşim › Derinlik Bulanıklığı
+- Ayarlar: Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › İçerik › Telaffuzu Büyüt
 - Ayarlar: Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Yerleşim › Hizalama
 - Ayarlar: Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Metin › Punto
 - Ayarlar: Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Yerleşim › Kapağı Göster
@@ -425,15 +428,11 @@ Hiçbir şey çalmazken menü çubuğu paneli ve genişletilmiş çentik, son ç
 
 ### Görünüş
 
-Font (sistemin ya da kendi .ttf / .otf dosyanız), boyut, kalınlık, metin ve arka plan renkleri, kontur ve buzlu cam. OBS çıkışı renk temalarıyla gelir ve kendi temalarınızı kaydedebilirsiniz; metin rengi albüm kapağına göre ayarlanabilir, OBS çıkışı, çentik, menü çubuğu ve Touch Bar ayrıca gökkuşağı gibi akabilir. Kestirmelerle yüzen sözler anında büyütülüp küçültülebilir.
+Şarkı sözü penceresi, çentik ve menü çubuğunun her birinin kendi fontu (sistemin ya da kendi .ttf / .otf dosyanız), boyutu ve kalınlığı var; çentik, menü çubuğu ve Touch Bar'daki metin albüm kapağının renklerini alabilir ya da gökkuşağı gibi akabilir. Kestirmelerle yüzen sözler anında büyütülüp küçültülebilir.
 
-- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › OBS Çıkışı Stili › Tema
-- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › OBS Çıkışı Stili › Temalarım
+- Ayarlar: Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Metin › Font
 - Ayarlar: Şarkı Sözü Görünümü › Çentik › Şarkı Sözü Satırı › Şarkı Sözü Rengi
 - Ayarlar: Şarkı Sözü Görünümü › Menü Çubuğu › Renk › Gökkuşağı
-- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › OBS Çıkışı Stili › Font
-- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › OBS Çıkışı Stili › Buzlu Cam Arka Plan
-- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › OBS Çıkışı Stili › Kontur Kalınlığı
 - Ayarlar: Klavye Kestirmeleri › Yüzen Sözlerin Puntosunu Büyüt
 - Ayarlar: Klavye Kestirmeleri › Yüzen Sözlerin Puntosunu Küçült
 
@@ -441,22 +440,12 @@ Font (sistemin ya da kendi .ttf / .otf dosyanız), boyut, kalınlık, metin ve a
 
 ### Kelime kelime karaoke dolgusu
 
-Her kelime söylendikçe vurgulanır. Yüzen sözler ve şarkı sözü penceresi her zaman kelime kelime vurgulanır; OBS çıkışı, çentik, menü çubuğu ve Touch Bar için ayrı anahtar var, kapalıyken satırın tamamı bir anda vurgulanır.
+Her kelime söylendikçe vurgulanır. Yüzen sözler, şarkı sözü penceresi ve OBS çıkışı her zaman kelime kelime vurgulanır; çentik, menü çubuğu ve Touch Bar için ayrı anahtar var, kapalıyken satırın tamamı bir anda vurgulanır.
 
 - Saptanmış olarak açık
-- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › OBS Çıkışı Stili › Karaoke Efekti
 - Ayarlar: Şarkı Sözü Görünümü › Çentik › Şarkı Sözü Satırı › Karaoke Efekti
 - Ayarlar: Şarkı Sözü Görünümü › Menü Çubuğu › Renk › Karaoke Efekti
 - Ayarlar: Şarkı Sözü Görünümü › Touch Bar › Renk › Karaoke Efekti
-
-<a id="feature-line-transition"></a>
-
-### Satır geçişi
-
-OBS çıkışı sonraki satıra geçerken eski satır yukarı kayar ve yenisi onu izler; satır yerinde değiştirilmez.
-
-- Saptanmış olarak kapalı
-- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › OBS Çıkışı Stili › Satır Geçişi
 
 <a id="feature-lock-position"></a>
 
@@ -616,13 +605,14 @@ Bir parça 100., 1.000. veya 10.000. dinlemesine ulaştığında ya da Last.fm t
 
 ### Tarayıcıda şarkı sözleri: ikinci ekran olarak telefon veya tablet ya da OBS tarayıcı kaynağı
 
-Web tarayıcısında şarkı sözleri. “Tarayıcıda Şarkı Sözleri” kapağı, parça bilgilerini ve kayan şarkı sözlerini tam sayfa gösterir; “OBS Çıkışı” saydam arka planlıdır, kendi font ve renklerini kullanır (“OBS Çıkışı Stili”nden ayarlanır) ve sol üst köşede her zaman, parça değişince ya da hiç gösterilmeyecek şekilde ayarlanabilen bir başlık kartı (parça adı, sanatçı ve kapak) içerir. Her birinin kendi bağlantı noktası ve yerel ağ ayarı var. “Yerel Ağ Erişimine İzin Ver” seçeneğini açana kadar ikisi de yalnızca bu Mac’te kullanılabilir; açınca aynı ağdaki aygıtlar bir QR kodu okutarak, erişim anahtarı içeren bir bağlantıyla bağlanabilir. “Uzaktan Denetime İzin Ver” açıkken sayfa çalmayı da denetleyebilir ve bir satıra atlayabilir.
+Şarkı sözleri web tarayıcısında. Web şarkı sözleri kapak, şarkı bilgileri ve kayan sözlerle tam bir sayfa gösterir. OBS çıkışı her stil için bir tarayıcı kaynağı adresi verir: arka planı saydam yüzen sözler stili ve hareketli arka planı ile solda kapağı olan şarkı sözü penceresi stili; ikisi de uygulamadakiyle aynı şarkı sözü motoruyla çizilir, sırasıyla yüzen sözlerin ve şarkı sözü penceresinin ayarlarını izler, boyut ve kare hızı ayrı ayrı seçilebilir. Her hizmetin kendi bağlantı noktası ve yerel ağ ayarı var. Başta yalnızca bu Mac'te açılırlar; “Yerel ağdan erişime izin ver” açıldığında aynı ağdaki aygıtlar erişim anahtarı içeren bir bağlantıyla açabilir (web şarkı sözleri QR kodu da gösterir). “Uzaktan denetime izin ver” açıkken sayfa çalmayı denetleyebilir ve bir satıra atlayabilir.
 
 - Saptanmış olarak kapalı
 - Ayarlar: Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Tarayıcıda Şarkı Sözleri
 - Ayarlar: Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Tarayıcıda Şarkı Sözleri › Yerel Ağ Erişimine İzin Ver
 - Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › OBS › OBS Çıkışı
-- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › OBS › Başlık Kartı
+- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › OBS › Yüzen Sözler Stili
+- Ayarlar: Şarkı Sözü Görünümü › Yüzen Sözler › OBS › Şarkı Sözü Penceresi Stili
 - Ayarlar: Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Tarayıcıda Şarkı Sözleri › Uzaktan Denetime İzin Ver
 
 <a id="section-players"></a>
@@ -927,8 +917,7 @@ Yeni sürümleri kendiliğinden denetler; notları okuyup Yazılım Güncelleme 
 
 Günlükleri, çökme raporlarını ve uygulama durumunu, kimlik bilgileri ve kullanıcı adınız çıkarılmış tek bir dosyada toplar. “Sorun Bildir”, sürümünüzün, macOS sürümünün ve çalarınızın önceden doldurulduğu bir GitHub sorun kaydı açar.
 
-- Ayarlar: Hakkında › Tanılar ve Veriler › Tanıları Dışa Aktar
-- Ayarlar: Hakkında › Güncellemeler ve Yardım › Sorun Bildir
+- Ayarlar: Genel › Tanılar ve Veriler › Tanıları Dışa Aktar
 
 <a id="feature-telemetry"></a>
 
@@ -936,18 +925,18 @@ Günlükleri, çökme raporlarını ve uygulama durumunu, kimlik bilgileri ve ku
 
 Neyin önce düzeltileceğine karar vermek için günde en fazla bir kez sürümü, macOS sürümünü, hangi özelliklerin açık olduğunu ve çökme özetlerini geliştiricinin kendi sunucusuna gönderir. Parça adları, sanatçılar, yerel yollar veya hesaplar asla gönderilmez. Saptanmış olarak açıktır; Ayarlar’da veya karşılama ekranında kapatın.
 
-- Ayarlar: Hakkında › Tanılar ve Veriler › Anonim Kullanım Verilerini Paylaş
+- Ayarlar: Genel › Tanılar ve Veriler › Anonim Kullanım Verilerini Paylaş
 
 <a id="section-all-settings"></a>
 
 ## Tüm Ayarlar
 
-Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 320. Bir ayara hemen gitmek için adını kenar çubuğunun üstündeki arama alanına yazın.
+Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 296. Bir ayara hemen gitmek için adını kenar çubuğunun üstündeki arama alanına yazın.
 
 ### Şarkı Sözleri › Kaynak
 
 - **Şarkı Sözü Kaynakları**
-- **Tüm kaynaklar aynı anda sorgulanır ve sabit bir sırayla birleştirilir**: Metin, satır ve kelime zamanlaması, çeviri ve okunuşun her biri diğerleriyle uyuşan en üst sıradaki kaynaktan alınır; ardından tek bir zaman çizelgesine hizalanıp birleştirilir
+- **Tüm kaynaklar aynı anda sorgulanır ve sabit bir sırayla birleştirilir**: Metin, satır ve kelime zamanlaması, çeviri ve okunuşun her biri diğerleriyle uyuşan en üst sıradaki kaynaktan alınır; ardından tek bir zaman çizelgesine hizalanıp birleştirilir. Çeviri için ayrı bir sıra vardır: önce NetEase Cloud Music, QQ Music ve Apple Music, ardından aşağıdaki sıralama
 - **Parça Dosyasındaki Sözleri Tercih Et**: Yerel bir dosya çalınırken önce aynı adlı .lrc dosyası veya dosyaya gömülü şarkı sözleri kullanılır
 - **Algoritma Güncellenince Yeniden Seç**: Arka planda yeniden değerlendirilir; daha uygun bir sürüme geçilebilir
 - **Aynı Parçada Sözleri Paylaş**: Aynı ses kaydı için çalarlar ve albüm sürümleri arasında tek kopya kullanılır; elle yapılan değişiklikler de eşzamanlanır
@@ -1007,8 +996,8 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 320. Bir ayara 
 - **Erişilebilirlik**
 - **Sistem sesi kaydı izni**
 - **Ekran kaydı izni**
-- **LX Music Open API**: Lyrimuse, LX Music’in çalma konumunu bu API üzerinden okur ve ses yüksekliğini ayarlar
-- **Pear Desktop API**: Lyrimuse bu API üzerinden Pear Desktop’tan geçerli parçanın kimliğini, türünü ve çalma sırasını okur
+- **LX Music Open API**: Cantilena, LX Music’in çalma konumunu bu API üzerinden okur ve ses yüksekliğini ayarlar
+- **Pear Desktop API**: Cantilena bu API üzerinden Pear Desktop’tan geçerli parçanın kimliğini, türünü ve çalma sırasını okur
 - **Şarkı Sözü Motoru**: Oynatma durumunu okur; şarkı sözlerini ve kapağı alır
 
 ### Çalar › Açılış ve Çıkış
@@ -1027,6 +1016,9 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 320. Bir ayara 
 ### Şarkı Sözü Görünümü › Yüzen Sözler › Metin
 
 - **Punto**
+- **Çeviri Puntosu**: “Punto” değerinin yüzdesi; yanında ortaya çıkan boyut görünür. “Punto” değiştikçe o da değişir
+- **Telaffuz Puntosu**: “Punto” değerinin yüzdesi; yanında ortaya çıkan boyut görünür. “Punto” değiştikçe o da değişir
+- **Sonraki Satır Puntosu**: “Punto” değerinin yüzdesi; yanında ortaya çıkan boyut görünür. “Punto” değiştikçe o da değişir
 - **Satır Aralığı**
 - **Söylenmemiş Kısım Opaklığı**: Karaoke sırasında henüz söylenmemiş sözcüklerin parlaklığı
 - **Gölge**: Metnin altında yumuşak, koyu bir hale bulunur. Siyah üzerinde neredeyse görünmez, beyaz ya da karışık arka planlarda metni okunur tutar; hâlâ zor okunuyorsa Güçlü'yü seçin
@@ -1043,7 +1035,7 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 320. Bir ayara 
 
 - **Telaffuz**
 - **Çeviri**
-- **Sonraki Satır**
+- **Sonraki Satır**: “Çeviri Yoksa”: geçerli satırın çevirisi varken sonraki satır gizlenir, böylece dört satır üst üste binmez
 
 ### Şarkı Sözü Görünümü › Yüzen Sözler › Konum
 
@@ -1062,40 +1054,19 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 320. Bir ayara 
 
 ### Şarkı Sözü Görünümü › Yüzen Sözler › OBS
 
-- **OBS Çıkışı**: Sözleri yayınınıza tarayıcı kaynağı olarak bindirin; genişliğini ve yüksekliğini OBS tuvalinizin boyutuna ayarlayın
+- **OBS Çıkışı**: OBS'te bir Tarayıcı Kaynağı ekleyip aşağıdaki adreslerden birini girin; görüntü uygulamadaki yüzen sözler ya da şarkı sözü penceresiyle aynıdır
+- **Yüzen Sözler Stili**
+- **Şarkı Sözü Penceresi Stili**
 - **Tarayıcı Kaynağı URL’si**
-- **Başlık Kartı**: Sol üst köşede parça adını, sanatçıyı ve kapağı gösterir
+- **Boyut**
+- **Kare Hızı**: 30 fps zaten yeterince akıcı; 60 fps daha akıcıdır ama uygulamanın ve OBS'in yükünü ikiye katlar
+- **Kapağı ve Şarkı Adını Göster**: Solda albüm kapağını, şarkı adını ve sanatçıyı çizer, şarkı sözü penceresinin sol bölmesi gibi; çalma denetimleri yayında tıklanamadığı için çizilmez
+- **Saydam Arka Plan**: Arka plan çizilmez, sözler doğrudan yayının üstüne biner. Şarkı sözü penceresindeki yazının gölgesi yoktur, açık renkli görüntülerde zor okunur; görüntünün üstüne bindirmek için yüzen sözler stili daha uygundur
 - **Yerel Ağ Erişimine İzin Ver**: Aynı ağdaki aygıtlar, erişim anahtarı içeren bir bağlantıyla bağlanabilir
 - **Erişim Bağlantısı**
 - **Yedek Bağlantı (IP Adresi)**
 - **Erişim Anahtarını Sıfırla**: Paylaştığınız bağlantılar artık çalışmaz
 - **Kapı**: Değiştirdikten sonra OBS’deki URL’yi de güncelleyin
-- **OBS Çıkışı Stili**
-
-### Şarkı Sözü Görünümü › Yüzen Sözler › OBS Çıkışı Stili
-
-- **Tema**
-- **Temalarım**
-- **Font**
-- **Kalınlık**
-- **Telaffuz Puntosu**
-- **Çeviri Puntosu**
-- **Sonraki Satır**
-- **Karaoke Efekti**
-- **Metin Rengi**
-- **Metin Konturu**
-- **Kontur Rengi**
-- **Kontur Kalınlığı**
-- **Söylenmemiş Kısım Rengi**
-- **Arka Plan Rengi**
-- **Buzlu Cam Arka Plan**
-- **Cam Yoğunluğu**
-- **Uzun Satırlar**: Alt Satıra Geç (saptanmış): sığmayan satırlar alt satıra geçer ve pencere uzar Kaydır: her satır tek satır kalır, taşan kısım yana kayar; satırda kelime zamanlaması varsa söylenişe göre kayar
-- **Satır Geçişi**: Şarkı sözü değişince sonraki satır yerine kayar. Kapalıyken satırlar anında değişir
-- **Telaffuz Aralığı**
-- **Çeviri Aralığı**
-- **Sonraki Satır Aralığı**
-- **Genişlik**
 
 ### Şarkı Sözü Görünümü › Çentik
 
@@ -1118,7 +1089,7 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 320. Bir ayara 
 ### Şarkı Sözü Görünümü › Çentik › Sol Kulak
 
 - **Ses Dalgası**: Aynı anda yalnızca bir tarafta gösterilir
-- **Müzikle Hareket Et**: Çalardan gelen sese göre hareket eder; Lyrimuse’un sistem sesini kaydetmesine izin vermeniz gerekir. Yalnızca ses düzeyi okunur, ses kaydedilmez
+- **Müzikle Hareket Et**: Çalardan gelen sese göre hareket eder; Cantilena’un sistem sesini kaydetmesine izin vermeniz gerekir. Yalnızca ses düzeyi okunur, ses kaydedilmez
 
 ### Şarkı Sözü Görünümü › Çentik › Şarkı Sözü Satırı
 
@@ -1268,6 +1239,7 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 320. Bir ayara 
 
 - **Çeviri**
 - **Telaffuz**
+- **Telaffuzu Büyüt**: Hem özgün sözler hem telaffuz gösterildiğinde telaffuz tam boyutta gösterilir, özgün sözler daha küçük olarak altına geçer
 
 ### Şarkı Sözü Görünümü › Şarkı Sözü Penceresi › Arka Plan
 
@@ -1346,6 +1318,14 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 320. Bir ayara 
 - **Ayarlar Dosyası**: Düz metin kimlik bilgileri içerir. Ayarlar ve şarkı sözü arşivi iki dosya olarak dışa aktarılır; içe aktarma tüm ayarları değiştirir
 - **Tüm Ayarları Sil**: Yalnızca bu Mac’teki ayarları siler; yedekler ve dışa aktarılan dosyalar korunur. Geri alınamaz
 
+### Genel › Tanılar ve Veriler
+
+- **Tanıları Dışa Aktar**: Günlükler, çökme raporları ve uygulama durumu tek dosyada; hesap kimlik bilgileri çıkarılmıştır. Parça adları ve yerel yollar içinde kalır, herkese açık paylaşmadan önce gözden geçirin
+- **Etkinlik Günlüğü**: Şarkı sözü motorunun ham günlüğü, kendi sorun gidermeniz için
+- **Veri Klasörü**: Düz metin. Hesap kimlik bilgileri, görünüş ve kestirmeler dahil değildir; her şeyi taşımak için “Yedekleme ve Taşıma” bölümünü kullanın
+- **Anonim Kullanım Verilerini Paylaş**: Cantilena’u geliştirmeye yardımcı olur: sürüm, sistem, kullanılan özellikler ve çökme raporları. Parça adları ve hesaplar asla gönderilmez
+- **Önbellek**: Yeniden alınabilen kapaklar ve sorgu sonuçları
+
 ### Deneysel
 
 - **Parça Dosyalarına Otomatik Yaz**: Yerel bir şarkı çalınırken kesinleşen şarkı sözlerini dosyaya yazar
@@ -1358,32 +1338,8 @@ Ayarlar penceresindeki tüm ayarlar, konumlarına göre; toplam: 320. Bir ayara 
 ### Yazılım Güncelleme › Güncelleme Ayarları
 
 - **Otomatik Olarak Denetle**: Günde bir kez yeni sürümü denetler
-- **Otomatik Olarak İndir ve Yükle**: Arka planda indirir, Lyrimuse’dan çıktığınızda yükler
+- **Otomatik Olarak İndir ve Yükle**: Arka planda indirir, Cantilena’dan çıktığınızda yükler
 - **Beta Güncellemeleri**: Yayın öncesi sürümler; kararsız olabilir
-
-### Hakkında › Güncellemeler ve Yardım
-
-- **Sorun Bildir**: GitHub’da sürüm, macOS ve çalar bilgileri doldurulmuş yeni bir issue açar
-- **Yardım Al**: GitHub Discussions’ın Q&A kategorisinde soru sorun
-- **Özellik Listesi**: Tüm özellikler, Ayarlar’daki yerleri ve saptanmış durumları
-
-### Hakkında
-
-- **Web Sitesi**
-- **Discord Topluluğu**: Diğer kullanıcılarla sohbet edin, soru sorun veya öneride bulunun
-- **Telegram Grubu**: Diğer kullanıcılarla sohbet edin, soru sorun veya öneride bulunun
-- **QQ Grubu**: Diğer kullanıcılarla sohbet edin, soru sorun veya öneride bulunun
-- **Telif Hakkı Bildirimi**
-- **Üçüncü Taraf Lisansları**: Açık kaynak bileşenler ve sözlükler
-- **Açık Kaynak Lisansı**: GPL-3.0
-
-### Hakkında › Tanılar ve Veriler
-
-- **Tanıları Dışa Aktar**: Günlükler, çökme raporları ve uygulama durumu tek dosyada; hesap kimlik bilgileri çıkarılmıştır. Parça adları ve yerel yollar içinde kalır, herkese açık paylaşmadan önce gözden geçirin
-- **Etkinlik Günlüğü**: Şarkı sözü motorunun ham günlüğü, kendi sorun gidermeniz için
-- **Veri Klasörü**: Düz metin. Hesap kimlik bilgileri, görünüş ve kestirmeler dahil değildir; her şeyi taşımak için “Yedekleme ve Taşıma” bölümünü kullanın
-- **Anonim Kullanım Verilerini Paylaş**: Lyrimuse’u geliştirmeye yardımcı olur: sürüm, sistem, kullanılan özellikler ve çökme raporları. Parça adları ve hesaplar asla gönderilmez
-- **Önbellek**: Yeniden alınabilen kapaklar ve sorgu sonuçları
 
 ### Deneysel › ListenBrainz
 

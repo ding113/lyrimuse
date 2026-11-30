@@ -33,12 +33,17 @@ public enum LyricsSource: String, CaseIterable, Identifiable, Codable, Hashable 
     /// 只是显示顺序,不影响「顺序优先」的优先级。
     /// 聚合管线的固定名次(设置页「歌词来源」卡按它列、格子上的序号就是名次)。必须跟引擎
     /// lyrimuse-engine/lyricsagg 的 `DefaultPriority` 逐字同序;不在那张表里的源(LRCMux:它回的是别家的词,只作后备)
-    /// 排在最后。引擎 lyricsourceregistry_test.go 钉着两边一致。
+    /// 排在最后。引擎 lyricsourceregistry_test.go 钉着两边一致。2026-11-30 用户把 Musixmatch 调到酷狗之后(原来排第二)。
     public static let aggregationOrder: [LyricsSource] = [
-        .applemusic, .musixmatch, .amll, .netease, .qq, .soda, .kugou,
+        .applemusic, .amll, .netease, .qq, .soda, .kugou, .musixmatch,
         .lrclib, .kuwo, .migu, .lyricfind, .deezer, .vibe, .genie, .petitlyrics, .zing, .megalobiz,
         .lrcmux,
     ]
+
+    /// 翻译这一部分自己的名次:这几家按这个顺序排在最前,其余照 `aggregationOrder`。跟引擎 lyricsagg 的
+    /// `FeaturePriority["translation"]` 逐字同序(引擎 lyricsourceregistry_test.go 钉着);「歌词来源」卡的说明写着这一句。
+    /// 2026-11-30 用户定:网易云 › QQ 音乐 › Apple Music › 其余。
+    public static let translationAggregationOrder: [LyricsSource] = [.netease, .qq, .applemusic]
 
     static var settingsDisplayOrder: [LyricsSource] {
         let chineseFirst = LyricsSourceRegion.prefersChineseSources(

@@ -40,7 +40,6 @@ Queste funzioni restano disattivate dopo l’installazione. Attivale prima nelle
 | [Testo sulla Touch Bar](#feature-touch-bar-lyrics) | Impostazioni › Visualizzazione testo › Touch Bar › Testo Touch Bar |
 | [La Touch Bar si fa da parte mentre scrivi](#feature-touch-bar-collapse-while-typing) | Impostazioni › Visualizzazione testo › Touch Bar › Comportamento › Comprimi durante la digitazione |
 | [Sfondo della finestra testo che pulsa con la musica](#feature-lyrics-window-music-pulse) | Impostazioni › Visualizzazione testo › Finestra testo › Sfondo › Pulsa con la musica |
-| [Transizione righe](#feature-line-transition) | Impostazioni › Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Transizione righe |
 | [Blocca la posizione](#feature-lock-position) | Impostazioni › Visualizzazione testo › Testo fluttuante › Posizione › Blocca posizione |
 | [Controlli al passaggio del mouse](#feature-hover-controls) | Impostazioni › Visualizzazione testo › Barra dei menu › Comportamento › Mostra controlli al passaggio |
 | [Nascosto negli screenshot e nella condivisione dello schermo](#feature-hide-in-screenshots) | Impostazioni › Visualizzazione testo › Testo fluttuante › Nascondi automaticamente › Nascondi negli screenshot |
@@ -99,7 +98,7 @@ Collega il tuo account Apple Music in “Fonti dei testi” per usare i testi di
 
 ### Aggregazione in ordine fisso
 
-Tutte le fonti vengono interrogate insieme. I risultati che non corrispondono al brano (durata, versione o testo) vengono scartati, gli altri allineati su un’unica linea temporale; testo, tempi per riga e per parola, traduzione e pronuncia vengono ciascuno dalla fonte meglio classificata che concorda con le altre: Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, poi le altre.
+Tutte le fonti vengono interrogate insieme. I risultati che non corrispondono al brano (durata, versione o testo) vengono scartati, gli altri allineati su un’unica linea temporale; testo, tempi per riga e per parola, traduzione e pronuncia vengono ciascuno dalla fonte meglio classificata che concorda con le altre: Apple Music, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, Musixmatch, poi le altre. La traduzione segue un ordine proprio: prima NetEase Cloud Music, QQ Music e Apple Music, poi la stessa classifica.
 
 - Impostazioni: Testo › Fonte › Tutte le fonti vengono interrogate insieme e unite in un ordine fisso
 
@@ -256,7 +255,7 @@ Mostra tutti i testi in cinese con caratteri semplificati o tradizionali, qualun
 
 ### Dividi le righe lunghe, unisci quelle brevi
 
-Testo fluttuante, notch, barra dei menu e Touch Bar dividono le righe troppo lunghe per la loro larghezza e uniscono quelle che passano troppo in fretta, ciascuno in base alla propria larghezza. Nella finestra testo ogni riga resta com’è. Due opzioni separate.
+Testo fluttuante, barra dei menu e Touch Bar dividono le righe troppo lunghe per la loro larghezza e uniscono quelle che passano troppo in fretta, ciascuno in base alla propria larghezza. Nella finestra testo ogni riga resta com’è. Due opzioni separate.
 
 - Disattivata di default
 - Impostazioni: Testo › Timing e a capo › Dividi righe lunghe
@@ -304,7 +303,7 @@ Con «Calcola il timing completo parola per parola» attivo, alla fine di ogni b
 
 ### Testo fluttuante
 
-Testo che fluttua sopra tutte le finestre, sempre in primo piano, e si illumina parola per parola su un alone scuro e morbido che lo rende leggibile su sfondi chiari, scuri e fotografie. Compare centrato vicino al bordo inferiore dello schermo; tienilo premuto e trascinalo per spostarlo, e si aggancia alla linea centrale quando ci passi sopra. Ogni schermo ricorda la propria posizione, oppure il testo può seguire lo schermo della finestra che stai usando. Le righe lunghe prima vanno a capo e poi si rimpiccioliscono per intero, senza mai essere tagliate; nei duetti le due voci stanno a sinistra e a destra o hanno colori diversi. Pronuncia, traduzione e riga successiva possono comparire insieme, e la scorciatoia globale ⇧⌘F lo mostra o lo nasconde in qualsiasi momento.
+Testo che fluttua sopra tutte le finestre, sempre in primo piano, e si illumina parola per parola su un alone scuro e morbido che lo rende leggibile su sfondi chiari, scuri e fotografie. Compare centrato vicino al bordo inferiore dello schermo; tienilo premuto e trascinalo per spostarlo, e si aggancia alla linea centrale quando ci passi sopra. Ogni schermo ricorda la propria posizione, oppure il testo può seguire lo schermo della finestra che stai usando. Le righe lunghe prima vanno a capo e poi si rimpiccioliscono per intero, senza mai essere tagliate; nei duetti le due voci stanno a sinistra e a destra o hanno colori diversi. Pronuncia, traduzione e riga successiva possono comparire insieme, ognuna con la propria dimensione, e la scorciatoia globale ⇧⌘F lo mostra o lo nasconde in qualsiasi momento.
 
 - Attiva di default
 - Impostazioni: Visualizzazione testo › Testo fluttuante › Testo fluttuante
@@ -315,6 +314,9 @@ Testo che fluttua sopra tutte le finestre, sempre in primo piano, e si illumina 
 - Impostazioni: Visualizzazione testo › Testo fluttuante › Layout › Righe max per verso
 - Impostazioni: Visualizzazione testo › Testo fluttuante › Layout › Duetti
 - Impostazioni: Visualizzazione testo › Testo fluttuante › Testo › Ombra
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Testo › Corpo della traduzione
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Testo › Corpo della pronuncia
+- Impostazioni: Visualizzazione testo › Testo fluttuante › Testo › Corpo della riga successiva
 - Impostazioni: Visualizzazione testo › Testo fluttuante › Contenuto › Riga successiva
 - Impostazioni: Scorciatoie da tastiera › Mostra/nascondi testo fluttuante
 
@@ -332,7 +334,7 @@ L’ombra del testo fluttuante segue in tempo reale ciò che ha dietro: più leg
 
 ### Testo nel notch
 
-Una capsula in stile Dynamic Island accanto al notch, in alto sullo schermo; ce l’hanno anche i Mac senza notch e gli schermi esterni. Ogni lato può mostrare titolo, artista, album, illustrazione, controlli di riproduzione, o tempo trascorso o rimanente, accanto a un’onda audio animata. Passaci sopra con il puntatore per espanderla e avere i controlli, una barra di avanzamento su cui spostarti, il timing del testo e pulsanti rapidi come Preferito e Cerca testo. Durante la pubblicità mostra il conto alla rovescia del tempo rimanente.
+Una capsula in stile Dynamic Island accanto al notch, in alto sullo schermo; ce l’hanno anche i Mac senza notch e gli schermi esterni. Il testo usa la stessa evidenziazione parola per parola e le stesse transizioni di riga del testo fluttuante, con una seconda riga facoltativa per la riga successiva, la traduzione o la pronuncia; le righe troppo lunghe prima si rimpiccioliscono, poi scorrono seguendo il canto. Ogni lato può mostrare titolo, artista, album, illustrazione, controlli di riproduzione, o tempo trascorso o rimanente, accanto a un’onda audio animata. Passaci sopra con il puntatore per espanderla e avere i controlli, una barra di avanzamento su cui spostarti, il timing del testo e pulsanti rapidi come Preferito e Cerca testo. Durante la pubblicità mostra il conto alla rovescia del tempo rimanente.
 
 - Disattivata di default
 - Impostazioni: Visualizzazione testo › Notch › Testo nel notch
@@ -388,6 +390,7 @@ Testo a tutta pagina ispirato alla vista del testo di Apple Music: a sinistra l�
 - Impostazioni: Scorciatoie da tastiera › Apri finestra testo
 - Impostazioni: Visualizzazione testo › Finestra testo › Sfondo › Sfondo dinamico
 - Impostazioni: Visualizzazione testo › Finestra testo › Layout › Sfocatura di profondità
+- Impostazioni: Visualizzazione testo › Finestra testo › Contenuto › Pronuncia più grande
 - Impostazioni: Visualizzazione testo › Finestra testo › Layout › Allineamento
 - Impostazioni: Visualizzazione testo › Finestra testo › Testo › Corpo
 - Impostazioni: Visualizzazione testo › Finestra testo › Layout › Mostra illustrazione
@@ -425,15 +428,11 @@ Quando non suona niente, il pannello della barra dei menu e il notch espanso mos
 
 ### Aspetto
 
-Font (quello di sistema o un tuo .ttf / .otf), dimensione, spessore, colori del testo e dello sfondo, contorno ed effetto smerigliato. L’uscita OBS ha dei temi di colore e può salvare i tuoi; il colore del testo può seguire l’illustrazione dell’album, e uscita OBS, notch, barra dei menu e Touch Bar possono anche scorrere come un arcobaleno. Con le scorciatoie puoi anche ingrandire o rimpicciolire al volo il testo fluttuante.
+Finestra testo, notch e barra dei menu hanno ciascuno il proprio font (quello di sistema o un tuo .ttf / .otf), dimensione e spessore; il testo di notch, barra dei menu e Touch Bar può seguire l’illustrazione dell’album o scorrere come un arcobaleno. Con le scorciatoie puoi anche ingrandire o rimpicciolire al volo il testo fluttuante.
 
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Tema
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › I miei temi
+- Impostazioni: Visualizzazione testo › Finestra testo › Testo › Font
 - Impostazioni: Visualizzazione testo › Notch › Riga del testo › Colore testo
 - Impostazioni: Visualizzazione testo › Barra dei menu › Colore › Arcobaleno
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Font
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Sfondo smerigliato
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Spessore contorno
 - Impostazioni: Scorciatoie da tastiera › Ingrandisci testo fluttuante
 - Impostazioni: Scorciatoie da tastiera › Rimpicciolisci testo fluttuante
 
@@ -441,22 +440,12 @@ Font (quello di sistema o un tuo .ttf / .otf), dimensione, spessore, colori del 
 
 ### Effetto karaoke parola per parola
 
-Ogni parola si illumina mentre viene cantata. Il testo fluttuante e la finestra testo si illuminano sempre parola per parola; uscita OBS, notch, barra dei menu e Touch Bar hanno ciascuno la propria opzione e, se è disattivata, l’intera riga si illumina in una volta.
+Ogni parola si illumina mentre viene cantata. Il testo fluttuante, la finestra testo e l’uscita OBS si illuminano sempre parola per parola; notch, barra dei menu e Touch Bar hanno ciascuno la propria opzione e, se è disattivata, l’intera riga si illumina in una volta.
 
 - Attiva di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Effetto karaoke
 - Impostazioni: Visualizzazione testo › Notch › Riga del testo › Effetto karaoke
 - Impostazioni: Visualizzazione testo › Barra dei menu › Colore › Effetto karaoke
 - Impostazioni: Visualizzazione testo › Touch Bar › Colore › Effetto karaoke
-
-<a id="feature-line-transition"></a>
-
-### Transizione righe
-
-Quando l’uscita OBS passa alla riga successiva, la riga precedente scorre verso l’alto e la nuova la segue, invece di sostituirla sul posto.
-
-- Disattivata di default
-- Impostazioni: Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS › Transizione righe
 
 <a id="feature-lock-position"></a>
 
@@ -616,13 +605,14 @@ L’onda audio del notch segue il suono effettivamente riprodotto dal player, di
 
 ### Testo web: un telefono o un tablet come secondo schermo, o una sorgente browser di OBS
 
-Il testo in un browser web. “Testo web” mostra a tutta pagina l’illustrazione, le informazioni del brano e il testo che scorre; “Uscita OBS” ha uno sfondo trasparente e font e colori propri (in “Stile dell'uscita OBS”), più una scheda del titolo (titolo, artista e illustrazione) nell’angolo in alto a sinistra che può comparire sempre, al cambio brano o mai. Ciascuno ha la propria porta e la propria impostazione di rete locale. Entrambi sono disponibili solo su questo Mac finché non attivi “Consenti accesso dalla rete locale”; a quel punto i dispositivi della stessa rete possono scansionare un codice QR per connettersi, tramite un link con una chiave di accesso. Con “Consenti controllo remoto” attivo, la pagina può anche controllare la riproduzione e saltare a una riga.
+Il testo in un browser web. Testo web mostra una pagina intera con copertina, dati del brano e testo che scorre. L’uscita OBS offre un indirizzo di sorgente browser per ogni stile: lo stile testo fluttuante, con sfondo trasparente, e lo stile finestra testo, con lo sfondo in movimento e la copertina a sinistra; entrambi sono disegnati dallo stesso motore del testo dell’app, seguono le impostazioni del testo fluttuante e della finestra testo e hanno dimensione e frequenza dei fotogrammi proprie. Ogni servizio ha la propria porta e la propria impostazione di rete locale. All’inizio sono disponibili solo su questo Mac; attivando «Consenti l’accesso dalla rete locale», i dispositivi della stessa rete possono aprirli con un link che contiene una chiave di accesso (Testo web mostra anche un codice QR). Con «Consenti il controllo remoto» attivo, la pagina può anche controllare la riproduzione e saltare a una riga.
 
 - Disattivata di default
 - Impostazioni: Visualizzazione testo › Finestra testo › Testo web
 - Impostazioni: Visualizzazione testo › Finestra testo › Testo web › Consenti accesso dalla rete locale
 - Impostazioni: Visualizzazione testo › Testo fluttuante › OBS › Uscita OBS
-- Impostazioni: Visualizzazione testo › Testo fluttuante › OBS › Scheda titolo
+- Impostazioni: Visualizzazione testo › Testo fluttuante › OBS › Stile testo fluttuante
+- Impostazioni: Visualizzazione testo › Testo fluttuante › OBS › Stile finestra testo
 - Impostazioni: Visualizzazione testo › Finestra testo › Testo web › Consenti controllo remoto
 
 <a id="section-players"></a>
@@ -927,8 +917,7 @@ Cerca da solo le nuove versioni; leggi le note e installa dalla pagina “Aggior
 
 Raccoglie log, resoconti di arresto anomalo e stato dell’app in un unico file, senza credenziali né nome utente. “Segnala un problema” apre una issue su GitHub con versione, macOS e player già compilati.
 
-- Impostazioni: Info › Diagnosi e dati › Esporta diagnosi
-- Impostazioni: Info › Aggiornamenti e aiuto › Segnala un problema
+- Impostazioni: Generali › Diagnosi e dati › Esporta diagnosi
 
 <a id="feature-telemetry"></a>
 
@@ -936,18 +925,18 @@ Raccoglie log, resoconti di arresto anomalo e stato dell’app in un unico file,
 
 Al massimo una volta al giorno invia versione, macOS, funzioni attive e riepiloghi degli arresti anomali al server dell’autore, per decidere cosa correggere prima. Mai titoli dei brani, artisti, percorsi locali o account. Attivo per impostazione predefinita; disattivalo in Impostazioni o nella schermata di benvenuto.
 
-- Impostazioni: Info › Diagnosi e dati › Condividi dati di utilizzo anonimi
+- Impostazioni: Generali › Diagnosi e dati › Condividi dati di utilizzo anonimi
 
 <a id="section-all-settings"></a>
 
 ## Tutte le impostazioni
 
-Tutte le impostazioni della finestra Impostazioni, per posizione: 320 in tutto. Scrivi un nome nel campo di ricerca in cima alla barra laterale delle Impostazioni per andarci direttamente.
+Tutte le impostazioni della finestra Impostazioni, per posizione: 296 in tutto. Scrivi un nome nel campo di ricerca in cima alla barra laterale delle Impostazioni per andarci direttamente.
 
 ### Testo › Fonte
 
 - **Fonti dei testi**
-- **Tutte le fonti vengono interrogate insieme e unite in un ordine fisso**: Testo, tempi per riga e per parola, traduzione e pronuncia vengono ciascuno dalla fonte meglio classificata che concorda con le altre, poi sono allineati su un’unica linea temporale e combinati
+- **Tutte le fonti vengono interrogate insieme e unite in un ordine fisso**: Testo, tempi per riga e per parola, traduzione e pronuncia vengono ciascuno dalla fonte meglio classificata che concorda con le altre, poi sono allineati su un’unica linea temporale e combinati. La traduzione segue un ordine proprio: prima NetEase Cloud Music, QQ Music e Apple Music, poi la classifica qui sotto
 - **Preferisci il testo del file del brano**: Riproducendo un file locale, usa prima il .lrc con lo stesso nome o il testo incorporato
 - **Riscegli dopo aggiornamento algoritmo**: Rivalutato in background; può passare a una versione migliore
 - **Condividi testo tra voci dello stesso brano**: Una copia per la stessa registrazione tra player e versioni dell’album; anche le modifiche si sincronizzano
@@ -1007,8 +996,8 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 320 in tutto. 
 - **Accessibilità**
 - **Registrazione audio di sistema**
 - **Registrazione schermo**
-- **Open API di LX Music**: Lyrimuse legge la posizione di riproduzione di LX Music e ne regola il volume tramite questa API
-- **API di Pear Desktop**: Lyrimuse legge da Pear Desktop l’ID e il tipo del brano in riproduzione e la coda tramite questa API
+- **Open API di LX Music**: Cantilena legge la posizione di riproduzione di LX Music e ne regola il volume tramite questa API
+- **API di Pear Desktop**: Cantilena legge da Pear Desktop l’ID e il tipo del brano in riproduzione e la coda tramite questa API
 - **Motore dei testi**: Legge lo stato di riproduzione e recupera testi e illustrazioni
 
 ### Player › Avvio e uscita
@@ -1027,6 +1016,9 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 320 in tutto. 
 ### Visualizzazione testo › Testo fluttuante › Testo
 
 - **Corpo**
+- **Corpo della traduzione**: Percentuale di «Corpo», seguita dalla dimensione risultante. Cambia insieme a «Corpo»
+- **Corpo della pronuncia**: Percentuale di «Corpo», seguita dalla dimensione risultante. Cambia insieme a «Corpo»
+- **Corpo della riga successiva**: Percentuale di «Corpo», seguita dalla dimensione risultante. Cambia insieme a «Corpo»
 - **Interlinea**
 - **Opacità non cantato**: Quanto sono luminose le parole non ancora cantate nel karaoke
 - **Ombra**: Sotto il testo c'è un alone scuro e morbido. Sul nero quasi non si vede e mantiene il testo leggibile su sfondi bianchi o movimentati; scegli Forte se è ancora difficile da leggere
@@ -1043,7 +1035,7 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 320 in tutto. 
 
 - **Pronuncia**
 - **Traduzione**
-- **Riga successiva**
+- **Riga successiva**: «Senza traduzione» nasconde la riga successiva quando quella attuale ha una traduzione, per non impilare quattro righe
 
 ### Visualizzazione testo › Testo fluttuante › Posizione
 
@@ -1062,40 +1054,19 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 320 in tutto. 
 
 ### Visualizzazione testo › Testo fluttuante › OBS
 
-- **Uscita OBS**: Sovrapponi il testo alla diretta come fonte browser. Imposta larghezza e altezza sulle dimensioni del canvas di OBS
+- **Uscita OBS**: Aggiungi una fonte browser in OBS con uno degli indirizzi qui sotto; appare identica al testo fluttuante o alla finestra testo dell’app
+- **Stile testo fluttuante**
+- **Stile finestra testo**
 - **URL della fonte browser**
-- **Scheda titolo**: Mostra titolo, artista e illustrazione in alto a sinistra
+- **Dimensioni**
+- **Frequenza fotogrammi**: 30 fps sono già fluidi; 60 fps lo sono ancora di più, ma raddoppiano il carico di app e OBS
+- **Mostra copertina e titolo**: Mostra a sinistra copertina, titolo e artista, come il pannello sinistro della finestra testo; i controlli di riproduzione non sono cliccabili in diretta, quindi non vengono mostrati
+- **Sfondo trasparente**: Nessuno sfondo: il testo si sovrappone direttamente alla diretta. Il testo della finestra testo non ha ombra ed è poco leggibile su immagini chiare; per una sovrapposizione è meglio lo stile testo fluttuante
 - **Consenti accesso dalla rete locale**: I dispositivi sulla stessa rete possono connettersi con un link che include una chiave di accesso
 - **Link di accesso**
 - **Link alternativo (indirizzo IP)**
 - **Reimposta chiave di accesso**: I link già condivisi smetteranno di funzionare
 - **Porta**: Dopo la modifica, aggiorna l’URL in OBS
-- **Stile dell'uscita OBS**
-
-### Visualizzazione testo › Testo fluttuante › Stile dell'uscita OBS
-
-- **Tema**
-- **I miei temi**
-- **Font**
-- **Spessore**
-- **Corpo pronuncia**
-- **Corpo traduzione**
-- **Corpo riga seguente**
-- **Effetto karaoke**
-- **Colore testo**
-- **Contorno testo**
-- **Colore contorno**
-- **Spessore contorno**
-- **Colore non cantato**
-- **Colore di sfondo**
-- **Sfondo smerigliato**
-- **Densità vetro**
-- **Righe lunghe**: A capo (default): le righe lunghe vanno a capo e la finestra si allunga Scorri: ogni riga resta su una sola riga e l’eccedenza scorre in orizzontale, seguendo il canto se la riga ha il timing parola per parola
-- **Transizione righe**: Al cambio di riga, la successiva sale in posizione. Se disattivata, le righe cambiano all’istante
-- **Pronuncia**
-- **Traduzione**
-- **Riga successiva**
-- **Larghezza**
 
 ### Visualizzazione testo › Notch
 
@@ -1268,6 +1239,7 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 320 in tutto. 
 
 - **Traduzione**
 - **Pronuncia**
+- **Pronuncia più grande**: Quando sono visibili sia il testo originale sia la pronuncia, la pronuncia appare a grandezza piena e l’originale più piccolo sotto
 
 ### Visualizzazione testo › Finestra testo › Sfondo
 
@@ -1346,6 +1318,14 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 320 in tutto. 
 - **File impostazioni**: Include credenziali in chiaro. Esporta impostazioni e libreria testi in due file; l’importazione sostituisce tutte le impostazioni
 - **Cancella tutte le impostazioni**: Cancella solo le impostazioni su questo Mac; backup e file esportati restano. Non si può annullare
 
+### Generali › Diagnosi e dati
+
+- **Esporta diagnosi**: Log, report dei crash e stato dell’app in un unico file, senza credenziali degli account. Nomi dei brani e percorsi locali restano: controllalo prima di pubblicarlo
+- **Log attività**: Il log grezzo del motore dei testi, per risolvere i problemi da te
+- **Cartella dati**: Solo testo. Credenziali degli account, aspetto e scorciatoie non sono inclusi; per migrare tutto, usa “Backup e migrazione”
+- **Condividi dati di utilizzo anonimi**: Aiuta a migliorare Cantilena: versione, sistema, funzioni usate e resoconti dei blocchi. Mai titoli dei brani o account
+- **Cache**: Illustrazioni e ricerche che si possono recuperare di nuovo
+
 ### Lab
 
 - **Scrivi automaticamente nei file dei brani**: Durante la riproduzione di un brano locale, scrive nel file il testo scelto
@@ -1358,32 +1338,8 @@ Tutte le impostazioni della finestra Impostazioni, per posizione: 320 in tutto. 
 ### Aggiornamento software › Impostazioni aggiornamenti
 
 - **Verifica automaticamente**: Cerca una nuova versione una volta al giorno
-- **Scarica e installa automaticamente**: Scarica in background e installa quando esci da Lyrimuse
+- **Scarica e installa automaticamente**: Scarica in background e installa quando esci da Cantilena
 - **Aggiornamenti beta**: Versioni preliminari; possono essere instabili
-
-### Info › Aggiornamenti e aiuto
-
-- **Segnala un problema**: Apre una nuova issue su GitHub con versione, macOS e player già compilati
-- **Ottieni aiuto**: Chiedi nella categoria Q&A di GitHub Discussions
-- **Elenco funzioni**: Tutte le funzioni, dove trovarle nelle Impostazioni e il loro stato predefinito
-
-### Info
-
-- **Sito web**
-- **Community Discord**: Parla con altri utenti, fai domande o proponi idee
-- **Gruppo Telegram**: Parla con altri utenti, fai domande o proponi idee
-- **Gruppo QQ**: Parla con altri utenti, fai domande o proponi idee
-- **Avviso di copyright**
-- **Licenze di terze parti**: Componenti e dizionari open source
-- **Licenza open source**: GPL-3.0
-
-### Info › Diagnosi e dati
-
-- **Esporta diagnosi**: Log, report dei crash e stato dell’app in un unico file, senza credenziali degli account. Nomi dei brani e percorsi locali restano: controllalo prima di pubblicarlo
-- **Log attività**: Il log grezzo del motore dei testi, per risolvere i problemi da te
-- **Cartella dati**: Solo testo. Credenziali degli account, aspetto e scorciatoie non sono inclusi; per migrare tutto, usa “Backup e migrazione”
-- **Condividi dati di utilizzo anonimi**: Aiuta a migliorare Lyrimuse: versione, sistema, funzioni usate e resoconti dei blocchi. Mai titoli dei brani o account
-- **Cache**: Illustrazioni e ricerche che si possono recuperare di nuovo
 
 ### Lab › ListenBrainz
 

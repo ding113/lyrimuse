@@ -41,8 +41,8 @@ func runSettingsAuditContracts() {
     let settings = app("Settings/AppSettings.swift")
     expectEqual(sourceHas(settings, "if storedObs == nil { defaults.set(obsEnabled, forKey: Keys.obsLyricsEnabled) }"), true,
                 "OBS 开关: 继承网页歌词开关的值当场落盘")
-    expectEqual(sourceHas(settings, "if storedUnsungFollows == nil { defaults.set(unsungFollows, forKey: Keys.karaokeUnsungFollowsCoverArt) }"), true,
-                "未唱色跟随封面: 推出来的默认值当场落盘")
+    expectEqual(settings.contains("karaokeUnsungFollowsCoverArt"), false,
+                "未唱色跟随封面随旧 OBS 样式退役(15 章): AppSettings 不再读写这个键,旧值由废弃键清单清掉")
     expectEqual(sourceHas(settings, "lyricsOffsetStepMs = min(max((defaults.object(forKey: Keys.lyricsOffsetStepMs) as? Int) ?? 200, 50), 2000)"), true,
                 "偏移步长: 读盘夹进 0.05~2 秒")
     expectEqual(sourceHas(settings, ".flatMap { $0 == \"system\" || UILanguage.packs.contains($0) ? $0 : nil } ?? \"system\""), true,
@@ -229,13 +229,13 @@ func runSettingsAuditContracts() {
                           "return L10n.list(onTitles)"), true, "工具栏摘要: 开着的是哪几项放进悬停说明")
     expectEqual(sourceHas(app("UI/EditorToolbarButtonLabel.swift"), ".help(title + \" · \" + (detail ?? summary))"), true,
                 "工具栏摘要: 悬停说明优先用整句")
-    let styleRows = app("UI/OverlayStyleSettingsRows.swift")
+    // 字体那截摘要(灵动岛编辑台还在用)从旧 OBS 样式设置行挪到了自己的文件(15 章)。
+    let styleRows = app("UI/OverlayStyleSummary.swift")
     expectEqual(sourceHas(sourceBody("static func fontText(family: String, weight: OverlayFontWeight, size: Int) -> String", in: styleRows),
                           "guard !family.isEmpty else { return \"\\(weight.displayName) \\(sizeText)\" }"), true,
                 "工具栏摘要: 系统字体(空串)不报字体名")
-    let layoutBody = sourceBody("static var layout: String", in: styleRows)
-    expectEqual(sourceHas(layoutBody, "OverlayAlignmentSegmentedControl.label(for: AppSettings.shared.overlayDuetAlignmentOverride)")
-                && !layoutBody.contains("OverlayLineOverflowLabel"), true, "工具栏摘要: 排版只报对齐方式")
+    expectEqual(styleRows.contains("static var layout") || styleRows.contains("overlayDuetAlignmentOverride"), false,
+                "工具栏摘要: 旧 OBS 样式编辑台的「排版」摘要随旧 OBS 样式退役(15 章),只留字体那截")
     let screenSummary = sourceBody("enum NotchScreenSummary", in: app("UI/NotchSettingsRows.swift"))
     expectEqual(sourceHas(screenSummary, "if settings.notchFollowsActiveScreen { return L10n.t(\"跟随窗口\") }")
                 && sourceHas(screenSummary, "return ScreenIdentity.isBuiltIn(screen) ? L10n.t(\"内建屏幕\") : screen.localizedName")
@@ -272,9 +272,8 @@ func runSettingsAuditContracts() {
                 "按钮用「开启全部 / 关闭全部」,「全部开启 / 全部关闭」只当状态摘要(法、西、韩两种语法形式不同)")
 
     // ---- 悬浮歌词 / 灵动岛设置的排版 ----
-    let gallery = app("UI/OverlayThemeGallery.swift")
-    expectEqual(sourceHas(gallery, "return (sung + unsung)") && !sourceBody("private func sample(", in: gallery).contains("HStack"), true,
-                "主题卡: 示例字两半拼成一个 Text,整串一起缩放")
+    expectEqual(FileManager.default.fileExists(atPath: appDir.appendingPathComponent("UI/OverlayThemeGallery.swift").path), false,
+                "主题卡随旧 OBS 样式退役(15 章): 主题画廊删干净")
     expectEqual(sourceHas(sourceBody("private var totalHeight: CGFloat", in: notchStage), "(Self.toolbarHeight + Self.toolbarSpacing) * 2 + stageHeight")
                 && !notchStage.contains("caption(stageWidth:"), true,
                 "灵动岛编辑台: 舞台底下不留说明行,缩放提示在舞台里(到总开关卡的间距同悬浮歌词)")
@@ -386,10 +385,8 @@ func runSettingsAuditContracts() {
                 && sourceHas(toolbarLabelFile, "let full = summaryLineWidth(summary)")
                 && sourceHas(toolbarLabelFile, ".map { max(full - summaryLineWidth($0) - 1, 0) }"), true,
                 "编辑台工具栏摘要: 落档按「间隔点 + 文字」那一截的宽算、夹在上限里,长摘要不多估能让出的宽")
-    let overlayColors = sourceBody("struct OverlayColorSettingsRows: View {", in: styleRows)
-    expectEqual(sourceHas(overlayColors, "title: pairedKaraokeColors ? L10n.t(\"已唱颜色\") : L10n.t(\"文字颜色\")) {")
-                && sourceHas(overlayColors, "label: { $0 ? L10n.t(\"跟随封面\") : L10n.t(\"自定义\") },"), true,
-                "悬浮歌词「颜色」: 开着卡拉OK时文字颜色那一格叫已唱颜色,下拉选项叫「自定义」")
+    expectEqual(FileManager.default.fileExists(atPath: appDir.appendingPathComponent("UI/OverlayStyleSettingsRows.swift").path), false,
+                "悬浮歌词「颜色」随旧 OBS 样式退役(15 章): 旧 OBS 样式的设置行(颜色、描边、主题)删干净")
     expectEqual(sourceHas(app("Settings/WebLyricsSettingsCard.swift"),
                           "note: settings.webLyricsAllowLAN ? L10n.t(\"更改后需重新扫码连接\") : L10n.t(\"更改后需重新打开本机地址\"))"),
                 true, "网页歌词「端口」: 说明按局域网开没开写")

@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // 「分享歌词」独立窗口(`Window(id: "lyrics-share")`,见 App.swift):歌词窗口「⋯ › 分享歌词…」和深链 `lyrics-share` 开它。
-// 左边勾要分享的句子(`LyricShareCard`,不限句数),右边是出图的预览,底下三个开关(译文 / 读音 / Lyrimuse 标识)和拷贝、保存、分享。
+// 左边勾要分享的句子(`LyricShareCard`,不限句数),右边是出图的预览,底下三个开关(译文 / 读音 / Cantilena 标识)和拷贝、保存、分享。
 // 打开时按正在放的那首取一份快照,开着期间不跟着换歌;再点一次「分享歌词…」重取(`AppActions.lyricShareRefreshRequests`)。
 // 卡片背景是歌词窗口那套封面图层画成的一帧(`WindowBackgroundLayers.stillImage`),出图 1080 宽、至少 1350 高。见 07 章决策 180。
 struct LyricShareWindow: View {
@@ -89,7 +89,7 @@ struct LyricShareWindow: View {
                         .disabled(!snapshot.lines.contains { $0.translation != nil })
                     Toggle(L10n.t("读音"), isOn: $showsRomanization)
                         .disabled(!snapshot.lines.contains { $0.romanization != nil })
-                    Toggle(L10n.t("Lyrimuse 标识"), isOn: $showsBrand)
+                    Toggle(L10n.t("Cantilena 标识"), isOn: $showsBrand)
                 }
                 .toggleStyle(.checkbox)
                 HStack(spacing: 10) {
@@ -360,7 +360,7 @@ struct LyricShareCardView: View {
                 LyrimuseAppIconImage()
                     .frame(width: 22, height: 22)
                     .opacity(0.85)
-                Text("Lyrimuse")
+                Text(LyrimuseIdentity.displayName)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.62))
             }

@@ -12,7 +12,9 @@ import QuartzCore
 //     backdrop.setArtwork(cgImage)       // nil = 中性深色渐变;同一张图(或像素一样的图)重设不重来
 //     backdrop.isAnimating = isPlaying   // false = 时间冻结、停在最后一帧;换封面 / 换配色的过渡照样播完
 //     backdrop.reduceMotion = flag       // true = 不转不扭(过渡照样淡入);初值取系统「减弱动态效果」,之后由嵌入方同步
-//     backdrop.colorScheme = .dark       // .dark / .light:亮色压黑少一点(factorForLightMode),切换时过渡
+//     backdrop.colorScheme = .dark       // .dark / .light:亮色压黑少一点(factorForLightMode),切换时过渡;
+//                                        // `followsAppAppearance`(默认开)时照 App 的外观,它只在不知道外观时兜底
+//     backdrop.trackSeedKeyProvider = …  // 可选:换封面时给「歌手|歌名」,新歌按原版的哈希定起转角度(见下)
 //     backdrop.allowsHDR = false         // 默认关:8 位 sRGB、不进 EDR;开了改浮点 extended sRGB
 //     backdrop.parameters = …            // 可选:整套参数(默认 macOS Music 那一套);调参文件里写了的键再盖在上面
 //     backdrop.animationTime = 37        // 可选:动画时钟(秒),固定画面做对比截图时用
@@ -25,6 +27,10 @@ import QuartzCore
 // 节奏:背景最多 30fps(`framesPerSecond`),display link 跟着所在屏幕走;不动画、窗口看不见(被挡住 / 最小化 /
 // 锁屏 / 几乎整扇被盖住)、减弱动态效果时停表,只在封面、参数、尺寸、配色变了时补画一帧。换屏、缩放、GPU 被拔掉
 // 都会重建对应的部分。
+//
+// 跟 Apple Music 对齐的几项(docs/research/lyrics-rewrite/20-am-parity-backdrop.md):饱和度、模糊按窗口宽窄分档,
+// 模糊之后再按控制点网格扭(10 秒一个来回,时钟停它也停),换封面 0.5 秒线性,换歌时新封面从这首歌的起转角度转起
+// (`trackSeedKeyProvider`,同原版),背景的暗 / 亮系数跟 App 的外观(窗口本身照旧固定深色)。
 //
 // 随音乐律动(`pulseMode`,docs/research/lyrics-rewrite/12-backdrop-audio-pulse.md):三份副本整体以视图中心为原点
 // 跟着低频脉冲放大(`StageBackdropPulseFollower` → `StageBackdropGeometry.pulse`,乘进模型矩阵,着色器不动)。
@@ -52,9 +58,14 @@ final class StageBackdropView: NSView {
         didSet { if reduceMotion != oldValue { stateChanged() } }
     }
 
+    /// 嵌入方指定的配色。`followsAppAppearance`(默认开)时背景照 App 的外观取暗 / 亮系数,这个值只在读不到外观时用。
     var colorScheme: ColorScheme = .dark {
         didSet { if colorScheme != oldValue { colorSchemeChanged() } }
     }
+
+    /// 换歌时的起始转角(审计第 46 条):换封面那一刻问它要正在放的「歌手|歌名」,新的一首从原版按它哈希出的起转时刻
+    /// 转起(`StageBackdropPhase`);同一首歌再来一张封面(比如高清版)接着转。nil 或返回 nil:接着当前角度转。
+    var trackSeedKeyProvider: (@MainActor () -> String?)?
 
     /// 允许 HDR(浮点 drawable + EDR)。默认关。
     var allowsHDR = false {
@@ -81,15 +92,17 @@ final class StageBackdropView: NSView {
         }
     }
 
-    /// 换封面。缩图在后台做;连着换几张时只有最后一张生效。
+    /// 换封面。缩图在后台做;连着换几张时只有最后一张生效。这一刻正在放哪首歌(`trackSeedKeyProvider`)当场记下,
+    /// 同原版在封面到货时读歌名。
     func setArtwork(_ image: CGImage?) {
         if let image, let lastImage, image === lastImage { return }
         if image == nil, lastImage == nil, artworkRequests > 0 { return }
         lastImage = image
         artworkRequests += 1
         let ticket = artworkRequests
+        let seedKey = effective.phasePerTrack ? trackSeedKeyProvider?() : nil
         guard let image else {
-            applyArtwork(nil, ticket: ticket)
+            applyArtwork(nil, ticket: ticket, seedKey: seedKey)
             return
         }
         let side = effective.artworkSide
@@ -97,7 +110,7 @@ final class StageBackdropView: NSView {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let prepared = StageBackdropArtwork.prepare(box.image, side: side)
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self?.applyArtwork(prepared, ticket: ticket) }
+                MainActor.assumeIsolated { self?.applyArtwork(prepared, ticket: ticket, seedKey: seedKey) }
             }
         }
     }
@@ -171,7 +184,13 @@ final class StageBackdropView: NSView {
     private var artworkRequests = 0
     /// 最近一次生效的封面(nil = 中性渐变)。管线重建时照它直接摆上。
     private var currentArtwork: StageBackdropArtwork?
+    /// 目标封面的转角偏移(秒,三份副本按 `clock + phaseOffset` 转)和它是按哪首歌定的。
+    private var phaseOffset = 0.0
+    private var seededKey: String?
     private var schemeRamp = StageBackdropRamp(value: StageBackdropColorScheme.dark.mixValue)
+    /// App 此刻是不是深色(`NSApp.effectiveAppearance`);nil = 还不知道。
+    private var appIsDark: Bool?
+    private var appAppearanceObservation: NSKeyValueObservation?
     private var renderScheduled = false
     private var hasPresentedFrame = false
     /// 上屏了多少帧(调试状态、selftest 之外的真机核对用)。
@@ -193,6 +212,7 @@ final class StageBackdropView: NSView {
         wantsLayer = true
         layerContentsRedrawPolicy = .never
         recomputeEffectiveParameters()
+        observeAppAppearance()
     }
 
     @available(*, unavailable)
@@ -373,7 +393,7 @@ final class StageBackdropView: NSView {
         guard case .success(let encoder) = result else { return }
         do {
             let scene = try StageBackdropScene(encoder: encoder, parameters: effective)
-            scene.setArtwork(currentArtwork, at: CACurrentMediaTime(), animated: false)
+            scene.setArtwork(currentArtwork, at: CACurrentMediaTime(), animated: false, phaseOffset: phaseOffset)
             self.scene = scene
             hasPresentedFrame = false
             metalLayer?.device = encoder.device
@@ -450,28 +470,60 @@ final class StageBackdropView: NSView {
             || next.bassPulseAttackSeconds != effective.bassPulseAttackSeconds {
             pulseFollower = StageBackdropPulseFollower(parameters: next)
         }
+        let followChanged = next.followsAppAppearance != effective.followsAppAppearance
         effective = next
         scene?.parameters = next
         updateDrawableSize()
         retuneLink()
+        if followChanged { colorSchemeChanged() }
         stateChanged()
     }
 
     // MARK: - 封面与配色
 
-    private func applyArtwork(_ artwork: StageBackdropArtwork?, ticket: Int) {
+    private func applyArtwork(_ artwork: StageBackdropArtwork?, ticket: Int, seedKey: String?) {
         guard ticket == artworkRequests else { return }
         currentArtwork = artwork
+        // 换了一首:新封面此刻的转角 = 这首歌的起转时刻(动画时钟 + 偏移),之后跟着时钟走,暂停时一起停。
+        if let seedKey, seedKey != seededKey {
+            seededKey = seedKey
+            phaseOffset = StageBackdropPhase.startTime(seedKey: seedKey, parameters: effective) - clock
+        }
         guard let scene else { return }
-        if scene.setArtwork(artwork, at: CACurrentMediaTime(), animated: hasPresentedFrame && canAnimate) {
+        if scene.setArtwork(artwork, at: CACurrentMediaTime(), animated: hasPresentedFrame && canAnimate, phaseOffset: phaseOffset) {
             stateChanged()
         }
     }
 
+    /// 背景实际用的配色:跟 App 的外观(`followsAppAppearance`),读不到时用 `colorScheme`。
+    private var resolvedColorScheme: ColorScheme {
+        ColorScheme.resolved(explicit: colorScheme, appIsDark: appIsDark, followsAppAppearance: effective.followsAppAppearance)
+    }
+
     private func colorSchemeChanged() {
-        schemeRamp.retarget(colorScheme.mixValue, at: CACurrentMediaTime(), duration: effective.colorSchemeTransitionDuration,
-                            animated: hasPresentedFrame && canAnimate)
+        schemeRamp.retarget(resolvedColorScheme.mixValue, at: CACurrentMediaTime(),
+                            duration: effective.colorSchemeTransitionDuration, animated: hasPresentedFrame && canAnimate)
         stateChanged()
+    }
+
+    /// App 的外观(设置 › 通用 › 外观;自动 = 跟系统)变了就换背景的暗 / 亮系数。窗口自己固定深色,读不到它的变化,
+    /// 所以看 `NSApp.effectiveAppearance`。
+    private func observeAppAppearance() {
+        guard let app = NSApp else { return }
+        appAppearanceObservation = app.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.appAppearanceChanged() }
+            }
+        }
+        appAppearanceChanged()
+    }
+
+    private func appAppearanceChanged() {
+        guard let app = NSApp else { return }
+        let dark = app.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        guard dark != appIsDark else { return }
+        appIsDark = dark
+        colorSchemeChanged()
     }
 
     // MARK: - 逐帧
@@ -555,32 +607,21 @@ final class StageBackdropView: NSView {
         pulseScale = pulseFollower.scale(intensity: effective.bassPulseIntensity, strength: effective.bassPulseScale)
     }
 
-    /// `debug/state` 里背景的脉冲那一段。读真实音频时另附最近 4 秒的概况(只有从响应里数出来的数:几个脉冲、间隔中位数、
-    /// 折合的拍速、响应的均值和最大值),被动观察「脉冲跟不跟拍子」用;不含任何采样。
+    /// `debug/state` 里背景的脉冲那一段。读真实音频时另附最近 8 秒的概况(`BassPulseRecentSummary`:几份响应、几个脉冲、
+    /// 间隔中位数、齐不齐、每分钟几下、响应的均值和最大值),被动观察「脉冲跟不跟拍子」用;不含任何采样。窗口按此刻截,
+    /// 声音停了 8 秒就空了。
     var pulseDebugState: [String: Any] {
         let meter = RealAudioMeter.shared
-        let latest = effectivePulseMode == .liveAudio ? meter.pulseTimeline.latest : nil
+        let live = effectivePulseMode == .liveAudio
+        let latest = live ? meter.pulseTimeline.latest : nil
         var recent: [String: Any] = [:]
-        if let latest {
-            let window = meter.pulseTimeline.entries(after: latest.time - 4, through: latest.time)
-            var peaks: [Double] = []
-            var armed = true
-            for entry in window {
-                if armed, entry.response >= 0.5 {
-                    peaks.append(entry.time)
-                    armed = false
-                } else if !armed, entry.response < 0.25 {
-                    armed = true
-                }
-            }
-            let intervals = zip(peaks.dropFirst(), peaks).map { $0 - $1 }.sorted()
-            let median = intervals.isEmpty ? nil : intervals[intervals.count / 2]
-            let responses = window.map(\.response)
-            recent = ["entries": window.count, "peaks": peaks.count,
-                      "medianIntervalMs": median.map { Int(($0 * 1000).rounded()) } ?? NSNull(),
-                      "bpm": median.map { (60 / $0 * 10).rounded() / 10 } ?? NSNull(),
-                      "mean": responses.isEmpty ? 0 : (responses.reduce(0, +) / Double(responses.count) * 1000).rounded() / 1000,
-                      "max": ((responses.max() ?? 0) * 1000).rounded() / 1000]
+        if live {
+            let s = BassPulseRecentSummary.make(timeline: meter.pulseTimeline, now: CACurrentMediaTime())
+            recent = ["windowSeconds": BassPulseRecentSummary.window, "entries": s.entries, "peaks": s.peaks,
+                      "medianIntervalMs": s.medianInterval.map { Int(($0 * 1000).rounded()) } ?? NSNull(),
+                      "steadyShare": (s.steadyShare * 100).rounded() / 100,
+                      "bpm": s.pulsesPerMinute.map { ($0 * 10).rounded() / 10 } ?? NSNull(),
+                      "mean": (s.mean * 1000).rounded() / 1000, "max": (s.max * 1000).rounded() / 1000]
         }
         return [
             "mode": effectivePulseMode.debugName, "setting": pulseMode.debugName, "override": pulseOverride?.debugName ?? NSNull(),

@@ -47,11 +47,13 @@ public enum StageLegacyBridge {
             if let agent, !agentsSeen.contains(agent) { agentsSeen.append(agent) }
             let translation = line.translation?.trimmingCharacters(in: .whitespacesAndNewlines)
             let roman = line.romanization?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let backgroundRoman = line.backgroundRomanization?.trimmingCharacters(in: .whitespacesAndNewlines)
             lines.append(StageLine(
                 index: lines.count, key: "L\(lines.count + 1)", beginMs: begin, endMs: end, agentID: agent,
                 lineSynced: lineSynced, main: main, background: background,
                 translation: translation?.isEmpty == false ? translation : nil,
-                transliteration: roman?.isEmpty == false ? StageTransliteration(text: roman!) : nil))
+                transliteration: timedTransliteration(line) ?? (roman?.isEmpty == false ? StageTransliteration(text: roman!) : nil),
+                backgroundTransliteration: backgroundRoman?.isEmpty == false ? StageTransliteration(text: backgroundRoman!) : nil))
         }
         let agents = agentsSeen.map { StageAgent(id: $0, kind: $0 == "v1000" ? .group : .person) }
         let wordTimed = lines.contains { !$0.lineSynced }
@@ -78,6 +80,20 @@ public enum StageLegacyBridge {
         }
         guard !lines.isEmpty else { return nil }
         return StageDocument(timing: .none, language: language, lines: lines, songwriters: songwriters)
+    }
+
+    /// 逐词读音(旧引擎按读音分好的组,`SyncedLyricLine.wordGroups`,Apple 那种逐词标注)→ 逐音节读音:每组一个带时间的音节
+    /// (组的起止),组与组之间是词界。舞台按词对齐到原文下面、跟着唱填色(18-am-parity-visuals.md 第 29 条)。没有分组、
+    /// 不是逐字行、一组读音都没有时 nil(退回整行读音)。
+    static func timedTransliteration(_ line: SyncedLyricLine) -> StageTransliteration? {
+        guard line.words?.isEmpty == false, let groups = line.wordGroups, !groups.isEmpty else { return nil }
+        var syllables: [StageSyllable] = groups.compactMap { group in
+            guard let text = group.romanization?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+            return StageSyllable(text: text, beginMs: group.startMs, endMs: max(group.startMs, group.endMs), spaceAfter: true)
+        }
+        guard !syllables.isEmpty else { return nil }
+        syllables[syllables.count - 1].spaceAfter = false
+        return StageTransliteration(text: StageLine.joined(syllables), syllables: syllables)
     }
 
     /// 逐字词 → 音节:词首尾的空白换成词界标记,纯空白的词并进前一个词的词界。

@@ -405,16 +405,9 @@ func runDeepLinkTests() {
                     .debug(.moveWindow(title: "a", x: 1, y: 2, width: 520, height: 600.5)), "debug: 挪窗口连大小一起改")
         expectEqual(link("lyrimuse://debug/move-window?title=a&x=1&y=2&w=0&h=nan"),
                     .debug(.moveWindow(title: "a", x: 1, y: 2)), "debug: 挪窗口的宽高不是正数当没带")
-        expectEqual(link("lyrimuse://debug/overlay-layout?width=1270&line-change=0"),
-                    .debug(.overlayLayout(width: 1270, lineChange: false)), "debug: 悬浮歌词宽度、换句动画一起设")
-        expectEqual(link("lyrimuse://debug/overlay-layout?next-line=0.7"),
-                    .debug(.overlayLayout(width: nil, lineChange: nil, nextLine: 0.7)), "debug: 只设下一句字号比例")
-        expectEqual(link("lyrimuse://debug/overlay-layout?next-line=-1"), nil, "debug: 下一句字号比例不是正数不认")
-        expectEqual(link("lyrimuse://debug/overlay-layout?overflow=scroll"),
-                    .debug(.overlayLayout(width: nil, lineChange: nil, overflow: .scroll)), "debug: 只设长句换行 / 滚动")
-        expectEqual(link("lyrimuse://debug/overlay-layout?overflow=marquee"), nil, "debug: 长句处理不认的值不认")
-        expectEqual(link("lyrimuse://debug/overlay-layout?next-arrangement=alternate"), nil,
-                    "debug: 下一句排法随旧悬浮歌词退役,只带它等于什么都没带")
+        expectEqual([link("lyrimuse://debug/overlay-layout?width=1270&line-change=0"), link("lyrimuse://debug/overlay-layout?next-line=0.7"),
+                     link("lyrimuse://debug/overlay-layout?overflow=scroll")], [nil, nil, nil],
+                    "debug: 旧 OBS 版式(宽度、换句动画、下一句、长句处理)的深链随旧 OBS 样式退役")
         expectEqual(link("lyrimuse://debug/stage-overlay-move?x=735&y=180.5&snap=1"),
                     .debug(.stageOverlayMove(x: 735, y: 180.5, snap: true)), "debug: 悬浮歌词挪到全局坐标,离中线近就吸过去")
         expectEqual(link("lyrimuse://debug/stage-overlay-move?x=1") == nil && link("lyrimuse://debug/stage-overlay-move?x=a&y=2") == nil,
@@ -427,9 +420,6 @@ func runDeepLinkTests() {
         expectEqual([link("lyrimuse://debug/stage-capture?name=../x"), link("lyrimuse://debug/stage-capture?name=a%2Fb"),
                      link("lyrimuse://debug/stage-capture?name=ok&pad=900")], [nil, nil, nil],
                     "debug: 截图文件名不许带路径,四周多截的不许离谱")
-        expectEqual(link("lyrimuse://debug/overlay-layout?width=abc") == nil
-                    && link("lyrimuse://debug/overlay-layout?width=-5") == nil
-                    && link("lyrimuse://debug/overlay-layout") == nil, true, "debug: 宽度不是正数、什么都没带不认")
         expectEqual(link("lyrimuse://debug/japanese-reading?style=Kana"), .debug(.japaneseReading(.kana)),
                     "debug: 日语读音切到假名,大小写不敏感")
         expectEqual(link("lyrimuse://debug/japanese-reading?style=furigana") == nil
@@ -476,27 +466,11 @@ func runDeepLinkTests() {
         expectEqual(link("lyrimuse://debug/no-lyrics-title?overlay=1&menubar=0"), .debug(.noLyricsTitle(overlay: true, menuBar: false)),
                     "debug: 悬浮歌词、菜单栏无歌词时显示歌名一起设")
         expectEqual(link("lyrimuse://debug/no-lyrics-title"), nil, "debug: 无歌词时显示歌名什么都没带不认")
-        expectEqual(link("lyrimuse://debug/overlay-text?color=Cover"), .debug(.overlayText(color: "cover")),
-                    "debug: OBS 输出样式的文字颜色来源(大小写不敏感)")
-        expectEqual(link("lyrimuse://debug/overlay-text?color=custom"), .debug(.overlayText(color: "custom")),
-                    "debug: 只设文字颜色来源")
-        expectEqual(link("lyrimuse://debug/overlay-text?color=accent"), nil, "debug: 文字颜色来源不认的值不认")
-        expectEqual(link("lyrimuse://debug/overlay-text?opacity=0.4"), nil, "debug: 文字不透明度随旧悬浮歌词退役,只带它等于什么都没带")
-        expectEqual(link("lyrimuse://debug/overlay-text"), nil, "debug: 文字设置什么都没带不认")
-        expectEqual(link("lyrimuse://debug/overlay-text?stroke=1&stroke-width=Thin"),
-                    .debug(.overlayText(color: nil, stroke: true, strokeWidth: .thin)), "debug: 开描边并设粗细")
-        expectEqual(link("lyrimuse://debug/overlay-text?stroke-width=thick"),
-                    .debug(.overlayText(color: nil, stroke: nil, strokeWidth: .thick)), "debug: 只设描边粗细")
-        expectEqual(link("lyrimuse://debug/overlay-text?stroke-width=bold"), nil, "debug: 描边粗细不认的值不认")
-        // 描边开关不认的值静默丢掉、不让整条失效,跟别的布尔参数(如 no-lyrics-title 的 overlay)同一个口径。
-        let badStroke = link("lyrimuse://debug/overlay-text?stroke=abc&stroke-width=thin")
-        expectEqual([badStroke, link("lyrimuse://debug/no-lyrics-title?overlay=abc&menubar=0")],
-                    [.debug(.overlayText(color: nil, stroke: nil, strokeWidth: .thin)),
-                     .debug(.noLyricsTitle(overlay: nil, menuBar: false))],
-                    "debug: 描边开关不认的值静默忽略,别的参数照常生效")
-        expectEqual(badStroke?.url(scheme: scheme)?.absoluteString, "\(scheme)://debug/overlay-text?stroke-width=thin",
-                    "debug: 忽略掉的描边开关往返时不再出现")
-        expectEqual(link("lyrimuse://debug/overlay-text?stroke=abc"), nil, "debug: 只带一个不认的描边开关,等于什么都没带")
+        expectEqual([link("lyrimuse://debug/overlay-text?color=cover"), link("lyrimuse://debug/overlay-text?stroke=1&stroke-width=thin")],
+                    [nil, nil], "debug: OBS 输出样式的文字深链随旧 OBS 样式退役")
+        // 布尔参数不认的值静默丢掉、不让整条失效。
+        expectEqual(link("lyrimuse://debug/no-lyrics-title?overlay=abc&menubar=0"), .debug(.noLyricsTitle(overlay: nil, menuBar: false)),
+                    "debug: 布尔参数不认的值静默忽略,别的参数照常生效")
         expectEqual(link("lyrimuse://debug/touchbar-display?color=Rainbow"), .debug(.touchBarDisplay(color: .rainbow)),
                     "debug: 触控栏歌词颜色切彩虹(大小写不敏感)")
         expectEqual(link("lyrimuse://debug/notch-lyrics-color?color=Custom&hex=ff8000"),
@@ -698,10 +672,12 @@ func runDeepLinkTests() {
         expectEqual(link("lyrimuse://debug/font-remove") == nil && link("lyrimuse://debug/font-remove?family=") == nil, true,
                     "debug: 删除导入字体没带族名认不出")
         expectEqual([link("lyrimuse://debug/font-family?surface=Window&family=Lyrimuse%20Test%20Font"),
-                     link("lyrimuse://debug/font-family?surface=overlay&family="), link("lyrimuse://debug/font-family?surface=notch")],
+                     link("lyrimuse://debug/font-family?surface=menubar&family="), link("lyrimuse://debug/font-family?surface=notch")],
                     [.debug(.fontFamily(surface: "window", family: "Lyrimuse Test Font")),
-                     .debug(.fontFamily(surface: "overlay", family: "")), .debug(.fontFamily(surface: "notch", family: ""))],
+                     .debug(.fontFamily(surface: "menubar", family: "")), .debug(.fontFamily(surface: "notch", family: ""))],
                     "debug: 设某处字体,surface 不分大小写,family 空或不带是系统字体")
+        expectEqual(link("lyrimuse://debug/font-family?surface=overlay&family=X"), nil,
+                    "debug: 悬浮歌词的字体随旧 OBS 样式退役(新悬浮歌词跟系统字体),surface=overlay 认不出")
         expectEqual(link("lyrimuse://debug/font-family?surface=dock&family=X") == nil && link("lyrimuse://debug/font-family?family=X") == nil,
                     true, "debug: 设某处字体,surface 不在名单里认不出")
         expectEqual([link("lyrimuse://debug/import-library"), link("lyrimuse://debug/import-watch?path=/Users/a/x"),
@@ -968,14 +944,10 @@ func runDeepLinkTests() {
             .debug(.labsWriteback(auto: true, overwrite: nil)), .debug(.labsWriteback(auto: false, overwrite: true)),
             .debug(.wordFormatSwitch(state: "finished", format: "ttml", done: nil, total: 17564)),
             .debug(.wordFormatSwitch(state: "queued", format: nil, done: nil, total: nil)),
-            .debug(.overlayLayout(width: 640, lineChange: true)),
             .debug(.moveWindow(title: "搜索歌词…", x: 7, y: 33)),
             .debug(.moveWindow(title: "歌词窗口", x: 7, y: 33, width: 520, height: 480)),
             .debug(.moveWindow(title: "歌词窗口", x: 7, y: 33, height: 480)),
             .debug(.simulate(title: "x", artist: "", album: "", duration: nil, position: 0, playing: true, volume: 0)),
-            .debug(.overlayLayout(width: nil, lineChange: false)),
-            .debug(.overlayLayout(width: nil, lineChange: nil, nextLine: 0.75)),
-            .debug(.overlayLayout(width: nil, lineChange: nil, overflow: .wrap)),
             .debug(.stageOverlayMove(x: 735, y: -12.5, snap: false)), .debug(.stageOverlayMove(x: 1, y: 2, snap: true)),
             .debug(.stageCapture(name: "wallpaper", windowIDs: [], bundleIDs: [], wallpaper: true, pad: 0)),
             .debug(.stageCapture(name: "a_b.c", windowIDs: [7], bundleIDs: ["com.apple.Preview", "com.apple.TextEdit"],
@@ -1027,10 +999,6 @@ func runDeepLinkTests() {
             .debug(.adHide(overlay: nil, notch: false)), .debug(.adHide(overlay: true, notch: nil)),
             .debug(.noLyricsTitle(overlay: true, menuBar: nil)), .debug(.noLyricsTitle(overlay: false, menuBar: true)),
             .debug(.noLyricsHide(overlay: false, notch: nil)), .debug(.noLyricsHide(overlay: true, notch: false)),
-            .debug(.overlayText(color: "cover")),
-            .debug(.overlayText(color: "rainbow")),
-            .debug(.overlayText(color: nil, stroke: false, strokeWidth: nil)),
-            .debug(.overlayText(color: "custom", stroke: true, strokeWidth: .standard)),
             .debug(.menuBarDisplay(artwork: true, content: nil)), .debug(.menuBarDisplay(artwork: nil, content: "title")),
             .debug(.menuBarDisplay(artwork: false, content: "lyrics")),
             .debug(.menuBarDisplay(artwork: nil, content: nil, iconSize: "small")),

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- 合成夹具(原创文字):前奏 ≥7s(出前奏点)、逐字文档里夹逐行行(lm:sync="line",整行线性扫、不做强调)、
-     间奏 ≥7s(从全部已开始行的最晚结束算,含背景人声尾巴)、6.9s 的间隔不出点、最后一行 +200ms。 -->
+<!-- 合成夹具(原创文字):前奏 ≥5s 出前奏点(第一句 9s)、逐字文档里夹逐行行(lm:sync="line",整行线性扫、不做强调)、
+     间奏 ≥6s 才出点,从全部已开始行的最晚结束算、含背景人声尾巴(L3 的背景人声唱到 19s,到 L4 的 26.2s 隔 7.2s,出点)、
+     L4 唱完到 L5 隔 6.9s,按 6s 门槛也出点(7s 门槛时这里是「差一点不出」的例子,L5 的文字是那时留下的)、
+     最后一行唱完后一直选中(不出尾奏点)。门槛和时间窗见 docs/research/lyrics-rewrite/17-am-parity-timing.md。 -->
 <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" xmlns:lm="https://github.com/Yudaotor/lyrimuse/ns/ttml/1" itunes:timing="Word" xml:lang="en">
 <head><metadata><ttm:agent type="person" xml:id="v1"/></metadata></head>
 <body dur="1:00.000">

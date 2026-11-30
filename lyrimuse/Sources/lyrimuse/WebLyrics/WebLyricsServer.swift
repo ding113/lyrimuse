@@ -6,7 +6,8 @@ import OSLog
 import SystemConfiguration
 
 /// 网页歌词、OBS 输出的本地服务(19 章),两个各自一个实例、各占一个端口:`GET /` 给页面,`/ws` 升级成 WebSocket,
-/// 网页那个推画面帧、OBS 那个推歌词数据。
+/// 都推画面帧:网页那个画旧歌词窗口的整页(`WebLyricsScreenHub`),OBS 那个画歌词舞台(`ObsStageHub`,15 章):
+/// `GET /` 是悬浮歌词样式(旧的 OBS 链接照样能用),`GET /window` 是歌词窗口样式。
 ///
 /// 两个各管各的:开关、「允许局域网设备访问」、密钥、端口都分开存(网页在「歌词显示 › 歌词窗口」,OBS 在
 /// 「歌词显示 › 悬浮歌词」)。局域网关着时只绑 127.0.0.1,别的设备连不上、也不经过系统防火墙;开着时绑所有网卡,
@@ -44,7 +45,7 @@ final class WebLyricsServer: ObservableObject {
     @Published private(set) var remoteViewerCount = 0
 
     let screens = WebLyricsScreenHub()
-    let obsFeed = WebLyricsObsFeed()
+    let obsStage = ObsStageHub()
 
     private var listener: NWListener?
     private var listenerLAN = false
@@ -123,6 +124,24 @@ final class WebLyricsServer: ObservableObject {
     var lanIPURL: URL? {
         guard let ip = LocalNetworkAddress.primaryIPv4() else { return nil }
         return WebLyricsLinks.url(host: ip, port: port, token: token)
+    }
+
+    // OBS 那个服务的两种样式各一条地址(`ObsStageStyle.path`):悬浮歌词是根路径,歌词窗口是 `/window`。
+
+    func localURL(for style: ObsStageStyle) -> URL { WebLyricsLinks.url(host: "localhost", port: port, path: style.path)! }
+
+    func previewURL(for style: ObsStageStyle) -> URL {
+        WebLyricsLinks.url(host: "localhost", port: port, preview: true, path: style.path)!
+    }
+
+    func lanHostURL(for style: ObsStageStyle) -> URL? {
+        guard let name = LocalNetworkAddress.localHostNames().first else { return nil }
+        return WebLyricsLinks.url(host: name, port: port, token: token, path: style.path)
+    }
+
+    func lanIPURL(for style: ObsStageStyle) -> URL? {
+        guard let ip = LocalNetworkAddress.primaryIPv4() else { return nil }
+        return WebLyricsLinks.url(host: ip, port: port, token: token, path: style.path)
     }
 
     // MARK: - 监听
@@ -217,8 +236,25 @@ final class WebLyricsServer: ObservableObject {
     func connectionClosed(_ connection: WebLyricsConnection) {
         guard connections.removeValue(forKey: ObjectIdentifier(connection)) != nil else { return }
         screens.remove(connection)
-        obsFeed.remove(connection)
+        obsStage.remove(connection)
         updateViewerCount()
+    }
+
+    /// 某条连接上一帧发完了:交给它那一边的分发。
+    func frameSent(_ connection: WebLyricsConnection) {
+        if connection.role == .obs {
+            obsStage.frameSent(connection)
+        } else {
+            screens.frameSent(connection)
+        }
+    }
+
+    /// 这条路径上的页面:网页那个只有根路径;OBS 那个根路径是悬浮歌词样式、`/window` 是歌词窗口样式(`ObsStageStyle`)。
+    private func page(for path: String) -> String? {
+        switch channel {
+        case .screen: return path == "/" ? WebLyricsPages.screenPage() : nil
+        case .obs: return ObsStageStyle(path: path).map { WebLyricsPages.obsPage(style: $0) }
+        }
     }
 
     private func updateViewerCount() {
@@ -245,13 +281,14 @@ final class WebLyricsServer: ObservableObject {
                 body: Data(WebLyricsPages.messagePage(L10n.t("链接无效或已失效")).utf8)))
             return
         }
-        switch request.path {
-        case "/":
-            let page = channel == .obs ? WebLyricsPages.obsPage() : WebLyricsPages.screenPage()
+        if request.path != "/ws", let html = self.page(for: request.path) {
             connection.respondAndClose(WebLyricsHTTP.response(
-                status: 200, reason: "OK", contentType: "text/html; charset=utf-8", body: Data(page.utf8),
+                status: 200, reason: "OK", contentType: "text/html; charset=utf-8", body: Data(html.utf8),
                 extraHeaders: [("Content-Security-Policy",
                                 "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; connect-src 'self' ws: wss:; frame-ancestors 'none'")]))
+            return
+        }
+        switch request.path {
         case "/ws":
             guard request.isWebSocketUpgrade, let key = request.headers["sec-websocket-key"] else {
                 connection.respondAndClose(WebLyricsHTTP.response(status: 400, reason: "Bad Request"))
@@ -259,14 +296,16 @@ final class WebLyricsServer: ObservableObject {
             }
             connection.upgrade(key: key)
             if channel == .obs {
+                // 先说版本再说帧的几何:版本对不上的旧页面直接刷新,不用先按旧几何摆一遍。
                 connection.role = .obs
-                obsFeed.add(connection)
+                connection.sendText(WebLyricsPages.helloMessage())
+                obsStage.add(connection, style: ObsStageStyle(query: request.query), video: WebLyricsVideo.wantsVideo(request.query))
             } else {
                 let viewport = WebLyricsViewport(query: request.query)
                 connection.role = .screen(viewport)
                 screens.add(connection, viewport: viewport, video: WebLyricsVideo.wantsVideo(request.query))
+                connection.sendText(WebLyricsPages.helloMessage())
             }
-            connection.sendText(WebLyricsPages.helloMessage())
             updateViewerCount()
         case "/favicon.ico":
             connection.respondAndClose(WebLyricsHTTP.response(status: 204, reason: "No Content"))
@@ -393,7 +432,11 @@ final class WebLyricsConnection {
                     case WebSocketFrame.Opcode.ping.rawValue:
                         send(WebSocketFrame.encode(frame.payload, opcode: .pong))
                     case WebSocketFrame.Opcode.text.rawValue:
-                        if case .screen = role { server?.screens.message(self, payload: frame.payload) }
+                        if case .screen = role {
+                            server?.screens.message(self, payload: frame.payload)
+                        } else if role == .obs {
+                            server?.obsStage.message(self, payload: frame.payload)
+                        }
                     default:
                         break
                     }
@@ -450,7 +493,7 @@ final class WebLyricsConnection {
                     if error != nil {
                         self.close()
                     } else {
-                        self.server?.screens.frameSent(self)
+                        self.server?.frameSent(self)
                     }
                 }
             }

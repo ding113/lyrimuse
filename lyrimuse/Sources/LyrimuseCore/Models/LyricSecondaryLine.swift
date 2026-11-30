@@ -34,21 +34,6 @@ public enum LyricSecondaryLine: String, CaseIterable, Sendable {
     /// 灵动岛展开态的多行歌词每句下面跟不跟一行小字:选译文 / 读音时跟;「下一句」在列表里本来就看得到,不跟。
     public var showsLyricListSecondary: Bool { self == .translation || self == .romanization }
 
-    /// 这首歌在多行歌词里真有没有那行小字:选了译文 / 读音,且至少一句带着(读音含逐词标注)。一句都没有时每句只排一行,
-    /// 行距按不带小字算。判据跟图层列表排小字的条件一致(`LyricsLayerRowPlan` 那几个 `isEmpty`)。
-    public func showsLyricListSecondary<Lines: Sequence>(in lines: Lines) -> Bool where Lines.Element == SyncedLyricLine {
-        switch self {
-        case .translation:
-            return lines.contains { $0.translation?.isEmpty == false }
-        case .romanization:
-            return lines.contains {
-                $0.romanization?.isEmpty == false || ($0.wordGroups?.isEmpty == false && $0.words != nil)
-            }
-        case .off, .nextLine:
-            return false
-        }
-    }
-
     /// 副行的字是不是逐句跟着歌词带的(译文 / 读音):这一档有的歌整首都没有,那时按 `LyricSecondaryFallback` 处理。
     public var isPerLineText: Bool { self == .translation || self == .romanization }
 
@@ -77,8 +62,8 @@ public enum LyricSecondaryLine: String, CaseIterable, Sendable {
     }
 
     /// 副行要显示的文字:下一句 / 当前句译文 / 当前句罗马音,首尾空白剔掉、空的算没有(nil)。
-    /// 灵动岛(`NotchPlayback.secondaryText`)和菜单栏(`MenuBarStatusItem.refresh`)都调这一份,
-    /// 两处各写一遍 switch 迟早漂开(比如一边 trim 一边不 trim)。
+    /// 菜单栏(`MenuBarStatusItem.refresh`)和触控栏调这一份,各写一遍 switch 迟早漂开(比如一边 trim 一边不 trim)。
+    /// 灵动岛的副行画在歌词舞台里(`StageNotchStyle`),不经这里。
     public func secondaryText(currentLine: SyncedLyricLine?, nextLineText: String?) -> String? {
         let raw: String?
         switch self {
@@ -95,34 +80,19 @@ public enum LyricSecondaryLine: String, CaseIterable, Sendable {
 
     /// 主行显示哪一句:副行开着时是当前句(唱完停在填满的样子,直到下一句开始),关着时是单行展示面
     /// 提前亮出的那句(`compactLine`,见 `CompactLyricLead`)。副行开着还抢跑的话,提前量窗口里主行已经是
-    /// 下一句、副行的「下一句」/ 译文却还对着上一句。灵动岛(`NotchPlayback.displayLine`)和菜单栏
-    /// (`MenuBarStatusItem.refresh`)都调这一份。
+    /// 下一句、副行的「下一句」/ 译文却还对着上一句。菜单栏(`MenuBarStatusItem.refresh`)调这一份。
     public func displayedLine(compactLine: SyncedLyricLine?, currentLine: SyncedLyricLine?) -> SyncedLyricLine? {
         showsSecondaryRow ? currentLine : compactLine
     }
 
-    /// 灵动岛展开区「下一句」预览接哪一份:接主行显示的那一句(`displayedLine`)往后数。副行开着时主行是当前句,
-    /// 取按正在唱的那句数的 `next`;关着时主行提前亮出下一句,取按它数的 `afterCompact`,不然提前量那段时间
-    /// 两行是同一句。文字和对唱声部都走这里。见 05 章决策 77。
-    public func expandedNextLine<Value>(next: Value, afterCompact: Value) -> Value {
-        showsSecondaryRow ? next : afterCompact
-    }
-
-    /// 灵动岛展开区「下一句」预览画什么字(在这首实际用的那一档上调):副行这首显示的就是下一句时给 nil,不重复画同一句;
-    /// 那一行占不占位置仍按设置定(`expandedNextLinePreviewVisible`),卡片不随歌变高变矮。别的情况同 `expandedNextLine`。
-    /// 见 05 章决策 148。
-    public func expandedPreviewText(next: String?, afterCompact: String?) -> String? {
-        hidesExpandedNextLinePreview ? nil : expandedNextLine(next: next, afterCompact: afterCompact)
-    }
-
-    /// 灵动岛喂给 `displayedLine` / `secondaryText` 的当前句:在够格的间奏里(`LyricsGapWindow.isMarked`)
+    /// 单行展示面(触控栏)喂给 `displayedLine` / `secondaryText` 的当前句:在够格的间奏里(`LyricsGapWindow.isMarked`)
     /// 当作没有,跟前奏一样 —— 主行画「•••」,副行的「下一句」照旧,译文 / 罗马音跟着没有。同悬浮歌词的
     /// `inMarkedInterlude`。不够格的句间空档照旧留着上一句,不然每两句之间都闪一下圆点。
     public static func currentLine(_ line: SyncedLyricLine?, inMarkedInterlude: Bool) -> SyncedLyricLine? {
         inMarkedInterlude ? nil : line
     }
 
-    /// 灵动岛主行「•••」的窗口。主行取 `compactLine`、此刻又是它的占位时,下一句会提前 `revealMs` 亮出来,
+    /// 单行展示面(菜单栏)主行「•••」的窗口。主行取 `compactLine`、此刻又是它的占位时,下一句会提前 `revealMs` 亮出来,
     /// 点要在那一刻走完(`CompactLyricLead.placeholderDotsWindow`);其余情形(前奏、副行开着)点一直画到
     /// 下一句开始,用原始窗口。
     public func gapDotsWindow(_ raw: LyricsGapWindow, compactPlaceholder: Bool) -> LyricsGapWindow {

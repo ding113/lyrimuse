@@ -6,12 +6,11 @@ import LyrimuseCore
 /// 新加设置时两处选一处加。见 14 章决策 169。
 extension AppSettings {
     /// 不比的属性:状态记号、发心跳时一定开着的遥测开关、每台随机生成的访问令牌、由颜色和字体名算出来的派生值。
-    static let telemetryExcludedSettings: Set<String> = ["backgroundColor", "backgroundIsVisible", "browserJSVerifiedAt", "browserPlatformPairs", "foregroundColor", "hasCompletedOnboarding", "hasOfferedICloudImport", "hasSeenChineseLyrics", "hasShownMenuBarPositionHint", "karaokeUnsungColor", "mainFont", "manualBrowserFamilies", "notchMainDetailFont", "notchMainFont", "notchMainNSFont", "notchScreenID", "notchSecondaryFont", "notchSecondaryNSFont", "obsLyricsToken", "overlayNSFonts", "previewFont", "previewRomanizationFont", "romanizationFont", "telemetryEnabled", "textStrokeColor", "translationFont", "webLyricsToken"]
+    static let telemetryExcludedSettings: Set<String> = ["browserJSVerifiedAt", "browserPlatformPairs", "hasCompletedOnboarding", "hasOfferedICloudImport", "hasSeenChineseLyrics", "hasShownMenuBarPositionHint", "manualBrowserFamilies", "notchMainDetailFont", "notchMainFont", "notchScreenID", "obsLyricsToken", "telemetryEnabled", "webLyricsToken"]
 
     /// 属性名 → 可比较的值(`Telemetry.settingFingerprint`)。
     func telemetrySettingValues() -> [String: String] {
         let values: [(String, Any)] = [
-            ("overlayLyricsKaraoke", overlayLyricsKaraoke),
             ("notchLyricsKaraoke", notchLyricsKaraoke),
             ("receiveBetaUpdates", receiveBetaUpdates),
             ("youTubeMusicAutoSkipAds", youTubeMusicAutoSkipAds),
@@ -37,8 +36,13 @@ extension AppSettings {
             ("webLyricsPort", webLyricsPort),
             ("obsLyricsEnabled", obsLyricsEnabled),
             ("obsLyricsAllowLAN", obsLyricsAllowLAN),
-            ("obsSongCard", obsSongCard),
             ("obsLyricsPort", obsLyricsPort),
+            ("obsOverlaySize", obsOverlaySize),
+            ("obsOverlayFrameRate", obsOverlayFrameRate),
+            ("obsWindowSize", obsWindowSize),
+            ("obsWindowFrameRate", obsWindowFrameRate),
+            ("obsWindowShowsArtwork", obsWindowShowsArtwork),
+            ("obsWindowTransparent", obsWindowTransparent),
             ("discordPresenceEnabled", discordPresenceEnabled),
             ("discordStatusDisplay", discordStatusDisplay),
             ("discordListeningName", discordListeningName),
@@ -56,16 +60,6 @@ extension AppSettings {
             ("discordLine3", discordLine3),
             ("discordShowProgress", discordShowProgress),
             ("discordLabelArtistAlbum", discordLabelArtistAlbum),
-            ("showNextLinePreview", showNextLinePreview),
-            ("overlayDuetAlignmentOverride", overlayDuetAlignmentOverride),
-            ("overlayLineOverflow", overlayLineOverflow),
-            ("overlayLineChangeAnimation", overlayLineChangeAnimation),
-            ("overlayRomanizationSpacing", overlayRomanizationSpacing),
-            ("overlayTranslationSpacing", overlayTranslationSpacing),
-            ("overlayNextLineSpacing", overlayNextLineSpacing),
-            ("overlayRomanizationScale", overlayRomanizationScale),
-            ("overlayTranslationScale", overlayTranslationScale),
-            ("overlayNextLineScale", overlayNextLineScale),
             ("showLyricsInMenuBar", showLyricsInMenuBar),
             ("showLyricsInTouchBar", showLyricsInTouchBar),
             ("touchBarLyricsKaraoke", touchBarLyricsKaraoke),
@@ -112,11 +106,6 @@ extension AppSettings {
             ("menuBarIconShowsArtwork", menuBarIconShowsArtwork),
             ("menuBarIconSize", menuBarIconSize),
             ("menuBarLyricsContent", menuBarLyricsContent),
-            ("textStrokeEnabled", textStrokeEnabled),
-            ("textStrokeColorHex", textStrokeColorHex),
-            ("textStrokeWidth", textStrokeWidth),
-            ("karaokeUnsungFollowsCoverArt", karaokeUnsungFollowsCoverArt),
-            ("karaokeUnsungColorHex", karaokeUnsungColorHex),
             ("lockPosition", lockPosition),
             ("hideDuringScreenCapture", hideDuringScreenCapture),
             ("hideWhenNotPlaying", hideWhenNotPlaying),
@@ -148,6 +137,9 @@ extension AppSettings {
             ("floatingLyricsUnsungOpacity", floatingLyricsUnsungOpacity),
             ("floatingLyricsSnapsToCenter", floatingLyricsSnapsToCenter),
             ("floatingLyricsAdaptiveShadow", floatingLyricsAdaptiveShadow),
+            ("floatingLyricsTranslationScale", floatingLyricsTranslationScale),
+            ("floatingLyricsTransliterationScale", floatingLyricsTransliterationScale),
+            ("floatingLyricsNextLineScale", floatingLyricsNextLineScale),
             ("appearanceMode", appearanceMode),
             ("appLanguage", appLanguage),
             ("lyricsOffsetStepMs", lyricsOffsetStepMs),
@@ -166,6 +158,7 @@ extension AppSettings {
             ("lyricsWindowFontScalePercent", lyricsWindowFontScalePercent),
             ("lyricsWindowLineSpacing", lyricsWindowLineSpacing),
             ("lyricsWindowDepthBlur", lyricsWindowDepthBlur),
+            ("lyricsWindowPrefersTransliteration", lyricsWindowPrefersTransliteration),
             ("lyricsWindowDynamicBackground", lyricsWindowDynamicBackground),
             ("lyricsWindowBackgroundBrightness", lyricsWindowBackgroundBrightness),
             ("lyricsWindowBackgroundFollowsMusic", lyricsWindowBackgroundFollowsMusic),
@@ -203,21 +196,10 @@ extension AppSettings {
             ("notchLyricRowHeight", notchLyricRowHeight),
             ("notchLeftEar", notchLeftEar),
             ("notchRightEar", notchRightEar),
-            ("fontFamilyName", fontFamilyName),
-            ("fontSize", fontSize),
-            ("overlayFontWeight", overlayFontWeight),
-            ("overlayWidth", overlayWidth),
             ("notchContentWidth", notchContentWidth),
             ("notchExpandedContentWidth", notchExpandedContentWidth),
             ("notchCornerRadius", notchCornerRadius),
             ("notchExpandedCornerRadius", notchExpandedCornerRadius),
-            ("foregroundColorHex", foregroundColorHex),
-            ("backgroundColorHex", backgroundColorHex),
-            ("overlayRainbow", overlayRainbow),
-            ("overlayBackgroundGlass", overlayBackgroundGlass),
-            ("overlayGlassIntensity", overlayGlassIntensity),
-            ("followsCoverArt", followsCoverArt),
-            ("customColorThemes", customColorThemes),
         ]
         return Dictionary(values.map { ($0.0, Telemetry.settingFingerprint($0.1)) }, uniquingKeysWith: { a, _ in a })
     }

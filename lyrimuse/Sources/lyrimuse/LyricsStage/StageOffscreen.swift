@@ -164,9 +164,10 @@ enum StageOffscreen {
     /// 窗口:背景(背景视图给的那一帧;没有时用封面糊开的占位;`plain` 给了且两样都没有时是那一色)+ 歌词舞台。
     /// `region` 是歌词栏让到的那一段(左栏「播放器」露着时,nil = 整窗);`overlays` 叠在歌词上面(左栏那一份图层树,
     /// 铺满画布、y 向下)。
+    /// `scrollIndicatorVisible`:滚动条此刻露没露(真窗口跟着「闲置时隐藏」收起时传 false,截图里也不画,跟窗口上一致)。
     static func renderWindow(document: StageDocument, timeMs: Double, size: CGSize, scale: CGFloat, params: StageSurfaceParameters,
                              backdrop: CGImage?, artwork: CGImage?, plain: CGColor? = nil, region: StageColumnRegion? = nil,
-                             overlays: [CALayer] = []) -> CGImage? {
+                             overlays: [CALayer] = [], scrollIndicatorVisible: Bool = true) -> CGImage? {
         render(size: size, scale: scale) { stage in
             let background = CALayer()
             background.frame = stage.bounds
@@ -179,6 +180,7 @@ enum StageOffscreen {
             scene.store.synchronous = true
             scene.setDocument(document)
             scene.setViewport(size, scale: scale, region: region, animated: false)
+            scene.setChromeVisible(scrollIndicatorVisible, animated: false)
             stage.addSublayer(scene.root)
             scene.update(timeMs: timeMs, dtMs: 16, jumped: true, now: CACurrentMediaTime())
             for overlay in overlays {
@@ -212,6 +214,7 @@ enum StageOffscreen {
         let fade = CALayer()
         let pane = StagePlayerPaneLayer()
         pane.reduceMotion = true
+        pane.colors = params.playerPane
         let sample = LyricsWindowPreviewNSView.sampleState(artwork: artwork ?? LyricsWindowPreviewNSView.sampleArtwork)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -604,6 +607,10 @@ enum StageOffscreen {
         maskParams.overlay.shadowWideAlpha = 0
         maskParams.motion.glowRange = 0
         maskParams.selectedUpcomingTextAlpha = 1
+        maskParams.selectedTextAlpha = 1
+        maskParams.lineProgressionBackgroundVocalsGradientAlpha = 0.6
+        maskParams.selectedBackgroundVocalsTextAlpha = 0.6
+        maskParams.selectedUpcomingBackgroundVocalsTextAlpha = 0.6
         maskParams.deselectedTextAlpha = 1
         maskParams.translationAlpha = 1
         maskParams.transliterationAlpha = 1
@@ -656,6 +663,10 @@ enum StageOffscreen {
         p.overlay.shadowWideAlpha = 0
         p.motion.glowRange = 0
         p.selectedUpcomingTextAlpha = 1
+        p.selectedTextAlpha = 1
+        p.lineProgressionBackgroundVocalsGradientAlpha = 0.6
+        p.selectedBackgroundVocalsTextAlpha = 0.6
+        p.selectedUpcomingBackgroundVocalsTextAlpha = 0.6
         p.deselectedTextAlpha = 1
         p.translationAlpha = 1
         p.transliterationAlpha = 1

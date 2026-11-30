@@ -384,11 +384,11 @@ final class AudioAlignmentService: ObservableObject {
         Double(PlaybackCoordinator.shared.currentLyricsOffsetMs - LocalPlaybackSource.shared.currentAudioAlignmentCorrectionMs)
     }
 
-    /// 方案一的记录认哪一首、哪一版歌词。
+    /// 方案一的记录认哪一首、哪一版歌词:聚合过的用 enrich key + TTML sha256;只有 LRC / YRC 行的用播放器报的身份 + 行时间签名
+    /// (文档里各行起点,文本时间,用户偏移之前)。
     private static func memoryKeys(lyrics: AlignLyricsSource?, document: StageDocument, identityKey: String) -> (track: String, lyrics: String) {
         let track = AlignOffsetStore.trackID(entryKey: lyrics?.entryKey, identityKey: identityKey)
-        let version = AlignOffsetMemory.lyricsVersion(ttmlSHA256: lyrics?.ttmlSHA256,
-                                                      lines: document.lines.map { (beginMs: $0.mainBeginMs, text: $0.text) })
+        let version = AlignOffsetMemory.lyricsVersion(ttmlSHA256: lyrics?.ttmlSHA256, lineStartsMs: document.lines.map { $0.mainBeginMs })
         return (track, version)
     }
 
@@ -405,7 +405,15 @@ final class AudioAlignmentService: ObservableObject {
             track = t
             return
         }
-        t.stored = AlignOffsetMemory.lookup(offsets.record(track: keys.track), lyrics: keys.lyrics, player: t.bundleID)
+        var found = AlignOffsetMemory.lookup(offsets.record(track: keys.track), lyrics: keys.lyrics, player: t.bundleID)
+        if found == nil, t.lyrics != nil {
+            // 这首以前还没聚合、只有 LRC / YRC 行时测过(那时按播放器报的身份 + 行时间签名记的):聚合出来的各行起点跟那时一样,
+            // 「文本 − 音频」照样成立,接着用;之后测出来的记在聚合那条下面。
+            let earlier = AlignOffsetStore.trackID(entryKey: nil, identityKey: t.key)
+            found = AlignOffsetMemory.lookup(offsets.record(track: earlier), lyrics: AlignOffsetMemory.timingVersion(doc.lines.map { $0.mainBeginMs }),
+                                             player: t.bundleID)
+        }
+        t.stored = found
         guard AppSettings.shared.audioAlignmentEnabled, let stored = t.stored else {
             track = t
             return

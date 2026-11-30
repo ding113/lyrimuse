@@ -158,6 +158,9 @@ final class FloatingLyricsController: ObservableObject {
             settings.$floatingLyricsShadow.map { _ in () }.eraseToAnyPublisher(),
             settings.$floatingLyricsUnsungOpacity.map { _ in () }.eraseToAnyPublisher(),
             settings.$floatingLyricsAdaptiveShadow.map { _ in () }.eraseToAnyPublisher(),
+            settings.$floatingLyricsTranslationScale.map { _ in () }.eraseToAnyPublisher(),
+            settings.$floatingLyricsTransliterationScale.map { _ in () }.eraseToAnyPublisher(),
+            settings.$floatingLyricsNextLineScale.map { _ in () }.eraseToAnyPublisher(),
             settings.$overlayShowTranslation.map { _ in () }.eraseToAnyPublisher(),
             settings.$overlayShowRomanization.map { _ in () }.eraseToAnyPublisher(),
         ]
@@ -195,7 +198,10 @@ final class FloatingLyricsController: ObservableObject {
                             alignment: s.floatingLyricsAlignment, showTranslation: s.overlayShowTranslation,
                             showTransliteration: s.overlayShowRomanization, nextLine: s.floatingLyricsNextLine,
                             duetLayout: s.floatingLyricsDuetLayout, shadow: s.floatingLyricsShadow,
-                            unsungOpacity: s.floatingLyricsUnsungOpacity, adaptiveShadow: s.floatingLyricsAdaptiveShadow)
+                            unsungOpacity: s.floatingLyricsUnsungOpacity, adaptiveShadow: s.floatingLyricsAdaptiveShadow,
+                            translationScale: s.floatingLyricsTranslationScale,
+                            transliterationScale: s.floatingLyricsTransliterationScale,
+                            nextLineScale: s.floatingLyricsNextLineScale)
     }
 
     /// 调参文件重读完(`LyricsStageController.reloadParameters`)。
@@ -387,12 +393,19 @@ final class FloatingLyricsController: ObservableObject {
     /// 旧悬浮歌词拖过的位置(`np:overlayPositionTop`「x,顶边」,宽 `np:overlayWidth`)迁一次:中点、底边换成所在屏幕里的比例。
     private func migrateLegacyPositionIfNeeded() {
         let defaults = UserDefaults.standard
-        guard !defaults.bool(forKey: Self.migratedKey) else { return }
+        // 旧宽度 `np:overlayWidth` 只在这一次迁移里有用:读完就删,迁过了还留着的也删(它在 `ConfigPortability` 的机器本地
+        // 名单里,不随备份走;不能登记成死键 —— 死键在启动时就删,会抢在这次迁移之前。07 章 §8.1)。
+        guard !defaults.bool(forKey: Self.migratedKey) else {
+            defaults.removeObject(forKey: "np:overlayWidth")
+            return
+        }
         defaults.set(true, forKey: Self.migratedKey)
+        let legacyWidth = defaults.object(forKey: "np:overlayWidth") as? Double
+        defaults.removeObject(forKey: "np:overlayWidth")
         guard placements.isEmpty, let legacy = defaults.string(forKey: "np:overlayPositionTop") else { return }
         // 旧位置读一次就删(它在 `ConfigPortability` 的机器专属名单里,不随备份走;旧控制器的其余几个键已登记为废弃)。
         defaults.removeObject(forKey: "np:overlayPositionTop")
-        let width = (defaults.object(forKey: "np:overlayWidth") as? Double) ?? 488
+        let width = legacyWidth ?? 488
         let screens = NSScreen.screens
         guard let migrated = StageOverlayGeometry.migratedPlacement(
             legacyAnchor: legacy, legacyWidth: width, screens: screens.map(\.visibleFrame),

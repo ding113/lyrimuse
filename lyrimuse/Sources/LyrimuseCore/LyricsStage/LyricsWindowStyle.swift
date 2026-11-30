@@ -4,7 +4,7 @@ import Foundation
 /// 调参文件(`lyrimuse-stage-params.json` 的 window 节)→ 这里。用户能调的这几项以设置为准;字号、行距是乘在调参值上的
 /// 倍数(窗口的字号本来就跟着栏宽走,倍数照样跟着走),其余直接替换。设置页预览和真窗口用同一份结果。
 public struct LyricsWindowStyle: Equatable, Sendable {
-    /// 字号倍数(百分比):乘在「栏宽 × 系数,夹在上下限之间」那条规则的三个数上。
+    /// 字号倍数(百分比):乘在字号规则(宽、高两支的系数,下限;上限 > 0 时也乘)上。
     public var fontScalePercent: Double
     /// 行距倍数:乘在行与行的间距(`paragraphSpacing`)和译文间距上。
     public var lineSpacing: Double
@@ -17,10 +17,12 @@ public struct LyricsWindowStyle: Equatable, Sendable {
     public var showTransliteration: Bool
     /// 景深模糊:非当前行按离焦点的距离虚化。关掉只去模糊,远近的透明度照旧。
     public var depthBlur: Bool
+    /// 放大读音(AM `prefersTransliteration`):原文和读音都显示时读音当主句、原文缩到读音那一行。
+    public var prefersTransliteration: Bool
 
     public init(fontScalePercent: Double = Self.defaultFontScale, lineSpacing: Double = 1, alignment: StageAlignment = .start,
                 fontFamily: String = "", fontWeight: OverlayFontWeight = .bold, showTranslation: Bool = true,
-                showTransliteration: Bool = true, depthBlur: Bool = true) {
+                showTransliteration: Bool = true, depthBlur: Bool = true, prefersTransliteration: Bool = false) {
         self.fontScalePercent = fontScalePercent
         self.lineSpacing = lineSpacing
         self.alignment = alignment
@@ -29,6 +31,7 @@ public struct LyricsWindowStyle: Equatable, Sendable {
         self.showTranslation = showTranslation
         self.showTransliteration = showTransliteration
         self.depthBlur = depthBlur
+        self.prefersTransliteration = prefersTransliteration
     }
 
     public static let defaultFontScale = 100.0
@@ -47,6 +50,7 @@ public struct LyricsWindowStyle: Equatable, Sendable {
         var p = base
         let scale = clamp(fontScalePercent, Self.fontScaleRange, Self.defaultFontScale) / 100
         p.fontSizeWidthFactor = base.fontSizeWidthFactor * scale
+        p.fontSizeHeightFactor = base.fontSizeHeightFactor * scale
         p.regionFontSizeWidthFactor = base.regionFontSizeWidthFactor * scale
         p.minFontSize = base.minFontSize * scale
         p.maxFontSize = base.maxFontSize * scale
@@ -61,6 +65,7 @@ public struct LyricsWindowStyle: Equatable, Sendable {
         p.showTranslation = showTranslation
         p.showTransliteration = showTransliteration
         p.lineBlurEnabled = base.lineBlurEnabled && depthBlur
+        p.prefersTransliteration = base.prefersTransliteration || prefersTransliteration
         return p
     }
 }

@@ -8,7 +8,7 @@ import SwiftUI
 /// 「屏幕」那颗按钮上的摘要。
 ///
 /// 不能存成 `static let`:`L10n.t` 要在每次取值时现算,存进 static let 等于把首次访问时的
-/// 语言冻在里面(同 OverlayAlignmentSegmentedControl.label(for:) 那条)。
+/// 语言冻在里面(同 `LyricsAlignmentSegmentedControl.label(for:)` 那条)。
 @MainActor
 /// 报短名:胶囊上留给摘要的只有五六十 pt。「跟随当前窗口」报「跟随窗口」,内建屏报「内建屏幕」
 /// (`localizedName` 是「内建视网膜显示器」/「Built-in Retina Display」),外接屏照报 `localizedName`。
@@ -246,9 +246,8 @@ struct NotchStyleSettingsRows: View {
 
 // MARK: - 恢复默认
 
-/// 「重置」按钮(工具栏第一行右侧)的动作本体——逐字复刻悬浮歌词那边的写法
-/// (`OverlayStyleDefaults.restoreTextAndColors()`):抽成独立函数而不是留在按钮闭包里,
-/// 理由同源:以后要是再给这份设置开一个"全部设置"抽屉里的兜底恢复入口,两处调同一个
+/// 「重置」按钮(工具栏第一行右侧)的动作本体。抽成独立函数而不是留在按钮闭包里,
+/// 理由:以后要是再给这份设置开一个"全部设置"抽屉里的兜底恢复入口,两处调同一个
 /// 函数才不会走出"从工具栏恢复和从抽屉恢复,恢复出来的样子不一样"这种岔子。
 ///
 /// 范围:风格 + 左右耳 + 屏幕 + 这个
@@ -481,7 +480,7 @@ struct NotchFollowsAudioPopover: View {
     @ViewBuilder
     private var rows: some View {
         SettingsRow(icon: "speaker.wave.2", title: L10n.t("跟随音乐跳动"),
-                    subtitle: L10n.t("按播放器正在播放的声音跳动，需允许 Lyrimuse 录制系统音频；只读取音量，不保存声音")) {
+                    subtitle: L10n.t("按播放器正在播放的声音跳动，需允许 Cantilena 录制系统音频；只读取音量，不保存声音")) {
             Toggle("", isOn: $settings.notchEqualizerFollowsAudio)
         }
         if settings.notchEqualizerFollowsAudio && realAudio.likelyDenied {
@@ -489,7 +488,7 @@ struct NotchFollowsAudioPopover: View {
             // 提示和按钮上下排:浮层只有 320 宽,并排时英文按钮会截尾、提示折成五行。图标列放警告图标,跟触控栏「输入时收起」没授权那一行同一种写法。
             SettingsRawRow(insetToText: true, icon: "exclamationmark.triangle") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.t("未读到声音，请在系统设置中允许 Lyrimuse 录制系统音频"))
+                    Text(L10n.t("未读到声音，请在系统设置中允许 Cantilena 录制系统音频"))
                         .font(.system(size: 11))
                         .foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)

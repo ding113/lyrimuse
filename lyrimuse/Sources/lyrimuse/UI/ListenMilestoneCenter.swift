@@ -113,7 +113,7 @@ final class ListenMilestoneCenter: ObservableObject {
     /// 「试一下」:拿正在放的歌摆一次「第 100 次听」,不记账。
     func preview() {
         let playback = PlaybackCoordinator.shared
-        let title = playback.title.isEmpty ? "Lyrimuse" : playback.title
+        let title = playback.title.isEmpty ? LyrimuseIdentity.displayName : playback.title
         show(ListenMilestone(kind: .track, count: 100, title: title, artist: playback.artist))
     }
 

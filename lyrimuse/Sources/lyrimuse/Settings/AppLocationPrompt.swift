@@ -117,10 +117,10 @@ enum AppLocationPrompt {
         } else {
             let alert = NSAlert()
             if case .diskImage = location {
-                alert.messageText = L10n.t("Lyrimuse 正在从磁盘映像运行")
+                alert.messageText = L10n.t("Cantilena 正在从磁盘映像运行")
                 alert.informativeText = L10n.t("移到「应用程序」文件夹后才能自动更新，推出磁盘映像时它也不会退出")
             } else {
-                alert.messageText = L10n.t("Lyrimuse 正在从临时位置运行")
+                alert.messageText = L10n.t("Cantilena 正在从临时位置运行")
                 alert.informativeText = L10n.t("移到「应用程序」文件夹后才能自动更新")
             }
             alert.addButton(withTitle: L10n.t("移到应用程序文件夹并重新打开"))

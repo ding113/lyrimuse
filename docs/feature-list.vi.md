@@ -40,7 +40,6 @@ Các tính năng này tắt sau khi cài. Hãy bật chúng trong cài đặt tr
 | [Lời trên Touch Bar](#feature-touch-bar-lyrics) | Cài đặt › Hiển thị lời › Touch Bar › Lời trên Touch Bar |
 | [Touch Bar nhường chỗ khi nhập](#feature-touch-bar-collapse-while-typing) | Cài đặt › Hiển thị lời › Touch Bar › Hành vi › Thu gọn khi nhập |
 | [Nền cửa sổ lời nhịp theo nhạc](#feature-lyrics-window-music-pulse) | Cài đặt › Hiển thị lời › Cửa sổ lời › Nền › Nhịp theo nhạc |
-| [Hiệu ứng chuyển dòng](#feature-line-transition) | Cài đặt › Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Hiệu ứng chuyển dòng |
 | [Khóa vị trí](#feature-lock-position) | Cài đặt › Hiển thị lời › Lời nổi › Vị trí › Khóa vị trí |
 | [Nút điều khiển khi di chuột](#feature-hover-controls) | Cài đặt › Hiển thị lời › Thanh menu › Hành vi › Hiện điều khiển khi di chuột |
 | [Ẩn khỏi ảnh chụp màn hình và chia sẻ màn hình](#feature-hide-in-screenshots) | Cài đặt › Hiển thị lời › Lời nổi › Tự động ẩn › Ẩn khi chụp màn hình |
@@ -99,7 +98,7 @@ Kết nối tài khoản Apple Music trong “Nguồn lời bài hát” để d
 
 ### Tổng hợp theo thứ tự cố định
 
-Truy vấn mọi nguồn lời cùng lúc, loại các kết quả không khớp với bài (độ dài, phiên bản hoặc lời), phần còn lại được căn theo cùng một dòng thời gian; lời, thời gian theo dòng, thời gian theo từ, bản dịch và cách đọc đều lấy từ nguồn xếp hạng cao nhất khớp với các nguồn khác: Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, rồi đến các nguồn còn lại.
+Truy vấn mọi nguồn lời cùng lúc, loại các kết quả không khớp với bài (độ dài, phiên bản hoặc lời), phần còn lại được căn theo cùng một dòng thời gian; lời, thời gian theo dòng, thời gian theo từ, bản dịch và cách đọc đều lấy từ nguồn xếp hạng cao nhất khớp với các nguồn khác: Apple Music, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, Musixmatch, rồi đến các nguồn còn lại. Riêng bản dịch ưu tiên NetEase Cloud Music, QQ Music và Apple Music trước, sau đó theo cùng thứ hạng.
 
 - Cài đặt: Lời bài hát › Nguồn › Truy vấn mọi nguồn cùng lúc, hợp nhất theo thứ tự cố định
 
@@ -256,7 +255,7 @@ Hiển thị toàn bộ lời tiếng Trung bằng chữ giản thể hoặc ph�
 
 ### Tách dòng dài, gộp dòng ngắn
 
-Lời nổi, Notch, thanh menu và Touch Bar tách các dòng quá dài so với chiều rộng và gộp các dòng lướt qua quá nhanh, mỗi nơi theo chiều rộng riêng. Cửa sổ lời vẫn giữ mỗi câu một dòng. Hai công tắc riêng biệt.
+Lời nổi, thanh menu và Touch Bar tách các dòng quá dài so với chiều rộng và gộp các dòng lướt qua quá nhanh, mỗi nơi theo chiều rộng riêng. Cửa sổ lời vẫn giữ mỗi câu một dòng. Hai công tắc riêng biệt.
 
 - Tắt theo mặc định
 - Cài đặt: Lời bài hát › Thời gian & ngắt câu › Tách dòng dài
@@ -304,7 +303,7 @@ Khi bật «Tính thời gian từng chữ cho cả bài», mỗi bài phát xon
 
 ### Lời nổi trên màn hình nền
 
-Lời bài hát nổi trên mọi cửa sổ, luôn ở trên cùng, sáng lên theo từng chữ trên một quầng tối mềm giúp lời dễ đọc trên nền sáng, nền tối và ảnh. Lời xuất hiện ở giữa gần cạnh dưới màn hình; nhấn giữ rồi kéo để di chuyển, và lời tự căn vào đường giữa khi bạn kéo qua. Mỗi màn hình nhớ vị trí riêng, hoặc lời có thể đi theo màn hình chứa cửa sổ bạn đang dùng. Dòng dài được xuống dòng trước rồi thu nhỏ cả câu, không bao giờ bị cắt; khi song ca, hai ca sĩ ở hai bên trái phải hoặc mang màu khác nhau. Phát âm, bản dịch và dòng tiếp theo có thể hiển thị kèm, và phím tắt toàn cục ⇧⌘F hiện hoặc ẩn lời bất cứ lúc nào.
+Lời bài hát nổi trên mọi cửa sổ, luôn ở trên cùng, sáng lên theo từng chữ trên một quầng tối mềm giúp lời dễ đọc trên nền sáng, nền tối và ảnh. Lời xuất hiện ở giữa gần cạnh dưới màn hình; nhấn giữ rồi kéo để di chuyển, và lời tự căn vào đường giữa khi bạn kéo qua. Mỗi màn hình nhớ vị trí riêng, hoặc lời có thể đi theo màn hình chứa cửa sổ bạn đang dùng. Dòng dài được xuống dòng trước rồi thu nhỏ cả câu, không bao giờ bị cắt; khi song ca, hai ca sĩ ở hai bên trái phải hoặc mang màu khác nhau. Phát âm, bản dịch và dòng tiếp theo có thể hiển thị kèm, mỗi phần một cỡ chữ riêng, và phím tắt toàn cục ⇧⌘F hiện hoặc ẩn lời bất cứ lúc nào.
 
 - Bật theo mặc định
 - Cài đặt: Hiển thị lời › Lời nổi › Lời nổi
@@ -315,6 +314,9 @@ Lời bài hát nổi trên mọi cửa sổ, luôn ở trên cùng, sáng lên 
 - Cài đặt: Hiển thị lời › Lời nổi › Bố cục › Số dòng tối đa mỗi câu
 - Cài đặt: Hiển thị lời › Lời nổi › Bố cục › Song ca
 - Cài đặt: Hiển thị lời › Lời nổi › Chữ › Bóng đổ
+- Cài đặt: Hiển thị lời › Lời nổi › Chữ › Cỡ bản dịch
+- Cài đặt: Hiển thị lời › Lời nổi › Chữ › Cỡ phát âm
+- Cài đặt: Hiển thị lời › Lời nổi › Chữ › Cỡ dòng tiếp theo
 - Cài đặt: Hiển thị lời › Lời nổi › Nội dung › Dòng tiếp theo
 - Cài đặt: Phím tắt › Hiện/ẩn Lời nổi
 
@@ -332,7 +334,7 @@ Bóng đổ của lời nổi điều chỉnh theo thời gian thực dựa trê
 
 ### Lời trên Notch
 
-Một khung kiểu Dynamic Island cạnh notch ở đầu màn hình; máy Mac không có notch và màn hình ngoài cũng có. Mỗi bên có thể hiển thị tên bài hát, nghệ sĩ, album, ảnh bìa, nút điều khiển phát, hoặc thời gian đã phát hay còn lại, bên cạnh sóng âm chuyển động. Di chuột lên để mở rộng, với nút điều khiển, thanh tiến trình tua được, căn thời gian lời và các nút nhanh như thích hay tìm lời. Khi có quảng cáo, Notch đếm ngược thời gian còn lại.
+Một khung kiểu Dynamic Island cạnh notch ở đầu màn hình; máy Mac không có notch và màn hình ngoài cũng có. Lời dùng cùng kiểu tô sáng từng chữ và hiệu ứng chuyển dòng như lời nổi, có thể thêm một dòng bên dưới cho câu tiếp theo, bản dịch hoặc phiên âm; câu quá dài sẽ thu nhỏ trước, rồi cuộn ngang theo lời hát. Mỗi bên có thể hiển thị tên bài hát, nghệ sĩ, album, ảnh bìa, nút điều khiển phát, hoặc thời gian đã phát hay còn lại, bên cạnh sóng âm chuyển động. Di chuột lên để mở rộng, với nút điều khiển, thanh tiến trình tua được, căn thời gian lời và các nút nhanh như thích hay tìm lời. Khi có quảng cáo, Notch đếm ngược thời gian còn lại.
 
 - Tắt theo mặc định
 - Cài đặt: Hiển thị lời › Notch › Lời trên Notch
@@ -388,6 +390,7 @@ Lời toàn trang theo phong cách màn hình lời bài hát của Apple Music:
 - Cài đặt: Phím tắt › Mở Cửa sổ lời
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Nền › Nền động
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Bố cục › Làm mờ theo chiều sâu
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Nội dung › Phóng to phát âm
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Bố cục › Căn chỉnh
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Chữ › Cỡ
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Bố cục › Hiện ảnh bìa
@@ -425,15 +428,11 @@ Khi không phát nhạc, bảng thanh menu và Notch khi mở rộng hiển th�
 
 ### Giao diện
 
-Phông chữ (của hệ thống, hoặc tệp .ttf / .otf của bạn), cỡ chữ, độ đậm, màu chữ và màu nền, viền chữ và kính mờ. Đầu ra OBS có sẵn các chủ đề màu và có thể lưu chủ đề của riêng bạn; màu chữ có thể theo ảnh bìa album, còn đầu ra OBS, Notch, thanh menu và Touch Bar có thể chạy màu cầu vồng. Phím tắt cũng có thể phóng to hay thu nhỏ lời nổi ngay lập tức.
+Cửa sổ lời, Notch và thanh menu đều có phông chữ (của hệ thống, hoặc tệp .ttf / .otf của bạn), cỡ chữ và độ đậm riêng; chữ trên Notch, thanh menu và Touch Bar có thể theo ảnh bìa album hoặc chạy màu cầu vồng. Phím tắt cũng có thể phóng to hay thu nhỏ lời nổi ngay lập tức.
 
-- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Chủ đề
-- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Chủ đề của tôi
+- Cài đặt: Hiển thị lời › Cửa sổ lời › Chữ › Phông chữ
 - Cài đặt: Hiển thị lời › Notch › Dòng lời › Màu lời
 - Cài đặt: Hiển thị lời › Thanh menu › Màu › Cầu vồng
-- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Phông chữ
-- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Nền kính mờ
-- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Độ dày viền
 - Cài đặt: Phím tắt › Tăng cỡ Lời nổi
 - Cài đặt: Phím tắt › Giảm cỡ Lời nổi
 
@@ -441,22 +440,12 @@ Phông chữ (của hệ thống, hoặc tệp .ttf / .otf của bạn), cỡ ch
 
 ### Hiệu ứng karaoke theo từng chữ
 
-Mỗi chữ sáng lên khi được hát. Lời nổi và cửa sổ lời luôn sáng theo từng chữ; đầu ra OBS, Notch, thanh menu và Touch Bar đều có công tắc riêng, khi tắt, cả dòng sáng lên cùng lúc.
+Mỗi chữ sáng lên khi được hát. Lời nổi, cửa sổ lời và đầu ra OBS luôn sáng theo từng chữ; Notch, thanh menu và Touch Bar đều có công tắc riêng, khi tắt, cả dòng sáng lên cùng lúc.
 
 - Bật theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Hiệu ứng karaoke
 - Cài đặt: Hiển thị lời › Notch › Dòng lời › Hiệu ứng karaoke
 - Cài đặt: Hiển thị lời › Thanh menu › Màu › Hiệu ứng karaoke
 - Cài đặt: Hiển thị lời › Touch Bar › Màu › Hiệu ứng karaoke
-
-<a id="feature-line-transition"></a>
-
-### Hiệu ứng chuyển dòng
-
-Khi đầu ra OBS chuyển sang dòng tiếp theo, dòng cũ trượt lên và dòng mới theo sau, thay vì thay thế tại chỗ.
-
-- Tắt theo mặc định
-- Cài đặt: Hiển thị lời › Lời nổi › Kiểu đầu ra OBS › Hiệu ứng chuyển dòng
 
 <a id="feature-lock-position"></a>
 
@@ -616,13 +605,14 @@ Sóng âm ở notch nhảy theo âm thanh trình phát đang thực sự phát, 
 
 ### Lời trên web: điện thoại hoặc máy tính bảng làm màn hình phụ, hoặc nguồn trình duyệt OBS
 
-Lời bài hát trong trình duyệt web. “Lời trên web” hiển thị toàn trang ảnh bìa, thông tin bài hát và lời cuộn theo nhạc; “Đầu ra OBS” có nền trong suốt, phông chữ và màu riêng (chỉnh trong “Kiểu đầu ra OBS”), kèm thẻ tên bài (tên bài hát, nghệ sĩ và ảnh bìa) ở góc trên bên trái, có thể luôn hiện, hiện khi đổi bài hoặc không hiện. Mỗi chế độ có cổng và cài đặt mạng cục bộ riêng. Cả hai chỉ dùng được trên máy Mac này cho đến khi bạn bật “Cho phép truy cập mạng cục bộ”; khi đó, thiết bị trong cùng mạng có thể quét mã QR để kết nối, qua một liên kết kèm khóa truy cập. Khi bật “Cho phép điều khiển từ xa”, trang web còn có thể điều khiển phát và nhảy tới một dòng.
+Lời bài hát trong trình duyệt web. Lời trên web hiển thị cả trang gồm ảnh bìa, thông tin bài hát và lời cuộn theo nhạc. Đầu ra OBS có một địa chỉ nguồn trình duyệt cho mỗi kiểu: kiểu lời nổi với nền trong suốt và kiểu cửa sổ lời với nền động và ảnh bìa bên trái; cả hai được vẽ bằng cùng bộ máy hiển thị lời của ứng dụng, lần lượt theo cài đặt của lời nổi và cửa sổ lời, kích thước và tốc độ khung hình chọn riêng. Mỗi dịch vụ có cổng và cài đặt mạng cục bộ riêng. Ban đầu chỉ mở được trên máy Mac này; khi bật “Cho phép truy cập từ mạng cục bộ”, các thiết bị cùng mạng có thể mở bằng liên kết kèm khóa truy cập (Lời trên web còn có mã QR). Khi bật “Cho phép điều khiển từ xa”, trang web còn có thể điều khiển phát nhạc và nhảy tới một dòng.
 
 - Tắt theo mặc định
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Lời trên web
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Lời trên web › Cho phép truy cập mạng cục bộ
 - Cài đặt: Hiển thị lời › Lời nổi › OBS › Đầu ra OBS
-- Cài đặt: Hiển thị lời › Lời nổi › OBS › Thẻ tên bài
+- Cài đặt: Hiển thị lời › Lời nổi › OBS › Kiểu lời nổi
+- Cài đặt: Hiển thị lời › Lời nổi › OBS › Kiểu cửa sổ lời
 - Cài đặt: Hiển thị lời › Cửa sổ lời › Lời trên web › Cho phép điều khiển từ xa
 
 <a id="section-players"></a>
@@ -927,8 +917,7 @@ Tự kiểm tra phiên bản mới; đọc ghi chú phát hành và cài đặt 
 
 Gói nhật ký, báo cáo sự cố và trạng thái ứng dụng vào một tệp, đã loại bỏ thông tin đăng nhập và tên người dùng của bạn. “Báo cáo sự cố” mở một issue trên GitHub, điền sẵn phiên bản, macOS và trình phát của bạn.
 
-- Cài đặt: Giới thiệu › Chẩn đoán & dữ liệu › Xuất chẩn đoán
-- Cài đặt: Giới thiệu › Cập nhật & trợ giúp › Báo cáo sự cố
+- Cài đặt: Cài đặt chung › Chẩn đoán & dữ liệu › Xuất chẩn đoán
 
 <a id="feature-telemetry"></a>
 
@@ -936,18 +925,18 @@ Gói nhật ký, báo cáo sự cố và trạng thái ứng dụng vào một t
 
 Tối đa một lần mỗi ngày, Lyrimuse gửi phiên bản, macOS, các tính năng đang bật và bản tóm tắt sự cố tới máy chủ riêng của tác giả, để quyết định nên sửa gì trước. Không bao giờ gửi tên bài hát, nghệ sĩ, đường dẫn cục bộ hay tài khoản. Mặc định bật; tắt trong Cài đặt hoặc trên màn hình chào mừng.
 
-- Cài đặt: Giới thiệu › Chẩn đoán & dữ liệu › Gửi dữ liệu sử dụng ẩn danh
+- Cài đặt: Cài đặt chung › Chẩn đoán & dữ liệu › Gửi dữ liệu sử dụng ẩn danh
 
 <a id="section-all-settings"></a>
 
 ## Toàn bộ cài đặt
 
-Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 320 mục. Gõ tên vào ô tìm kiếm ở đầu thanh bên của Cài đặt để đi thẳng tới mục đó.
+Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 296 mục. Gõ tên vào ô tìm kiếm ở đầu thanh bên của Cài đặt để đi thẳng tới mục đó.
 
 ### Lời bài hát › Nguồn
 
 - **Nguồn lời bài hát**
-- **Truy vấn mọi nguồn cùng lúc, hợp nhất theo thứ tự cố định**: Lời, thời gian theo dòng, thời gian theo từ, bản dịch và cách đọc đều lấy từ nguồn xếp hạng cao nhất khớp với các nguồn khác, rồi căn theo cùng một dòng thời gian và ghép lại
+- **Truy vấn mọi nguồn cùng lúc, hợp nhất theo thứ tự cố định**: Lời, thời gian theo dòng, thời gian theo từ, bản dịch và cách đọc đều lấy từ nguồn xếp hạng cao nhất khớp với các nguồn khác, rồi căn theo cùng một dòng thời gian và ghép lại. Riêng bản dịch ưu tiên NetEase Cloud Music, QQ Music và Apple Music trước, sau đó theo thứ hạng bên dưới
 - **Ưu tiên lời trong tệp bài hát**: Khi phát tệp trên máy, dùng trước tệp .lrc cùng tên hoặc lời nhúng trong tệp
 - **Chọn lại khi thuật toán được cập nhật**: Đánh giá lại trong nền, có thể đổi sang bản phù hợp hơn
 - **Dùng chung lời cho các mục cùng bài**: Cùng một bản thu dùng chung một bản lời trên mọi trình phát và phiên bản album, chỉnh sửa thủ công cũng đồng bộ
@@ -1007,8 +996,8 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 320
 - **Quyền Trợ năng**
 - **Quyền ghi âm thanh hệ thống**
 - **Quyền ghi màn hình**
-- **LX Music Open API**: Lyrimuse đọc vị trí phát của LX Music và chỉnh âm lượng qua API này
-- **API của Pear Desktop**: Lyrimuse đọc ID, loại của bài đang phát và hàng chờ phát từ Pear Desktop qua API này
+- **LX Music Open API**: Cantilena đọc vị trí phát của LX Music và chỉnh âm lượng qua API này
+- **API của Pear Desktop**: Cantilena đọc ID, loại của bài đang phát và hàng chờ phát từ Pear Desktop qua API này
 - **Công cụ lời bài hát**: Đọc trạng thái phát, lấy lời bài hát và ảnh bìa
 
 ### Trình phát › Mở & thoát
@@ -1027,6 +1016,9 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 320
 ### Hiển thị lời › Lời nổi › Chữ
 
 - **Cỡ**
+- **Cỡ bản dịch**: Tỉ lệ phần trăm so với “Cỡ”, kèm theo cỡ quy đổi. Thay đổi theo “Cỡ”
+- **Cỡ phát âm**: Tỉ lệ phần trăm so với “Cỡ”, kèm theo cỡ quy đổi. Thay đổi theo “Cỡ”
+- **Cỡ dòng tiếp theo**: Tỉ lệ phần trăm so với “Cỡ”, kèm theo cỡ quy đổi. Thay đổi theo “Cỡ”
 - **Khoảng cách dòng**
 - **Độ đục phần chưa hát**: Độ sáng của những chữ chưa hát tới khi tô màu karaoke
 - **Bóng đổ**: Một quầng tối mềm nằm dưới chữ. Gần như không thấy trên nền đen, giúp chữ vẫn đọc rõ trên nền trắng hoặc nền rối; chọn Mạnh nếu vẫn khó đọc
@@ -1043,7 +1035,7 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 320
 
 - **Phát âm**
 - **Bản dịch**
-- **Dòng tiếp theo**
+- **Dòng tiếp theo**: “Khi không có bản dịch”: ẩn dòng tiếp theo khi dòng hiện tại có bản dịch, để không chồng thành bốn dòng
 
 ### Hiển thị lời › Lời nổi › Vị trí
 
@@ -1062,40 +1054,19 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 320
 
 ### Hiển thị lời › Lời nổi › OBS
 
-- **Đầu ra OBS**: Phủ lời lên khung hình phát trực tiếp dưới dạng nguồn trình duyệt, đặt chiều rộng và chiều cao bằng kích thước canvas OBS
+- **Đầu ra OBS**: Thêm nguồn trình duyệt trong OBS với một trong các địa chỉ bên dưới; hình ảnh giống hệt lời nổi hoặc cửa sổ lời trong ứng dụng
+- **Kiểu lời nổi**
+- **Kiểu cửa sổ lời**
 - **URL nguồn trình duyệt**
-- **Thẻ tên bài**: Hiện tên bài, nghệ sĩ và ảnh bìa ở góc trên bên trái
+- **Kích thước**
+- **Tốc độ khung hình**: 30 khung hình/giây đã đủ mượt; 60 khung hình/giây mượt hơn nhưng tải của ứng dụng và OBS đều tăng gấp đôi
+- **Hiện ảnh bìa và tên bài hát**: Vẽ ảnh bìa album, tên bài hát và nghệ sĩ ở bên trái, giống cột trái của cửa sổ lời; nút điều khiển phát không bấm được trong luồng phát trực tiếp nên không vẽ
+- **Nền trong suốt**: Không vẽ nền, lời đè trực tiếp lên hình phát trực tiếp. Chữ của cửa sổ lời không có bóng đổ, khó đọc trên hình sáng; nếu muốn đè lên hình, nên dùng kiểu lời nổi
 - **Cho phép truy cập mạng cục bộ**: Thiết bị trong cùng mạng có thể truy cập qua liên kết có khóa
 - **Liên kết truy cập**
 - **Liên kết dự phòng (địa chỉ IP)**
 - **Đặt lại khóa truy cập**: Các liên kết đã chia sẻ sẽ hết hiệu lực
 - **Cổng**: Sau khi đổi, cần cập nhật địa chỉ trong OBS
-- **Kiểu đầu ra OBS**
-
-### Hiển thị lời › Lời nổi › Kiểu đầu ra OBS
-
-- **Chủ đề**
-- **Chủ đề của tôi**
-- **Phông chữ**
-- **Độ đậm**
-- **Cỡ phát âm**
-- **Cỡ bản dịch**
-- **Cỡ dòng kế tiếp**
-- **Hiệu ứng karaoke**
-- **Màu chữ**
-- **Viền chữ**
-- **Màu viền**
-- **Độ dày viền**
-- **Màu chưa hát**
-- **Màu nền**
-- **Nền kính mờ**
-- **Độ dày kính**
-- **Dòng dài**: Xuống dòng (mặc định): dòng quá dài được ngắt sang dòng sau, cửa sổ cao lên theo Cuộn: mỗi dòng chỉ chiếm một hàng, phần dư cuộn ngang; với lời có thời gian theo từng chữ, cuộn theo tiến độ hát
-- **Hiệu ứng chuyển dòng**: Khi chuyển dòng, dòng tiếp theo di chuyển từ vị trí cũ lên dòng hiện tại; khi tắt, dòng đổi ngay lập tức
-- **Giãn cách phát âm**
-- **Giãn cách bản dịch**
-- **Giãn cách dòng sau**
-- **Chiều rộng**
 
 ### Hiển thị lời › Notch
 
@@ -1268,6 +1239,7 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 320
 
 - **Bản dịch**
 - **Phát âm**
+- **Phóng to phát âm**: Khi hiện cả lời gốc và phát âm, phát âm được hiển thị cỡ chính, lời gốc thu nhỏ và nằm bên dưới
 
 ### Hiển thị lời › Cửa sổ lời › Nền
 
@@ -1346,6 +1318,14 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 320
 - **Tệp cài đặt**: Chứa thông tin xác thực dạng văn bản thuần; xuất thành hai tệp cài đặt và thư viện lời, nhập sẽ ghi đè toàn bộ cài đặt
 - **Xóa tất cả cài đặt**: Chỉ xóa cài đặt trên máy Mac này, bản sao lưu và tệp đã xuất không bị ảnh hưởng; không thể hoàn tác
 
+### Cài đặt chung › Chẩn đoán & dữ liệu
+
+- **Xuất chẩn đoán**: Gói nhật ký, báo cáo sự cố và trạng thái chạy vào một tệp, đã loại bỏ thông tin đăng nhập tài khoản; vẫn chứa tên bài hát và đường dẫn trên máy, hãy kiểm tra trước khi đăng công khai
+- **Nhật ký hoạt động**: Nhật ký gốc của công cụ lời bài hát, để bạn tự kiểm tra lỗi
+- **Thư mục dữ liệu**: Văn bản thuần túy, không gồm thông tin đăng nhập tài khoản, giao diện và phím tắt; để chuyển toàn bộ, hãy dùng “Sao lưu & di chuyển”
+- **Gửi dữ liệu sử dụng ẩn danh**: Giúp cải thiện Cantilena: phiên bản, hệ thống, tính năng đã dùng và báo cáo sự cố, không gồm tên bài và tài khoản
+- **Bộ nhớ đệm**: Ảnh bìa và kết quả tra cứu có thể lấy lại
+
 ### Thử nghiệm
 
 - **Tự động ghi vào tệp bài hát**: Khi phát bài hát cục bộ, ghi lời đã chọn vào tệp
@@ -1358,32 +1338,8 @@ Toàn bộ mục trong cửa sổ Cài đặt, theo vị trí: tổng cộng 320
 ### Cập nhật phần mềm › Cài đặt cập nhật
 
 - **Tự động kiểm tra**: Kiểm tra phiên bản mới mỗi ngày một lần
-- **Tự động tải về và cài đặt**: Tải về trong nền, cài đặt khi thoát Lyrimuse
+- **Tự động tải về và cài đặt**: Tải về trong nền, cài đặt khi thoát Cantilena
 - **Bản cập nhật beta**: Bản phát hành trước, có thể không ổn định
-
-### Giới thiệu › Cập nhật & trợ giúp
-
-- **Báo cáo sự cố**: Tạo issue mới trên GitHub, tự động kèm phiên bản, hệ thống và thông tin trình phát
-- **Nhận trợ giúp**: Đặt câu hỏi trong mục Q&A của GitHub Discussions
-- **Danh sách tính năng**: Mọi tính năng, vị trí trong Cài đặt và trạng thái mặc định
-
-### Giới thiệu
-
-- **Trang web**
-- **Cộng đồng Discord**: Trò chuyện với người dùng khác, đặt câu hỏi hoặc góp ý
-- **Nhóm Telegram**: Trò chuyện với người dùng khác, đặt câu hỏi hoặc góp ý
-- **Nhóm QQ**: Trò chuyện với người dùng khác, đặt câu hỏi hoặc góp ý
-- **Thông báo bản quyền**
-- **Giấy phép của bên thứ ba**: Thành phần mã nguồn mở và từ điển
-- **Giấy phép mã nguồn mở**: GPL-3.0
-
-### Giới thiệu › Chẩn đoán & dữ liệu
-
-- **Xuất chẩn đoán**: Gói nhật ký, báo cáo sự cố và trạng thái chạy vào một tệp, đã loại bỏ thông tin đăng nhập tài khoản; vẫn chứa tên bài hát và đường dẫn trên máy, hãy kiểm tra trước khi đăng công khai
-- **Nhật ký hoạt động**: Nhật ký gốc của công cụ lời bài hát, để bạn tự kiểm tra lỗi
-- **Thư mục dữ liệu**: Văn bản thuần túy, không gồm thông tin đăng nhập tài khoản, giao diện và phím tắt; để chuyển toàn bộ, hãy dùng “Sao lưu & di chuyển”
-- **Gửi dữ liệu sử dụng ẩn danh**: Giúp cải thiện Lyrimuse: phiên bản, hệ thống, tính năng đã dùng và báo cáo sự cố, không gồm tên bài và tài khoản
-- **Bộ nhớ đệm**: Ảnh bìa và kết quả tra cứu có thể lấy lại
 
 ### Thử nghiệm › ListenBrainz
 

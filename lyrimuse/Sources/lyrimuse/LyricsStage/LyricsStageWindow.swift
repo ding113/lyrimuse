@@ -70,6 +70,8 @@ final class LyricsStageWindow: NSWindow {
         // 歌词栏、状态那一句让到左栏右边,按左栏同一份几何算(`LyricsWindowPlayerLayout.lyricsRegion`)。
         host.columnRegionProvider = { [weak self] size in self?.pane.layout(for: size).lyricsRegion }
         status.columnRegionProvider = host.columnRegionProvider
+        // 左栏次级元素的颜色档跟歌词舞台同一份参数表(调参文件 `window.playerPane`)。
+        pane.colorsProvider = { [weak self] in self?.host.listScene?.params.playerPane }
         pane.options = paneOptions
         pane.onVisibilityChange = { [weak self] _ in self?.paneVisibilityChanged() }
         pane.onScroll = { [weak self] event in self?.host.scrollWheel(with: event) }
@@ -160,6 +162,8 @@ final class LyricsStageWindow: NSWindow {
 
     private func applyIdle(visible: Bool, animated: Bool) {
         pane.setControlsHidden(!visible, animated: animated)
+        // 歌词栏右边的滚动条跟着控件一起淡入淡出(原版指示条在控件的淡出组里);没开「闲置时隐藏」时一直露着。
+        host.listScene?.setChromeVisible(visible, animated: animated)
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { standardWindowButton($0) }
         let target: CGFloat = visible || styleMask.contains(.fullScreen) ? 1 : 0
         guard animated else {
@@ -191,6 +195,8 @@ final class LyricsStageWindow: NSWindow {
     /// 动态背景开 / 关。关着时背景视图藏起来(它自己停表、不再画),露出容器的纯色。
     func setDynamicBackground(_ on: Bool) {
         if backdrop.isHidden == on { backdrop.isHidden = !on }
+        // 左栏次级元素只在封面做的背景上按背景色调染色;纯色底时退回半透明白。
+        pane.tintsWithBackground = on
     }
 
     /// 没有歌词时写在歌词位置的那一句;nil = 有歌词,不写。
@@ -239,7 +245,8 @@ final class LyricsStageWindow: NSWindow {
                                                      backdrop: dynamic ? backdrop.snapshot() : nil,
                                                      artwork: dynamic ? source.artwork : nil,
                                                      plain: CGColor(srgbRed: plain[0], green: plain[1], blue: plain[2], alpha: 1),
-                                                     region: paneLayout.lyricsRegion, overlays: paneCopy.map { [$0] } ?? [])
+                                                     region: paneLayout.lyricsRegion, overlays: paneCopy.map { [$0] } ?? [],
+                                                     scrollIndicatorVisible: host.listScene?.isScrollIndicatorShown ?? true)
         else { return nil }
         return withStatus(over: base)
     }
@@ -308,6 +315,7 @@ final class LyricsStageController {
                     self.window?.host.setParameters(StageLyricsWindowController.parameters(on: merged.set.window))
                     StageLyricsWindowController.shared.applyParameters()
                     FloatingLyricsController.shared.fileParametersChanged()
+                    NotchStageLyrics.shared.fileParametersChanged()
                     done?()
                 }
             }

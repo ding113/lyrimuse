@@ -174,11 +174,10 @@ public enum SettingsSearchCatalog {
             RowGate(notch, "行数", "notch.lyricList", "多行歌词"),
             // 「跟随音乐跳动」的入口是音浪那一行开关左边的按钮,音浪关着时按钮不在(05 章决策 147)。
             RowGate(notch, "跟随音乐跳动", "notch.equalizer", "音浪"),
-            RowGate(overlay, "未唱颜色", "overlay.karaoke", "卡拉OK效果"),
-            RowGate(overlay, "未唱颜色", "overlay.notRainbow", "文字颜色"),
-            RowGate(overlay, "描边颜色", "overlay.stroke", "文字描边"),
-            RowGate(overlay, "描边粗细", "overlay.stroke", "文字描边"),
-            RowGate(overlay, "玻璃浓淡", "overlay.glass", "毛玻璃背景"),
+            // 悬浮歌词「文字」组那三行大小:译文、读音关着,或「下一句」选了不显示时那一行不在。
+            RowGate(overlay, "译文字号", "overlay.translation", "译文"),
+            RowGate(overlay, "读音字号", "overlay.romanization", "读音"),
+            RowGate(overlay, "下一句字号", "overlay.nextLine", "下一句"),
             RowGate(touchBar, "封面位置", "touchBar.artwork", "显示封面"),
             RowGate(touchBar, "播放控制位置", "touchBar.controls", "显示播放控制"),
             RowGate(touchBar, "无译文时", "touchBar.secondaryTranslation", "副行"),
@@ -319,11 +318,6 @@ public enum SettingsSearchCatalog {
                             keywords: kw, pathKeys: ["通用"] + (group.map { [$0] } ?? []))
     }
 
-    private static func about(_ title: String, sub: String? = nil, kw: [String] = [], group: String?) -> SettingsSearchEntry {
-        SettingsSearchEntry(destination: .tab("about"), titleKey: title, subtitleKey: sub, keywords: kw,
-                            pathKeys: ["关于"] + (group.map { [$0] } ?? []))
-    }
-
     private static func softwareUpdate(_ title: String, sub: String? = nil, kw: [String] = [],
                                        group: String?) -> SettingsSearchEntry {
         SettingsSearchEntry(destination: .softwareUpdate, titleKey: title, subtitleKey: sub, keywords: kw,
@@ -350,8 +344,8 @@ public enum SettingsSearchCatalog {
                                       "Musixmatch", "LRCMux", "测试", "顺序"]),
         // 「匹配算法」随来源选择一起退役,这一行取代它;旧叫法留在关键词里,搜「匹配算法」「打分」照样落到这里。
         lyrics("fetch", "同时查询全部来源，按固定顺序聚合",
-               sub: "正文、逐句时间、逐字时间、翻译和读音，各取排名最靠前且与其他来源一致的那一份，对齐到同一时间轴后合成",
-               kw: ["聚合", "固定顺序", "优先级", "匹配算法", "智能", "顺序优先", "打分"]),
+               sub: "正文、逐句时间、逐字时间、翻译和读音，各取排名最靠前且与其他来源一致的那一份，对齐到同一时间轴后合成。翻译另按网易云音乐、QQ 音乐、Apple Music 的顺序优先，其余照下面的名次",
+               kw: ["聚合", "固定顺序", "优先级", "匹配算法", "智能", "顺序优先", "打分", "翻译顺序", "译文来源"]),
         lyrics("fetch", "优先用歌曲文件自带的歌词", sub: "播放本机文件时，先用同名 .lrc 或文件里内嵌的歌词",
                kw: ["本地歌词", "lrc", "内嵌歌词", "本机文件", "同名"]),
         lyrics("fetch", "算法更新后重新选择", sub: "在后台重新评估，可能换用更合适的版本",
@@ -372,8 +366,8 @@ public enum SettingsSearchCatalog {
                     "俄语", "希腊语", "泰语", "印地语", "阿拉伯语", "其他文字"]),
         lyrics("translation", "日语读音", sub: "标注罗马字，或只给汉字标注平假名", kw: ["假名", "平假名", "振假名", "furigana", "罗马字", "罗马音", "汉字读音", "注音"]),
         // ---- 歌词 › 时间与断句 ----
-        lyrics("display", "长句拆分", sub: "单行无法完整显示时，拆分为多段依次显示", kw: ["长句", "拆分", "断句", "换行", "折行", "滚动", "跑马灯", "宽度", "悬浮歌词", "灵动岛", "菜单栏", "触控栏"]),
-        lyrics("display", "短句合并", sub: "相邻短句可容纳于一行时合并显示", kw: ["短句", "合并", "断句", "频繁", "闪", "宽度", "悬浮歌词", "灵动岛", "菜单栏", "触控栏"]),
+        lyrics("display", "长句拆分", sub: "单行无法完整显示时，拆分为多段依次显示", kw: ["长句", "拆分", "断句", "换行", "折行", "滚动", "跑马灯", "宽度", "悬浮歌词", "菜单栏", "触控栏"]),
+        lyrics("display", "短句合并", sub: "相邻短句可容纳于一行时合并显示", kw: ["短句", "合并", "断句", "频繁", "闪", "宽度", "悬浮歌词", "菜单栏", "触控栏"]),
         lyrics("display", "音频对齐", sub: "按播放器放出的声音校正歌词时间",
                kw: ["音频对齐", "自动校准", "自动对齐", "人声", "声音", "逐字", "录音", "模型", "align", "audio"]),
         lyrics("display", "用声音校正歌词时间", sub: "开头几句校正整首的时间，下次播放直接沿用",
@@ -432,12 +426,18 @@ public enum SettingsSearchCatalog {
         player("linkage", "跟随播放器退出", kw: ["联动", "自动退出"]),
 
         // ---- 歌词显示 › 悬浮歌词 ----
-        // 新悬浮歌词(歌词舞台,UI/FloatingLyricsSettings.swift):各组常驻展开,不进抽屉;只有「OBS 输出样式」默认折叠
-        // (原悬浮歌词那一套样式,现在只给 OBS 输出用),那几行带 `inDrawer`,搜到时展开它。
+        // 新悬浮歌词(歌词舞台,UI/FloatingLyricsSettings.swift):各组常驻展开,不进抽屉(都是 `inDrawer: false`)。
         surface(.overlay, "悬浮歌词", kw: ["开关", "桌面悬浮歌词", "悬浮窗", "总开关"], inDrawer: false),
         surface(.overlay, "显示/隐藏悬浮歌词", sub: "全局快捷键，默认 ⇧⌘F",
                 kw: ["快捷键", "hotkey", "shortcut", "⇧⌘F", "Shift Command F", "开关"], inDrawer: false),
         surface(.overlay, "字号", kw: ["大小", "font size", "放大", "缩小"], group: "文字", inDrawer: false),
+        // 译文、读音、下一句的大小(相对主句字号的比例);对应那一项关着时那一行不在,见下面 `rowGates`。
+        surface(.overlay, "译文字号", kw: ["翻译", "译文", "字号", "大小", "字体大小", "translation", "font size"], group: "文字",
+                inDrawer: false),
+        surface(.overlay, "读音字号", kw: ["读音", "罗马音", "注音", "拼音", "字号", "大小", "字体大小", "romanization", "font size"],
+                group: "文字", inDrawer: false),
+        surface(.overlay, "下一句字号", kw: ["下一句", "下一行", "预览", "字号", "大小", "字体大小", "next line", "font size"],
+                group: "文字", inDrawer: false),
         surface(.overlay, "行距", kw: ["间距", "行间距", "距离", "紧凑", "spacing"], group: "文字", inDrawer: false),
         surface(.overlay, "未唱部分不透明度", kw: ["卡拉OK", "未唱", "逐字", "透明度", "不透明度", "karaoke", "opacity"],
                 group: "文字", inDrawer: false),
@@ -467,44 +467,26 @@ public enum SettingsSearchCatalog {
                 inDrawer: false),
         surface(.overlay, "全屏时隐藏", kw: ["全屏", "隐藏", "自动隐藏", "遮挡", "看视频", "玩游戏", "fullscreen"], group: "自动隐藏",
                 inDrawer: false),
-        // 「OBS」那一组(19 章):浏览器源那几行常驻;「OBS 输出样式」(原悬浮歌词那一套样式)默认折叠。
+        // 「OBS」那一组(15 章):同一个服务两种样式,各一条浏览器源地址、各自的尺寸和帧率,常驻展开。样式本身跟上面「悬浮歌词」
+        // 那几组和「歌词窗口」那一段走,原来折叠着的「OBS 输出样式」(旧悬浮歌词那一套)和歌名卡随旧 OBS 页退役。
         surface(.overlay, "OBS", kw: ["直播", "推流", "浏览器源", "录屏"], inDrawer: false),
-        surface(.overlay, "OBS 输出", sub: "作为浏览器源叠加到直播画面，宽高设为 OBS 画布尺寸",
+        surface(.overlay, "OBS 输出", sub: "在 OBS 中添加浏览器源，填入下面的地址；画面跟 App 里的悬浮歌词、歌词窗口一样",
                 kw: ["OBS", "直播", "推流", "浏览器源", "录屏", "开关"], group: "OBS", inDrawer: false),
-        surface(.overlay, "浏览器源地址", kw: ["OBS", "链接", "预览", "直播", "localhost"], group: "OBS", inDrawer: false),
-        surface(.overlay, "歌名卡", sub: "左上角显示歌名、歌手和封面",
-                kw: ["OBS", "歌名", "歌手", "封面", "正在播放", "直播", "换歌"], group: "OBS", inDrawer: false),
+        surface(.overlay, "悬浮歌词样式", kw: ["OBS", "透明", "浏览器源", "叠加", "直播", "推流"], group: "OBS", inDrawer: false),
+        surface(.overlay, "歌词窗口样式", kw: ["OBS", "歌词窗口", "动态背景", "整屏", "直播", "推流", "/window"], group: "OBS",
+                inDrawer: false),
+        surface(.overlay, "浏览器源地址", kw: ["OBS", "链接", "地址", "预览", "拷贝", "直播", "localhost"], group: "OBS", inDrawer: false),
+        surface(.overlay, "尺寸", kw: ["OBS", "分辨率", "宽高", "画布", "1080p", "1920", "4K", "resolution"], group: "OBS",
+                inDrawer: false),
+        surface(.overlay, "帧率", kw: ["OBS", "fps", "流畅", "卡顿", "开销", "frame rate"], group: "OBS", inDrawer: false),
+        surface(.overlay, "显示封面和歌名", kw: ["OBS", "封面", "歌名", "歌手", "左栏", "正在播放", "专辑"], group: "OBS", inDrawer: false),
+        surface(.overlay, "透明背景", kw: ["OBS", "透明", "背景", "叠加", "去背景"], group: "OBS", inDrawer: false),
         surface(.overlay, "允许局域网访问", sub: "同一网络中的设备可通过带密钥的链接访问",
                 kw: ["局域网", "LAN", "OBS", "推流", "另一台电脑", "双机"], group: "OBS", inDrawer: false),
         surface(.overlay, "访问链接", kw: ["OBS", ".local", "拷贝", "链接"], group: "OBS", inDrawer: false),
         surface(.overlay, "备用链接（IP 地址）", kw: ["IP", "OBS"], group: "OBS", inDrawer: false),
         surface(.overlay, "重置访问密钥", sub: "已分享的链接将失效", kw: ["密钥", "重新生成", "OBS"], group: "OBS", inDrawer: false),
         surface(.overlay, "端口", sub: "更改后需同步修改 OBS 中的地址", kw: ["port", "3940", "占用", "OBS"], group: "OBS", inDrawer: false),
-        surface(.overlay, "OBS 输出样式", kw: ["OBS", "样式", "主题", "字体", "颜色", "描边", "直播"], group: "OBS", inDrawer: false),
-        surface(.overlay, "主题", kw: ["OBS", "配色主题", "配色", "预设", "默认", "墨字白边", "卡拉OK", "夜幕卡片", "毛玻璃", "磨砂玻璃",
-                                         "纸白卡片", "霓虹", "彩虹"], group: "OBS 输出样式"),
-        surface(.overlay, "我的主题", kw: ["OBS", "自存", "保存主题", "改名", "覆盖"], group: "OBS 输出样式"),
-        surface(.overlay, "字体", kw: ["OBS", "字体族", "font"], group: "OBS 输出样式"),
-        surface(.overlay, "粗细", kw: ["OBS", "字重", "weight"], group: "OBS 输出样式"),
-        surface(.overlay, "读音大小", kw: ["OBS", "副行", "大小", "罗马音", "注音", "font size"], group: "OBS 输出样式"),
-        surface(.overlay, "译文大小", kw: ["OBS", "副行", "大小", "翻译", "font size"], group: "OBS 输出样式"),
-        surface(.overlay, "下一句大小", kw: ["OBS", "副行", "大小", "下一行", "预览", "font size"], group: "OBS 输出样式"),
-        surface(.overlay, "卡拉OK效果", kw: ["OBS", "逐字", "染色", "karaoke"], group: "OBS 输出样式"),
-        surface(.overlay, "文字颜色", alt: ["已唱颜色"], kw: ["OBS", "字色", "颜色", "跟随封面", "彩虹", "渐变"], group: "OBS 输出样式"),
-        surface(.overlay, "文字描边", kw: ["OBS", "描边", "outline"], group: "OBS 输出样式"),
-        surface(.overlay, "描边颜色", kw: ["OBS", "描边"], group: "OBS 输出样式"),
-        surface(.overlay, "描边粗细", kw: ["OBS", "描边", "粗细", "粗", "细", "outline", "width"], group: "OBS 输出样式"),
-        surface(.overlay, "未唱颜色", kw: ["OBS", "卡拉OK", "未唱", "未唱颜色", "逐字", "karaoke", "跟随封面"], group: "OBS 输出样式"),
-        surface(.overlay, "背景颜色", kw: ["OBS", "背景", "透明"], group: "OBS 输出样式"),
-        surface(.overlay, "毛玻璃背景", kw: ["OBS", "模糊", "玻璃", "blur"], group: "OBS 输出样式"),
-        surface(.overlay, "玻璃浓淡", kw: ["OBS", "模糊", "玻璃", "毛玻璃", "浓淡", "blur", "强度", "薄", "厚", "材质"],
-                group: "OBS 输出样式"),
-        surface(.overlay, "长句处理", kw: ["OBS", "换行", "滚动", "跑马灯", "折行", "长句", "太长"], group: "OBS 输出样式"),
-        surface(.overlay, "换句动画", kw: ["OBS", "动画", "过渡", "换行动画", "上移", "LyricsX"], group: "OBS 输出样式"),
-        surface(.overlay, "读音间距", kw: ["OBS", "间距", "行距", "行间距", "距离", "罗马音", "注音", "紧凑"], group: "OBS 输出样式"),
-        surface(.overlay, "译文间距", kw: ["OBS", "间距", "行距", "行间距", "距离", "翻译", "紧凑"], group: "OBS 输出样式"),
-        surface(.overlay, "下一句间距", kw: ["OBS", "间距", "行距", "行间距", "距离", "下一行", "预览", "紧凑"], group: "OBS 输出样式"),
-        surface(.overlay, "宽度", kw: ["OBS", "宽度", "pt"], group: "OBS 输出样式"),
 
         // ---- 歌词显示 › 灵动岛 ----
         surface(.notch, "灵动岛歌词", kw: ["开关", "刘海", "总开关"], inDrawer: false),
@@ -518,7 +500,7 @@ public enum SettingsSearchCatalog {
         surface(.notch, "右耳", kw: ["模块", "歌名", "歌手", "专辑", "封面", "播放控制", "已播时长", "剩余时长", "收听次数", "播放器"]),
         surface(.notch, "音浪", kw: ["频谱", "音条", "律动"], group: "左耳"),
         surface(.notch, notchFollowsAudioTitleKey,
-                sub: "按播放器正在播放的声音跳动，需允许 Lyrimuse 录制系统音频；只读取音量，不保存声音",
+                sub: "按播放器正在播放的声音跳动，需允许 Cantilena 录制系统音频；只读取音量，不保存声音",
                 kw: ["音浪", "频谱", "真实音频", "节奏", "鼓点", "系统录音"], group: "左耳"),
         surface(.notch, "宽度", kw: ["稳态宽", "pt"]),
         surface(.notch, "展开宽度", kw: ["展开态", "pt"]),
@@ -636,6 +618,8 @@ public enum SettingsSearchCatalog {
         // 「内容」组:跟菜单栏面板「显示译文 / 显示读音」、快捷键是同一份设置。
         lyricsWindow("译文", kw: ["翻译", "显示译文"], group: "内容"),
         lyricsWindow("读音", kw: ["罗马音", "罗马字", "注音", "拼音", "粤拼", "发音", "显示读音"], group: "内容"),
+        lyricsWindow("放大读音", sub: "原文和读音同时显示时，读音按正文大小显示，原文缩小放在它下面",
+                     kw: ["读音", "罗马音", "罗马字", "发音", "放大", "主次", "pronunciation", "Apple Music"], group: "内容"),
         // 「背景」组。
         lyricsWindow("动态背景", sub: "以专辑封面生成缓慢流动的背景；关闭后为深色纯色背景",
                      kw: ["背景", "封面", "流动", "动画", "Metal", "纯色", "Apple Music"], group: "背景"),
@@ -683,34 +667,25 @@ public enum SettingsSearchCatalog {
         general("设置文件", sub: "含明文凭证；导出为设置与歌词库两个文件，导入将覆盖全部设置", kw: ["导出", "导入", "备份", "JSON"], group: "备份与迁移"),
         general("清除全部设置", sub: "仅清除本机设置，备份与导出的文件不受影响；无法撤销", kw: ["重置", "恢复出厂", "删除", "清除所有设置"],
                 group: "备份与迁移"),
+        // 「诊断与数据」原在「关于」页,关于页只剩图标、名字和版本号以后整张搬到「通用」页(07 章)。
+        general("导出诊断", sub: "打包日志、崩溃记录与运行状态，已移除账号凭证；含曲目名与本机路径，公开前请检查", kw: ["诊断", "日志", "排查", "反馈"], group: "诊断与数据"),
+        general("运行日志", sub: "歌词引擎的原始日志，供自行排查", kw: ["日志", "log", "排查", "访达"], group: "诊断与数据"),
+        general("数据文件夹", sub: "纯文本格式，不含账号凭证、外观与快捷键；完整迁移请使用「备份与迁移」",
+                kw: ["config", "data", "配置", "数据", "文件夹", "路径", "Application Support"], group: "诊断与数据"),
+        general("发送匿名使用数据", sub: "用于改进 Cantilena：版本、系统、用了哪些功能和崩溃报告，不含歌名和账号",
+                kw: ["遥测", "telemetry", "analytics", "统计", "隐私", "privacy", "匿名"], group: "诊断与数据"),
+        general("缓存", sub: "可重新获取的封面与查询结果", kw: ["cache", "清理", "空间", "磁盘", "Caches"], group: "诊断与数据"),
 
-        // ---- 关于 ----
-        // 「软件更新」页。「软件更新」同时也是「关于 › 更新与帮助」卡里那一行入口的标题,目的地都是这一页。
+        // ---- 实验室、软件更新 ----
+        // 「关于」页只剩图标、名字和版本号,没有可搜的行(反馈、求助、功能清单、许可在「帮助」菜单,诊断与数据在「通用」页)。
         labs("自动写入歌曲文件", sub: "播放本地歌曲时，把确定的歌词写进文件",
              kw: ["写回", "内嵌歌词", "USLT", "标签", "歌词写入文件"]),
         labs("覆盖其他软件写入的歌词", sub: "替换前先备份原有歌词",
              kw: ["写回", "覆盖", "替换", "内嵌歌词", "备份", "歌词写入文件"]),
         softwareUpdate("软件更新", kw: ["更新", "Sparkle", "版本", "检查更新", "升级"], group: nil),
         softwareUpdate("自动检查", sub: "每天检查一次新版本", kw: ["更新", "自动"], group: "更新设置"),
-        softwareUpdate("自动下载并安装", sub: "在后台下载，退出 Lyrimuse 时安装", kw: ["更新", "自动"], group: "更新设置"),
+        softwareUpdate("自动下载并安装", sub: "在后台下载，退出 Cantilena 时安装", kw: ["更新", "自动"], group: "更新设置"),
         softwareUpdate("测试版更新", sub: "预发布版本，可能不稳定", kw: ["beta", "测试版", "预发布"], group: "更新设置"),
-        about("反馈问题", sub: "在 GitHub 新建 issue，自动附带版本、系统与播放器信息", kw: ["issue", "bug", "反馈", "建议", "github", "邮件", "邮箱", "email"], group: "更新与帮助"),
-        about("使用求助", sub: "在 GitHub 讨论区的问答分类中提问", kw: ["discussion", "求助", "提问", "问答", "help"], group: "更新与帮助"),
-        about("功能清单", sub: "全部功能、所在位置及默认状态", kw: ["全部功能", "功能列表", "功能介绍", "默认", "设置项", "features"], group: "更新与帮助"),
-        about("官网", kw: ["官网", "网站", "主页", "官方网站", "website", "homepage"], group: nil),
-        about("Discord 社区", sub: "与其他用户交流，也可在此提问或提出建议", kw: ["discord", "社区", "社群", "交流", "聊天", "community"], group: nil),
-        about("Telegram 群组", sub: "与其他用户交流，也可在此提问或提出建议", kw: ["telegram", "电报", "群组", "社群", "交流", "聊天", "community"], group: nil),
-        about("QQ 群", sub: "与其他用户交流，也可在此提问或提出建议", kw: ["qq", "QQ群", "群聊", "社群", "交流", "聊天", "community"], group: nil),
-        about("版权说明", kw: ["版权", "歌词版权"], group: nil),
-        about("第三方许可", sub: "开源组件与词典", kw: ["许可证", "开源", "license"], group: nil),
-        about("开源许可证", sub: "GPL-3.0", kw: ["GPL", "许可证", "license"], group: nil),
-        about("导出诊断", sub: "打包日志、崩溃记录与运行状态，已移除账号凭证；含曲目名与本机路径，公开前请检查", kw: ["诊断", "日志", "排查", "反馈"], group: "诊断与数据"),
-        about("运行日志", sub: "歌词引擎的原始日志，供自行排查", kw: ["日志", "log", "排查", "访达"], group: "诊断与数据"),
-        about("数据文件夹", sub: "纯文本格式，不含账号凭证、外观与快捷键；完整迁移请使用「备份与迁移」",
-              kw: ["config", "data", "配置", "数据", "文件夹", "路径", "Application Support"], group: "诊断与数据"),
-        about("发送匿名使用数据", sub: "用于改进 Lyrimuse：版本、系统、用了哪些功能和崩溃报告，不含歌名和账号",
-              kw: ["遥测", "telemetry", "analytics", "统计", "隐私", "privacy", "匿名"], group: "诊断与数据"),
-        about("缓存", sub: "可重新获取的封面与查询结果", kw: ["cache", "清理", "空间", "磁盘", "Caches"], group: "诊断与数据"),
 
         // ---- 账号 ----
         account("listenBrainz", path: ["ListenBrainz"], "账号信息", kw: ["ListenBrainz", "token", "令牌", "用户名", "连接"]),

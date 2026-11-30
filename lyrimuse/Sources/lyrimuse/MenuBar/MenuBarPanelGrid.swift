@@ -251,8 +251,8 @@ extension MenuBarPanelLayout.FooterItem {
         case .website: return L10n.t("官网")
         case .whatsNew: return L10n.t("查看本次更新…")
         case .feedback: return L10n.t("反馈问题…")
-        case .about: return L10n.t("关于 Lyrimuse")
-        case .quit: return L10n.t("退出 Lyrimuse")
+        case .about: return L10n.t("关于 Cantilena")
+        case .quit: return L10n.t("退出 Cantilena")
         }
     }
 

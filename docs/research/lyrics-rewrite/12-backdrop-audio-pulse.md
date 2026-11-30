@@ -6,7 +6,9 @@
 - 声音来源复用灵动岛音浪「跟随音乐跳动」那条进程级 tap（`RealAudioMeter`），同一个播放器不建第二条。
 - 音频对齐（`AudioAlign/`）那条立体声 tap 没动。
 
-这一篇记行为、参数从哪来、对 Lyricify 的改动和理由、验证结果，以及留给用户在真机上跑的步骤。图和原始数字在本机 scratchpad 的 `backdrop-pulse/`（不入库）。
+这一篇记行为、参数从哪来、对 Lyricify 的改动和理由、验证结果，以及留给用户在真机上跑的步骤。对照图和逐帧数字由 selftest 的取景模式生成（§4.2），不入库；2026-11-29 那一批随本机临时目录清理没了，恢复构建后重出。
+
+背景其余几项照 Apple Music 改过（审计第 43–47 条），见 `20-am-parity-backdrop.md`：按窗口宽窄分档、模糊之后的网格扭曲、换封面 0.5 s 线性、换歌的起转角度、暗 / 亮系数。律动的参数、行为都没变。律动自测里的整帧对比关掉了网格扭曲，也取整张模糊面，只看脉冲本身。
 
 ## 1. 结论速览
 
@@ -35,7 +37,7 @@
 - **调试**：
   - `debug/backdrop-pulse?bpm=&strength=` 注入合成节拍，`?live=1` 读真实音频，`?off=1` 交还；只进测试窗。
   - `debug/state` 的 `backdropPulse`、`realAudio` 两节。
-- **真机**：用户已授权「仅系统录音」。装机后在测试窗里被动观察了真实音频驱动的律动，见 §11.3。
+- **真机**：用户已授权「仅系统录音」。装机、合成节拍截图、被动观察真实音频还没做（暂停期间不编译、不装机），步骤见 §11.2、§11.3。
 
 ## 2. 文件
 
@@ -145,7 +147,7 @@ FFT 两路分五段：LowBass 30–105、BassNote 75–155、UpperBass 145–210
 
 - 选 0.45：每拍起落（0.14）跟 Lyricify 默认那一档（约 0.15）差不多。它回落慢，起落叠在一直放大着的 +16% 上；这里每拍落回 1。
 - 0.6、1 时每拍胀到 1.20、1.33，2 Hz 地一下一下胀，看久了晃眼。
-- 对照图：`backdrop-pulse/shots/blobs-pair-s*.png`（左：拍前，右：最大）。
+- 对照图：`LYRIMUSE_BACKDROP_PULSE_SHOTS=<目录> LYRIMUSE_BACKDROP_PULSE_STRENGTHS=0.4,0.45,0.6,1 lyrimuse-selftest -f backdrop-pulse --serial` 每档出一张 `blobs-pair-s*.png`（左：拍前，右：最大），另有逐帧拼图、`pulse-scales.csv` 和当封面用的 `blobs-artwork.png`（程序画的四块色斑）。
 
 ### 4.3 不做的联动
 
@@ -201,6 +203,10 @@ FFT 两路分五段：LowBass 30–105、BassNote 75–155、UpperBass 145–210
 - **ConfigPortability**：登记成这台机器的偏好，不随配置搬家。开着就要这台机器的「仅系统录音」授权，带去新机器会在第一次播放时突然弹框，同音浪开关。
 - **遥测**：「改过的设置」名单里加了这一项。
 - **「恢复默认」**：关掉（它在背景那一组）。
+- **不加强度滑杆**：
+  - 跟「歌词窗口设置只放新引擎真正认的几项、对齐 Apple Music 不给细调」一致；
+  - 默认 0.45 已按 Lyricify 默认那一档的每拍起落定（§4.2），再大就晃眼，再小看不出来，可调的余地本来就窄；
+  - 真要调，调参文件 `lyrimuse-stage-backdrop.json` 的 `bassPulseScale` 存盘即生效（§11.5）。真机上用户普遍想要别的力度时再加。
 - **设置页**：`LyricsWindowPulseRows`，在「背景亮度」下面，同一个 `if settings.lyricsWindowDynamicBackground`。
   - 提示行只在开关开着、而且能确定没授权（没问过、拒绝了、授权失效；TCC 查不到时音浪那条旁证说一直只读到静音）时出现。
   - 按钮文字和动作跟「权限与服务」那一行同一份：没问过时弹系统授权框，拒绝过 / 授权失效时开系统设置。
@@ -229,7 +235,13 @@ FFT 两路分五段：LowBass 30–105、BassNote 75–155、UpperBass 145–210
 - **只进测试窗**：调试舞台窗（`debug/stage-window`），或隐身开（压在墙纸后面）的歌词窗口。用户自己开着的歌词窗口不碰。
 - **`debug/state`**：
   - `backdropPulse.lyricsWindow` / `.stageWindow`：来源、gate、有没有在读真实音频、这一刻的缩放和脉冲值、帧率、输出延迟、提前量、最新一份响应和它晚了多久；
-  - `recent`：读真实音频时，最近 4 秒里几个脉冲、间隔中位数、折合的拍速、响应均值和最大值。只有从响应里数出来的数，不含采样。
+  - `recent`（`BassPulseRecentSummary`，只用于显示，不参与律动）：读真实音频时，**此刻往前 8 秒**里的这些数，只有从响应里数出来的数，不含采样：
+    - `entries`：几份响应；`peaks`：几个脉冲；
+    - `medianIntervalMs`：间隔中位数；`steadyShare`：间隔落在中位数 ±15% 以内的占比；
+    - `bpm`：每分钟几下，只在间隔 ≥ 4 个、`steadyShare` ≥ 0.6 时给，否则 null；
+    - `mean`、`max`：响应均值和最大值。
+
+    数脉冲用迟滞（≥ 0.5 记一下，< 0.25 再上膛），离上一下不到 0.3 s 的不算。窗口按此刻截，声音停了 8 秒就空了。时间线默认存 8 秒（`BassPulseTimeline.defaultCapacity` 960）。
   - `realAudio.engine`：两类需求、分析频率、检测器的采样率和 FFT 点数、短窗的低频电平（dB）、时刻是不是取自 `mHostTime`、那一块晚到了多少毫秒。
 - **截图**：`debug/snapshot` 截背景时先把脉冲推到此刻，再离屏画一帧。连着截几张就是一拍里的不同时刻，窗口压在墙纸后面也行。
 
@@ -259,96 +271,161 @@ FFT 两路分五段：LowBass 30–105、BassNote 75–155、UpperBass 145–210
 
 ### 11.2 装机截图（合成节拍）
 
-（装机后补）
+还没做（暂停期间不装机、不截图）。恢复后按下面做，结果补进这一节：
+
+1. 拿 install 锁。装机前先 `debug/state` 记下当时开着哪些窗口；`LYRIMUSE_VERSION=1.15.0 ./build.sh` 装机，再 `debug/state` 确认窗口跟装机前一样。
+2. 出封面：跑一遍取景模式（§4.2），用里面的 `blobs-artwork.png`。
+3. 只开测试窗，不碰用户的窗口：
+   - `cantilena://debug/checkpoint`；
+   - `cantilena://debug/stage-window?ttml=<仓库>/lyrimuse/Fixtures/lyrics-stage/duet-overlap.ttml&artwork=<封面>&invisible=1&width=1020&height=680&time=12`。
+4. 注入并连拍：
+   - `cantilena://debug/backdrop-pulse?bpm=120&strength=1`；
+   - 每隔约 1.1 秒截一张 `cantilena://debug/snapshot?window=lyrics-stage-window`。截图文件名按秒，间隔要过一秒；120 BPM 下每张正好晚 0.1 拍，八张扫过一整拍。
+   - 每张之后 `debug/state`，记 `backdropPulse.stageWindow.scale`。
+5. 再来一组 `bpm=100&strength=0.8`（预览那一档）。
+6. `debug/backdrop-pulse?off=1`，等 2.5 秒再截一张。
+7. 预期：
+   - 120 BPM、力度 1 时缩放随相位在 1.00–1.15 之间走；
+   - 有节拍时 `framesPerSecond` 60；
+   - off 之后正好 1，帧率回到 30。
 
 ### 11.3 真实音频（被动观察）
 
-（装机后补）
+还没做。用户自己在放歌时做，不放音频、不控制播放器：
+
+1. 接着 §11.2 那扇测试窗：`cantilena://debug/backdrop-pulse?live=1`。
+2. 每隔两秒 `debug/state`，记：
+   - `realAudio.engine`：`tap`、`targets`、`latencyMs`（真实设备读数）、`analysisHz`（应为 120）、`pulse` 里的 `sampleRate` / `fft` / `bassDB` / `hostTimed` / `arrivalLagMs`；
+   - `backdropPulse.stageWindow`：`readingAudio`、`audioLive`、`scale`、`framesPerSecond`、`recent`（此刻往前 8 秒：脉冲个数、间隔中位数、齐不齐、每分钟几下、响应均值和最大值，见 §9）。
+3. 判读：
+   - `recent.bpm` 稳定、落在这首歌的拍速上（或它的一半、两倍）：脉冲跟得上拍子。
+   - `bassDB`：响的流行歌应在 −25…−10 dB。整体偏低约 6 dB，说明 mixdown 是平均而不是相加，输入增益（`BassPulseDetector.defaultInputGain`）要改回 1。
+   - `hostTimed` 为 true、`arrivalLagMs` 约 10–25 ms（一块 512 帧加派发）：`mHostTime` 是这一块第一帧被 tap 收到的时刻，按「交给设备」加输出延迟是对的。接近 0 或为负要再看（§5 最后一条）。
+   - 暂停时：`callbacks` 不再涨，缩放 0.8 秒内回到 1，帧率回到 30。
+4. 截几张：`debug/snapshot?window=lyrics-stage-window`。
+5. 结束：`debug/backdrop-pulse?off=1`、`debug/restore`；对照装机前的 `debug/state` 确认窗口原样；放 install 锁。
 
 ### 11.4 全量 selftest
 
-（补）
+- **2026-11-29 20:4x**（改 `build.sh` 之前）：71 组、22716 条断言、5 条 FAIL。
+  - 3 条：lastfm 那年今日计划，跟时区有关，原本就红（`TZ=Asia/Shanghai` 下通过）；
+  - 2 条：`build.sh` 的英文还没改（本组的契约、`contracts-core` 的本地化守卫）。
+- **2026-11-30**：`build.sh` 已改（只改文本）。用 Python 按守卫的口径核对过：
+  - 英文跟 catalog 一致；
+  - 16 个语言包的 `InfoPlist.strings` 跟 catalog 一致。
+  - 这 2 条应转绿，待恢复构建后跑全量确认。
+- **生成器**：`gen-feature-list.py --check` 2026-11-30 通过。
 
 ### 11.5 留给用户在真机上跑的步骤
 
-（补）
+1. 设置 › 歌词显示 › 歌词窗口 › 背景，打开「随音乐律动」。
+   - 已授权「仅系统录音」时不会弹框；
+   - 没授权时那一行下面有提示和按钮。
+2. 打开歌词窗口，在 Spotify 或 Apple Music 放一首鼓点清楚的歌（四拍底鼓的流行、电子乐最好）。看：
+   - 背景是不是每拍轻轻胀一下、再落回去，而不是一直放大着；
+   - 安静段、只有人声和弦乐的段落基本不动；
+   - 暂停时平滑停下；窗口被挡住、最小化时停；
+   - 打开「减弱动态效果」时不跳。
+3. 跟不跟拍：
+   - 内建扬声器：画面应在鼓点同时或稍后一点动起来（按模型约 30–35 ms 开始动、约 55 ms 涨到一半，§5）。
+   - 换蓝牙耳机或 AirPlay：画面明显早于声音（一两百毫秒）或明显晚，说明 tap 时刻的语义跟假设不一样（§5），请把 `debug/state` 里 `realAudio.engine.latencyMs`、`pulse.arrivalLagMs` 记下来。
+   - 要量准：用手机慢动作（240 fps）同时拍屏幕和音箱，数鼓点到画面动之间差几帧。
+4. 看状态：`cantilena://debug/state` 的 `backdropPulse.lyricsWindow` 应为：
+   - `readingAudio: true`、`audioLive: true`；
+   - 有鼓点时 `framesPerSecond: 60`；
+   - `recent.bpm` 接近这首歌的拍速。
+5. 强度、快慢不合适时，在数据目录的 `lyrimuse-stage-backdrop.json` 里写（存盘即生效）：
+   - `{"bassPulseScale": 0.6}`：更明显（默认 0.45）；
+   - `{"bassPulseReleaseSeconds": 0.6}`：落得更慢（默认 0.4125）；
+   - `{"bassPulseLeadSeconds": 0.02}`：画面偏早时调小（默认 0.04）。
+6. 关掉开关：3 秒内 tap 拆掉，`realAudio.engine.tap` 变成 false（灵动岛音浪还在用它时除外）。
 
 ## 12. 已知不足
 
-（补）
+- **内建扬声器上偏晚**：按模型涨到一半约 55 ms，略超 45 ms 的目标。
+  - 原因：输出延迟只有 13.7 ms，提前量补不回来；结果要等一块 512 帧收齐，分析队列平均再等 4 ms。
+  - 要再快：让 tap 的 IO 回调直接叫醒分析（要在 `ProcessAudioTap` / `SampleRing` 加回调钩子，音频对齐也用这个文件），或缩小聚合设备的缓冲。都没做。
+- **没在真机上核实的假设**：tap 时刻的语义（交给设备还是出声）、单声道 mixdown 是不是左右相加。判读方法见 §11.3。
+- **电平门槛是绝对的**：播放器自己的音量滑块会改变 tap 读到的电平（系统音量不会），播放器音量调得很低时律动变弱。
+- **开头那一两拍**：一首歌开头一两下底鼓的响应偏长（慢基线从静音起步），之后正常。
+- **只认一个播放器**：同一时刻只认一个（同音浪）；不在本机出声的播放（iPhone 桥接、遥控别的设备）不跳。
+- **预览和截图**：设置页的预览只放合成节拍，不跟真实音频；设置页截图走 `cacheDisplay`，拍不到 Metal 背景（同 `09-window-replace.md` §8 的 C1）。
+- **对标没核实**：macOS「音乐」原生歌词页有没有这个效果没有核实（Lyricify 的数据标的是 iOS）。默认倍数 0.45 是按「每拍起落跟 Lyricify 默认那一档相当」定的，真机上可能要再调。
+- **调试深链 `live=1`**：窗口压在墙纸后面时也读，只供被动观察；只进测试窗。
 
-## 进度（暂停于 2026-11-29）
+## 进度（2026-11-29 暂停，11-30 恢复，只改代码和文档）
 
 ### 已完成
 
-- **Core**：
-  - `Util/BassPulseDetector.swift`（检测器、时间线、主机时钟）；
-  - `Backdrop/StageBackdropPulse.swift`（平滑器、合成节拍）；
-  - `StageBackdropParameters` 的 `bassPulse*` 参数；
-  - 几何、uniform、编码器带脉冲缩放；
-  - `LyricsWindowBackdropStyle.followsMusic`；
-  - 深链 `debug/backdrop-pulse`（`bpm/strength`、`live=1`、`off=1`）。
-- **`ProcessAudioTap.swift`**（持 audio-tap 锁改的，已释放）：采样环 16384、主机时刻锚点、`read(from:)`、`snapshot(last:)`。
-- **App**：
-  - `RealAudioMeter`：两类消费者共用一条 tap，有背景时 120 Hz；
-  - `StageBackdropView`：来源 / 登记 / 60 fps / 回落 / 截图 / 状态；
-  - 控制器：只有真窗口读真实音频，调试注入只进测试窗，`debug/state` 的 `backdropPulse`；
-  - 预览放合成节拍；
-  - 设置行 `LyricsWindowPulseRows`（开关 + 没授权提示）；
-  - `DebugDeepLinks` 处理三种深链，`debug/restore` 交还。
+- **代码**：§2 表里的文件都已写完，2026-11-29 约 20:23 全量编译通过（见下面「编译状态」）。包括：
+  - 检测器、平滑器、合成节拍、参数；
+  - 采样环（持 audio-tap 锁改的）；
+  - 共用 tap 的 meter、背景视图、控制器、预览、设置行、调试深链与 `debug/state`。
 - **设置登记**：
-  - AppSettings（默认关）、遥测名单、ConfigPortability（机器本地）、恢复默认；
-  - 搜索目录 + RowGate + 14.2 以下过滤，`settings-catalog.json` 已重新导出；
-  - 功能清单新项（16 种语言），`docs/feature-list*.md` 已重新生成；
+  - AppSettings、遥测名单、ConfigPortability、恢复默认；
+  - 搜索目录 + RowGate + 14.2 以下过滤，`settings-catalog.json`；
+  - 功能清单（16 种语言）与 `docs/feature-list*.md`；
   - 按钮台账。
-- **本地化**：
-  - 新加 2 键；
-  - `--rename` 2 键：权限用途说明「两件事 → 三件事」，Info.plist 用途说明（连 `INFO_PLIST_KEYS`）。
-- **其他**：
-  - selftest 组 `backdrop-pulse`（129 条断言），已登记进 `main.swift`；
-  - README 索引已加行；
-  - 本文 §1–§10 已写。
-- **调参定案**：带通、FFT 起音门槛、120 fps 常数、三份加权、倍数 0.45、不提亮、提前量 40 ms。
-- **真机读数**：默认输出为内建扬声器，输出延迟 13.7 ms。
+- **本地化**：新加 2 键；`--rename` 2 键（权限用途说明，Info.plist 用途说明连 `INFO_PLIST_KEYS`）。
+- **2026-11-30**：
+  - `build.sh` 第 1018 行 `NSAudioCaptureUsageDescription` 的英文改成跟 catalog 一致（持 install 锁，只改文本、没装机），Python 按 selftest 守卫的口径核对过；
+  - 本文补完 §11.2–§11.5、§12，改正 §1「真机」一条和两处临时目录的说法；
+  - 跑过 `gen-feature-list.py --check`，通过。
+- **其他**：selftest 组 `backdrop-pulse`（129 条断言）；README 索引已加行。
 
-### 进行中
+### 编译状态
 
-- **停在哪一步**：在等 install 锁，拿到后要做以下几件：
-  1. 改 `build.sh` 的英文用途说明；
-  2. 装机；
-  3. 跑 `scratchpad/backdrop-pulse/session.sh`：合成节拍截图 → 被动看真实音频 → restore。
-- **install 锁**：等锁的循环在 20:46:46 拿到过一次，暂停时什么都没做就立刻释放了。
-- **改了一半的文件**：没有，代码改动都是完整的。
-- **最近一次编译**：通过（全量 `swift build`，约 20:23）。
-- **最近一次全量 selftest**：71 组，22716 条断言，5 条 FAIL：
-  - 3 条：lastfm 那年今日计划，跟时区有关，原本就红；
-  - 2 条：`build.sh` 的英文还没改，跟 catalog 不一致（`backdrop-pulse` 契约、`contracts-core` 本地化守卫）。在改 `build.sh` 之前，别人跑全量也会看到这 2 条。
-- **已装的 App**：同事约 20:0x 装的，已经带着本功能的中间版本。
+- **Swift**：2026-11-30 没有改动。11-29 之后改的只有 `build.sh` 的一句英文和文档。
+- **最近一次**：全量编译通过（11-29 约 20:23）；全量 selftest 71 组、22716 条断言、5 条 FAIL（§11.4），其中 2 条已由 11-30 的 `build.sh` 改动修掉，待确认。
+- **临时目录**：本机临时目录 11-30 凌晨被清空，连同共用的锁目录 `locks/` 也没了；恢复时用 `mkdir -p` 重建了空的 `locks/`。
+  - 11-29 的取景图、逐帧 CSV、截图脚本、装机前的 `debug/state` 快照都随之没了；
+  - 取景图能用 selftest 重出（§4.2），截图步骤已写进 §11.2，装机前的状态到时重记。
 
-### 待做
+### 恢复构建后的验证顺序
 
-1. **改 `build.sh`**（持 install 锁）：约 1018 行英文改成
-   「Cantilena analyzes what the player is playing, on this Mac only, to correct lyric timing and make the notch audio wave and the lyrics window background move with the music. Audio is never recorded, saved or uploaded」
-   （跟 catalog 的 en 一字不差）。改完重跑全量 selftest。
-2. **装机并确认窗口恢复**：`LYRIMUSE_VERSION=1.15.0 ./build.sh`。对照 `scratchpad/backdrop-pulse/state-before-install.json`：
-   - 歌词窗口关着；悬浮歌词开着；灵动岛、菜单栏关着；
-   - 当时还有同事隐身开的调试舞台窗。
-3. **屏上测试**：
-   - `session.sh synthetic`：checkpoint → 墙纸后调试舞台窗（夹具 + `shots/blobs-artwork.png`）→ 120 / 100 BPM 连拍 + 状态；
-   - 用户放歌时跑 `session.sh live`，被动观察。要记的读数：
-     - `realAudio.engine.latencyMs`、`pulse.hostTimed`、`arrivalLagMs`、`bassDB`；
-     - `backdropPulse.stageWindow.recent.bpm`。
-   - 最后 `session.sh restore`。
-4. **补文档**：§11.2–§11.5（截图路径、真实音频读数、全量结果、留给用户的真机步骤）和 §12；可选补一张设置页「随音乐律动」那一行的截图。
+1. 全量 `swift build`（`DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer`）。
+2. 跑相关几组：`lyrimuse-selftest -f backdrop-pulse -f contracts-core -f stage-backdrop -f real-audio -f lyrics-window -f settings-search -f deep-links -f telemetry`。预期全过：`build.sh` 那 2 条转绿。
+3. 跑全量 selftest。预期只剩 3 条 lastfm（时区），`TZ=Asia/Shanghai` 下全过。
+4. 跑取景模式重出对照图和封面（§4.2），看一眼 `blobs-pair-s0.45.png`。
+5. 拿 install 锁，按 §11.2 装机、确认窗口恢复、合成节拍连拍。用户在放歌时按 §11.3 被动观察，记下真实设备的 `latencyMs`、`hostTimed`、`arrivalLagMs`、`bassDB`、`recent.bpm`。最后 `debug/restore`，放锁。
+6. 把结果补进 §11.2–§11.4，改 §1「真机」一条；读数跟 §5、§11.3 的假设不一致时，按那里写的改法改，重编重测。
 
 ### 已知问题
 
-- **内建扬声器上的延迟**：输出延迟 13.7 ms，提前量补不回来。按模型，底鼓之后约 30–35 ms 开始动、约 55 ms 升到一半，后者略超 45 ms 的目标。要再快得让 tap 的 IO 回调直接叫醒分析，这要改 `ProcessAudioTap`，没做。
-- **没在真机上核实的假设**：
-  - tap 的时刻是「交给设备」还是「出声」；
-  - 单声道 mixdown 是左右相加（输入乘 0.5 的依据）。
-- **别人的新设置还没登记**：`gen-feature-list.py --check` 和 `check-quick-controls.py` 报了几项，都不是本功能的：
-  - 「开头几句校正」「计算完整逐字时间」；
-  - 「系统录音权限」行的按钮台账；
-  - 「屏幕录制权限」「随背景自动调整」；
-  - 已删的「匹配算法」还在台账里。
+- 见 §12。最要紧的两条：
+  - 内建扬声器上涨到一半约 55 ms（模型），略超目标；
+  - tap 时刻语义和 mixdown 相加这两个假设没在真机上核实。
+- 不是本功能的：`check-quick-controls.py` 11-30 报的「没登记」都是别人新加的设置（聚合来源、音频对齐那几项）。
+
+### 屏上验证与修正（2026-11-30）
+
+**协调者在屏上验证，律动通过**
+- 合成节拍 120 BPM：缩放 1.000–1.148，有节拍时 60 fps；关掉后回到 1 和 30 fps。
+- 用户放歌时被动观察：
+  - tap 在，分析 120 Hz，到达延迟 10.7–11.8 ms；
+  - 鼓点时缩放到 1.148，暂停后回落；
+  - 输出延迟先是 14 ms、后来 171 ms，因为用户中途换了输出设备。
+
+**发现两处调试读数的问题，已修**（只改了代码，没有编译、没有测试）
+- **`recent` 不过期**：声音停了以后，还显示停之前 4 s 的数。
+  - 原因：窗口按最后一份响应截，不按此刻截。
+  - 改法：改成此刻往前 8 秒，停了 8 秒就空了。
+- **拍速读数不稳**：同一首歌读到过 92.3 和 313，还有一次从 36.9 跳到 313。
+  - 原因：底鼓之后贝斯又冒一下（约 0.19 s 后），被数成两下；另外 4 s 里间隔太少，中位数跟着少数几个乱跳。
+  - 改法：
+    - 加最短间隔 0.3 s，离上一下不到 0.3 s 的不算；
+    - 窗口拉长到 8 s；
+    - 只在间隔够多、够齐时给拍速，乱的给 null，不再给跳来跳去的数。
+- 这个读数只用于调试显示，不参与律动：画面只吃逐份响应。
+- 逻辑放进 Core 的 `BassPulseRecentSummary`（`BassPulseDetector.swift`），视图只负责调用。
+
+**新加的自测**（在 `BackdropPulseTests` 里）
+- 120 BPM、每拍后 0.19 s 贝斯又冒一下：读 120、16 拍算 16 下。旧读法在这里会读出 313 那种数。
+- 每四拍漏一拍：读数还是 120。
+- 间隔乱的、或间隔不够 4 个：不给拍速。
+- 按此刻过期：停了 4 s 只剩后一半，停了 8 s 全空。
+- 时间线默认存 8 秒；视图按此刻截的源码契约。
+
+**律动自测里的整帧对比**：已经关掉网格扭曲、取整张模糊面，只看脉冲（见 `20-am-parity-backdrop.md`）。
+
+**待做**：编译，跑 `backdrop-pulse` 组。

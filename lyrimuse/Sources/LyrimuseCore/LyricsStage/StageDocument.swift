@@ -66,12 +66,17 @@ public struct StageLine: Equatable, Sendable {
     public var background: [StageSyllable]
     public var translation: String?
     public var transliteration: StageTransliteration?
+    /// 背景人声自己的译文、读音(Apple TTML 里 `<text for>` 内的 x-bg 段;AMLL 背景人声 span 里嵌的 x-translation / x-roman)。
+    /// 原文照存(括号也在),显示时去括号由渲染侧做(`StageDuet.backgroundDisplayText`)。没有就是 nil。
+    public var backgroundTranslation: String?
+    public var backgroundTransliteration: StageTransliteration?
     /// 这一行前面原文有空行(新的一段)。只有没有时间轴的整页(`StageDocument.Timing.none`)按它多空一段;跟唱时不看。
     public var startsStanza: Bool
 
     public init(index: Int, key: String, beginMs: Int, endMs: Int, agentID: String? = nil, lineSynced: Bool = false,
                 main: [StageSyllable], background: [StageSyllable] = [], translation: String? = nil,
-                transliteration: StageTransliteration? = nil, startsStanza: Bool = false) {
+                transliteration: StageTransliteration? = nil, startsStanza: Bool = false,
+                backgroundTranslation: String? = nil, backgroundTransliteration: StageTransliteration? = nil) {
         self.index = index
         self.key = key
         self.beginMs = beginMs
@@ -82,6 +87,8 @@ public struct StageLine: Equatable, Sendable {
         self.translation = translation
         self.transliteration = transliteration
         self.startsStanza = startsStanza
+        self.backgroundTranslation = backgroundTranslation
+        self.backgroundTransliteration = backgroundTransliteration
         let syllableEnd = (main + background).map(\.endMs).max() ?? beginMs
         self.endMs = max(endMs, beginMs, syllableEnd)
     }
@@ -124,10 +131,15 @@ public struct StageDocument: Equatable, Sendable {
     public var songwriters: [String]
     public var translationLanguage: String?
     public var transliterationLanguage: String?
+    /// 译文 / 读音是机器自动生成的:Apple TTML 的 `automaticallyCreated="true"`,聚合 TTML 的 `lm:auto="true"`(06 文档 TTML Profile)。
+    /// 歌词窗口末尾据此写一句「自动生成」(AM `automaticallyCreatedDisclaimerFont`)。
+    public var translationAutomaticallyCreated: Bool
+    public var transliterationAutomaticallyCreated: Bool
 
     public init(timing: Timing = .word, language: String? = nil, durationMs: Int? = nil, agents: [StageAgent] = [],
                 lines: [StageLine], songwriters: [String] = [], translationLanguage: String? = nil,
-                transliterationLanguage: String? = nil) {
+                transliterationLanguage: String? = nil, translationAutomaticallyCreated: Bool = false,
+                transliterationAutomaticallyCreated: Bool = false) {
         self.timing = timing
         self.language = language
         self.durationMs = durationMs
@@ -136,6 +148,8 @@ public struct StageDocument: Equatable, Sendable {
         self.songwriters = songwriters
         self.translationLanguage = translationLanguage
         self.transliterationLanguage = transliterationLanguage
+        self.translationAutomaticallyCreated = translationAutomaticallyCreated
+        self.transliterationAutomaticallyCreated = transliterationAutomaticallyCreated
     }
 
     public static let empty = StageDocument(timing: .none, lines: [])
@@ -242,6 +256,13 @@ public enum StageDuet {
         syllables[0].text.removeFirst()
         syllables[syllables.count - 1].text.removeLast()
         return syllables.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    /// 背景人声的译文、读音显示用的文字:同 `backgroundDisplaySyllables`,只去掉成对包住整段的那一对括号。
+    public static func backgroundDisplayText(_ raw: String) -> String {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard enclosingPairCloses(text) else { return text }
+        return String(text.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// 文字是不是被一对括号整段包住:开头的开括号,它的配对正好是最后一个字。

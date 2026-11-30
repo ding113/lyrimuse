@@ -241,11 +241,15 @@ func TestLyricsAggregationJSONShape(t *testing.T) {
 			t.Errorf("缺键 %q: %s", k, top["lyrics_aggregation"])
 		}
 	}
-	// 契约的八个键之外只许有两个可选键:matched(正文基准那一条的身份)、covers(对上了的其余候选的封面)。
+	// 契约的八个键之外只许有三个可选键:matched(正文基准那一条的身份)、covers(对上了的其余候选的封面)、
+	// priority(合成时的来源名次指纹,名次改了之后播到时按新名次重新合成,见 needsLyricsReaggregate)。
 	for k := range agg {
-		if !slices.Contains(want, k) && k != "matched" && k != "covers" {
+		if !slices.Contains(want, k) && k != "matched" && k != "covers" && k != "priority" {
 			t.Errorf("多出了契约之外的键 %q: %s", k, top["lyrics_aggregation"])
 		}
+	}
+	if got := string(agg["priority"]); got != strconv.Quote(lyricsagg.PrioritySignature()) {
+		t.Errorf("priority 记的是这一轮合成用的名次指纹: %s", got)
 	}
 	// matched 照正文基准(applemusic)那一条报的写;covers 只收对上了的(qq),被闸挡下的 kugou 那张不收。
 	if got := string(agg["matched"]); got != `{"source":"applemusic","artist":"Gloam Pine","title":"Song","album":"Album","duration_secs":61.5,"cover":"https://img.example/apple.jpg"}` {
@@ -254,7 +258,7 @@ func TestLyricsAggregationJSONShape(t *testing.T) {
 	if got := string(agg["covers"]); got != `[{"source":"qq","url":"https://img.example/qq.jpg","album":"Album"}]` {
 		t.Errorf("covers: %s", got)
 	}
-	if string(agg["pipeline"]) != "1" || string(agg["at"]) != `"2026-11-29T15:04:05Z"` || string(agg["audio"]) != "null" ||
+	if string(agg["pipeline"]) != strconv.Itoa(lyricsagg.PipelineVersion) || string(agg["at"]) != `"2026-11-29T15:04:05Z"` || string(agg["audio"]) != "null" ||
 		string(agg["text_source"]) != `"applemusic"` || string(agg["time_base"]) != `"applemusic"` {
 		t.Errorf("标量: %s", top["lyrics_aggregation"])
 	}
@@ -262,8 +266,8 @@ func TestLyricsAggregationJSONShape(t *testing.T) {
 	if err := json.Unmarshal(agg["features"], &features); err != nil || len(features) == 0 {
 		t.Fatalf("features: %s", agg["features"])
 	}
-	allowed := map[string]bool{"text": true, "line_timing": true, "syllables": true, "translation": true, "transliteration": true,
-		"speakers": true, "background": true}
+	allowed := map[string]bool{"text": true, "line_timing": true, "syllables": true, "subword_timing": true, "translation": true,
+		"transliteration": true, "speakers": true, "background": true}
 	for _, f := range features {
 		if !allowed[f["name"].(string)] {
 			t.Errorf("特性名不在契约里: %v", f)
@@ -396,6 +400,15 @@ func TestAutoLyricsReplaceRules(t *testing.T) {
 	round = append(round, scoredLyricCandidateResult{Source: "qq", Score: -1}, scoredLyricCandidateResult{Source: "kugou", Score: 5})
 	if !autoLyricsDecidable(agg, key, round) {
 		t.Error("出处里的来源都回了话(哪怕给的不能用):可判")
+	}
+	// 逐音节那一项的来源也算(21-syllable-layer.md §4.5)。
+	agg.LyricsAggregation.Features = append(agg.LyricsAggregation.Features, lyricsagg.FeatureProv{Name: "subword_timing", Source: "amll"})
+	if autoLyricsDecidable(agg, key, round) {
+		t.Error("逐音节来源 amll 这一轮没回话:不判")
+	}
+	round = append(round, scoredLyricCandidateResult{Source: "amll", Score: -1})
+	if !autoLyricsDecidable(agg, key, round) {
+		t.Error("逐音节来源也回了话:可判")
 	}
 	if empty := (enrichEntry{}); !autoLyricsUpgradeApplies(empty, key, nil, al, 60) {
 		t.Error("没歌词时有结果就填")
@@ -656,5 +669,193 @@ func TestRescoreReaggregatesOldScorerEntryEndToEnd(t *testing.T) {
 	}
 	if needsLyricsRescore(e, false, true) {
 		t.Error("跟上之后不再重评")
+	}
+}
+
+// 2026-11-30 用户把 Musixmatch 调到酷狗之后:名次表本身,以及按旧名次合成的老条目只在播到时按新名次重新合成(不动打分版本号,
+// 全量扫库、按组重搜也就不会因为改名次把整个库重新过一遍)。
+func TestAggregationPriorityAndReaggregateOnPlay(t *testing.T) {
+	want := []string{"applemusic", "amll", "netease", "qq", "soda", "kugou", "musixmatch", "lrclib"}
+	if got := lyricsagg.DefaultPriority[:len(want)]; !slices.Equal(got, want) {
+		t.Fatalf("名次: %v", got)
+	}
+	sig := lyricsagg.PrioritySignature()
+	if len(sig) != 16 || strings.Trim(sig, "0123456789abcdef") != "" {
+		t.Fatalf("指纹是 16 位十六进制: %q", sig)
+	}
+	// 改名次之前那张表(Musixmatch 排第二)的指纹跟现在的不一样。
+	old := lyricsagg.PrioritySignatureOf([]string{"applemusic", "musixmatch", "amll", "netease", "qq", "soda", "kugou",
+		"lrclib", "kuwo", "migu", "lyricfind", "deezer", "vibe", "genie", "petitlyrics", "zing", "megalobiz"})
+	if old == sig || lyricsagg.PrioritySignatureFor(lyricsagg.DefaultPriority, lyricsagg.FeaturePriority) != sig {
+		t.Fatalf("名次换了指纹要变,同一张表指纹不变: old=%s now=%s", old, sig)
+	}
+	// 2026-11-30 用户定译文名次:网易云 › QQ › Apple Music › 其余。按部分覆盖的表也算进指纹:只换译文名次照样要重新合成。
+	if tr := lyricsagg.FeaturePriority["translation"]; !slices.Equal(tr, []string{"netease", "qq", "applemusic"}) {
+		t.Fatalf("译文名次: %v", tr)
+	}
+	globalOnly := lyricsagg.PrioritySignatureOf(lyricsagg.DefaultPriority)
+	if globalOnly == sig {
+		t.Fatal("指纹要连按部分覆盖的名次一起算")
+	}
+
+	now := time.Now()
+	current := enrichEntry{Lyrics: bt("[00:01.00]x"), LyricsScoringVersion: lyricsScoringVersion, LyricsScoringRevision: lyricsScoringRevision}
+	stale := current
+	stale.LyricsAggregation = &lyricsAggregation{TextSource: "musixmatch", Priority: old, Pipeline: lyricsagg.PipelineVersion}
+	legacy := current
+	legacy.LyricsAggregation = &lyricsAggregation{TextSource: "musixmatch"} // 改名次之前合成的,没有这个键
+	trOnly := current
+	trOnly.LyricsAggregation = &lyricsAggregation{TextSource: "applemusic", Priority: globalOnly, Pipeline: lyricsagg.PipelineVersion}
+	oldRules := current
+	oldRules.LyricsAggregation = &lyricsAggregation{TextSource: "applemusic", Priority: sig, Pipeline: 1} // 加逐音节层之前合成的
+	fresh := current
+	fresh.LyricsAggregation = &lyricsAggregation{TextSource: "netease", Priority: sig, Pipeline: lyricsagg.PipelineVersion}
+	if !needsLyricsReaggregate(stale, false, true, now) || !needsLyricsReaggregate(legacy, false, true, now) {
+		t.Error("按旧名次合成的(包括没记名次的老条目)播到时要按新名次重新合成")
+	}
+	if !needsLyricsReaggregate(trOnly, false, true, now) {
+		t.Error("只是译文名次不一样的也重新合成")
+	}
+	if !needsLyricsReaggregate(oldRules, false, true, now) {
+		t.Error("名次一样、合成规则旧(管线版本落后)的也重新合成")
+	}
+	if needsLyricsRescore(stale, false, true) {
+		t.Error("打分版本没动:不走版本落后那条路")
+	}
+	if needsLyricsReaggregate(fresh, false, true, now) || needsLyricsReaggregate(current, false, true, now) {
+		t.Error("按现在的名次合成的、不是聚合结果的,都不动")
+	}
+	manual := stale
+	manual.ManualLyrics = true
+	instrumental := stale
+	instrumental.Instrumental = true
+	if needsLyricsReaggregate(manual, false, true, now) || needsLyricsReaggregate(instrumental, false, true, now) ||
+		needsLyricsReaggregate(stale, true, true, now) || needsLyricsReaggregate(stale, false, false, now) {
+		t.Error("手改、纯音乐、钉过时间轴、关了「自动跟进算法升级」的都不动")
+	}
+	recent := stale
+	recent.LyricsRescoreTS = now.Add(-time.Minute).Unix()
+	if needsLyricsReaggregate(recent, false, true, now) {
+		t.Error("刚重搜过一轮的,隔开 lyricsRescoreDeferInterval 再来")
+	}
+	if !needsLyricsReaggregate(recent, false, true, now.Add(lyricsRescoreDeferInterval+time.Minute)) {
+		t.Error("过了间隔再来")
+	}
+	tried := stale
+	tried.LyricsRescoreVersion, tried.LyricsRescoreRevision = lyricsScoringVersion, lyricsScoringRevision
+	tried.LyricsRescoreCount = lyricsRescoreMaxAttempts
+	if needsLyricsReaggregate(tried, false, true, now) {
+		t.Error("这一版打分规则下试满次数的不再试")
+	}
+}
+
+// aggTestSylYRC:按「词用空格分、音节用 | 分」的写法造逐音节 YRC,行时间同 aggTestLRC(每 4 秒一行),每个音节 200ms。
+func aggTestSylYRC(startMs int, specs ...string) string {
+	var b strings.Builder
+	for i, spec := range specs {
+		st := startMs + i*4000
+		t := st
+		var body strings.Builder
+		words := strings.Fields(spec)
+		for wi, w := range words {
+			parts := strings.Split(w, "|")
+			for pi, p := range parts {
+				text := p
+				if pi == len(parts)-1 && wi < len(words)-1 {
+					text += " "
+				}
+				body.WriteString("(" + strconv.Itoa(t) + ",200,0)" + text)
+				t += 200
+			}
+		}
+		b.WriteString("[" + strconv.Itoa(st) + "," + strconv.Itoa(t-st) + "]" + body.String() + "\n")
+	}
+	return b.String()
+}
+
+// 逐音节层(21-syllable-layer.md):Apple 只有逐行、AMLL 按音节切时,逐字、逐音节都取 AMLL;条目出处里多一项 subword_timing、
+// AMLL 那条候选标 subword,管线版本是现在的;写回的 YRC 里同一个词的几个音节挨着(中间没有空格)。正文是合成的假词。
+func TestAutoLyricsSubwordLayer(t *testing.T) {
+	withAggTestFeatures(t)
+	specs := []string{"lu|men a|ri|on ve|lo", "so|ra mi|ne|ral tun", "ka|la|ri drift on", "pe|ra|la nim|bus ta|ro", "o|ri|el fen sa|li|ma"}
+	plain := make([]string, len(specs))
+	for i, s := range specs {
+		plain[i] = strings.ReplaceAll(s, "|", "")
+	}
+	lrc := aggTestLRC(1000, plain...)
+	scored := []scoredLyricCandidateResult{
+		{Source: "applemusic", Score: 500, Lyrics: lrc},
+		{Source: "amll", Score: 400, Lyrics: lrc, LyricsYRC: aggTestSylYRC(1000, specs...), HasWordTiming: true},
+	}
+	al := autoLyricsFor("Artist", "Song", "Album", 60, scored, "")
+	if al == nil || al.agg == nil {
+		t.Fatal("没有聚合结果")
+	}
+	if al.agg.Pipeline != lyricsagg.PipelineVersion {
+		t.Errorf("管线版本: %d", al.agg.Pipeline)
+	}
+	feature := func(name string) lyricsagg.FeatureProv {
+		for _, f := range al.agg.Features {
+			if f.Name == name {
+				return f
+			}
+		}
+		return lyricsagg.FeatureProv{}
+	}
+	if f := feature("syllables"); f.Source != "amll" {
+		t.Errorf("逐字取 AMLL: %+v", al.agg.Features)
+	}
+	if f := feature("subword_timing"); f.Source != "amll" || f.Coverage != 1 {
+		t.Errorf("逐音节取 AMLL、条目里用契约的写法: %+v", al.agg.Features)
+	}
+	for _, c := range al.agg.Candidates {
+		if c.Subword != (c.Source == "amll") {
+			t.Errorf("只有 AMLL 标 subword: %+v", c)
+		}
+	}
+	if !strings.Contains(al.pick.LyricsYRC, ")lu(") || !strings.Contains(al.pick.LyricsYRC, ")men (") {
+		t.Errorf("写回的 YRC 里同一个词的音节挨着: %s", al.pick.LyricsYRC)
+	}
+	if !slices.Contains(al.agg.dependsOn(), "amll") {
+		t.Errorf("出处依赖 AMLL: %v", al.agg.dependsOn())
+	}
+}
+
+// 2026-11-30 用户定译文名次:网易云 › QQ 音乐 › Apple Music › 其余。正文照旧取 Apple Music,译文取网易云的(写进条目是借来的
+// 那一份);没有网易云时取 QQ。译文是合成的标记。
+func TestAutoLyricsTranslationOrder(t *testing.T) {
+	withAggTestFeatures(t)
+	lrc := aggTestLRC(1000, aggTestLines...)
+	trOf := func(tag string) string {
+		return aggTestLRC(1000, tag+"一", tag+"二", tag+"三", tag+"四", tag+"五")
+	}
+	scored := []scoredLyricCandidateResult{
+		{Source: "applemusic", Score: 500, Lyrics: lrc, LyricsTr: trOf("苹"), LyricsTrLang: "zh"},
+		{Source: "qq", Score: 450, Lyrics: lrc, LyricsTr: trOf("企"), LyricsTrLang: "zh"},
+		{Source: "netease", Score: 400, Lyrics: lrc, LyricsTr: trOf("网"), LyricsTrLang: "zh"},
+	}
+	al := autoLyricsFor("Artist", "Song", "Album", 60, scored, "")
+	if al == nil || al.agg == nil {
+		t.Fatal("没有聚合结果")
+	}
+	if al.agg.TextSource != "applemusic" || al.pick.LyricsTrFrom != "netease" || !strings.Contains(al.pick.LyricsTr, "网一") {
+		t.Errorf("正文 Apple Music、译文网易云: text=%s from=%s tr=%q", al.agg.TextSource, al.pick.LyricsTrFrom, al.pick.LyricsTr)
+	}
+	noNetease := autoLyricsFor("Artist", "Song", "Album", 60, scored[:2], "")
+	if noNetease == nil || noNetease.pick.LyricsTrFrom != "qq" {
+		t.Errorf("没有网易云取 QQ: %+v", noNetease)
+	}
+}
+
+// 用户导入、选了「优先使用」的那一份,单独定了名次的译文也排第一(aggFeaturePriority 在每张按部分覆盖的表前面加 import);
+// 表本身(网易云 › QQ › Apple Music)不动,包里的 FeaturePriority 也不被改写。
+func TestAggFeaturePriorityPutsImportFirst(t *testing.T) {
+	got := aggOptions("").FeaturePriority["translation"]
+	want := append([]string{importLyricsSource}, lyricsagg.FeaturePriority["translation"]...)
+	if !slices.Equal(got, want) {
+		t.Errorf("译文名次 = %v,想要 %v", got, want)
+	}
+	if lyricsagg.FeaturePriority["translation"][0] == importLyricsSource {
+		t.Errorf("包里的 FeaturePriority 被改写了: %v", lyricsagg.FeaturePriority["translation"])
 	}
 }

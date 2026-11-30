@@ -3,16 +3,14 @@ import QuartzCore
 import SwiftUI
 import LyrimuseCore
 
-/// 间奏「•••」(Apple Music 歌词页同款)的呼吸圆点本体。悬浮歌词 / 歌词窗口 / 灵动岛共用
-/// 这一个视图;菜单栏那一面用不了 SwiftUI(状态栏项里没有活的视图可挂,见
-/// `MenuBarScrollingLabel` 头注),它自己用 CALayer 排三颗点,但**曲线走同一份
-/// `GapDotsCurve`**(LyrimuseCore,selftest 钉住)——视图搬不过去,常数不能也跟着各写一份。
+/// 间奏「•••」(Apple Music 歌词页同款)的呼吸圆点本体(`GapDotsNSView`),网页歌词副屏的图层列表(`LyricsLayerList`)在用;
+/// 菜单栏那一面用不了视图(状态栏项里没有活的视图可挂,见 `MenuBarScrollingLabel` 头注),它自己用 CALayer 排三颗点,但
+/// **曲线走同一份 `GapDotsCurve`**(LyrimuseCore,selftest 钉住)。悬浮歌词、歌词窗口、灵动岛的间奏点在歌词舞台里
+/// (`StageInterludeNode`、`StageOverlayDotsNode`)。
 ///
 /// ## 动画交给 Core Animation
 ///
-/// 原来是 30Hz `TimelineView` 每拍现算三颗点的亮度与缩放:这个视图挂在灵动岛 / 悬浮歌词 / 歌词窗口里,
-/// 间奏期间它每拍都带着整扇窗口走一遍布局 + 显示列表 + 图层提交(跟逐字填色搬图层之前同一个问题)。
-/// 现在两条曲线都是**播放位置的纯函数**、间奏的起止时间又是已知的,于是一次排好交给渲染服务:
+/// 两条曲线都是**播放位置的纯函数**、间奏的起止时间又是已知的,于是一次排好交给渲染服务:
 ///   - 点亮进度:随时间线性推进,`opacity(dot:progress:)` 在 progress = i/3、(i+1)/3 处折一下 ——
 ///     每颗点 4 个关键帧就是精确的,不用采样;
 ///   - 呼吸:`breathe(atMs:)` 以 `breathePeriodMs` 为周期,排一个周期(30 点/秒)无限循环,按此刻的
@@ -21,44 +19,8 @@ import LyrimuseCore
 /// 结束整段采样成一条关键帧,每颗点绕自己的中心放大、再横挪让间隙不变,整组从对齐那一侧张开。
 /// 重装时机:起止时间 / 在播 / 可见 / 减弱动态效果 / 时间基准(`timingEpoch`)变了,以及每 3 秒对一次表(拖动进度 / 锚点重发会让
 /// 位置跳一下,偏差超过 250ms 就按新位置重排)。暂停 / 看不见时摘掉动画、定格在此刻的样子。
-///
-/// 位置入参仍是闭包(`currentPositionMs`):装动画、对表时各现读一次,不再每帧调。
-struct LyricsGapDotsView: View {
-    let startMs: Int
-    let endMs: Int
-    let dotSize: CGFloat
-    let spacing: CGFloat
-    let color: Color
-    let isPlaying: Bool
-    let isVisible: Bool
-    let reduceMotion: Bool
-    /// 时间基准的指纹(`LyricsTimingEpoch.of`):一变就按新位置重排。暂停时拖进度、重新锚定都靠它,
-    /// 别的入参一个没变时位置闭包不会被重读。
-    let timingEpoch: Int
-    /// 播放速率(锚点的 `rate`,没报时传 0 也按 1 倍速),动画时长与对表都按它换算。
-    var rate: Double = 1
-    /// 非 nil = 三颗点各投一层阴影(灵动岛那条 `.shadow(color: .black.opacity(0.45), radius: 2, y: 1)`
-    /// 的图层版 —— SwiftUI 的 `.shadow` 罩不到原生图层上)。
-    var shadow: GapDotsShadow? = nil
-    var style: GapDotsStyle = .standard
-    /// `.window` 那份变大时哪一侧的外缘不动,跟这排点在列表里靠哪一侧一致(`GapDotsCurve.windowOffset`)。
-    var anchor: LyricDuet.Side = .center
-    /// 某一刻的播放位置(歌词时间轴毫秒)。入参是求值那一刻的 `Date`。
-    let currentPositionMs: (Date) -> Int
 
-    var body: some View {
-        GapDotsLayer(startMs: startMs, endMs: endMs, dotSize: dotSize, spacing: spacing,
-                     color: NSColor(color), running: isPlaying && isVisible, rate: rate,
-                     reduceMotion: reduceMotion, timingEpoch: timingEpoch, shadow: shadow, style: style, anchor: anchor,
-                     currentPositionMs: currentPositionMs)
-            .frame(width: CGFloat(GapDotsCurve.dotCount) * dotSize
-                       + CGFloat(GapDotsCurve.dotCount - 1) * spacing,
-                   height: dotSize)
-            .accessibilityHidden(true)
-    }
-}
-
-/// 三颗点的画法。`standard`:悬浮歌词 / 灵动岛(菜单栏同一条曲线),逐颗点亮、各绕中心周期呼吸。
+/// 三颗点的画法。`standard`:逐颗点亮、各绕中心周期呼吸(菜单栏同一条曲线)。
 /// `window`:歌词窗口,逐颗点亮(地板更低)、大小按 `GapDotsCurve.windowScale` 变、间隙不变。
 enum GapDotsStyle: Equatable {
     case standard
@@ -70,31 +32,6 @@ struct GapDotsShadow: Equatable {
     var radius: CGFloat
     /// SwiftUI 口径:正 = 往下。
     var offsetY: CGFloat
-}
-
-private struct GapDotsLayer: NSViewRepresentable {
-    let startMs: Int
-    let endMs: Int
-    let dotSize: CGFloat
-    let spacing: CGFloat
-    let color: NSColor
-    let running: Bool
-    let rate: Double
-    let reduceMotion: Bool
-    let timingEpoch: Int
-    let shadow: GapDotsShadow?
-    let style: GapDotsStyle
-    let anchor: LyricDuet.Side
-    let currentPositionMs: (Date) -> Int
-
-    func makeNSView(context: Context) -> GapDotsNSView { GapDotsNSView() }
-
-    func updateNSView(_ view: GapDotsNSView, context: Context) {
-        view.positionProvider = currentPositionMs
-        view.apply(.init(startMs: startMs, endMs: endMs, dotSize: dotSize, spacing: spacing, color: color,
-                         running: running, rate: rate, reduceMotion: reduceMotion, timingEpoch: timingEpoch, shadow: shadow,
-                         style: style, anchor: anchor))
-    }
 }
 
 @MainActor

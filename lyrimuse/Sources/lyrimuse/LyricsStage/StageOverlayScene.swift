@@ -28,9 +28,10 @@ final class StageOverlayScene {
     private var viewport = CGSize(width: 900, height: 200)
     private var scale: CGFloat = 2
     private var fontSize: CGFloat = 30
-    private var medianSyllableMs = 0.0
     private var needsSnap = true
     private var focus: StageFocus?
+    /// 上一帧的时间线状态(换句时机跟窗口同一套,17-am-parity-timing.md):连续播放时不往回走。
+    private var timelineFrame: StageFrame?
     var reduceMotion = false
     /// 测可读性时画字的剪影用:间奏点照样占位,但不画。
     var hidesInterludeDots = false
@@ -92,7 +93,8 @@ final class StageOverlayScene {
         store.onReady = { [weak self] in self?.needsDisplay?() }
     }
 
-    /// 换参数。只改了透明度、阴影强度、行距这类每帧现读的项时不重建(拖滑杆时不闪、不重新栅格化);别的都重建。
+    /// 换参数。只改了透明度、阴影强度、行距、下一句大小这类每帧现读的项时不重建(拖滑杆时不闪、不重新栅格化);别的都重建。
+    /// 面板高度(`capacityEm`)只影响面板多大,面板换了尺寸会走 `setViewport`,这里也不用重建。
     func setParameters(_ p: StageSurfaceParameters) {
         guard p != params else { return }
         var liveOnly = p
@@ -101,12 +103,21 @@ final class StageOverlayScene {
         liveOnly.overlay.nextLineAlpha = params.overlay.nextLineAlpha
         liveOnly.overlay.rowSpacing = params.overlay.rowSpacing
         liveOnly.overlay.nextLinePreview = params.overlay.nextLinePreview
+        liveOnly.overlay.nextLineScale = params.overlay.nextLineScale
+        liveOnly.overlay.capacityEm = params.overlay.capacityEm
         liveOnly.selectedUpcomingTextAlpha = params.selectedUpcomingTextAlpha
+        liveOnly.selectedTextAlpha = params.selectedTextAlpha
         liveOnly.deselectedTextAlpha = params.deselectedTextAlpha
         let rebuilds = liveOnly != params
         let adaptiveTurnedOff = params.overlay.adaptiveShadow && !p.overlay.adaptiveShadow
         let presetChanged = params.overlay.shadowStrength != p.overlay.shadowStrength
+        let timingChanged = p.timeline != params.timeline || p.groupSide != params.groupSide
         params = p
+        if timingChanged {
+            // 时间线的规则变了:按新规则重建,状态从头算(下面一定会重建,时间线跟着排版一起用新的)。
+            timeline = StageTimeline(document: document, config: p.timeline, groupSide: p.groupSide)
+            timelineFrame = nil
+        }
         if adaptiveTurnedOff { releaseBackdrop(neutral: true) }
         // 换了「阴影」那一档:柔和的底线跟着变,按留着的网格(或假读数)重算一次。
         if presetChanged, p.overlay.adaptiveShadow, let reading = backdropReading {
@@ -238,8 +249,8 @@ final class StageOverlayScene {
     func setDocument(_ doc: StageDocument) {
         document = doc
         timeline = StageTimeline(document: doc, config: params.timeline, groupSide: params.groupSide)
-        medianSyllableMs = StageLayoutEngine.medianSyllableMs(doc)
         focus = nil
+        timelineFrame = nil
         rebuild()
     }
 
@@ -279,7 +290,7 @@ final class StageOverlayScene {
         var buildParams = params
         buildParams.showTransliteration = params.showTransliteration && params.overlay.showTransliterationRow
         let ctx = StageAssetBuilder.Context(document: document, timeline: timeline, params: buildParams, fonts: fonts,
-                                            columnWidth: columnWidth, scale: scale, medianSyllableMs: medianSyllableMs,
+                                            columnWidth: columnWidth, scale: scale,
                                             shadows: true, lineSyncedSweeps: sweeps)
         store.reset(ctx)
         layouts = document.lines.indices.map { StageAssetBuilder.layouts(line: $0, ctx) }
@@ -315,7 +326,8 @@ final class StageOverlayScene {
         case let .line(a)?:
             primary = [a]
             // 同时在唱的另一句:按出现顺序放在一起,最多两句。
-            let others = timeline.activeLines(at: hl).filter { $0 != a && Double(timeline.mainEndMs[$0]) > hl }
+            // 「还在唱」算背景人声:主唱唱完、背景人声还在唱的那一句留在主位,背景人声唱完才收(原版:一行的结束含背景人声)。
+            let others = timeline.activeLines(at: hl).filter { $0 != a && timeline.isSinging(line: $0, at: hl) }
             if let other = others.last { primary = [min(a, other), max(a, other)] }
         case let .interlude(k)?:
             interlude = k
@@ -369,12 +381,12 @@ final class StageOverlayScene {
             return
         }
         let dt = dtMs / 1000
-        let hl = t + params.animationHeadstart
-        let scrollTime = hl + timeline.lookAheadMs(at: hl)
-        var newFocus = timeline.focus(at: hl, scrollTime: scrollTime)
-        if !jumped, !needsSnap, let old = focus, let f = newFocus, f.position(in: timeline) < old.position(in: timeline) {
-            newFocus = old
-        }
+        // 换句时机跟窗口共用时间线(审计第 49 条):逐字歌词上一句唱完(和下一句行首取早)就换,下一句先以已选中未开唱的样子
+        // 占主位;间奏点在上一句唱完后 1.2 s 出现、下一句前 0.8 s 收起。连续播放时状态不往回走,扫线也按同一个时刻画。
+        let current = timeline.frame(at: t + params.animationHeadstart, previous: needsSnap ? nil : timelineFrame, jumped: jumped)
+        timelineFrame = current
+        let hl = current.timeMs
+        let newFocus = current.focus
         focus = newFocus
         let (primary, preview, interlude) = roles(hl: hl)
         var roleOf: [Int: Role] = [:]
@@ -440,8 +452,8 @@ final class StageOverlayScene {
                 s.scale.step(dt: dt, spring)
                 s.secondary.step(dt: dt, params.showTranslationTransliterationSpringParameters)
             }
-            let bgOn = role == .primary && timeline.backgroundExpanded(line: i, t: hl, scrollTime: scrollTime, focus: newFocus)
-            let carryOn = role == .primary && timeline.incomingCarry(line: i, t: hl, scrollTime: scrollTime) != nil
+            let bgOn = role == .primary && timeline.backgroundExpanded(line: i, in: current)
+            let carryOn = role == .primary && timeline.incomingCarry(line: i, t: hl) != nil
             if snapping {
                 s.background.snap(bgOn ? 1 : 0)
                 s.carry.snap(carryOn ? 1 : 0)
@@ -569,7 +581,7 @@ final class StageOverlayScene {
                 secondaryVisibility: st.secondary.value,
                 lineSyncedLit: lineSynced ? StageSweep.lineSyncedLit(at: hl, beginMs: Double(lines[i].beginMs),
                                                                        fadeMs: params.lineSyncedFadeMs) : nil,
-                motionEnabled: !reduceMotion && role != .preview)
+                motionEnabled: !reduceMotion && role != .preview, state: overlayState(line: i, role: role, frame: current))
             node.layoutBlocks(input, params: params)
             let x = blockX(for: node.assets)
             // 行图层绕底边缩放:往上补 (1 − 缩放) × 行高,缩小的预览顶边才正好落在它的槽位上、底边不压进留白。
@@ -620,6 +632,14 @@ final class StageOverlayScene {
         applyShadowScale(force: false)
         updateHint(now: now, dt: dt, stackTop: top, stackBottom: top + stackHeight)
         CATransaction.commit()
+    }
+
+    /// 交给行图层的状态:时间线给的那一份;主位上的句子一律按选中画(还没进选中的,比如开场时放在主位的第一句,按已选中
+    /// 未开唱画)。
+    private func overlayState(line i: Int, role: Role, frame: StageFrame) -> StageLineState {
+        let state = frame.state(i)
+        guard role == .primary, !state.isSelected else { return state }
+        return StageLineState(role: .selectedUpcoming, distance: 0, isFocus: state.isFocus)
     }
 
     /// 一行在栏里的横向位置:对唱分左右时按「对唱栏」(`duetColumnEm`,在面板里居中)贴边 —— 起始侧字的左边贴栏左、结束侧
@@ -718,6 +738,10 @@ final class StageOverlayScene {
             "preferredHeight": Double(preferredHeight), "fontSize": Double(fontSize), "fit": fit.value,
             "focus": focus.map { "\($0)" } ?? "none",
         ]
+        // 译文、读音、下一句的大小(叠完设置的比例)和面板容量(em);各行此刻的缩放(预览停在下一句的比例,换句时弹到 1)。
+        out["textScales"] = ["translation": params.translationFontScale, "transliteration": params.transliterationFontScale,
+                             "nextLine": params.overlay.nextLineScale, "capacityEm": params.overlay.capacityEm]
+        out["lineScales"] = Dictionary(uniqueKeysWithValues: states.map { (String($0.key), $0.value.scale.value) })
         if !contentBounds.isNull {
             out["contentBounds"] = [contentBounds.minX, contentBounds.minY, contentBounds.width, contentBounds.height].map { Double($0) }
         }

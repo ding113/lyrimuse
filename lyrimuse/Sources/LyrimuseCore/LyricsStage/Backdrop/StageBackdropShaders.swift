@@ -7,12 +7,15 @@ import Foundation
 /// 和 `bake_fragment`(把过渡中的混合结果存成一张封面)。
 ///
 /// 四个 pass:
-/// 1. `rotation_fragment`,离屏低分辨率面:逐像素先做网格扭曲,再按 aspect-fill 底图 + 三份旋转副本(逆矩阵解析求
-///    每层的方块坐标、按纹素羽化边缘,后叠的盖住先叠的)取色;每次取色都在同一个 uv 上按 `textureTransitionMix`
-///    混新旧两张封面 —— 换封面的过渡在模糊之前完成。
+/// 1. `rotation_fragment`,离屏低分辨率面:(可选的、默认关的)模糊前正弦位移之后,按 aspect-fill 底图 + 三份旋转副本
+///    (逆矩阵解析求每层的方块坐标、按纹素羽化边缘,后叠的盖住先叠的)取色。换封面途中新旧两张各按各的转角叠
+///    (`inverseModels` / `fromInverseModels`,每首歌有自己的起转角度),再按 `textureTransitionMix` 混 —— 换封面的
+///    过渡在模糊之前完成。两张转角一样时跟「同一个 uv 上混两张」逐像素相同。
 /// 2. `gaussianHorizontalBlur`:横向可分离高斯,零边界采样,alpha 里累积覆盖率。
 /// 3. `gaussianVerticalBlur`:纵向,同上。
-/// 4. `composite_fragment`,满分辨率:除以覆盖率反预乘(边缘不发暗),再走调色链(`StageBackdropColor`)和抖动。
+/// 4. `composite_fragment`,满分辨率:先过模糊之后的网格扭曲(控制点网格的双三次 B 样条位移,反着取样,再只取中间
+///    `meshWarpTextureScale` 那一块,见 `StageBackdropMeshWarp`),除以覆盖率反预乘(边缘不发暗),再走调色链
+///    (`StageBackdropColor`)和抖动。
 ///
 /// 第 2–4 步的结构(成对双线性采样的可分离高斯、零边界加覆盖率归一、模糊前在同一 uv 上做纹理溶解、抖动后夹输出、
 /// 旋转层下垫一张 aspect-fill 底图)参考 Lyricify-Backgrounds 的 `AppleMusicIosBackground.hlsl`
@@ -54,6 +57,12 @@ public enum StageBackdropShaders {
         float gradeStrength;
         float edgeFeather;
         float reserved;
+        float4x4 fromInverseModels[3];
+        float meshWarpMix;
+        float meshWarpTextureScale;
+        uint meshWarpColumns;
+        uint meshWarpRows;
+        float2 meshWarpOffsets[\(StageBackdropMeshWarp.maxPoints)];
     };
 
     struct StageBlurUniforms {
@@ -104,10 +113,21 @@ public enum StageBackdropShaders {
         return U.meshWarpAmplitude * float2(dx, dy);
     }
 
-    static float3 stage_artwork(texture2d<float> from, texture2d<float> to, float2 uv, float mixValue) {
-        float3 a = from.sample(stageArtworkSampler, uv).rgb;
-        float3 b = to.sample(stageArtworkSampler, uv).rgb;
-        return mix(a, b, mixValue);
+    // 一张封面按一套转角叠出来:底图(半边长 1 的方块,长边铺满,不转,补副本转动时露出的角)+ 三份副本。
+    // fromSide:换封面途中「旧」那张,用它自己的那套逆矩阵(`fromInverseModels`)。
+    static float3 stage_layers(texture2d<float> tex, float2 u, bool fromSide, constant StageUniforms& U) {
+        float3 color = tex.sample(stageArtworkSampler, float2(u.x * 0.5 + 0.5, 0.5 - u.y * 0.5)).rgb;
+        for (int i = 0; i < 3; i++) {
+            float4x4 inverse = U.inverseModels[i];
+            if (fromSide) { inverse = U.fromInverseModels[i]; }
+            float2 q = (inverse * float4(u, 0.0, 1.0)).xy;
+            float2 uv = float2(q.x * 0.5 + 0.5, 0.5 - q.y * 0.5);
+            float3 c = tex.sample(stageArtworkSampler, uv).rgb * (1.0 - float(i) * U.modelShadeStep);
+            float2 w = max(fwidth(q) * U.edgeFeather, float2(1e-5));
+            float2 inside = saturate((1.0 - abs(q)) / w + 0.5);
+            color = mix(color, c, inside.x * inside.y);
+        }
+        return color;
     }
 
     fragment float4 rotation_fragment(StageVertexOut in [[stage_in]],
@@ -116,16 +136,11 @@ public enum StageBackdropShaders {
                                       texture2d<float> toTexture [[texture(1)]]) {
         float2 u = (U.inverseViewMatrix * float4(in.ndc, 0.0, 1.0)).xy;
         u += stage_warp(u, U);
-        float mixValue = U.textureTransitionMix;
-        // 底图:半边长 1 的方块(长边铺满),不转,补副本转动时露出的角。
-        float3 color = stage_artwork(fromTexture, toTexture, float2(u.x * 0.5 + 0.5, 0.5 - u.y * 0.5), mixValue);
-        for (int i = 0; i < 3; i++) {
-            float2 q = (U.inverseModels[i] * float4(u, 0.0, 1.0)).xy;
-            float2 uv = float2(q.x * 0.5 + 0.5, 0.5 - q.y * 0.5);
-            float3 c = stage_artwork(fromTexture, toTexture, uv, mixValue) * (1.0 - float(i) * U.modelShadeStep);
-            float2 w = max(fwidth(q) * U.edgeFeather, float2(1e-5));
-            float2 inside = saturate((1.0 - abs(q)) / w + 0.5);
-            color = mix(color, c, inside.x * inside.y);
+        float3 color = stage_layers(toTexture, u, false, U);
+        // 换封面途中:「旧」那张按它自己的转角另叠一遍再混(这个条件对整帧一样,分支里的 fwidth 照样有效)。
+        if (U.textureTransitionMix < 1.0) {
+            float3 old = stage_layers(fromTexture, u, true, U);
+            color = mix(old, color, U.textureTransitionMix);
         }
         return float4(color, 1.0);
     }
@@ -177,11 +192,46 @@ public enum StageBackdropShaders {
         return a + b - 1.0;
     }
 
+    // 均匀三次 B 样条的四个基函数(和为 1)。
+    static float4 stage_bspline(float t) {
+        float t2 = t * t;
+        float t3 = t2 * t;
+        float u = 1.0 - t;
+        return float4(u * u * u, 3.0 * t3 - 6.0 * t2 + 4.0, -3.0 * t3 + 3.0 * t2 + 3.0 * t + 1.0, t3) / 6.0;
+    }
+
+    // 控制点网格在 uv 处的位移(双三次 B 样条,出了边按最外一圈外延),同 `StageBackdropMeshWarp.displacement`。
+    static float2 stage_mesh_offset(float2 uv, constant StageUniforms& U) {
+        int columns = int(U.meshWarpColumns);
+        int rows = int(U.meshWarpRows);
+        if (columns < 2 || rows < 2 || columns * rows > \(StageBackdropMeshWarp.maxPoints)) { return float2(0.0); }
+        float x = clamp(uv.x, 0.0, 1.0) * float(columns - 1);
+        float y = clamp(uv.y, 0.0, 1.0) * float(rows - 1);
+        int i0 = min(int(floor(x)), columns - 2);
+        int j0 = min(int(floor(y)), rows - 2);
+        float4 bx = stage_bspline(x - float(i0));
+        float4 by = stage_bspline(y - float(j0));
+        float2 sum = float2(0.0);
+        for (int b = 0; b < 4; b++) {
+            int j = clamp(j0 - 1 + b, 0, rows - 1);
+            float2 row = float2(0.0);
+            for (int a = 0; a < 4; a++) {
+                int i = clamp(i0 - 1 + a, 0, columns - 1);
+                row += bx[a] * U.meshWarpOffsets[j * columns + i];
+            }
+            sum += by[b] * row;
+        }
+        return sum;
+    }
+
     fragment float4 composite_fragment(StageVertexOut in [[stage_in]],
                                        constant StageUniforms& U [[buffer(0)]],
                                        texture2d<float> blurred [[texture(0)]],
                                        texture3d<float> grade [[texture(1)]]) {
-        float4 s = blurred.sample(stageCompositeSampler, in.uv);
+        // 模糊之后的网格扭曲:采样点按位移往回挪,再只取中间那一块(同 `StageBackdropMeshWarp.textureCoordinate`)。
+        float2 warped = in.uv - U.meshWarpMix * stage_mesh_offset(in.uv, U);
+        float2 t = warped * U.meshWarpTextureScale + (1.0 - U.meshWarpTextureScale) * 0.5;
+        float4 s = blurred.sample(stageCompositeSampler, t);
         float3 c = s.rgb / max(s.a, 1.0 / 65535.0);
         float luma = dot(c, float3(0.2126, 0.7152, 0.0722));
         c = luma + (c - luma) * U.saturation;

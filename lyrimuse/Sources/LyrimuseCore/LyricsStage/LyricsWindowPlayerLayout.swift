@@ -186,4 +186,71 @@ public struct LyricsWindowPlayerLayout: Equatable, Sendable {
         let bottom = (volumeRow ?? controlsRow ?? bar).maxY
         return CGRect(x: paneX, y: bar.minY, width: paneWidth, height: bottom - bar.minY)
     }
+
+    /// 歌名一行此刻的排法(`LyricsWindowTitleLayout`)。
+    /// - Parameters:
+    ///   - controlsShown: 播放控制此刻露着:设置开着,也没被闲置隐藏。
+    ///   - showsButtons: 这一处画不画星和「⋯」两颗圆钮(OBS 样式不画)。
+    ///   - hasStar: 播放器有「喜欢」。
+    public func title(controlsShown: Bool, showsButtons: Bool = true, hasStar: Bool) -> LyricsWindowTitleLayout {
+        let row = titleRow
+        let d = LyricsWindowControlScale.titleButtonSide
+        let spacing = LyricsWindowControlScale.titleButtonSpacing
+        let buttonsWidth = hasStar ? d + spacing + d : d
+        let leadingWidth = showsButtons ? max(40, row.width - buttonsWidth - LyricsWindowControlScale.titleRowGaps) : row.width
+        var more: CGRect?
+        var star: CGRect?
+        if showsButtons {
+            let m = CGRect(x: row.maxX - d, y: (row.midY - d / 2).rounded(), width: d, height: d)
+            more = m
+            if hasStar { star = CGRect(x: m.minX - spacing - d, y: m.minY, width: d, height: d) }
+        }
+        let centeredSpan = cover.map { CGRect(x: $0.minX, y: row.minY, width: $0.width, height: row.height) } ?? row
+        return LyricsWindowTitleLayout(centered: !controlsShown,
+                                       leadingSpan: CGRect(x: row.minX, y: row.minY, width: leadingWidth, height: row.height),
+                                       centeredSpan: centeredSpan, more: more, star: star)
+    }
+}
+
+/// 歌名那一行(歌名、「歌手 — 专辑」两行字,右边星和「⋯」两颗圆钮)的排法,跟播放控制同进退(用户 2026-11-30:
+/// 隐藏控件时封面下面的两个按钮也隐藏,文字在封面下居中):
+/// - 播放控制露着:字靠左,右边留给两颗圆钮;
+/// - 播放控制关着,或者被「闲置时隐藏」临时淡出:两颗圆钮跟着藏,字在封面下居中(中线对齐封面,最宽跟封面一样宽;
+///   没有封面时对齐整个歌名行)。
+/// 两种排法之间字的位置由 App 侧缓动过去、圆钮淡出淡入;装得下的字两种排法用同一个框宽,只挪位置、不重画。
+/// 坐标同 `LyricsWindowPlayerLayout`(窗口内容区,y 向下)。
+public struct LyricsWindowTitleLayout: Equatable, Sendable {
+    /// 每行字的高;第二行(歌手 — 专辑)比第一行往下挪这么多(两行各 22 高、叠 −3)。
+    public static let lineHeight: CGFloat = 22
+    public static let secondLineOffset: CGFloat = 19
+
+    /// 字居中(圆钮藏着)还是靠左(圆钮露着)。
+    public let centered: Bool
+    /// 靠左时字那一段:歌名行去掉圆钮和间隔(这一处不画圆钮时是整行)。
+    public let leadingSpan: CGRect
+    /// 居中时字那一段:跟封面同宽、中线对齐封面;没有封面时是整个歌名行。
+    public let centeredSpan: CGRect
+    /// 「⋯」、星的圆钮框。居中时照样给(藏的时候停在原处淡出);这一处不画圆钮时都是 nil,播放器没有「喜欢」时星是 nil。
+    public let more: CGRect?
+    public let star: CGRect?
+
+    /// 两颗圆钮此刻露不露(能不能点、读屏里有没有):居中时藏。
+    public var buttonsShown: Bool { !centered && more != nil }
+
+    /// 第 `line` 行(0 = 歌名,1 = 歌手 — 专辑)、字宽 `textWidth` 时这一行的框。字从框的左缘起画:
+    /// - 靠左:框就是靠左那一段,装不下在里面滚(跑马灯);
+    /// - 居中、装得下靠左那一段:框宽仍取那一段的宽(两种排法之间只挪位置、不重画),左缘挪到字的中线对齐居中那一段的中线;
+    /// - 居中、比靠左那一段宽:框宽 = min(字宽, 居中那一段的宽),以居中那一段的中线居中;还装不下就占满它,在里面滚。
+    public func lineFrame(textWidth: CGFloat, line: Int) -> CGRect {
+        let y = leadingSpan.minY + (line == 0 ? 0 : Self.secondLineOffset)
+        guard centered else {
+            return CGRect(x: leadingSpan.minX, y: y, width: leadingSpan.width, height: Self.lineHeight)
+        }
+        let w = max(0, textWidth)
+        if w <= leadingSpan.width {
+            return CGRect(x: (centeredSpan.midX - w / 2).rounded(), y: y, width: leadingSpan.width, height: Self.lineHeight)
+        }
+        let shown = min(w, centeredSpan.width)
+        return CGRect(x: (centeredSpan.midX - shown / 2).rounded(), y: y, width: shown, height: Self.lineHeight)
+    }
 }

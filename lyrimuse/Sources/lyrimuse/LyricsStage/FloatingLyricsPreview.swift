@@ -19,7 +19,9 @@ enum FloatingLyricsPreviewBackdrop: String, CaseIterable, Identifiable {
     }
 }
 
-/// 预览里放的示例歌词:两位演唱者轮流唱(对唱分左右)、每句带译文,循环播放。文字是自我说明的句子(随界面语言),不是哪首歌的歌词。
+/// 预览里放的示例歌词:两位演唱者轮流唱(对唱分左右),循环播放。文字是自我说明的句子(随界面语言,跟歌词窗口预览同几条词条),
+/// 不是哪首歌的歌词。第三句带读音、不带译文,其余带译文:「下一句」选「无译文时」(默认)时唱第三句的时候下面露出下一句,
+/// 「文字」组里译文、读音、下一句三种大小在预览里都看得到。
 enum FloatingLyricsSample {
     static let lineMs = 3_600
     static let gapMs = 400
@@ -28,18 +30,19 @@ enum FloatingLyricsSample {
 
     @MainActor
     static func document() -> StageDocument {
-        let texts: [(agent: String, text: String, translation: String)] = [
-            ("v1", L10n.t("第一位演唱者的一句歌词"), L10n.t("这里是译文示例")),
-            ("v2", L10n.t("第二位演唱者接着唱"), L10n.t("这里是译文示例")),
-            ("v1", L10n.t("这里是一句歌词示例"), L10n.t("这里是译文示例")),
-            ("v2", L10n.t("这里是下一句歌词示例"), L10n.t("这里是译文示例")),
+        let texts: [(agent: String, text: String, translation: String?, transliteration: String?)] = [
+            ("v1", L10n.t("第一位演唱者的一句歌词"), L10n.t("这里是译文示例"), nil),
+            ("v2", L10n.t("第二位演唱者接着唱"), L10n.t("这里是译文示例"), nil),
+            ("v1", L10n.t("这里是一句歌词示例"), nil, L10n.t("这里是读音示例")),
+            ("v2", L10n.t("这里是下一句歌词示例"), L10n.t("这里是译文示例"), nil),
         ]
         var lines: [StageLine] = []
         for (i, entry) in texts.enumerated() {
             let begin = i * (lineMs + gapMs) + 200
             let main = syllables(entry.text, beginMs: begin, durationMs: lineMs - 400)
             lines.append(StageLine(index: i, key: "L\(i + 1)", beginMs: begin, endMs: begin + lineMs - 200, agentID: entry.agent,
-                                   main: main, translation: entry.translation))
+                                   main: main, translation: entry.translation,
+                                   transliteration: entry.transliteration.map { StageTransliteration(text: $0) }))
         }
         return StageDocument(timing: .word, durationMs: Int(loopMs),
                              agents: [StageAgent(id: "v1", kind: .person), StageAgent(id: "v2", kind: .person)], lines: lines)

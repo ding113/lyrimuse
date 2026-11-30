@@ -113,33 +113,6 @@ func iconBadge(_ systemName: String, tint: Color, top: Color? = nil, size: CGFlo
     IconBadge(systemName: systemName, tint: tint, top: top, size: size, cornerRadius: cornerRadius)
 }
 
-/// 「关于」页头的品牌圆按钮(Discord、Telegram):标签是铺满整颗圆的品牌图,高度跟旁边的玻璃胶囊一致。
-/// 悬停略提亮、按下略缩,外加一层软阴影,跟玻璃按钮一样从底色上抬起来。
-private struct AboutBrandCircleButtonStyle: ButtonStyle {
-    static let diameter: CGFloat = 24
-
-    func makeBody(configuration: Configuration) -> some View {
-        AboutBrandCircleButtonBody(configuration: configuration)
-    }
-}
-
-private struct AboutBrandCircleButtonBody: View {
-    let configuration: ButtonStyleConfiguration
-    @State private var hovering = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        configuration.label
-            .brightness(configuration.isPressed ? -0.06 : hovering ? 0.06 : 0)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.92 : 1)
-            .shadow(color: .black.opacity(0.14), radius: 3, y: 1)
-            .contentShape(Circle())
-            .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
-            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
-    }
-}
-
 private struct IconBadge: View {
     let systemName: String
     let tint: Color
@@ -1134,7 +1107,8 @@ private struct LyricsSettingsTab: View {
 
     // 「歌词来源」卡(聚合管线之后):来源不再能勾选、排序,「匹配算法」也没有了 —— 引擎每首歌同时查询全部来源,
     // 对齐到同一条时间轴后,正文、逐句时间、逐字时间、翻译和读音各自按固定顺序取(lyrimuse-engine/lyricsagg 的
-    // DefaultPriority,Swift 这边是 `LyricsSource.aggregationOrder`)。这张卡只剩三件事:说清楚怎么取、按固定顺序列出
+    // DefaultPriority,Swift 这边是 `LyricsSource.aggregationOrder`);翻译另有一套(FeaturePriority 的 translation,Swift 这边是
+    // `LyricsSource.translationAggregationOrder`),说明里写着。这张卡只剩三件事:说清楚怎么取、按固定顺序列出
     // 全部来源、各来源的状态(Apple Music 连接、本地缓存授权、测试结果)。格子里的序号就是名次,颜色是来源的身份色
     // (跟「歌词管理」窗口里来源列的色点是同一套 source.color)。
     private var sourcesCard: some View {
@@ -1145,7 +1119,7 @@ private struct LyricsSettingsTab: View {
             SettingsRow(
                 icon: "square.stack.3d.up",
                 title: L10n.t("同时查询全部来源，按固定顺序聚合"),
-                subtitle: L10n.t("正文、逐句时间、逐字时间、翻译和读音，各取排名最靠前且与其他来源一致的那一份，对齐到同一时间轴后合成")
+                subtitle: L10n.t("正文、逐句时间、逐字时间、翻译和读音，各取排名最靠前且与其他来源一致的那一份，对齐到同一时间轴后合成。翻译另按网易云音乐、QQ 音乐、Apple Music 的顺序优先，其余照下面的名次")
             ) {
                 EmptyView()
             }
@@ -2760,7 +2734,7 @@ private struct AppearanceSettingsTab: View {
                         icon: SurfaceGlyph.touchBar.rawValue,
                         title: L10n.t("触控栏歌词"),
                         subtitle: TouchBarPrivateAPI.isAvailable
-                            ? L10n.t("在功能栏中显示 Lyrimuse 图标，轻点展开歌词")
+                            ? L10n.t("在功能栏中显示 Cantilena 图标，轻点展开歌词")
                             : L10n.t("当前系统未提供触控栏接口，开启后不生效"),
                         isOn: $settings.showLyricsInTouchBar)
                     TouchBarAllSettingsDrawer()
@@ -2805,13 +2779,9 @@ private struct AppearanceSettingsTab: View {
     }
 
 
-    // 「桌面悬浮歌词」那一整套配置卡(配色 / 我的配色主题 / 文字 / 窗口 / 恢复)不在这个文件里:
-    //   - 五张卡的内容在 OverlayAllSettingsDrawer —— 默认折叠的「全部设置」抽屉。高频项已经被
-    //     编辑台和工具栏浮层接管,剩下的职责只有"全量兜底通路",没有理由常年占着两屏;
-    //   - 「窗口」卡里那三个行为项在编辑台工具栏第二行的「行为」浮层。
-    // 行本体分别在 OverlayStyleSettingsRows.swift 和 OverlayBehaviorSettingsRows.swift,那也是
-    // 编辑台几个浮层用的同一份。别在这里重新长出一张同名的卡:这一段有工具栏浮层和抽屉两个
-    // 宿主,多一份实现就多两处会漂的地方(理由见那两个文件顶部)。
+    // 「桌面悬浮歌词」的设置不在这个文件里:新悬浮歌词(歌词舞台)那一页在 UI/FloatingLyricsSettings.swift,
+    // 它的 OBS 卡(两种输出样式、局域网、端口)在 Settings/WebLyricsSettingsCard.swift(`OverlayObsSettingsRows`)。
+    // 别在这里重新长出一张同名的卡,多一份实现就多一处会漂的地方。
 
     // 「灵动岛歌词」那张配置卡(风格 / 宽度 / 显示在哪块屏幕)在编辑台(NotchEditorStage.swift,浮层里的行在 NotchSettingsRows.swift)——
     // 前两项在编辑台工具栏的两个浮层和舞台里那条宽度调整条,屏幕那一项在「屏幕」浮层。别在
@@ -3128,8 +3098,9 @@ private struct NotchLyricsAlignmentRow: View {
         SettingsRow(
             icon: "text.alignleft",
             title: L10n.t("对齐方式"),
-            // 「自动」那一档按什么走也写在这条 help 里(菜单栏那一行用的是另一条词条)。
-            help: L10n.t("仅作用于能完整显示的句子；「自动」按对唱声部对齐，合唱居中，无对唱信息时靠左")
+            // 「自动」那一档按什么走也写在这条 help 里(菜单栏那一行用的是另一条词条)。合唱不换边:同悬浮歌词、歌词窗口
+            // (歌词舞台的 `StageDuet`,Apple Music 的规则)。
+            help: L10n.t("仅作用于能完整显示的句子；「自动」按对唱声部分左右，合唱不换边，无对唱信息时靠左")
         ) {
             LyricsAlignmentSegmentedControl(selection: $settings.notchLyricsAlignment,
                                             options: LyricsRestingAlignment.notchOptions)
@@ -3302,13 +3273,13 @@ struct NotchLyricRowSettingsRows: View {
 }
 
 /// 「字体」组 —— 工具栏第二行「字体」浮层(`NotchFontPopover`)与「全部设置」抽屉的「字体」组
-/// 调的是这同一份。三行照搬悬浮歌词「字体」浮层的三行(`OverlayTypeSettingsRows`):同一个
-/// `FontFamilyPicker`、同一个六档粗细下拉、同一根 `SteppedSlider`,只是绑到灵动岛自己的三个键。
+/// 调的是这同一份。三行:`FontFamilyPicker`、六档粗细下拉、`SteppedSlider`,绑到灵动岛自己的三个键
+/// (原先照搬旧悬浮歌词「字体」浮层那三行,那一份随旧 OBS 样式退役,这里是现在的样板)。
 /// 控件形态的理由(下拉不用分段、`.fixedSize()` 不能省、`SteppedSlider` 不画刻度点、相等守卫)
 /// 都写在那边,这里不复述。
 ///
-/// 只管歌词文字、字号只调主行、副行与展开预览固定 11pt —— 这些跟悬浮歌词那三行不同的地方由
-/// 「粗细」「字号」两行的 ⓘ 说清,不然用户会拖着滑杆等副行变大。范围真源在 Core
+/// 只管歌词文字、字号只调主行、副行与下一句固定 11pt —— 这一处跟悬浮歌词那三行不同,由「字号」那一行的 ⓘ 说清,
+/// 不然用户会拖着滑杆等副行变大。粗细主句、副行同一档(歌词舞台一行一个字重)。范围真源在 Core
 /// `NotchLyricRowMetrics.mainFontSizeRange`,help 文案里的数字也从那里取,不手抄。
 @MainActor
 struct NotchFontSettingsRows: View {
@@ -3337,11 +3308,7 @@ struct NotchFontSettingsRows: View {
                     FontFamilyPicker(selection: $settings.notchFontFamilyName)
                 }
                 CardDivider()
-                SettingsRow(
-                    icon: "bold",
-                    title: L10n.t("粗细"),
-                    help: L10n.t("主行的字重；副行和展开时的下一句预览比主行细一档")
-                ) {
+                SettingsRow(icon: "bold", title: L10n.t("粗细")) {
                     SettingsGlassMenuPicker(
                         selection: $settings.notchFontWeight,
                         options: OverlayFontWeight.allCases,
@@ -3402,7 +3369,7 @@ struct NotchExpandedSettingsRows: View {
     }
 }
 
-/// 「多行歌词」+ 从属的「行数」(只在开着时出现)。展开时歌词那一格换成多行列表(`NotchExpandedLyricList`);
+/// 「多行歌词」+ 从属的「行数」(只在开着时出现)。展开时歌词那一格换成多行列表(歌词舞台的列表呈现,`NotchStageLyricsView`);
 /// 开着时「歌词行」组里的「展开时预览下一句」不显示(列表里本来就有下一句)。
 /// `@ObservedObject` 必需:子行的显隐要跟着开关刷新,宿主浮层不观察 `AppSettings`。
 @MainActor
@@ -3527,7 +3494,7 @@ struct NotchBehaviorPopover: View {
 
 // MARK: - 灵动岛「全部设置」抽屉
 
-/// 灵动岛的「全部设置」抽屉。定位完全对齐 `OverlayAllSettingsDrawer`:不是"新配置项的
+/// 灵动岛的「全部设置」抽屉。定位:不是"新配置项的
 /// 收纳盒",是**这个形态全部可配项的完整兜底通路**(键盘 / VoiceOver / "我就想找个开关,不想点开
 /// 浮层"的场合)。工具栏那几个浮层入口和宽度调整条这些**原有**配置项,也必须能在"全部设置"里找到。
 ///
@@ -3555,10 +3522,10 @@ private struct NotchAllSettingsDrawer: View {
     /// 按已经写进去的展开宽度归一的话,拖过去再拖回来,展开就停在拖到过的最宽处。
     @State private var expandedAtWidthDragStart: Double?
 
-    /// 展开状态用 @State 而不是 @AppStorage,理由同 OverlayAllSettingsDrawer:设计要求
+    /// 展开状态用 @State 而不是 @AppStorage:设计要求
     /// "默认折叠",@AppStorage 会把上次展开的样子带到下次打开设置窗口。
     @State private var isExpanded = false
-    /// 设置搜索命中了这个抽屉里的行时的"该展开了"信号(理由与写法同 `OverlayAllSettingsDrawer`)。
+    /// 设置搜索命中了这个抽屉里的行时的"该展开了"信号。
     @Environment(\.settingsSearchPendingDrawer) private var pendingSearchDrawer
 
     // 展开后一组一张卡(同悬浮歌词抽屉,14 章决策 83)。两根宽度滑杆合成「宽度」一张卡。
@@ -4423,7 +4390,7 @@ private struct PlayerSettingsTab: View {
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.prompt = L10n.t("选择")
-        panel.message = L10n.t("选择 Lyrimuse 应视为播放器的 App")
+        panel.message = L10n.t("选择 Cantilena 应视为播放器的 App")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let bundleID = Bundle(url: url)?.bundleIdentifier else {
             trustedPlayerPickerError = L10n.t("无法读取该应用的标识，请选择其他应用")
@@ -4438,7 +4405,7 @@ private struct PlayerSettingsTab: View {
             selfBundleID: Bundle.main.bundleIdentifier
         ) {
         case .itself:
-            trustedPlayerPickerError = L10n.t("这是 Lyrimuse 本身")
+            trustedPlayerPickerError = L10n.t("这是 Cantilena 本身")
         case .builtin(let player):
             trustedPlayerPickerError = String(
                 format: L10n.t("「%@」已是内置播放器，在上方「音乐 App」中勾选即可"),
@@ -5057,7 +5024,7 @@ private struct PlayerSettingsTab: View {
             if switchDisabled {
                 return L10n.t("✓ 当前可用，但仅在浏览器重启前有效：上述选项已关闭，重启后将失效")
             }
-            return L10n.t("✓ 已生效，Lyrimuse 现在可以控制此浏览器")
+            return L10n.t("✓ 已生效，Cantilena 现在可以控制此浏览器")
         case .noTab: return L10n.t("此浏览器未运行，或未打开任何标签页。请打开浏览器并载入任意网页后再次检测")
         case .blocked: return L10n.t("尚未生效：浏览器拒绝了执行 JavaScript 的请求，请按上述路径确认该选项已勾选")
         case .noReply: return L10n.t("尚未生效：浏览器收到请求但未响应，可能是该选项尚未勾选（部分浏览器不报错，而是不作响应）。请按上述路径再次确认")
@@ -5462,7 +5429,7 @@ private struct PlayerSettingsTab: View {
                 iconTint: on ? .green : .secondary,
                 title: L10n.t("洛雪音乐开放 API"),
                 subtitle: on ? L10n.t("已开启") : L10n.t("未开启 · 开启后播放进度更准确，并可调节洛雪音乐的音量"),
-                help: L10n.t("Lyrimuse 通过此接口读取洛雪音乐的播放进度并调节其音量")
+                help: L10n.t("Cantilena 通过此接口读取洛雪音乐的播放进度并调节其音量")
             ) {
                 if !on {
                     Button(L10n.t("开启方法")) { showsLXOpenAPIGuide = true }
@@ -5509,7 +5476,7 @@ private struct PlayerSettingsTab: View {
                     case .connected: return L10n.t("已连接")
                     }
                 }(),
-                help: L10n.t("Lyrimuse 通过此接口读取 Pear Desktop 当前歌曲的 ID、类型和播放队列")
+                help: L10n.t("Cantilena 通过此接口读取 Pear Desktop 当前歌曲的 ID、类型和播放队列")
             ) {
                 if link == .off {
                     Button(L10n.t("开启方法")) { showsPearAPIGuide = true }
@@ -5630,7 +5597,7 @@ private struct PlayerSettingsTab: View {
             PlayerLinkageRow(
                 icon: "arrow.up.forward.app",
                 title: L10n.t("启动时打开播放器"),
-                help: L10n.t("Lyrimuse 启动时同时打开勾选的播放器，已在运行的播放器不受影响，也不会抢占焦点"),
+                help: L10n.t("Cantilena 启动时同时打开勾选的播放器，已在运行的播放器不受影响，也不会抢占焦点"),
                 candidates: linkageCandidates,
                 chosen: stores.launchPlayersOnLyrimuseOpen
             ) { AppSettings.shared.launchPlayersOnLyrimuseOpen = $0 }
@@ -5638,7 +5605,7 @@ private struct PlayerSettingsTab: View {
             PlayerLinkageRow(
                 icon: "arrow.down.app",
                 title: L10n.t("跟随播放器启动"),
-                help: L10n.t("检测到播放器打开时自动启动 Lyrimuse"),
+                help: L10n.t("检测到播放器打开时自动启动 Cantilena"),
                 candidates: linkageCandidates,
                 chosen: stores.launchLyrimuseOnPlayers
             ) { chosen in
@@ -5649,7 +5616,7 @@ private struct PlayerSettingsTab: View {
             PlayerLinkageRow(
                 icon: "power",
                 title: L10n.t("跟随播放器退出"),
-                help: L10n.t("勾选的播放器全部退出 5 秒后，Lyrimuse 随之退出；期间如有播放器重新打开则取消。设置、歌词管理或歌词窗口打开时，会等其关闭后再退出"),
+                help: L10n.t("勾选的播放器全部退出 5 秒后，Cantilena 随之退出；期间如有播放器重新打开则取消。设置、歌词管理或歌词窗口打开时，会等其关闭后再退出"),
                 candidates: linkageCandidates,
                 chosen: stores.quitWithPlayers
             ) { AppSettings.shared.quitWithPlayers = $0 }
@@ -5824,11 +5791,14 @@ private struct GeneralSettingsTab: View {
     // 那可能只是下载目录里的一份临时文件,不该因此把它当成今后的备份落点。
     @State private var pendingImportFolder: URL?
     @State private var showClearConfigWarning = false
+    /// 「诊断与数据」卡「缓存」那一行显示的大小;算完之前不显示。
+    @State private var cacheSize: Int64?
+    @State private var showClearCacheWarning = false
 
     var body: some View {
         SettingsPage(title: L10n.t("通用")) {
-            // 五张卡:菜单栏与 Dock / 外观与语言 / 启动与通知 / 网络 / 备份与迁移(含清除全部设置)。各行说明一律写成常显副标题,
-            // 这一页不放「?」。
+            // 六张卡:菜单栏与 Dock / 外观与语言 / 启动与通知 / 网络 / 备份与迁移(含清除全部设置)/ 诊断与数据(原在「关于」页)。
+            // 各行说明一律写成常显副标题,这一页不放「?」。
             //
             // 不放整块仿菜单栏的编辑台:菜单栏图标每张卡自带一小段菜单栏(`MenuBarIconPicker`,06 章决策 78),够挑款式用。
             VStack(spacing: 14) {
@@ -5837,6 +5807,7 @@ private struct GeneralSettingsTab: View {
                 startupCard
                 networkCard
                 backupCard
+                diagnosticsCard
             }
             .background { LastfmGlassGlow() }
         }
@@ -6021,12 +5992,97 @@ private struct GeneralSettingsTab: View {
         }
     }
 
+    /// 「诊断与数据」(原在「关于」页,关于页精简时整张搬来,见 07 章):导出诊断、运行日志、数据文件夹、匿名使用数据、缓存。
+    /// 各行说明全写在常显副标题里,这张卡不放「?」。跟「备份与迁移」分开两张:数据文件夹是活配置,不是备份(见那一行)。
+    private var diagnosticsCard: some View {
+        SettingsCard(cornerRadius: 18) {
+            SettingsCardHeader(title: L10n.t("诊断与数据"))
+            // 把引擎日志、App 侧日志(系统统一日志)和关键状态(权限 / 常驻服务 / 各功能是否已配置)打成一个 .zip。
+            // 导出只去掉账号凭据,曲目名和本机路径照样在里面(家目录只在崩溃报告那段改写成 ~),
+            // 所以副标题不能写成「已脱敏」,要说清公开发布前先检查。
+            SettingsRow(
+                icon: "doc.text.magnifyingglass",
+                title: L10n.t("导出诊断"),
+                subtitle: L10n.t("打包日志、崩溃记录与运行状态，已移除账号凭证；含曲目名与本机路径，公开前请检查")
+            ) {
+                DiagnosticsExportButton(title: L10n.t("导出…"))
+                    .buttonBorderShape(.capsule)
+            }
+            CardDivider()
+            // 原始日志只在访达里选中,不在 App 里做查看界面(见 15 章「不做设置页实时日志视图」)。
+            // App 自己的日志走系统统一日志,不在这个文件里。
+            SettingsRow(
+                icon: "doc.plaintext",
+                title: L10n.t("运行日志"),
+                // 说明单独成键,设置搜索目录的副标题用同一个键。
+                subtitle: HomeFolderAccess.displayPath(LogFiles.engine.path) + " · " + L10n.t("歌词引擎的原始日志，供自行排查")
+            ) {
+                Button(L10n.t("在访达中显示")) {
+                    let url = LogFiles.engine
+                    if FileManager.default.fileExists(atPath: url.path) {
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    } else {
+                        NSWorkspace.shared.open(url.deletingLastPathComponent())
+                    }
+                }
+                .buttonBorderShape(.capsule)
+            }
+            CardDivider()
+            // 这一行**不是备份手段**:它是给拿 dotfiles / chezmoi 管机器的人直接看活配置的入口,所以不放进
+            // 「备份与迁移」那张卡 —— 两个同叫「在访达中显示」的按钮挨在一起却打开两个不同目录,用户会把活配置当备份去拷 / 删。
+            //
+            // 副标题里「账号凭据、外观与快捷键不在此处」必须常显:凭据在登录钥匙串、另两样在 UserDefaults,只拷这个文件夹
+            // 会静默丢掉。
+            SettingsRow(
+                icon: "folder",
+                title: L10n.t("数据文件夹"),
+                // 路径按实际用的那个显示(还没搬走、或用户把旧目录做成了软链接时是 ~/.config/lyrimuse)。
+                subtitle: (LyrimusePaths.configDir.path as NSString).abbreviatingWithTildeInPath + " · "
+                    + L10n.t("纯文本格式，不含账号凭证、外观与快捷键；完整迁移请使用「备份与迁移」")
+            ) {
+                Button(L10n.t("在访达中显示")) {
+                    NSWorkspace.shared.activateFileViewerSelecting([ConfigPortability.configFolderURL])
+                }
+                .buttonBorderShape(.capsule)
+            }
+            CardDivider()
+            // 发什么见 Core Telemetry 头注;引导欢迎页有同一个开关。
+            SettingsRow(
+                icon: "chart.bar",
+                title: L10n.t("发送匿名使用数据"),
+                subtitle: L10n.t("用于改进 Cantilena：版本、系统、用了哪些功能和崩溃报告，不含歌名和账号")
+            ) {
+                Toggle("", isOn: $settings.telemetryEnabled)
+            }
+            CardDivider()
+            // 「清理缓存」跟「清除全部设置」(备份与迁移卡)、uninstall.sh --purge(删除全部数据)是三件事:这一行只删能重新获取的。
+            SettingsRow(
+                icon: "internaldrive",
+                title: L10n.t("缓存"),
+                subtitle: (cacheSize.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) + " · " } ?? "")
+                    + L10n.t("可重新获取的封面与查询结果")
+            ) {
+                Button(L10n.t("清理…")) { showClearCacheWarning = true }
+                    .buttonBorderShape(.capsule)
+            }
+            .task { cacheSize = await Task.detached { CacheCleaner.size() }.value }
+            .alert(L10n.t("要清理缓存吗？"), isPresented: $showClearCacheWarning) {
+                Button(L10n.t("取消"), role: .cancel) {}
+                Button(L10n.t("清理并重启")) {
+                    Task { await CacheCleaner.clearAndRestart() }
+                }
+            } message: {
+                Text(L10n.t("将删除动态封面和联网查询的缓存并立即重启，用到时会重新获取；设置、歌词与播放记录不受影响"))
+            }
+        }
+    }
+
     /// 「备份与迁移」卡头那颗菜单(卡级动作上提到卡头,同「歌词来源」卡头那颗「测试」)。
     ///
     /// 不放「只保留最近 N 份」这类清理项:备份不做任何清理、想攒几份就几份,写入时也不清(见 ICloudConfigStore.write
     /// 下面那段);真要省空间,用这里的「打开备份文件夹」自己删。
     ///
-    /// 「打开备份文件夹」必须写清是**哪个**文件夹:「关于」里「配置文件夹」那行也是在访达中显示,
+    /// 「打开备份文件夹」必须写清是**哪个**文件夹:「诊断与数据」里「数据文件夹」那行也是在访达中显示,
     /// 两处都没有二次确认,用户把打开的活配置目录当成备份去拷 / 删,丢的是正在用的配置。
     private var backupFolderMenuEntries: [SettingsGlassMenuEntry] {
         var entries: [SettingsGlassMenuEntry] = [.action(L10n.t("更换备份文件夹…")) { chooseBackupFolder() }]
@@ -6053,7 +6109,7 @@ private struct GeneralSettingsTab: View {
     // 那个按钮会发生什么,尤其"会覆盖""无法撤销"这类后果要紧贴着对应的按钮。
     private var backupCard: some View {
         SettingsCard(cornerRadius: 18) {
-            // 两行备份(目的地 / 文件),最下面是清除全部设置;卡级动作上提到卡头,配置文件夹在「关于」。
+            // 两行备份(目的地 / 文件),最下面是清除全部设置;卡级动作上提到卡头,数据文件夹在下面那张「诊断与数据」。
             //
             // 别再摊回"iCloud 备份 / 导出设置 / 导入设置 / 配置文件夹"四行平铺 —— 这四行不是
             // 同一类东西:第一行是个有状态的目的地(有快照、时间戳、来源设备、能换绑目录),二三行
@@ -6227,10 +6283,10 @@ private struct GeneralSettingsTab: View {
             }
         } message: {
             if ICloudConfigStore.usingCustomFolder {
-                Text(String(format: L10n.t("备份中包含账号凭证与密钥的明文，将保存到「%@」"),
+                Text(String(format: L10n.t("备份中包含账号凭证、密钥和 Apple Music 登录的明文，将保存到「%@」"),
                             ICloudConfigStore.folderURL.lastPathComponent))
             } else {
-                Text(L10n.t("备份中包含账号凭证与密钥的明文，将同步到登录同一 Apple 账户的所有设备"))
+                Text(L10n.t("备份中包含账号凭证、密钥和 Apple Music 登录的明文，将同步到登录同一 Apple 账户的所有设备"))
             }
         }
         .alert(L10n.t("要导出设置吗？"), isPresented: $showExportConfigWarning) {
@@ -6287,7 +6343,7 @@ private struct GeneralSettingsTab: View {
                 }
             }
         } message: {
-            Text(L10n.t("文件中包含账号凭证与密钥的明文，请妥善保管，请勿分享。歌词库将另存为同名的第二个文件，迁移时请一并拷贝"))
+            Text(L10n.t("文件中包含账号凭证、密钥和 Apple Music 登录的明文，拿到文件的人可以直接使用你的账号。请妥善保管，请勿分享。歌词库将另存为同名的第二个文件，迁移时请一并拷贝"))
         }
         .alert(L10n.t("要导入此备份吗？"), isPresented: $showImportConfigConfirm) {
             Button(L10n.t("取消"), role: .cancel) {}
@@ -6306,7 +6362,7 @@ private struct GeneralSettingsTab: View {
                         // 失败就地报错、**不重启**。歌词恢复和 adoptFolder 也一并跳过:配置都没写进去,
                         // 单独铺歌词/改备份目录只会留下一个半吊子状态。
                         guard await ConfigPortability.importData(data) else {
-                            configMessage = L10n.t("导入失败：该文件不是 Lyrimuse 的设置备份，或已损坏。当前设置未更改")
+                            configMessage = L10n.t("导入失败：该文件不是 Cantilena 的设置备份，或已损坏。当前设置未更改")
                             return
                         }
                         // 歌词必须排在 importData **之后**:歌词目录是
@@ -6348,10 +6404,14 @@ private struct GeneralSettingsTab: View {
             // 歌词那句只在真有 sidecar 时才加 —— 没有的时候提一句"不含歌词"只会让人
             // 以为哪里出错了。两句都是完整句子,不在运行时拼半句。
             if pendingImportLyrics != nil {
-                Text(String(format: L10n.plural("将覆盖当前全部设置，包括已连接的账号与播放记录的发送地址，并恢复备份中的 %@ 个歌词文件（同名文件将被覆盖）。完成后 Lyrimuse 将立即重启", count: pendingImportLyricsCount),
+                Text(String(format: L10n.plural("将覆盖当前全部设置，包括已连接的账号与播放记录的发送地址，并恢复备份中的 %@ 个歌词文件（同名文件将被覆盖）。完成后 Cantilena 将立即重启", count: pendingImportLyricsCount),
                             "\(pendingImportLyricsCount)"))
             } else {
-                Text(L10n.t("将覆盖当前全部设置，包括已连接的账号与播放记录的发送地址。完成后 Lyrimuse 将立即重启"))
+                Text(L10n.t("将覆盖当前全部设置，包括已连接的账号与播放记录的发送地址。完成后 Cantilena 将立即重启"))
+            }
+            // Apple Music 登录(备份格式版本 2 起才有,07 章 §8.1):包里带了就说会替换,过期或坏了说不写回;没带就不提。
+            if let note = pendingImportAppleMusicNote {
+                Text(note)
             }
         }
 
@@ -6392,6 +6452,18 @@ private struct GeneralSettingsTab: View {
         default:
             // 老版本导出的包里没有这两个字段。此时不编造,返回 nil 让这句整段不出现。
             return nil
+        }
+    }
+
+    /// 正要导入的那份备份里 Apple Music 登录会怎么处理(07 章 §8.1)。包里没带就是 nil,确认框里不提。
+    private var pendingImportAppleMusicNote: String? {
+        guard let data = pendingImportData,
+              let bundle = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        switch AppleMusicBackup.decide(bundle[AppleMusicBackup.sectionKey], now: Date()) {
+        case .restore: return L10n.t("备份里带着 Apple Music 登录，将替换本机现有的登录")
+        case .expired: return L10n.t("备份里的 Apple Music 登录已过期，不会写回；本机现有的登录保持不变")
+        case .invalid: return L10n.t("备份里的 Apple Music 登录无法读取，不会写回；本机现有的登录保持不变")
+        case .absent: return nil
         }
     }
 
@@ -6500,7 +6572,7 @@ private struct GeneralSettingsTab: View {
                 (FileIO.read(url), FileIO.read(sidecar))
             }.value
             guard let data = read else {
-                configMessage = L10n.t("该文件不是 Lyrimuse 的设置备份，未导入")
+                configMessage = L10n.t("该文件不是 Cantilena 的设置备份，未导入")
                 return
             }
             // 长得像不像我们的导出包:顶层是个对象、且带 appSettings 或 config 之一。
@@ -6511,7 +6583,7 @@ private struct GeneralSettingsTab: View {
                 return obj["appSettings"] != nil || obj["config"] != nil || obj["version"] != nil
             }()
             guard looksLikeExport else {
-                configMessage = L10n.t("该文件不是 Lyrimuse 的设置备份，未导入")
+                configMessage = L10n.t("该文件不是 Cantilena 的设置备份，未导入")
                 return
             }
             configMessage = nil
@@ -6972,212 +7044,56 @@ private struct PearAPIGuide: View {
     }
 }
 
-private struct GitHubStarsBadge: View {
-    let count: Int
-
-    var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "star.fill")
-                .font(.system(size: 10))
-            Text(String(count))
-                .font(.system(size: 12, weight: .medium))
-                // 数字会变(每次刷新可能 +1),等宽数字避免那一下宽度抖动。
-                .monospacedDigit()
-        }
-        .foregroundStyle(.secondary)
-        .fixedSize()
-        .help(L10n.t("GitHub Star 数"))
-        // 两个子视图(图标 + 数字)对 VoiceOver 是一件事:一个星标图标单独念出来没有意义。
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.t("GitHub Star 数"))
-        .accessibilityValue(String(count))
-    }
-}
-
+/// 「关于」:跟系统标准的关于面板一样,只有 App 图标、名字和版本号,居中摆。版本号点一下把完整版本信息(App 版本、芯片、
+/// 系统版本)拷进剪贴板,反馈问题时用;拷完那一行短暂换成「已拷贝版本信息」。
+///
+/// 别的都不放这里(07 章「关于页精简」):检查更新在「软件更新」页、主菜单和状态栏菜单;反馈问题、邮件反馈、使用求助、功能清单、
+/// 版权说明、第三方许可、开源许可证在「帮助」菜单(主菜单和状态栏菜单各一份,GPLv3 §5(d) 要的许可入口在这里);
+/// 诊断与数据(导出诊断、日志、数据文件夹、匿名使用数据、缓存)在「通用」页。
 private struct AboutSettingsTab: View {
-    /// 「缓存」那一行显示的大小;算完之前不显示。
-    @State private var cacheSize: Int64?
-    @State private var showClearCacheWarning = false
-    // 只为更新开关和 star 数订阅 —— 这一页其余内容都是静态的。两个都是单例、不是 @StateObject:
-    // 离开设置页再回来不该重读缓存、更不该重复发请求。
-    @ObservedObject private var updater = SparkleUpdaterManager.shared
-    @ObservedObject private var githubStars = GitHubStarsService.shared
     /// 这一页不读 AppSettings 的任何字段,订阅它是为了切界面语言时重跑 body、让下面的 `.id(L10n.current)`
     /// 换身份整页重建(不订阅的话切语言后这一页不刷新)。
     @ObservedObject private var settings = AppSettings.shared
-    /// 版本胶囊刚被点过(版本信息已在剪贴板)的短暂反馈态,1.6 秒后自动复原。
+    /// 版本号刚被点过(版本信息已在剪贴板)的短暂反馈态,1.6 秒后自动复原。
     @State private var versionCopied = false
-    /// 上面那个反馈态的失效令牌(同 iCloudJustSavedToken):1.6 秒内连点两下时,第一次的计时到点不把第二次的提前收掉。
+    /// 上面那个反馈态的失效令牌:1.6 秒内连点两下时,第一次的计时到点不把第二次的提前收掉。
     @State private var versionCopiedToken = 0
 
     private var versionString: String { SparkleUpdaterManager.appVersionString }
 
+    /// 名字按包里的显示名取(`CFBundleDisplayName`,没有就 `CFBundleName`);`swift run` 这类没有包信息的开发态退回身份表。
+    private var appName: String {
+        let info = Bundle.main.infoDictionary
+        return (info?["CFBundleDisplayName"] as? String) ?? (info?["CFBundleName"] as? String) ?? LyrimuseIdentity.displayName
+    }
+
     var body: some View {
-        // 页头不走 SettingsPage 的 title/subtitle/heroImage 三件套:那套只能摆"图 + 标题 + 一句话",
-        // 这里还要塞版本胶囊、两颗按钮和一行小字,所以用自定义页头容器(跟账号页同一个)。
-        SettingsPageCustomHeader {
-            hero
-        } content: {
-            // 两张卡:更新与帮助 / 诊断与数据。许可与版权三项只是外部打开一个文件,放在页脚一行。
-            VStack(spacing: 14) {
-                helpCard
-                diagnosticsCard
-            }
-            .background { LastfmGlassGlow() }
-            legalFooter
-        }
-        // SwiftUI 有时不会在语言切换后重新执行某些嵌套内容的 body(取决于该内容自己的
-        // 存储属性有没有变,而非父视图是否重新渲染,详见 AccountLinkingTab.swift 里
-        // DestinationStatus.label 的注释)。用 .id(L10n.current) 把整页的身份跟当前语言
-        // 绑死,语言一变就强制整体重新构造,不需要逐个排查哪里在跳过刷新。
-        .id(L10n.current)
-        // star 数:进这一页时**问一次要不要更新**,真发不发由 `GitHubStars.shouldRefresh`
-        // 决定(6 小时 TTL + 失败退避)。放在 .task 而不是 App 启动时:这个数字只在这一页
-        // 出现,没人看的时候不该占用户的网络。
-        // 挂在 `.id(L10n.current)` **之后**:挂在前面的话切语言会重建视图身份、把这个
-        // task 连同它的请求一起取消再重来,白发一次(这一页每个 .task 都要守这条)。
-        .task { await githubStars.refreshIfStale() }
-    }
-
-    // MARK: 页头
-
-    private var hero: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
             LyrimuseAppIconImage()
-                .frame(width: 96, height: 96)
-                // 图标本身带圆角和描边,这里只给一层软阴影让它从底色上"抬起来";不加发光 / 渐变底 ——
-                // 图标的粉色已经够跳,再铺一层就腻了。
-                .shadow(color: .black.opacity(0.14), radius: 12, y: 6)
-                .padding(.bottom, 6)
-            // 显示名取自 LyrimuseIdentity,不写死。
-            Text(LyrimuseIdentity.displayName)
+                .frame(width: 128, height: 128)
+                .padding(.bottom, 14)
+            Text(appName)
                 .font(.system(size: 24, weight: .bold))
-            versionChip
-            Text(L10n.t("Lyric × Muse：把歌词交给音乐女神"))
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 380)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
-            HStack(spacing: 10) {
-                // 落地页(微信/支付宝收款码)是独立的通用小仓库 Yudaotor/donate,托管在 GitHub Pages 上,
-                // 不跟 Lyrimuse 这一个项目绑定,后续其它项目也能复用 —— 这里只是一个外链按钮。
-                // 改版前它悬在卡片列底部、要滚到底才看得到;现在跟 GitHub 并排放页头,是这一页的首要动作。
-                Button {
-                    NSWorkspace.shared.open(URL(string: "https://yudaotor.github.io/donate/")!)
-                } label: {
-                    Label(L10n.t("请作者喝杯咖啡"), systemImage: "cup.and.saucer.fill")
-                }
-                .settingsProminentGlassButton(tint: .orange)
-                Button {
-                    NSWorkspace.shared.open(FeedbackLinks.websiteURL(language: L10n.current))
-                } label: {
-                    Label(L10n.t("官网"), systemImage: "globe")
-                }
-                .settingsGlassButtons()
-                .settingsSearchHighlight(title: L10n.t("官网"))
-                Button {
-                    NSWorkspace.shared.open(URL(string: "https://github.com/Yudaotor/lyrimuse")!)
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.left.forwardslash.chevron.right")
-                        Text("GitHub")
-                        // 取不到就整个不画(nil 而不是 0,理由见 GitHubStarsService 头注):没网的机器上
-                        // 这颗按钮就是干净的「GitHub」,不会多出一个转圈或者感叹号。
-                        if let stars = githubStars.starCount {
-                            GitHubStarsBadge(count: stars)
-                        }
-                    }
-                }
-                .settingsGlassButtons()
-                // Discord、Telegram、QQ 群三颗只放标志、不带字,去向写在悬停提示和读屏标签里。品牌图本身铺满整颗圆,
-                // 别套玻璃圆框(框里再放一块圆角方图是两层形状)。见 14 章决策 80、110、111、151。
-                Button {
-                    NSWorkspace.shared.open(FeedbackLinks.discordInviteURL)
-                } label: {
-                    accountIconBadge(.discord, size: AboutBrandCircleButtonStyle.diameter,
-                                     cornerRadius: AboutBrandCircleButtonStyle.diameter / 2)
-                }
-                .buttonStyle(AboutBrandCircleButtonStyle())
-                .help(L10n.t("Discord 社区"))
-                .accessibilityLabel(L10n.t("Discord 社区"))
-                .accessibilityHint(L10n.t("与其他用户交流，也可在此提问或提出建议"))
-                .settingsSearchHighlight(title: L10n.t("Discord 社区"))
-                Button {
-                    NSWorkspace.shared.open(FeedbackLinks.telegramInviteURL)
-                } label: {
-                    Image(nsImage: telegramBadgeImage)
-                        .resizable()
-                        .frame(width: AboutBrandCircleButtonStyle.diameter, height: AboutBrandCircleButtonStyle.diameter)
-                        .clipShape(Circle())
-                }
-                .buttonStyle(AboutBrandCircleButtonStyle())
-                .help(L10n.t("Telegram 群组"))
-                .accessibilityLabel(L10n.t("Telegram 群组"))
-                .accessibilityHint(L10n.t("与其他用户交流，也可在此提问或提出建议"))
-                .settingsSearchHighlight(title: L10n.t("Telegram 群组"))
-                Button {
-                    NSWorkspace.shared.open(FeedbackLinks.qqGroupURL)
-                } label: {
-                    Image(nsImage: qqGroupBadgeImage)
-                        .resizable()
-                        .frame(width: AboutBrandCircleButtonStyle.diameter, height: AboutBrandCircleButtonStyle.diameter)
-                        .clipShape(Circle())
-                }
-                .buttonStyle(AboutBrandCircleButtonStyle())
-                .help(L10n.t("QQ 群"))
-                .accessibilityLabel(L10n.t("QQ 群"))
-                .accessibilityHint(L10n.t("与其他用户交流，也可在此提问或提出建议"))
-                .settingsSearchHighlight(title: L10n.t("QQ 群"))
+            Button(action: copyVersionInfo) {
+                Text(versionCopied ? L10n.t("已拷贝版本信息") : String(format: L10n.t("版本 %@"), versionString))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
             }
-            .padding(.top, 8)
-            // 这一行是唯一一处"求 star"的地方,所以常显而不是收进 help 气泡 —— 藏进悬停提示就没人
-            // 会看到了。前半句用"鼓励"不用"支持":末尾已经有"谢谢支持",两个"支持"挤在同一行里撞词。
-            Text(L10n.t("免费开源，感谢你的 ⭐ 支持"))
-                .font(.system(size: 11))
-                .foregroundStyle(.tertiary)
+            .buttonStyle(.plain)
+            .padding(.top, 6)
+            .help(L10n.t("点按拷贝版本信息，便于反馈问题"))
         }
-        // 撑满卡片列的宽度,装饰层才铺得到两侧(否则 background 只有居中那一列文字那么宽)。
-        .frame(maxWidth: .infinity)
-        // 两侧的柔光和漂浮音符。纯装饰:不参与布局、不吃点击、减弱动态效果时静止,细节见
-        // AboutHeroBackdrop 头注。
-        .background { AboutHeroBackdrop() }
-    }
-
-    /// 「版本 1.4.0 · Apple Silicon」胶囊。点一下把完整版本信息拷进剪贴板 —— 反馈问题时最常被问到的
-    /// 三样(App 版本、芯片架构、系统版本)一次带齐;1.6 秒内显示「已复制版本信息」再复原。
-    private var versionChip: some View {
-        Button {
-            copyVersionInfo()
-        } label: {
-            HStack(spacing: 6) {
-                if versionCopied {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                    Text(L10n.t("已拷贝版本信息"))
-                } else {
-                    Text(String(format: L10n.t("版本 %@"), versionString))
-                    Text("·")
-                        .foregroundStyle(.tertiary)
-                    Text(FeedbackLinks.architectureName)
-                }
-            }
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-        }
-        // 玻璃胶囊,同页头 GitHub 那颗。
-        .buttonStyle(SettingsGlassHoverButtonStyle())
-        .settingsCardBackground(cornerRadius: .greatestFiniteMagnitude)
-        .help(L10n.t("点按拷贝版本信息，便于反馈问题"))
-        .animation(.easeInOut(duration: 0.15), value: versionCopied)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 底色同其余各页(`SettingsPage`):窗口底色。
+        .background(Color(nsColor: .windowBackgroundColor))
+        // 切语言后整页换身份重建,理由见 `settings` 的注释。
+        .id(L10n.current)
     }
 
     private func copyVersionInfo() {
         let os = FeedbackLinks.macOSVersionString(ProcessInfo.processInfo.operatingSystemVersion)
-        let text = "Lyrimuse \(versionString) (\(FeedbackLinks.architectureName)) · macOS \(os)"
+        let text = "\(appName) \(versionString) (\(FeedbackLinks.architectureName)) · macOS \(os)"
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         versionCopied = true
@@ -7187,179 +7103,6 @@ private struct AboutSettingsTab: View {
             try? await Task.sleep(nanoseconds: 1_600_000_000)
             guard versionCopiedToken == token else { return }
             versionCopied = false
-        }
-    }
-
-    // MARK: 卡片
-
-    /// 「更新与帮助」:四行都是整行可点的入口,不放「打开 / 前往」按钮。行尾「›」= 在设置里翻页(软件更新),
-    /// 「↗」= 在浏览器里打开。
-    ///
-    /// 软件更新:检查 / 下载 / 安装的界面都在「软件更新」页(Settings/SoftwareUpdatePage.swift),这里只留一行
-    /// 带当前状态的入口。
-    ///
-    /// 反馈问题进 issue 模板选择页,版本、系统、播放器已经填好;行尾的邮件图标给没有 GitHub 账号的人,邮箱写在悬停提示里,
-    /// 按右键可拷贝地址。「使用求助」进讨论区的问答分类。反馈问题和邮件都走 `FeedbackReporter`,
-    /// 菜单栏右键菜单的「反馈问题…」也是,见 14 章决策 57、59。
-    private var helpCard: some View {
-        SettingsCard(cornerRadius: 18) {
-            SettingsCardHeader(title: L10n.t("更新与帮助"))
-            SettingsLinkRow(icon: "arrow.triangle.2.circlepath", title: L10n.t("软件更新"),
-                         subtitle: updateSubtitle, opensExternally: false) {
-                AppActions.shared.requestSettings(.softwareUpdate)
-            }
-            CardDivider()
-            SettingsLinkRow(icon: "exclamationmark.bubble", title: L10n.t("反馈问题"),
-                         subtitle: L10n.t("在 GitHub 新建 issue，自动附带版本、系统与播放器信息"),
-                         opensExternally: true) {
-                FeedbackReporter.openNewIssue()
-            } accessory: {
-                Button { FeedbackReporter.openEmail() } label: { Image(systemName: "envelope") }
-                    .buttonStyle(.glassIcon())
-                    .foregroundStyle(.secondary)
-                    .help(String(format: L10n.t("无 GitHub 账号时，可发送邮件至 %@；右键点按可拷贝地址"), FeedbackLinks.feedbackEmail))
-                    .accessibilityLabel(L10n.t("邮件反馈"))
-                    .contextMenu {
-                        Button(L10n.t("拷贝邮箱地址")) { FeedbackReporter.copyEmailAddress() }
-                    }
-            }
-            CardDivider()
-            SettingsLinkRow(icon: "questionmark.bubble", title: L10n.t("使用求助"),
-                         subtitle: L10n.t("在 GitHub 讨论区的问答分类中提问"), opensExternally: true) {
-                NSWorkspace.shared.open(FeedbackLinks.helpURL)
-            }
-            CardDivider()
-            SettingsLinkRow(icon: "list.bullet.rectangle", title: L10n.t("功能清单"),
-                         subtitle: L10n.t("全部功能、所在位置及默认状态"), opensExternally: true) {
-                NSWorkspace.shared.open(FeedbackLinks.featureListURL(language: L10n.current))
-            }
-        }
-    }
-
-    /// 「检查更新」那一行的副标题:已经查到新版本就说新版本(文案跟菜单栏面板底栏那一格同一套);
-    /// 否则说上次什么时候查过;从没查过就直说。
-    private var updateSubtitle: String {
-        if let update = updater.shownItem {
-            // 两个 L10n.t 分开写:三目塞进 L10n.t 里,文案守卫(parity 脚本 / selftest)扫不到字面量。
-            return String(format: update.downloaded ? L10n.t("%@ 已下载，点按安装") : L10n.t("有新版本 %@"),
-                          update.version)
-        }
-        guard let date = updater.lastUpdateCheckDate else { return L10n.t("尚未检查更新") }
-        let formatter = DateFormatter()
-        // 跟界面语言走,不跟系统 Locale(理由见 L10n.locale 的注释)。
-        formatter.locale = L10n.locale
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        formatter.doesRelativeDateFormatting = true
-        return String(format: L10n.t("上次检查：%@"), formatter.string(from: date))
-    }
-
-    /// 页脚:许可与版权三项是三个外部链接(正文只在 README 维护,见 LegalNotices / LegalNoticeLinks 头注),
-    /// 下面一行版权。THIRD_PARTY_LICENSES 随包分发,分发条款要求「随附」,所以入口必须留着,不能删掉。
-    private var legalFooter: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 6) {
-                legalLink(L10n.t("版权说明")) { LegalNotices.openUsageNotice() }
-                Text("·").foregroundStyle(.tertiary)
-                legalLink(L10n.t("第三方许可")) { LegalNotices.openThirdPartyLicenses() }
-                Text("·").foregroundStyle(.tertiary)
-                legalLink(L10n.t("开源许可证")) { LegalNotices.openLicense() }
-            }
-            Text("© 2026 Yudaotor · GPL-3.0")
-                .foregroundStyle(.tertiary)
-        }
-        .font(.system(size: 11.5))
-        .padding(.top, 2)
-    }
-
-    /// 页脚里的一个链接。自绘的控件不会自动挂搜索高亮(只有 SettingsRow / SettingsCardHeader 会),手挂。
-    private func legalLink(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.link)
-            .settingsSearchHighlight(title: title)
-    }
-
-    /// 「诊断与数据」:各行说明全写在常显副标题里,这张卡不放「?」。
-    private var diagnosticsCard: some View {
-        SettingsCard(cornerRadius: 18) {
-            SettingsCardHeader(title: L10n.t("诊断与数据"))
-            // 把引擎日志、App 侧日志(系统统一日志)和关键状态(权限 / 常驻服务 / 各功能是否已配置)打成一个 .zip。
-            // 导出只去掉账号凭据,曲目名和本机路径照样在里面(家目录只在崩溃报告那段改写成 ~),
-            // 所以副标题不能写成「已脱敏」,要说清公开发布前先检查。
-            SettingsRow(
-                icon: "doc.text.magnifyingglass",
-                title: L10n.t("导出诊断"),
-                subtitle: L10n.t("打包日志、崩溃记录与运行状态，已移除账号凭证；含曲目名与本机路径，公开前请检查")
-            ) {
-                DiagnosticsExportButton(title: L10n.t("导出…"))
-                    .buttonBorderShape(.capsule)
-            }
-            CardDivider()
-            // 原始日志只在访达里选中,不在 App 里做查看界面(见 15 章「不做设置页实时日志视图」)。
-            // App 自己的日志走系统统一日志,不在这个文件里。
-            SettingsRow(
-                icon: "doc.plaintext",
-                title: L10n.t("运行日志"),
-                // 说明单独成键,设置搜索目录的副标题用同一个键。
-                subtitle: HomeFolderAccess.displayPath(LogFiles.engine.path) + " · " + L10n.t("歌词引擎的原始日志，供自行排查")
-            ) {
-                Button(L10n.t("在访达中显示")) {
-                    let url = LogFiles.engine
-                    if FileManager.default.fileExists(atPath: url.path) {
-                        NSWorkspace.shared.activateFileViewerSelecting([url])
-                    } else {
-                        NSWorkspace.shared.open(url.deletingLastPathComponent())
-                    }
-                }
-                .buttonBorderShape(.capsule)
-            }
-            CardDivider()
-            // 这一行**不是备份手段**:它是给拿 dotfiles / chezmoi 管机器的人直接看活配置的入口,所以不放进
-            // 「备份与迁移」那张卡 —— 两个同叫「在访达中显示」的按钮挨在一起却打开两个不同目录,用户会把活配置当备份去拷 / 删。
-            //
-            // 副标题里「账号凭据、外观与快捷键不在此处」必须常显:凭据在登录钥匙串、另两样在 UserDefaults,只拷这个文件夹
-            // 会静默丢掉。
-            SettingsRow(
-                icon: "folder",
-                title: L10n.t("数据文件夹"),
-                // 路径按实际用的那个显示(还没搬走、或用户把旧目录做成了软链接时是 ~/.config/lyrimuse)。
-                subtitle: (LyrimusePaths.configDir.path as NSString).abbreviatingWithTildeInPath + " · "
-                    + L10n.t("纯文本格式，不含账号凭证、外观与快捷键；完整迁移请使用「备份与迁移」")
-            ) {
-                Button(L10n.t("在访达中显示")) {
-                    NSWorkspace.shared.activateFileViewerSelecting([ConfigPortability.configFolderURL])
-                }
-                .buttonBorderShape(.capsule)
-            }
-            CardDivider()
-            // 发什么见 Core Telemetry 头注;引导欢迎页有同一个开关。
-            SettingsRow(
-                icon: "chart.bar",
-                title: L10n.t("发送匿名使用数据"),
-                subtitle: L10n.t("用于改进 Lyrimuse：版本、系统、用了哪些功能和崩溃报告，不含歌名和账号")
-            ) {
-                Toggle("", isOn: $settings.telemetryEnabled)
-            }
-            CardDivider()
-            // 「清理缓存」跟「清除全部设置」(备份与迁移卡)、uninstall.sh --purge(删除全部数据)是三件事:这一行只删能重新获取的。
-            SettingsRow(
-                icon: "internaldrive",
-                title: L10n.t("缓存"),
-                subtitle: (cacheSize.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) + " · " } ?? "")
-                    + L10n.t("可重新获取的封面与查询结果")
-            ) {
-                Button(L10n.t("清理…")) { showClearCacheWarning = true }
-                    .buttonBorderShape(.capsule)
-            }
-            .task { cacheSize = await Task.detached { CacheCleaner.size() }.value }
-            .alert(L10n.t("要清理缓存吗？"), isPresented: $showClearCacheWarning) {
-                Button(L10n.t("取消"), role: .cancel) {}
-                Button(L10n.t("清理并重启")) {
-                    Task { await CacheCleaner.clearAndRestart() }
-                }
-            } message: {
-                Text(L10n.t("将删除动态封面和联网查询的缓存并立即重启，用到时会重新获取；设置、歌词与播放记录不受影响"))
-            }
         }
     }
 }

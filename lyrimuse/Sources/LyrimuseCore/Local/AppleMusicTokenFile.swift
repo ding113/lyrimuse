@@ -10,6 +10,8 @@ public enum AppleMusicTokenFile {
     public static let tokenLifetime: TimeInterval = 180 * 24 * 3600
     /// 引擎的观察记在这份文件里(applemusic.go `applemusicStatusPath`)。
     public static let engineStatusFileName = "lyrimuse-applemusic-status.json"
+    /// 令牌文件(店面和时间;令牌本身在钥匙串)。跟引擎侧 applemusicUserTokenPath() 指的是同一个文件。
+    public static let tokenFileName = "lyrimuse-applemusic-token.json"
 
     /// 令牌 SHA-256 的前 8 字节,16 位小写十六进制;只用来认「是不是同一份令牌」。跟引擎
     /// `applemusicTokenFingerprint` 逐字一致(两侧单测钉同一个值)。

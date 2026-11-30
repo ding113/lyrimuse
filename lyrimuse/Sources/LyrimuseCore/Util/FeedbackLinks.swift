@@ -42,22 +42,16 @@ public enum FeedbackLinks {
     public static let lyricsTitlePrefix = "[Lyrics] "
     /// 没有 GitHub 账号时用的邮箱。
     public static let feedbackEmail = "yudaotor@qq.com"
-    /// 「使用求助」:讨论区的问答分类。
+    /// 「帮助」菜单的「使用求助」:讨论区的问答分类。
     public static let helpURL = URL(string: LegalNoticeLinks.repo + "/discussions/categories/q-a")!
-    /// 「Discord 社区」:服务器的永久邀请链接(不过期、不限次数)。三语 README「反馈」一节和徽章用的是同一条,换链接时一起改。
-    public static let discordInviteURL = URL(string: "https://discord.gg/N7gVy66Gp3")!
-    /// 「Telegram 群组」:公开群 @lyrimuse 的链接。三语 README 的徽章和「反馈」一节用的是同一条,换链接时一起改。
-    public static let telegramInviteURL = URL(string: "https://t.me/lyrimuse")!
-    /// 「QQ 群」:群 791558369 的入群链接(群里「分享」生成的那条)。三语 README 的徽章和「反馈」一节用的是同一条,换链接时一起改。
-    public static let qqGroupURL = URL(string: "https://qm.qq.com/q/Nb4TlwfnQy")!
 
-    /// 「功能清单」:落地页的 features/ 页,按界面语言(`L10n.current` 的取值)开对应的那一份,认不出的值当英文。
+    /// 「帮助」菜单的「功能清单」:落地页的 features/ 页,按界面语言(`L10n.current` 的取值)开对应的那一份,认不出的值当英文。
     /// 页面由 `scripts/gen-feature-list.py` 的数据生成,跟 GitHub 上的 docs/feature-list*.md 是同一份,见 14 章决策 68。
     public static func featureListURL(language: String) -> URL {
         URL(string: websiteURL(language: language).absoluteString + "features/")!
     }
 
-    /// 「关于」页的「官网」:落地页按界面语言开那一份,认不出的语言开英文。日、韩、西、法、德、意、葡、越、俄、乌、泰、土、印地十三种页面跟带这几种界面语言的版本同一次
+    /// 官网(菜单栏面板等处的入口):落地页按界面语言开那一份,认不出的语言开英文。日、韩、西、法、德、意、葡、越、俄、乌、泰、土、印地十三种页面跟带这几种界面语言的版本同一次
     /// 上线(落地页源文件的 `langs.LIVE`),用这几种界面的人拿到的版本里官网一定已经有对应那一页。
     public static func websiteURL(language: String) -> URL {
         let dir: String
@@ -112,7 +106,7 @@ public enum FeedbackLinks {
 
     /// 写给 `feedbackEmail` 的邮件,正文末尾带一行版本、系统和播放器。
     public static func emailURL(subject: String, environment: Environment) -> URL {
-        var footer = "Lyrimuse \(environment.appVersion) · macOS \(environment.macOSVersion)"
+        var footer = "\(LyrimuseIdentity.displayName) \(environment.appVersion) · macOS \(environment.macOSVersion)"
         if !environment.player.isEmpty { footer += " · \(environment.player)" }
         return url("mailto:" + feedbackEmail, [("subject", subject), ("body", "\n\n—\n" + footer)])
     }

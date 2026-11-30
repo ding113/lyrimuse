@@ -3,6 +3,9 @@ package main
 import (
 	"sort"
 	"strings"
+	"unicode/utf8"
+
+	"github.com/Yudaotor/lyrimuse/lyrimuse-engine/lyricsagg"
 )
 
 // 候选自己没有可用译文时借别的候选的译文(scoredLyricCandidateResult.LyricsTrFrom)。见 10 章决策 42。
@@ -10,7 +13,10 @@ import (
 // 译文是各源照自己正文的时间戳写的。借的时候先在供体那边按时间戳把译文配到正文行上,再按正文
 // (normTimelineText 归一后逐字相同,剥掉演唱者标签)做 LCS 配到这一份的正文行上,译文挂到这一份那一行的原样时间戳下,
 // App 按时间戳和原文把它贴回这一行。两边分行不同时(一句拆成两行),LCS 配上的两对之间再按「连着几行拼起来逐字
-// 相同」成组(每边至多 borrowTranslationMaxGroup 行),供体那几行的译文接起来挂在这一份那组的第一行。配不上的行
+// 相同」成组(每边至多 borrowTranslationMaxGroup 行),供体那几行的译文接起来;这一份那组有几行就按逗号拆给几行
+// (lyricsagg.SplitTranslation,挑最接近原文字数比例的切口,没有逗号每行都挂整句)。供体的译文行数比它的正文少时(译文把
+// 几句写成了一行)再按同一套规则补空行(lyricsagg.FillTranslationGaps),最后把逗号规范成空格
+// (lyricsagg.NormalizeTranslationCommas),跟聚合的译文同一套(06 章 §12)。配不上的行
 // 不挂;配上的行不到这一份正文行数的 borrowTranslationMinShare 或不到 borrowTranslationMinLines 行,这个供体不用。
 // 供体按名次挑第一个够数的,自己就是借来的不当供体。
 //   - 放在打分和排序之后:借来的译文不加 translation 那 +50,名次不变。
@@ -110,6 +116,7 @@ func borrowedTranslation(lyrics, donorLyrics, donorTr string) (string, bool) {
 		out = append(out, tag)
 	}
 	n := 0
+	ownTr := make([]string, len(own))
 	for _, g := range borrowLineGroups(own, donor) {
 		var parts []string
 		for j := g.donorFrom; j < g.donorTo; j++ {
@@ -120,11 +127,36 @@ func borrowedTranslation(lyrics, donorLyrics, donorTr string) (string, bool) {
 		if len(parts) == 0 {
 			continue
 		}
-		out = append(out, own[g.ownFrom].stamp+strings.Join(parts, " "))
+		joined := strings.Join(parts, " ")
+		if span := g.ownTo - g.ownFrom; span > 1 {
+			// 这一份把供体的一句拆成了几行:按逗号拆给这几行(按各行原文的字数挑切口),没有逗号每行都挂整句。
+			weights := make([]int, span)
+			for k := range weights {
+				weights[k] = utf8.RuneCountInString(own[g.ownFrom+k].norm)
+			}
+			for k, t := range lyricsagg.SplitTranslation(joined, span, weights) {
+				ownTr[g.ownFrom+k] = t
+			}
+		} else {
+			ownTr[g.ownFrom] = joined
+		}
 		n += g.ownTo - g.ownFrom
 	}
 	if n < borrowTranslationMinLines || float64(n) < borrowTranslationMinShare*float64(len(own)) {
 		return "", false
+	}
+	if len(trLines) < len(donor) {
+		// 供体的译文行数比它的正文少:译文把几句写成了一行,空出来的行按规则补。
+		texts := make([]string, len(own))
+		for k, l := range own {
+			texts[k] = l.text
+		}
+		ownTr = lyricsagg.FillTranslationGaps(texts, ownTr)
+	}
+	for k, l := range own {
+		if t := lyricsagg.NormalizeTranslationCommas(ownTr[k]); t != "" {
+			out = append(out, l.stamp+t)
+		}
 	}
 	return strings.Join(out, "\n"), true
 }

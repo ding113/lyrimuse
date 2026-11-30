@@ -221,7 +221,7 @@ final class SettingsSearchRouter: ObservableObject {
 
     /// `rowGates` 里各条件此刻的真假(假 = 那一行不在页面上)。每一条的写法跟那一行自己的显隐同步:菜单栏
     /// `MenuBarLayoutRows` / `MenuBarWidthModeRow` / `MenuBarColorRows`,灵动岛 `NotchLyricRowSettingsRows` / `NotchEarSettingsRows`,悬浮歌词
-    /// `OverlayStyleSettingsRows`,触控栏 `TouchBarSettingsRows`,歌词窗口 `LyricsWindowSettingsRows` / `WebLyricsSettingsCard`,
+    /// `FloatingLyricsSettings`(「文字」组的译文、读音、下一句字号),触控栏 `TouchBarSettingsRows`,歌词窗口 `LyricsWindowSettingsRows` / `WebLyricsSettingsCard`,
     /// Last.fm「Scrobble 规则」。认不出的名字当真(不加门)。
     static func rowCondition(_ name: String, entry: SettingsSearchEntry) -> Bool {
         let s = AppSettings.shared
@@ -242,10 +242,9 @@ final class SettingsSearchRouter: ObservableObject {
         case "notch.lyricList": return s.notchExpandedLyricList
         case "notch.lyricListOff": return !s.notchExpandedLyricList
         case "notch.equalizer": return s.notchShowsEqualizer && RealAudioMeter.isSupported
-        case "overlay.karaoke": return s.overlayLyricsKaraoke
-        case "overlay.notRainbow": return !s.overlayRainbow
-        case "overlay.stroke": return s.textStrokeEnabled
-        case "overlay.glass": return s.overlayBackgroundGlass
+        case "overlay.translation": return s.overlayShowTranslation
+        case "overlay.romanization": return s.overlayShowRomanization
+        case "overlay.nextLine": return s.floatingLyricsNextLine != .off
         case "touchBar.artwork": return s.touchBarShowsArtwork
         case "touchBar.controls": return s.touchBarShowsControls
         case "touchBar.secondaryTranslation": return s.touchBarSecondaryLine == .translation

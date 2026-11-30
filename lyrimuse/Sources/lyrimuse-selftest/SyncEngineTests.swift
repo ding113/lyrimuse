@@ -287,8 +287,6 @@ func runSyncEngineTests() {
         expectEqual(lines[0].line.romanization, "sa rang hae", "背景人声读音: 主句照旧用源自带那份")
         expectEqual(lines[1].line.backgroundRomanization == nil, true, "背景人声读音: 拉丁字母不标")
         expectEqual(lines[2].line.backgroundRomanization?.contains("zutto"), true, "背景人声读音: 假名出罗马字")
-        expectEqual(MiniLyricsSelection.lineLevelKeepingBackground(lines[0].line).backgroundRomanization, korean,
-                    "背景人声读音: 压成整行时跟背景人声一起留着")
 
         let off = LyricsSyncEngine()
         off.load(lyrics: "", lyricsTr: "", lyricsRoma: roma, lyricsYRC: yrc, lyricsBG: bg, romanizationScripts: [.japanese])
@@ -2297,8 +2295,8 @@ func runSyncEngineTests() {
 
     // ---- GapDotsCurve:前奏/间奏「•••」三颗呼吸圆点的曲线 ----
     //
-    // 悬浮歌词 / 灵动岛 / 菜单栏共用上半部分:前两面走 SwiftUI 的 LyricsGapDotsView,
-    // 菜单栏那一面是 CALayer 手排、把这条曲线采样成 CAKeyframeAnimation。视图搬不过去,
+    // 图层列表(GapDotsNSView,网页歌词副屏)和菜单栏共用上半部分:菜单栏那一面是 CALayer 手排、把这条曲线采样成
+    // CAKeyframeAnimation。视图搬不过去,
     // 曲线必须是同一份,否则两套渲染的节奏迟早各漂各的 —— 下面这些断言就是钉这件事。
     // 歌词窗口走 window 那一份,断言在最后。
     do {

@@ -25,8 +25,33 @@ public struct StageSpringParameters: Codable, Equatable, Sendable {
 
     /// 抬升:m1 k14 c7(ω0 3.742,ζ 0.935)。am-lyrics 从原生二进制取的数,和 Lyrimuse 对录屏拟合的 ω 3.65 / ζ 0.9 互相印证。
     public static let lift = StageSpringParameters(mass: 1, stiffness: 14, damping: 7)
-    /// 换行:m1 k100 c18(ω0 10,ζ 0.9),LyricsBlossom 公布的行弹簧。
+    /// m1 k100 c18(ω0 10,ζ 0.9),LyricsBlossom 公布的行弹簧。现在只给译文显示 / 隐藏(审计第 27 条的临时值)这类过渡用;
+    /// 换行用 `lineChange`。
     public static let line = StageSpringParameters(mass: 1, stiffness: 100, damping: 18)
+    /// 换行:response 0.62 s、阻尼比 0.84(ω0 10.13),原版对着 macOS「音乐」歌词页录屏拟合的逐行弹簧
+    /// (`LyricsLineStagger.springResponse` / `springDampingRatio`,审计第 11 条)。
+    public static let lineChange = StageSpringParameters.response(0.62, dampingRatio: 0.84)
+    /// 整页:临界阻尼、response 0.45 s,原版进出间奏、跳得远、用户滚开过、减弱动态效果时整页一起走的那一条
+    /// (`LyricsDepthMotion.lineResponse`,审计第 8、13 条)。
+    public static let page = StageSpringParameters.response(0.45, dampingRatio: 1)
+}
+
+/// 换行弹簧的一档(AM `lineChangeSpringTimingParametersValues` 是复数,可能按换行节奏分档):这次换行离上一次换行不超过
+/// `maxIntervalMs` 毫秒时用这一档。
+public struct StageLineChangeSpringTier: Codable, Equatable, Sendable {
+    public var maxIntervalMs: Double
+    public var spring: StageSpringParameters
+
+    public init(maxIntervalMs: Double, spring: StageSpringParameters) {
+        self.maxIntervalMs = maxIntervalMs
+        self.spring = spring
+    }
+
+    /// 按间隔取档:分档按 `maxIntervalMs` 从小到大找第一档放得下的;都放不下(或没分档)用 `base`。
+    public static func spring(intervalMs: Double, tiers: [StageLineChangeSpringTier], base: StageSpringParameters) -> StageSpringParameters {
+        let sorted = tiers.sorted { $0.maxIntervalMs < $1.maxIntervalMs }
+        return sorted.first { intervalMs <= $0.maxIntervalMs }?.spring ?? base
+    }
 }
 
 /// 阻尼谐振子的闭式解。位移 x 是离平衡点的距离,向平衡点 0 收敛。没有数值积分,任意 dt 都精确。
@@ -153,6 +178,89 @@ public struct StageSpringValue: Equatable, Sendable {
 
     /// 停稳了(没有延迟目标、到了目标、速度为 0)。
     public var isSettled: Bool { pendingTarget == nil && value == target && velocity == 0 }
+}
+
+/// 一行(或间奏点那一排)的竖直位置:目标 + 若干笔叠加的弹簧位移。照原版歌词窗口的加法动画(00-baseline §2.5、
+/// `LyricsLayerList.relayout`):锚换一次,目标一次落到新位置,再挂一笔「从旧位置弹回 0」的位移,可以带起步延迟(逐行错开);
+/// 几笔叠着各自走完,连续换句时不互相打断,每一笔都从静止起步。目标的连续变化(背景人声展开、行高变化)直接跟,不另挂一笔。
+public struct StageScrollSpring: Equatable, Sendable {
+    public struct Kick: Equatable, Sendable {
+        /// 起始位移(旧目标 − 新目标)。
+        public var offset: Double
+        /// 还要等多久起步(秒)。等的时候停在起始位移上。
+        public var delay: Double
+        /// 起步后走了多久(秒)。
+        public var elapsed: Double
+        public var spring: StageSpringParameters
+    }
+
+    public private(set) var target: Double
+    public private(set) var kicks: [Kick] = []
+
+    public init(_ value: Double) {
+        target = value
+    }
+
+    /// 此刻画在哪儿。
+    public var value: Double { target + kicks.reduce(0) { $0 + Self.displacement($1) } }
+
+    /// 换目标、带动画:画的位置不变,挂一笔从旧目标弹过去的位移,`delay` 秒后起步。
+    public mutating func move(to newTarget: Double, delay: Double, spring: StageSpringParameters) {
+        let offset = target - newTarget
+        target = newTarget
+        kick(offset: offset, delay: delay, spring: spring)
+    }
+
+    /// 换目标、不动画:已经挂着的几笔照走(目标连续变化时用)。
+    public mutating func follow(_ newTarget: Double) {
+        target = newTarget
+    }
+
+    /// 原地挂一笔位移(比如手动滚动交还):这一刻画的位置多出 `offset`,之后弹回目标。
+    public mutating func kick(offset: Double, delay: Double = 0, spring: StageSpringParameters) {
+        guard offset.isFinite, abs(offset) > 0.01 else { return }
+        kicks.append(Kick(offset: offset, delay: max(0, delay), elapsed: 0, spring: spring))
+    }
+
+    /// 直接落到某个值,挂着的几笔全丢掉。
+    public mutating func snap(to v: Double) {
+        target = v
+        kicks.removeAll()
+    }
+
+    /// 整条运动平移(目标跟着挪,挂着的几笔不变),视觉上不起跳。
+    public mutating func shift(by delta: Double) {
+        target += delta
+    }
+
+    public mutating func step(dt: Double) {
+        guard dt > 0, !kicks.isEmpty else { return }
+        for i in kicks.indices {
+            var remaining = dt
+            if kicks[i].delay > 0 {
+                let wait = min(remaining, kicks[i].delay)
+                kicks[i].delay -= wait
+                remaining -= wait
+            }
+            kicks[i].elapsed += remaining
+        }
+        kicks.removeAll { $0.delay <= 0 && Self.kickSettled($0) }
+    }
+
+    /// 还在等起步的那几笔里最长的等待(秒);没有在等的是 0。
+    public var pendingDelay: Double { kicks.map(\.delay).max() ?? 0 }
+
+    public var isSettled: Bool { kicks.isEmpty }
+
+    static func displacement(_ k: Kick) -> Double {
+        guard k.delay <= 0, k.elapsed > 0 else { return k.offset }
+        return StageSpringMath.evolve(x0: k.offset, v0: 0, t: k.elapsed, k.spring).x
+    }
+
+    static func kickSettled(_ k: Kick) -> Bool {
+        let r = StageSpringMath.evolve(x0: k.offset, v0: 0, t: k.elapsed, k.spring)
+        return abs(r.x) < 0.05 && abs(r.v) < 0.5
+    }
 }
 
 /// 缓动曲线。

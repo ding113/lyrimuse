@@ -688,8 +688,8 @@ func runOverlayTests() {
                      sourceHas(row, "strokeInset: spec.stroke?.inset ?? 0,"),
                      sourceHas(wrapped, "let inset = spec.stroke?.inset ?? 0")],
                     [true, true, true], "描边粗细接线: 图层行四周预留和读音留白按同一档")
-        expectEqual(sourceHas(budgets, "OverlayTextStrokeWidth.inset(enabled: $0, width: $1)"), true,
-                    "描边粗细接线: 长句拆分的行宽扣的描边预留跟着档变")
+        expectEqual(sourceHas(budgets, "OverlayTextStrokeWidth.inset("), false,
+                    "描边粗细接线: 长句拆分不再按悬浮歌词的描边扣行宽(悬浮歌词那份预算随旧 OBS 样式退役,15 章)")
         expectEqual([sourceHas(row, "typealias Spec = LyricLayerRowSpec"),
                      sourceHas(sourceBody("static func sameImageKey(", in: wrapped), "OverlayScrollingLyricRow.Spec.sameImageKey(a, b)"),
                      sourceHas(sourceBody("static func textRect(spec: OverlayScrollingLyricRow.Spec", in: row), "spec.textRect(")],
@@ -698,21 +698,7 @@ func runOverlayTests() {
         expectEqual([row, wrapped, budgets].map { text in stale.contains { text.contains($0) } }, [false, false, false],
                     "描边粗细接线: 不再有写死粗细的常量可读")
 
-        let settings = src("lyrimuse/Settings/AppSettings.swift")
-        expectEqual(sourceHas(settings, "textStrokeWidth = defaults.string(forKey: Keys.textStrokeWidth).flatMap(OverlayTextStrokeWidth.init(rawValue:)) ?? .default"),
-                    true, "描边粗细接线: 没存过按默认档,启动不写回")
-        let rows = src("lyrimuse/UI/OverlayStyleSettingsRows.swift")
-        let strokeOn = sourceBody("if settings.textStrokeEnabled {", in: sourceBody("struct OverlayColorSettingsRows: View", in: rows))
-        let colorAt = strokeOn.range(of: "L10n.t(\"描边颜色\")")?.lowerBound
-        let widthAt = strokeOn.range(of: "L10n.t(\"描边粗细\")")?.lowerBound
-        expectEqual([colorAt != nil, widthAt != nil, colorAt.flatMap { c in widthAt.map { c < $0 } } ?? false,
-                     sourceHas(strokeOn, "SettingsGlassTabPicker(\n selection: $settings.textStrokeWidth,")],
-                    [true, true, true, true], "描边粗细接线: 玻璃分段在「颜色」组、开着描边时紧跟在描边颜色后面")
-        expectEqual(sourceHas(rows, "settings.textStrokeWidth = .default"), true, "描边粗细接线: 「恢复默认」带上它")
-        let page = src("lyrimuse/WebLyrics/WebLyricsPages.swift")
-        expectEqual([sourceHas(page, "const sigma = (style.strokeWidth || \\(OverlayTextStrokeWidth.default.points)) * u;"),
-                     sourceHas(src("lyrimuse/WebLyrics/WebLyricsObsFeed.swift"), "strokeWidth: s.textStrokeWidth")],
-                    [true, true], "描边粗细接线: OBS 页的描边跟悬浮歌词同一档")
+        // 描边粗细的设置行、AppSettings 键和 OBS 页的描边随旧 OBS 样式退役(15 章),这里只留 Core 判据和图层行的接线。
     }
 
     // ---- 副行字号比例:读音 / 译文 / 下一句各占主句多少 ----
@@ -728,29 +714,8 @@ func runOverlayTests() {
         expectEqual([S.percentText(0.65), S.percentText(0.7), S.percentText(1)], ["65%", "70%", "100%"],
                     "副行字号: 读数是占主句的百分比")
 
-        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let settings = (try? String(contentsOf: sources.appendingPathComponent("lyrimuse/Settings/AppSettings.swift"),
-                                    encoding: .utf8)) ?? ""
-        let fonts = sourceBody("private func recomputeFonts()", in: settings)
-        expectEqual(fonts.contains("0.65") || fonts.contains("0.7"), false,
-                    "副行字号接线: 四行字体不再写死比例")
-        expectEqual(["size * scale.romanization", "size * scale.translation", "size * scale.nextLine"]
-                        .allSatisfy { fonts.components(separatedBy: $0 + ",").count - 1 == 2 }, true,
-                    "副行字号接线: SwiftUI 字体和 AppKit 孪生各用一次同一个比例")
-        expectEqual(["overlayRomanizationScale", "overlayTranslationScale", "overlayNextLineScale"].allSatisfy {
-            sourceHas(settings, "defaults.set(\($0), forKey: Keys.\($0))\n            recomputeFonts()")
-        }, true, "副行字号接线: 三项改了都重算字体")
-        let rows = (try? String(contentsOf: sources.appendingPathComponent("lyrimuse/UI/OverlayStyleSettingsRows.swift"),
-                                encoding: .utf8)) ?? ""
-        expectEqual(sourceHas(rows, "settings.overlayRomanizationScale = OverlayRowFontScale.Item.romanization.defaultValue")
-                        && sourceHas(rows, "settings.overlayTranslationScale = OverlayRowFontScale.Item.translation.defaultValue")
-                        && sourceHas(rows, "settings.overlayNextLineScale = OverlayRowFontScale.Item.nextLine.defaultValue"), true,
-                    "副行字号接线: 「恢复默认文字与配色」带上三项比例")
-        expectEqual(sourceHas(rows, ".disabled(!settings.overlayShowRomanization)")
-                        && sourceHas(rows, "OverlayRowFontScaleCell(item: .nextLine"), true,
-                    "副行字号接线: 三格在「字体」组里,那一行关着时置灰")
-        expectEqual(fonts.components(separatedBy: "size * scale.nextLine * scale.romanization").count - 1, 2,
-                    "副行字号接线: 下一句逐词读音按读音比例再乘下一句比例,SwiftUI 字体和 AppKit 孪生各一次")
+        // 副行字号接线(AppSettings 里的三项比例、「OBS 输出样式」抽屉里的三格)随旧 OBS 样式退役(15 章);
+        // 新悬浮歌词的译文 / 读音 / 下一句字号在 StageOverlaySettings 那一层。
         typealias G = OverlayCardGeometry
         expectEqual(G.previewBreakWidth(width: 404.8, ratio: 0.7, inset: 2.4, unscaledWidth: 380), 404.8,
                     "下一句断行: 主字号一行放得下就不收窄")

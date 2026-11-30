@@ -998,25 +998,18 @@ func runTouchBarTests() {
         let wrapped = code(appDir.appendingPathComponent("UI/WrappedKaraokeRows.swift")) ?? ""
         expectEqual(sourceHas(wrapped, "rainbow: spec.rainbow,\nrainbowPaused: spec.rainbowPaused)"), true,
                     "悬浮歌词彩虹: 换行模式每一行都带上彩虹")
-        let theme = code(appDir.appendingPathComponent("Settings/ColorTheme.swift")) ?? ""
-        expectEqual(theme.contains("id: \"builtin-rainbow\"") && theme.contains("textStrokeEnabled: true, textStrokeColorHex: \"#000000E6\", rainbow: true")
-                        && theme.contains("settings.overlayRainbow = rainbow")
-                        && theme.contains("rainbow: settings.overlayRainbow")
-                        && theme.contains("rainbow = try c.decodeIfPresent(Bool.self, forKey: .rainbow) ?? false")
-                        && theme.contains("&& (rainbow || textColorsMatch(other))"), true,
-                    "悬浮歌词彩虹: 内置「彩虹」主题带深色描边,套用 / 另存 / 老 JSON / 判等都带上彩虹")
-        let styleRows = code(appDir.appendingPathComponent("UI/OverlayStyleSettingsRows.swift")) ?? ""
-        expectEqual(styleRows.contains("settings.overlayRainbow = ColorTheme.defaultTheme.rainbow")
-                        && styleRows.contains("private var pairedKaraokeColors: Bool { settings.overlayLyricsKaraoke && !settings.overlayRainbow }")
-                        && styleRows.contains("if pairedKaraokeColors {"), true,
-                    "悬浮歌词彩虹: 恢复默认关掉彩虹,彩虹时藏起未唱颜色")
+        // 悬浮歌词那套主题、彩虹开关、「恢复默认」随旧 OBS 样式退役(15 章):主题文件、旧设置行、AppSettings 的彩虹键都删了。
+        expectEqual(["Settings/ColorTheme.swift", "UI/OverlayStyleSettingsRows.swift"].map {
+            FileManager.default.fileExists(atPath: appDir.appendingPathComponent($0).path)
+        }, [false, false], "悬浮歌词彩虹退役: 主题文件和旧 OBS 样式设置行删干净")
+        expectEqual((code(appDir.appendingPathComponent("Settings/AppSettings.swift")) ?? "").contains("overlayRainbow"), false,
+                    "悬浮歌词彩虹退役: AppSettings 不再有悬浮歌词的彩虹开关")
         let notchRow = code(appDir.appendingPathComponent("UI/NotchLyricsView+LyricRow.swift")) ?? ""
-        let notchExpanded = code(appDir.appendingPathComponent("UI/NotchLyricsView+Expanded.swift")) ?? ""
-        expectEqual(notchRow.contains("let fg = NSColor(lyricInk)")
-                        && sourceHas(notchRow, "rainbow: lyricsRainbow,\nrainbowPaused: !playback.lyricsClockRunning || !layerActive),")
-                        && notchRow.components(separatedBy: ".notchLyricPaint(rainbow: lyricsRainbow, flowing: lyricsRainbowFlowing)").count - 1 == 2
-                        && notchExpanded.contains(".rainbowFill(lyricsRainbow, flowing: lyricsRainbowFlowing)"), true,
-                    "灵动岛彩虹: 逐字主行、整行主行、副行、展开态下一句都接上")
+        let notchScene = code(appDir.appendingPathComponent("LyricsStage/StageNotchScene.swift")) ?? ""
+        expectEqual(notchRow.contains("NotchStageLyricsView(role: role, ink: lyricInk, rainbow: lyricsRainbow)")
+                        && notchScene.contains("rainbowDriver.apply(to: [gradient], period: period, width: w, height: h, flowing: flowing)")
+                        && notchScene.contains("host.mask = content"), true,
+                    "灵动岛彩虹: 两份歌词行(主句、副行、下一句)在歌词舞台里画彩虹,字当遮罩、同一个全局相位(14 章)")
         // 菜单栏(06 章决策 76):字用白色当蒙版、图标和三点照旧原色;反白时不算彩虹;播放 / 暂停一翻转就重装流动;
         // 浅色菜单栏换压暗的色标;副行挪的是宿主。
         let menuLabel = code(appDir.appendingPathComponent("MenuBar/MenuBarScrollingLabel.swift")) ?? ""

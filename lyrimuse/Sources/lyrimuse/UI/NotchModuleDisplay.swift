@@ -6,7 +6,7 @@ import os
 
 extension NotchEarModule {
     /// 不能存成 `static let`/常量字典:`L10n.t` 要在每次取值时现算,存进去等于把首次访问
-    /// 时的语言冻在里面(同 OverlayAlignmentSegmentedControl.label(for:) 那条)。
+    /// 时的语言冻在里面(同 `LyricsAlignmentSegmentedControl.label(for:)` 那条)。
     var displayName: String {
         switch self {
         case .title: return L10n.t("歌名")

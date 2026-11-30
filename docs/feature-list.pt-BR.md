@@ -40,7 +40,6 @@ Estes recursos vêm desativados depois da instalação. Ative-os antes nos ajust
 | [Letra na Touch Bar](#feature-touch-bar-lyrics) | Ajustes › Exibição da letra › Touch Bar › Letra na Touch Bar |
 | [A Touch Bar abre espaço ao digitar](#feature-touch-bar-collapse-while-typing) | Ajustes › Exibição da letra › Touch Bar › Comportamento › Recolher ao digitar |
 | [Fundo da janela da letra que pulsa com a música](#feature-lyrics-window-music-pulse) | Ajustes › Exibição da letra › Janela da letra › Fundo › Pulsar com a música |
-| [Transição de linha](#feature-line-transition) | Ajustes › Exibição da letra › Letra flutuante › Estilo da saída OBS › Transição de linha |
 | [Bloquear posição](#feature-lock-position) | Ajustes › Exibição da letra › Letra flutuante › Posição › Bloquear posição |
 | [Controles ao passar o ponteiro](#feature-hover-controls) | Ajustes › Exibição da letra › Barra de menus › Comportamento › Mostrar controles ao passar o ponteiro |
 | [Oculta em capturas e no compartilhamento de tela](#feature-hide-in-screenshots) | Ajustes › Exibição da letra › Letra flutuante › Ocultar automaticamente › Ocultar em capturas de tela |
@@ -99,7 +98,7 @@ Conecte sua conta do Apple Music em “Fontes de letras” para usar as letras d
 
 ### Agregação em ordem fixa
 
-Todas as fontes são consultadas ao mesmo tempo. Resultados que não combinam com a música (duração, versão ou texto) são descartados e o resto é alinhado em uma única linha do tempo; texto, sincronização por linha e por palavra, tradução e pronúncia vêm, cada um, da fonte mais bem classificada que concorda com as demais: Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music e depois as outras.
+Todas as fontes são consultadas ao mesmo tempo. Resultados que não combinam com a música (duração, versão ou texto) são descartados e o resto é alinhado em uma única linha do tempo; texto, sincronização por linha e por palavra, tradução e pronúncia vêm, cada um, da fonte mais bem classificada que concorda com as demais: Apple Music, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, Musixmatch e depois as outras. A tradução tem uma ordem própria: primeiro NetEase Cloud Music, QQ Music e Apple Music, depois a mesma classificação.
 
 - Ajustes: Letra › Origem › Todas as fontes são consultadas ao mesmo tempo e combinadas em uma ordem fixa
 
@@ -256,7 +255,7 @@ Mostra toda letra em chinês com caracteres simplificados ou tradicionais, seja 
 
 ### Dividir linhas longas, juntar as curtas
 
-A letra flutuante, o notch, a barra de menus e a Touch Bar dividem as linhas longas demais para a sua largura e juntam as que passam rápido demais, cada um conforme a própria largura. A janela da letra mantém uma linha por linha. São duas opções separadas.
+A letra flutuante, a barra de menus e a Touch Bar dividem as linhas longas demais para a sua largura e juntam as que passam rápido demais, cada um conforme a própria largura. A janela da letra mantém uma linha por linha. São duas opções separadas.
 
 - Desativado por padrão
 - Ajustes: Letra › Tempo e divisão › Dividir linhas longas
@@ -304,7 +303,7 @@ Com “Calcular o tempo completo por palavra” ativado, ao fim de cada música 
 
 ### Letra flutuante sobre a mesa
 
-A letra flutua acima de todas as janelas, sempre na frente, acendendo palavra por palavra sobre um halo escuro suave que a mantém legível em fundos claros, escuros e fotos. Ela começa centralizada perto da parte de baixo da tela; segure e arraste para movê-la, e ela se alinha à linha central ao passar por ela. Cada tela lembra a própria posição, ou a letra pode acompanhar a tela da janela que você está usando. Linhas longas primeiro quebram e depois diminuem por inteiro, nunca cortadas; em duetos, os dois cantores ficam à esquerda e à direita ou ganham cores diferentes. A pronúncia, a tradução e a próxima linha podem aparecer junto, e o atalho global ⇧⌘F mostra ou oculta a letra a qualquer momento.
+A letra flutua acima de todas as janelas, sempre na frente, acendendo palavra por palavra sobre um halo escuro suave que a mantém legível em fundos claros, escuros e fotos. Ela começa centralizada perto da parte de baixo da tela; segure e arraste para movê-la, e ela se alinha à linha central ao passar por ela. Cada tela lembra a própria posição, ou a letra pode acompanhar a tela da janela que você está usando. Linhas longas primeiro quebram e depois diminuem por inteiro, nunca cortadas; em duetos, os dois cantores ficam à esquerda e à direita ou ganham cores diferentes. A pronúncia, a tradução e a próxima linha podem aparecer junto, cada uma com seu próprio tamanho, e o atalho global ⇧⌘F mostra ou oculta a letra a qualquer momento.
 
 - Ativado por padrão
 - Ajustes: Exibição da letra › Letra flutuante › Letra flutuante
@@ -315,6 +314,9 @@ A letra flutua acima de todas as janelas, sempre na frente, acendendo palavra po
 - Ajustes: Exibição da letra › Letra flutuante › Layout › Máx. linhas por verso
 - Ajustes: Exibição da letra › Letra flutuante › Layout › Duetos
 - Ajustes: Exibição da letra › Letra flutuante › Texto › Sombra
+- Ajustes: Exibição da letra › Letra flutuante › Texto › Tamanho da tradução
+- Ajustes: Exibição da letra › Letra flutuante › Texto › Tamanho da pronúncia
+- Ajustes: Exibição da letra › Letra flutuante › Texto › Tamanho da próxima linha
 - Ajustes: Exibição da letra › Letra flutuante › Conteúdo › Próxima linha
 - Ajustes: Atalhos de teclado › Mostrar/ocultar letra flutuante
 
@@ -332,7 +334,7 @@ A sombra da letra flutuante acompanha em tempo real o que está atrás dela: mai
 
 ### Letra no notch
 
-Uma cápsula no estilo Dynamic Island ao lado do notch, no topo da tela; Macs sem notch e telas externas também ganham uma. Cada lado pode mostrar o título, o artista, o álbum, a capa, os controles de reprodução ou o tempo decorrido ou restante, junto de uma onda de áudio animada. Passe o ponteiro sobre ela para expandi-la e ver controles, uma barra de progresso em que dá para mudar a posição, o ajuste de tempo da letra e botões rápidos como favoritar e buscar letra. Durante anúncios, mostra a contagem regressiva do tempo restante.
+Uma cápsula no estilo Dynamic Island ao lado do notch, no topo da tela; Macs sem notch e telas externas também ganham uma. A letra usa o mesmo destaque palavra por palavra e as mesmas transições de linha da letra flutuante, com uma segunda linha opcional para a próxima linha, a tradução ou a pronúncia; linhas longas demais primeiro diminuem e depois rolam acompanhando o canto. Cada lado pode mostrar o título, o artista, o álbum, a capa, os controles de reprodução ou o tempo decorrido ou restante, junto de uma onda de áudio animada. Passe o ponteiro sobre ela para expandi-la e ver controles, uma barra de progresso em que dá para mudar a posição, o ajuste de tempo da letra e botões rápidos como favoritar e buscar letra. Durante anúncios, mostra a contagem regressiva do tempo restante.
 
 - Desativado por padrão
 - Ajustes: Exibição da letra › Notch › Letra no notch
@@ -388,6 +390,7 @@ Letra em página inteira inspirada na visualização de letras do Apple Music: a
 - Ajustes: Atalhos de teclado › Abrir janela da letra
 - Ajustes: Exibição da letra › Janela da letra › Fundo › Fundo dinâmico
 - Ajustes: Exibição da letra › Janela da letra › Layout › Desfoque de profundidade
+- Ajustes: Exibição da letra › Janela da letra › Conteúdo › Pronúncia maior
 - Ajustes: Exibição da letra › Janela da letra › Layout › Alinhamento
 - Ajustes: Exibição da letra › Janela da letra › Texto › Tamanho
 - Ajustes: Exibição da letra › Janela da letra › Layout › Mostrar capa
@@ -425,15 +428,11 @@ Quando nada está tocando, o painel da barra de menus e o notch expandido mostra
 
 ### Aparência
 
-Fonte (a do sistema ou uma sua em .ttf / .otf), tamanho, peso, cores do texto e do fundo, contorno e vidro fosco. A saída para OBS vem com temas de cores e pode salvar os seus; a cor do texto pode seguir a capa do álbum, e a saída para OBS, o notch, a barra de menus e a Touch Bar também podem fluir como um arco-íris. Atalhos também aumentam ou diminuem a letra flutuante na hora.
+A janela da letra, o notch e a barra de menus têm cada um a própria fonte (a do sistema ou uma sua em .ttf / .otf), tamanho e peso; o texto do notch, da barra de menus e da Touch Bar pode seguir a capa do álbum ou fluir como um arco-íris. Atalhos também aumentam ou diminuem a letra flutuante na hora.
 
-- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Tema
-- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Meus temas
+- Ajustes: Exibição da letra › Janela da letra › Texto › Fonte
 - Ajustes: Exibição da letra › Notch › Linha da letra › Cor da letra
 - Ajustes: Exibição da letra › Barra de menus › Cor › Arco-íris
-- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Fonte
-- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Fundo de vidro fosco
-- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Espessura do contorno
 - Ajustes: Atalhos de teclado › Aumentar tamanho da letra flutuante
 - Ajustes: Atalhos de teclado › Diminuir tamanho da letra flutuante
 
@@ -441,22 +440,12 @@ Fonte (a do sistema ou uma sua em .ttf / .otf), tamanho, peso, cores do texto e 
 
 ### Preenchimento karaokê palavra por palavra
 
-Cada palavra acende ao ser cantada. A letra flutuante e a janela da letra sempre acendem palavra por palavra; a saída para OBS, o notch, a barra de menus e a Touch Bar têm cada um a própria opção e, desativado, a linha inteira acende de uma vez.
+Cada palavra acende ao ser cantada. A letra flutuante, a janela da letra e a saída para OBS sempre acendem palavra por palavra; o notch, a barra de menus e a Touch Bar têm cada um a própria opção e, desativado, a linha inteira acende de uma vez.
 
 - Ativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Efeito karaokê
 - Ajustes: Exibição da letra › Notch › Linha da letra › Efeito karaokê
 - Ajustes: Exibição da letra › Barra de menus › Cor › Efeito karaokê
 - Ajustes: Exibição da letra › Touch Bar › Cor › Efeito karaokê
-
-<a id="feature-line-transition"></a>
-
-### Transição de linha
-
-Quando a saída para OBS passa para a próxima linha, a anterior desliza para cima e a nova vem em seguida, em vez de trocar no lugar.
-
-- Desativado por padrão
-- Ajustes: Exibição da letra › Letra flutuante › Estilo da saída OBS › Transição de linha
 
 <a id="feature-lock-position"></a>
 
@@ -616,13 +605,14 @@ A onda sonora do notch acompanha o som que o player está tocando de fato, divid
 
 ### Letra na web: um celular ou tablet como segunda tela, ou uma fonte de navegador no OBS
 
-A letra em um navegador. “Letra na web” mostra em página inteira a capa, as informações da música e a letra rolando; “Saída para OBS” tem fundo transparente e fontes e cores próprias (em “Estilo da saída OBS”), mais um cartão de título (título, artista e capa) no canto superior esquerdo, que pode aparecer sempre, ao trocar de música ou nunca. Cada um tem a própria porta e o próprio ajuste de rede local. Os dois ficam disponíveis só neste Mac até você ativar “Permitir acesso pela rede local”; aí, dispositivos na mesma rede podem escanear um código QR para se conectar, usando um link com uma chave de acesso. Com “Permitir controle remoto” ativado, a página também pode controlar a reprodução e pular para uma linha.
+A letra em um navegador web. Letra na web mostra uma página inteira com a capa, os dados da música e a letra rolando. A saída para OBS dá um endereço de fonte de navegador por estilo: o estilo letra flutuante, com fundo transparente, e o estilo janela da letra, com o fundo em movimento e a capa à esquerda; os dois são desenhados pelo mesmo mecanismo de letras do app, seguem os ajustes da letra flutuante e da janela da letra e têm tamanho e taxa de quadros próprios. Cada serviço tem a própria porta e o próprio ajuste de rede local. No início, só ficam disponíveis neste Mac; ao ativar “Permitir acesso pela rede local”, dispositivos da mesma rede podem abri-los por um link com chave de acesso (a Letra na web também mostra um QR code). Com “Permitir controle remoto” ativado, a página também pode controlar a reprodução e pular para uma linha.
 
 - Desativado por padrão
 - Ajustes: Exibição da letra › Janela da letra › Letra na web
 - Ajustes: Exibição da letra › Janela da letra › Letra na web › Permitir acesso pela rede local
 - Ajustes: Exibição da letra › Letra flutuante › OBS › Saída para OBS
-- Ajustes: Exibição da letra › Letra flutuante › OBS › Cartão de título
+- Ajustes: Exibição da letra › Letra flutuante › OBS › Estilo de letra flutuante
+- Ajustes: Exibição da letra › Letra flutuante › OBS › Estilo de janela da letra
 - Ajustes: Exibição da letra › Janela da letra › Letra na web › Permitir controle remoto
 
 <a id="section-players"></a>
@@ -927,8 +917,7 @@ Procura novas versões sozinho; leia as notas e instale pela página “Atualiza
 
 Reúne logs, relatórios de falhas e o estado do app em um único arquivo, sem credenciais e sem seu nome de usuário. “Comunicar problema” abre uma issue no GitHub com sua versão, macOS e player já preenchidos.
 
-- Ajustes: Sobre › Diagnóstico e dados › Exportar diagnóstico
-- Ajustes: Sobre › Atualizações e ajuda › Comunicar problema
+- Ajustes: Geral › Diagnóstico e dados › Exportar diagnóstico
 
 <a id="feature-telemetry"></a>
 
@@ -936,18 +925,18 @@ Reúne logs, relatórios de falhas e o estado do app em um único arquivo, sem c
 
 No máximo uma vez por dia, envia a versão, o macOS, quais recursos estão ativados e resumos de falhas para o servidor do próprio autor, para decidir o que corrigir primeiro. Nunca títulos de músicas, artistas, caminhos locais ou contas. Ativado por padrão; desative nos Ajustes ou na tela de boas-vindas.
 
-- Ajustes: Sobre › Diagnóstico e dados › Compartilhar dados de uso anônimos
+- Ajustes: Geral › Diagnóstico e dados › Compartilhar dados de uso anônimos
 
 <a id="section-all-settings"></a>
 
 ## Todos os ajustes
 
-Todos os ajustes da janela Ajustes, por local: 320 no total. Digite um nome no campo de busca no topo da barra lateral dos Ajustes para ir direto até ele.
+Todos os ajustes da janela Ajustes, por local: 296 no total. Digite um nome no campo de busca no topo da barra lateral dos Ajustes para ir direto até ele.
 
 ### Letra › Origem
 
 - **Fontes de letras**
-- **Todas as fontes são consultadas ao mesmo tempo e combinadas em uma ordem fixa**: Texto, sincronização por linha e por palavra, tradução e pronúncia vêm, cada um, da fonte mais bem classificada que concorda com as demais; depois são alinhados em uma única linha do tempo e combinados
+- **Todas as fontes são consultadas ao mesmo tempo e combinadas em uma ordem fixa**: Texto, sincronização por linha e por palavra, tradução e pronúncia vêm, cada um, da fonte mais bem classificada que concorda com as demais; depois são alinhados em uma única linha do tempo e combinados. A tradução tem uma ordem própria: primeiro NetEase Cloud Music, QQ Music e Apple Music, depois a classificação abaixo
 - **Preferir a letra do arquivo da música**: Ao tocar um arquivo local, usar primeiro o .lrc de mesmo nome ou a letra incorporada
 - **Escolher de novo após atualizar o algoritmo**: Reavaliada em segundo plano; pode mudar para uma versão melhor
 - **Compartilhar letra entre entradas da música**: Uma cópia por gravação em todos os players e versões de álbum; edições também são sincronizadas
@@ -1007,8 +996,8 @@ Todos os ajustes da janela Ajustes, por local: 320 no total. Digite um nome no c
 - **Acessibilidade**
 - **Gravação de áudio do sistema**
 - **Gravação de tela**
-- **Open API do LX Music**: O Lyrimuse lê a posição de reprodução do LX Music e ajusta o volume dele por esta API
-- **API do Pear Desktop**: O Lyrimuse lê do Pear Desktop o ID e o tipo da música atual e a fila de reprodução por esta API
+- **Open API do LX Music**: O Cantilena lê a posição de reprodução do LX Music e ajusta o volume dele por esta API
+- **API do Pear Desktop**: O Cantilena lê do Pear Desktop o ID e o tipo da música atual e a fila de reprodução por esta API
 - **Motor de letras**: Lê o status de reprodução e obtém a letra e a capa
 
 ### Player › Abrir e encerrar
@@ -1027,6 +1016,9 @@ Todos os ajustes da janela Ajustes, por local: 320 no total. Digite um nome no c
 ### Exibição da letra › Letra flutuante › Texto
 
 - **Tamanho**
+- **Tamanho da tradução**: Porcentagem de “Tamanho”, seguida do tamanho resultante. Muda junto com “Tamanho”
+- **Tamanho da pronúncia**: Porcentagem de “Tamanho”, seguida do tamanho resultante. Muda junto com “Tamanho”
+- **Tamanho da próxima linha**: Porcentagem de “Tamanho”, seguida do tamanho resultante. Muda junto com “Tamanho”
 - **Espaçamento**
 - **Opacidade não cantada**: O brilho das palavras ainda não cantadas no karaokê
 - **Sombra**: Um halo escuro e suave fica sob o texto. Quase não aparece no preto e mantém o texto legível no branco ou em fundos carregados; escolha Forte se ainda estiver difícil de ler
@@ -1043,7 +1035,7 @@ Todos os ajustes da janela Ajustes, por local: 320 no total. Digite um nome no c
 
 - **Pronúncia**
 - **Tradução**
-- **Próxima linha**
+- **Próxima linha**: “Sem tradução” oculta a próxima linha enquanto a atual tiver tradução, para não empilhar quatro linhas
 
 ### Exibição da letra › Letra flutuante › Posição
 
@@ -1062,40 +1054,19 @@ Todos os ajustes da janela Ajustes, por local: 320 no total. Digite um nome no c
 
 ### Exibição da letra › Letra flutuante › OBS
 
-- **Saída para OBS**: Sobreponha a letra à sua transmissão como fonte de navegador. Defina a largura e a altura com o tamanho da tela do OBS
+- **Saída para OBS**: Adicione uma fonte de navegador no OBS com um dos endereços abaixo; a imagem fica igual à letra flutuante ou à janela da letra do app
+- **Estilo de letra flutuante**
+- **Estilo de janela da letra**
 - **URL da fonte de navegador**
-- **Cartão de título**: Mostra título, artista e capa no canto superior esquerdo
+- **Tamanho**
+- **Taxa de quadros**: 30 fps já é fluido; 60 fps é mais fluido, mas dobra a carga do app e do OBS
+- **Mostrar capa e título**: Mostra à esquerda a capa, o título e o artista, como o painel esquerdo da janela da letra; os controles de reprodução não podem ser clicados na transmissão, então não aparecem
+- **Fundo transparente**: Sem fundo: a letra fica direto sobre a transmissão. O texto da janela da letra não tem sombra e é difícil de ler em cenas claras; para sobrepor, prefira o estilo de letra flutuante
 - **Permitir acesso pela rede local**: Dispositivos na mesma rede podem se conectar com um link que inclui uma chave de acesso
 - **Link de acesso**
 - **Link alternativo (endereço IP)**
 - **Redefinir chave de acesso**: Os links que você já compartilhou vão parar de funcionar
 - **Porta**: Depois de mudar, atualize a URL no OBS
-- **Estilo da saída OBS**
-
-### Exibição da letra › Letra flutuante › Estilo da saída OBS
-
-- **Tema**
-- **Meus temas**
-- **Fonte**
-- **Peso**
-- **Corpo da pronúncia**
-- **Corpo da tradução**
-- **Corpo da próxima**
-- **Efeito karaokê**
-- **Cor do texto**
-- **Contorno do texto**
-- **Cor do contorno**
-- **Espessura do contorno**
-- **Cor não cantada**
-- **Cor de fundo**
-- **Fundo de vidro fosco**
-- **Densidade do vidro**
-- **Linhas longas**: Quebrar (padrão): linhas longas continuam na linha seguinte e a janela fica mais alta Rolar: cada linha ocupa uma só linha e o excesso rola na horizontal, acompanhando o canto se a linha tiver tempos por palavra
-- **Transição de linha**: Ao mudar de linha, a próxima sobe para a posição atual. Quando desativado, as linhas mudam na hora
-- **Pronúncia**
-- **Tradução**
-- **Próxima linha**
-- **Largura**
 
 ### Exibição da letra › Notch
 
@@ -1268,6 +1239,7 @@ Todos os ajustes da janela Ajustes, por local: 320 no total. Digite um nome no c
 
 - **Tradução**
 - **Pronúncia**
+- **Pronúncia maior**: Quando a letra original e a pronúncia aparecem juntas, a pronúncia é exibida em tamanho normal e a original fica menor logo abaixo
 
 ### Exibição da letra › Janela da letra › Fundo
 
@@ -1346,6 +1318,14 @@ Todos os ajustes da janela Ajustes, por local: 320 no total. Digite um nome no c
 - **Arquivo de ajustes**: Inclui credenciais em texto simples. Exporta os ajustes e a biblioteca de letras em dois arquivos; importar substitui todos os ajustes
 - **Apagar todos os ajustes**: Apaga só os ajustes deste Mac; backups e arquivos exportados são mantidos. Não pode ser desfeito
 
+### Geral › Diagnóstico e dados
+
+- **Exportar diagnóstico**: Registros, relatórios de falhas e estado do app em um só arquivo, sem credenciais de contas. Nomes de músicas e caminhos locais continuam nele, então revise antes de publicar
+- **Registro de atividade**: O registro bruto do motor de letras, para você mesmo investigar problemas
+- **Pasta de dados**: Texto simples. Credenciais de contas, aparência e atalhos não são incluídos; para migrar tudo, use “Backup e migração”
+- **Compartilhar dados de uso anônimos**: Ajuda a melhorar o Cantilena: versão, sistema, recursos usados e relatórios de falhas. Nunca títulos de músicas ou contas
+- **Cache**: Capas e consultas que podem ser obtidas de novo
+
 ### Labs
 
 - **Gravar automaticamente nos arquivos das músicas**: Ao tocar uma música local, grava a letra escolhida no arquivo
@@ -1358,32 +1338,8 @@ Todos os ajustes da janela Ajustes, por local: 320 no total. Digite um nome no c
 ### Atualização de software › Ajustes de atualização
 
 - **Verificar automaticamente**: Busca uma nova versão uma vez por dia
-- **Baixar e instalar automaticamente**: Baixa em segundo plano e instala quando você encerra o Lyrimuse
+- **Baixar e instalar automaticamente**: Baixa em segundo plano e instala quando você encerra o Cantilena
 - **Atualizações beta**: Versões de pré-lançamento; podem ser instáveis
-
-### Sobre › Atualizações e ajuda
-
-- **Comunicar problema**: Abre uma nova issue no GitHub já com sua versão, macOS e player preenchidos
-- **Obter ajuda**: Pergunte na categoria Q&A do GitHub Discussions
-- **Lista de recursos**: Todos os recursos, onde encontrá-los nos Ajustes e o estado padrão de cada um
-
-### Sobre
-
-- **Site**
-- **Comunidade no Discord**: Converse com outros usuários, tire dúvidas ou sugira recursos
-- **Grupo no Telegram**: Converse com outros usuários, tire dúvidas ou sugira recursos
-- **Grupo do QQ**: Converse com outros usuários, tire dúvidas ou sugira recursos
-- **Aviso de direitos autorais**
-- **Licenças de terceiros**: Componentes e dicionários de código aberto
-- **Licença de código aberto**: GPL-3.0
-
-### Sobre › Diagnóstico e dados
-
-- **Exportar diagnóstico**: Registros, relatórios de falhas e estado do app em um só arquivo, sem credenciais de contas. Nomes de músicas e caminhos locais continuam nele, então revise antes de publicar
-- **Registro de atividade**: O registro bruto do motor de letras, para você mesmo investigar problemas
-- **Pasta de dados**: Texto simples. Credenciais de contas, aparência e atalhos não são incluídos; para migrar tudo, use “Backup e migração”
-- **Compartilhar dados de uso anônimos**: Ajuda a melhorar o Lyrimuse: versão, sistema, recursos usados e relatórios de falhas. Nunca títulos de músicas ou contas
-- **Cache**: Capas e consultas que podem ser obtidas de novo
 
 ### Labs › ListenBrainz
 

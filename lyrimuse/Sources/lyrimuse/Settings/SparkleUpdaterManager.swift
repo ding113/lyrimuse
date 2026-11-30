@@ -136,7 +136,7 @@ final class SparkleUpdaterManager: ObservableObject {
 
     /// 预览钩子(用户要「模拟一下看看效果」):这台机器上
     /// `defaults write me.yudaotor.lyrimuse settings:previewUpdateVersion 1.7.0` 之后,设置窗口
-    /// (侧栏「有软件更新可用」那行、「软件更新」页、「关于」页的副标题)就当真查到了 1.7.0 一样显示;
+    /// (侧栏「有软件更新可用」那行、「软件更新」页)就当真查到了 1.7.0 一样显示;
     /// `defaults delete … settings:previewUpdateVersion` 即恢复,重开设置窗口生效。只读 UserDefaults、
     /// 不碰 Sparkle,页面上的「立即更新」仍是真检查(会如实显示「已是最新版本」)。菜单栏面板底栏不吃
     /// 这个钩子,只认真值。用 `settings:` 前缀:机器状态,配置导出天然不带走(同 SettingsTab.lastTabStorageKey)。
@@ -487,8 +487,8 @@ final class SparkleUpdaterManager: ObservableObject {
         }
     }
 
-    /// Sparkle 上次真正跑过一次检查(手动或周期)的时间;从没查过为 nil。给「关于」页「检查更新」
-    /// 那一行的副标题用 —— 「自动检查」开着的人从这里能确认它真的在跑,而不是一个不知道生效没生效
+    /// Sparkle 上次真正跑过一次检查(手动或周期)的时间;从没查过为 nil。给「软件更新」页和诊断导出用
+    /// —— 「自动检查」开着的人从这里能确认它真的在跑,而不是一个不知道生效没生效
     /// 的开关。Sparkle 自己把它存在 UserDefaults(SULastCheckTime),这里只是转发。
     var lastUpdateCheckDate: Date? { updater.lastUpdateCheckDate }
 
@@ -540,7 +540,7 @@ final class SparkleUpdaterManager: ObservableObject {
     }
 
     /// 查一次 Release 列表、更新 `betaFeedURL`。判据(要不要发、怎么解析、挑哪一份)全在 Core `UpdateChannel`,
-    /// 这里只剩 URLSession、审计日志、缓存。请求形状与限流退避照 GitHubStarsService 那套。
+    /// 这里只剩 URLSession、审计日志、缓存。限流时按 `X-RateLimit-Reset` 退避(`UpdateChannel.retryDate`)。
     private func refreshBetaFeed(force: Bool) async {
         if !force, !UpdateChannel.shouldRefresh(now: Date(), fetchedAt: betaFeedFetchedAt, retryNotBefore: betaRetryNotBefore) {
             return
@@ -570,7 +570,7 @@ final class SparkleUpdaterManager: ObservableObject {
             NetworkAuditLog.record(service: "github", operation: "releases", host: url.host ?? "api.github.com",
                                    statusCode: status, durationMs: Date().timeIntervalSince(start) * 1000, error: nil)
             if status == 403 || status == 429 {
-                betaRetryNotBefore = GitHubStars.retryDate(now: Date(), rateLimitReset: http?.value(forHTTPHeaderField: "X-RateLimit-Reset"))
+                betaRetryNotBefore = UpdateChannel.retryDate(now: Date(), rateLimitReset: http?.value(forHTTPHeaderField: "X-RateLimit-Reset"))
                 logger.notice("releases: http \(status ?? -1, privacy: .public), backing off")
                 return
             }
@@ -672,7 +672,7 @@ extension SparkleUpdaterManager {
 
     /// 预览钩子(用户要「模拟一下看看效果」):这台机器上
     /// `defaults write me.yudaotor.lyrimuse settings:previewUpdateVersion 1.7.0` 之后,设置窗口
-    /// (侧栏「有软件更新可用」那行、「软件更新」页、「关于」页的副标题)就当真查到了 1.7.0 一样显示;
+    /// (侧栏「有软件更新可用」那行、「软件更新」页)就当真查到了 1.7.0 一样显示;
     /// `defaults delete … settings:previewUpdateVersion` 即恢复,重开设置窗口生效。只读 UserDefaults、
     /// 不碰 Sparkle,页面上的「立即更新」仍是真检查(会如实显示「已是最新版本」)。菜单栏面板底栏不吃
     /// 这个钩子,只认真值。用 `settings:` 前缀:机器状态,配置导出天然不带走(同 SettingsTab.lastTabStorageKey)。

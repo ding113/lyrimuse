@@ -99,4 +99,20 @@ public enum StageSweep {
         guard fadeMs > 0 else { return 1 }
         return StageEasing.smoothstep((t - beginMs) / fadeMs)
     }
+
+    /// 一段人声的填色全部走完的时刻(各词段的结束取最大;没有词段时 −∞)。
+    public static func fillEndMs(_ pieces: [StageWordPiece]) -> Double {
+        pieces.map(\.endMs).max() ?? -Double.infinity
+    }
+
+    /// 句末补满的动画(AM `lineFinishProgressAnimationDuration`,16 审计第 17 条):一行在 `releasedAtMs`(歌曲时间)被
+    /// 取消选中时填色还没走完(`fillEndMs` 在它之后),接下来 `durationMs` 里把剩下的进度补满,不停在半截再淡掉。
+    /// 返回画填色(和逐词运动)要用的时间:放开前就是 t;放开后在 t 上加一段从 0 缓到「剩下那一截」的提前量(easeOut),
+    /// 时间只往前走、连续,`durationMs` 一到就过了 `fillEndMs`。
+    public static func finishingTime(at t: Double, releasedAtMs: Double, fillEndMs: Double, durationMs: Double) -> Double {
+        guard t > releasedAtMs, fillEndMs > releasedAtMs else { return t }
+        guard durationMs > 0 else { return max(t, fillEndMs) }
+        let u = StageEasing.cubicBezier(0, 0, 0.58, 1, (t - releasedAtMs) / durationMs)
+        return t + (fillEndMs - releasedAtMs) * u
+    }
 }

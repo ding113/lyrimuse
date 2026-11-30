@@ -179,6 +179,7 @@ struct LyricsAggregationSheet: View {
         case .text: return L10n.t("正文")
         case .lineTiming: return L10n.t("逐句时间")
         case .syllableTiming: return L10n.t("逐字时间")
+        case .subwordTiming: return L10n.t("逐音节时间")
         case .translation: return L10n.t("译文")
         case .transliteration: return L10n.t("读音")
         case .agents: return L10n.t("演唱者")
@@ -220,7 +221,10 @@ struct LyricsAggregationSheet: View {
         if let lines = c.lines, lines > 0 {
             parts.append(String(format: L10n.t("%@ 行"), "\(lines)"))
         }
-        if c.syllables == true {
+        // 逐音节来源(词被切成音节)也带逐字,标更细的那一级就够了。
+        if c.subword == true {
+            parts.append(L10n.t("逐音节"))
+        } else if c.syllables == true {
             parts.append(L10n.t("逐字"))
         }
         return parts.joined(separator: " · ")

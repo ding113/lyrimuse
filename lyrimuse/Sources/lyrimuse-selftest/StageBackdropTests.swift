@@ -6,8 +6,10 @@ import Metal
 import simd
 
 // 歌词舞台的 Metal 背景(Core 的 StageBackdrop*):参数默认值与调参文件、几何与公转、扭曲、模糊核、调色链、
-// 过渡状态机、封面缩图、uniform 布局。有 Metal 设备时再运行时编着色器、离屏画帧,对照 CPU 镜像:uniform 逐字段
-// 读回、纯色封面整屏等于调色链(边缘不发暗)、旋转 pass 的几何、过渡途中换封面画面连续、连续换封面合并。
+// 过渡状态机、封面缩图、uniform 布局,以及跟 AM 对齐的几项(20-am-parity-backdrop.md:宽窄分档、模糊之后的网格扭曲、
+// 换歌的起转时刻、暗 / 亮系数)。有 Metal 设备时再运行时编着色器、离屏画帧,对照 CPU 镜像:uniform 逐字段
+// 读回、纯色封面整屏等于调色链(边缘不发暗)、旋转 pass 的几何、过渡途中换封面画面连续、连续换封面合并、
+// 新旧两张各按各的转角、网格扭曲在扭曲量为 0 时不动。
 // 设了 LYRIMUSE_STAGE_BACKDROP_SHOTS=<目录> 时,另把 LYRIMUSE_STAGE_BACKDROP_ARTWORK(目录或冒号分隔的文件)里的
 // 封面画成 PNG,连同旧版 AMBackdrop 的同一时刻,调参对比用;不设不碰磁盘。
 func runStageBackdropTests() {
@@ -34,6 +36,19 @@ func runStageBackdropTests() {
         expectEqual([p.floor, p.ceiling], [0, 1], "背景参数: macOS 默认不夹输出")
         expectEqual(p.framesPerSecond, 30, "背景参数: 30fps 上限")
         expectEqual(p.artworkSide, 128, "背景参数: 封面缩到 128²")
+        // 跟 AM 对齐的几项(20-am-parity-backdrop.md,审计第 43–47 条)。
+        expectEqual([p.portraitSaturation, p.portraitBlurSigmaPoints, p.orientationAspect], [2.0, 85, 1.0],
+                    "背景参数: 窄窗口那一档饱和 2.0、σ 85 点,宽 / 高过 1 算宽窗口")
+        expectEqual(p.blurSigmaPoints, 120, "背景参数: 宽窗口那一档 σ 120 点")
+        expectEqual([p.meshWarpTimeScale, p.meshWarpStrength, p.meshWarpLandscapeTextureScale, p.meshWarpPortraitTextureScale],
+                    [5, 1, 0.8, 1], "背景参数: 模糊之后的网格扭曲 10 秒一个来回、宽窗口取中间 80%")
+        expectEqual([p.meshWarpColumns, p.meshWarpRows], [9, 9], "背景参数: 控制点 9 × 9")
+        expectEqual(p.meshWarpAmplitude, 0, "背景参数: 模糊之前那层正弦位移默认关")
+        expectEqual(p.textureTransitionDuration, 0.5, "背景参数: 换封面 0.5 秒")
+        expectEqual(p.textureTransitionEasesInOut, false, "背景参数: 换封面线性")
+        expectEqual([p.phasePerTrack, p.followsAppAppearance], [true, true], "背景参数: 换歌按歌名定转角、暗 / 亮系数跟 App 外观")
+        expectEqual(p.trackPhaseCycleSeconds, AMBackdrop.cycle, "背景参数: 起转时刻按原版对 5040 秒取余")
+        expectEqual(p.factorForLightMode, 0.8333, "背景参数: 亮色压黑系数 0.8333(Lyricify 0.333 / 0.4)")
         let shades = (0..<3).map { (1 - p.blackScrimAlpha) * (1 - Double($0) * p.modelShadeStep) }
         expectEqual(zip(shades, AMBackdrop.layers.map(\.darken)).allSatisfy { near($0, $1, 1e-3) }, true,
                     "背景参数: 压黑 × 逐份加深对上 AMBackdrop 的 0.65 / 0.6425 / 0.635")
@@ -58,6 +73,11 @@ func runStageBackdropTests() {
         expectEqual(overrides?.applied(to: base)?.whiteScrimAlpha, 0.2, "调参文件: 盖在哪套底稿上,没写的就留哪套的")
         let detach = StageBackdropOverrides(data: Data(#"{"models": [{}, {}, {"parent": null}]}"#.utf8))
         expectEqual(detach?.applied(to: .macOS)?.models[2].parent, nil, "调参文件: parent 写 null 取消公转")
+        let parity = StageBackdropOverrides(data: Data(#"{"portraitSaturation": 2.2, "meshWarpStrength": 0, "textureTransitionEasesInOut": true, "phasePerTrack": false}"#.utf8))
+        let r = parity?.applied(to: .macOS)
+        expectEqual(parity?.unknownKeys, [], "调参文件: 跟 AM 对齐的新参数都认得")
+        expectEqual([r?.portraitSaturation, r?.meshWarpStrength], [2.2, 0], "调参文件: 窄窗口饱和、扭曲强度能覆盖")
+        expectEqual([r?.textureTransitionEasesInOut, r?.phasePerTrack], [true, false], "调参文件: 过渡曲线、换歌转角能覆盖")
         let typo = StageBackdropOverrides(data: Data(#"{"saturation": "high"}"#.utf8))
         expectEqual(typo != nil && typo?.applied(to: .macOS) == nil, true, "调参文件: 类型不对整份不套")
         expectEqual(StageBackdropOverrides(data: Data("[1, 2]".utf8)) == nil, true, "调参文件: 顶层不是对象不认")
@@ -150,37 +170,165 @@ func runStageBackdropTests() {
                     "背景几何: 纹素中心的 NDC,行 0 在上")
     }
 
-    // ---- 扭曲:低频、有界、平滑、时间尺度 ----
+    // ---- 模糊之前那层正弦位移(默认关,打开时):低频、有界、平滑、时间尺度 ----
     do {
-        var still = p
-        still.meshWarpAmplitude = 0
-        let ph = StageBackdropWarp.phases(time: 12, parameters: p)
-        expectEqual(StageBackdropWarp.displacement(atUnit: SIMD2(0.3, 0.2), phases: ph, parameters: still), SIMD2(0, 0),
-                    "背景扭曲: 幅度 0 不动")
+        var w = p
+        w.meshWarpAmplitude = 0.07
+        let ph = StageBackdropWarp.phases(time: 12, parameters: w)
+        expectEqual(StageBackdropWarp.displacement(atUnit: SIMD2(0.3, 0.2), phases: ph, parameters: p), SIMD2(0, 0),
+                    "背景扭曲: 默认幅度 0,不动")
         var bounded = true, smooth = true
-        let slope = p.meshWarpAmplitude * p.meshWarpFrequency * 2.1
+        let slope = w.meshWarpAmplitude * w.meshWarpFrequency * 2.1
         for t in stride(from: 0.0, to: 300, by: 7.3) {
-            let phases = StageBackdropWarp.phases(time: t, parameters: p)
+            let phases = StageBackdropWarp.phases(time: t, parameters: w)
             if !(0..<(2 * Double.pi)).contains(phases.x) || !(0..<(2 * Double.pi)).contains(phases.w) { bounded = false }
             for x in stride(from: -1.2, through: 1.2, by: 0.3) {
                 for y in stride(from: -1.2, through: 1.2, by: 0.3) {
                     let u = SIMD2(x, y)
-                    let d = StageBackdropWarp.displacement(atUnit: u, phases: phases, parameters: p)
-                    if abs(d.x) > p.meshWarpAmplitude + 1e-12 || abs(d.y) > p.meshWarpAmplitude + 1e-12 { bounded = false }
-                    let e = StageBackdropWarp.displacement(atUnit: u + SIMD2(0.01, 0.01), phases: phases, parameters: p)
+                    let d = StageBackdropWarp.displacement(atUnit: u, phases: phases, parameters: w)
+                    if abs(d.x) > w.meshWarpAmplitude + 1e-12 || abs(d.y) > w.meshWarpAmplitude + 1e-12 { bounded = false }
+                    let e = StageBackdropWarp.displacement(atUnit: u + SIMD2(0.01, 0.01), phases: phases, parameters: w)
                     if simd_length(e - d) > slope * 0.01 * 1.5 { smooth = false }
                 }
             }
         }
         expectEqual(bounded, true, "背景扭曲: 位移不超过 meshWarpAmplitude,相位在一圈之内")
         expectEqual(smooth, true, "背景扭曲: 低频(相邻点位移差受空间频率约束)")
-        var slow = p
-        slow.meshWarpTimeScale = p.meshWarpTimeScale * 2
-        expectEqual(StageBackdropWarp.phases(time: 40, parameters: slow), StageBackdropWarp.phases(time: 20, parameters: p),
+        var slow = w
+        slow.meshWarpTimeScale = w.meshWarpTimeScale * 2
+        expectEqual(StageBackdropWarp.phases(time: 40, parameters: slow), StageBackdropWarp.phases(time: 20, parameters: w),
                     "背景扭曲: meshWarpTimeScale 翻倍,扭得慢一半")
-        let far = StageBackdropWarp.phases(time: 1e9, parameters: p)
+        let far = StageBackdropWarp.phases(time: 1e9, parameters: w)
         expectEqual([far.x, far.y, far.z, far.w].allSatisfy { $0.isFinite && $0 >= 0 && $0 < 2 * Double.pi }, true,
                     "背景扭曲: 跑很久相位仍有效")
+    }
+
+    // ---- 模糊之后的网格扭曲(审计第 44 条):B 样条、三角波往返、自己生成的控制点不折叠不出界 ----
+    do {
+        typealias W = StageBackdropMeshWarp
+        var basisOK = true
+        for t in stride(from: 0.0, through: 1, by: 0.05) {
+            let b = W.basis(t)
+            if !near(b.x + b.y + b.z + b.w, 1, 1e-12) || [b.x, b.y, b.z, b.w].contains(where: { $0 < -1e-15 }) { basisOK = false }
+        }
+        expectEqual(basisOK, true, "网格扭曲: B 样条基函数非负、和为 1")
+        let n = 9
+        let constant = [SIMD2<Double>](repeating: SIMD2(0.03, -0.02), count: n * n)
+        expectEqual(near(W.displacement(at: SIMD2(0.37, 0.81), offsets: constant, columns: n, rows: n), SIMD2(0.03, -0.02), 1e-12), true,
+                    "网格扭曲: 控制点都一样时处处是那个位移")
+        // 控制点按线性函数取值时,四邻都在网格里的那一段(uv 1/8…7/8)原样还原 —— 下标和 uv 对得上。
+        let linear = (0..<(n * n)).map { k in SIMD2(0.1 * Double(k % n) / Double(n - 1), -0.05 * Double(k / n) / Double(n - 1)) }
+        var linearOK = true
+        for x in stride(from: 0.13, through: 0.87, by: 0.0925) {
+            for y in stride(from: 0.13, through: 0.87, by: 0.0925)
+            where !near(W.displacement(at: SIMD2(x, y), offsets: linear, columns: n, rows: n), SIMD2(0.1 * x, -0.05 * y), 1e-12) {
+                linearOK = false
+            }
+        }
+        expectEqual(linearOK, true, "网格扭曲: 线性的控制点在网格内部还原成同一个线性位移(行 0 在上,列 0 在左)")
+        expectEqual(W.displacement(at: SIMD2(0.5, 0.5), offsets: constant, columns: 1, rows: n), SIMD2(0, 0), "网格扭曲: 网格不对时不动")
+
+        expectEqual([W.phase(time: 0, timeScale: 5), W.phase(time: 2.5, timeScale: 5), W.phase(time: 7.5, timeScale: 5)].map {
+            ($0 * 1e9).rounded() / 1e9
+        }, [0.5, 0, 1], "网格扭曲: 三角波 acos(sin(πt/5))/π:0 秒在中间、2.5 秒原样、7.5 秒扭满")
+        expectEqual(stride(from: 0.0, to: 20, by: 0.7).allSatisfy { near(W.phase(time: $0, timeScale: 5), W.phase(time: $0 + 10, timeScale: 5), 1e-9) },
+                    true, "网格扭曲: 10 秒一个来回")
+        let lateWarp = W.phase(time: 1e9 + 2.5, timeScale: 5)
+        expectEqual(lateWarp.isFinite && (0...1).contains(lateWarp), true, "网格扭曲: 跑很久相位仍在 0…1")
+        expectEqual([W.mix(time: 2.5, parameters: p), W.mix(time: 7.5, parameters: p)].map { ($0 * 1e9).rounded() / 1e9 }, [0, 1],
+                    "网格扭曲: smoothstep 之后乘强度")
+        let x6 = W.phase(time: 6, timeScale: 5)
+        expectEqual(near(W.mix(time: 6, parameters: p), x6 * x6 * (3 - 2 * x6), 1e-12), true, "网格扭曲: 扭曲量 = smoothstep(相位)")
+        var off = p
+        off.meshWarpStrength = 0
+        expectEqual(W.mix(time: 7.5, parameters: off), 0, "网格扭曲: 强度 0 不扭")
+        let uv = SIMD2(0.3, 0.7)
+        let grid = W.offsets(columns: n, rows: n, amplitude: p.meshWarpDisplacement, edgePush: p.meshWarpEdgePush)
+        expectEqual(near(W.textureCoordinate(screen: uv, mix: 0, textureScale: 1, offsets: grid, columns: n, rows: n), uv, 1e-12), true,
+                    "网格扭曲: 扭曲量 0、整张取时原样")
+        expectEqual(near(W.textureCoordinate(screen: SIMD2(0.5, 0.5), mix: 0, textureScale: 0.8, offsets: grid, columns: n, rows: n),
+                         SIMD2(0.5, 0.5), 1e-12)
+                    && near(W.textureCoordinate(screen: SIMD2(0, 1), mix: 0, textureScale: 0.8, offsets: grid, columns: n, rows: n),
+                            SIMD2(0.1, 0.9), 1e-12), true, "网格扭曲: 宽窗口只取模糊面中间 80%")
+        // 自己生成的那份数据在扭满时:取样点不出模糊面(边上只往里收)、不折叠(雅可比行列式处处为正)、幅度落在
+        // Lyricify 横屏预设的范围(位移均方根 0.10–0.17)附近。
+        var inside = true, folded = false, sumSquares = 0.0, samples = 0.0
+        let h = 1e-4, steps = 40
+        for j in 0...steps {
+            for i in 0...steps {
+                let q = SIMD2(Double(i) / Double(steps), Double(j) / Double(steps))
+                let g = W.textureCoordinate(screen: q, mix: 1, textureScale: 1, offsets: grid, columns: n, rows: n)
+                if g.x < -1e-9 || g.x > 1 + 1e-9 || g.y < -1e-9 || g.y > 1 + 1e-9 { inside = false }
+                let d = W.displacement(at: q, offsets: grid, columns: n, rows: n)
+                sumSquares += simd_length_squared(d)
+                samples += 1
+                guard i > 0, i < steps, j > 0, j < steps else { continue }
+                func at(_ v: SIMD2<Double>) -> SIMD2<Double> {
+                    W.textureCoordinate(screen: v, mix: 1, textureScale: 1, offsets: grid, columns: n, rows: n)
+                }
+                let gx = (at(q + SIMD2(h, 0)) - at(q - SIMD2(h, 0))) / (2 * h)
+                let gy = (at(q + SIMD2(0, h)) - at(q - SIMD2(0, h))) / (2 * h)
+                if gx.x * gy.y - gx.y * gy.x <= 0.05 { folded = true }
+            }
+        }
+        let rms = (sumSquares / samples).squareRoot()
+        expectEqual(inside, true, "网格扭曲: 扭满时取样点也在模糊面里(边上的控制点只往外推)")
+        expectEqual(folded, false, "网格扭曲: 扭满时不折叠")
+        expectEqual((0.09...0.17).contains(rms), true, "网格扭曲: 位移均方根 \(String(format: "%.3f", rms)) 落在 Lyricify 横屏预设的范围")
+        expectEqual(W.offsets(columns: 6, rows: 6, amplitude: p.meshWarpDisplacement, edgePush: p.meshWarpEdgePush).count, 36,
+                    "网格扭曲: 网格大小可调(调参文件写 6 × 6 也行)")
+    }
+
+    // ---- 按窗口宽窄分档(审计第 43 条):饱和、σ、扭曲取多大一块 ----
+    do {
+        let wide = CGSize(width: 1100, height: 700), tall = CGSize(width: 700, height: 1100), square = CGSize(width: 600, height: 600)
+        expectEqual([p.landscapeWeight(viewSize: wide), p.landscapeWeight(viewSize: tall), p.landscapeWeight(viewSize: square)]
+                        .map { ($0 * 1e9).rounded() / 1e9 }, [1, 0, 0.5], "分档: 宽窗口 1、窄窗口 0、正方形在两档正中")
+        expectEqual([wide, tall, square].map { p.tieredSaturation(viewSize: $0) }.map { ($0 * 1e9).rounded() / 1e9 }, [2.4, 2.0, 2.2],
+                    "分档: 饱和 宽 2.4 / 窄 2.0")
+        expectEqual([wide, tall, square].map { p.tieredBlurSigmaPoints(viewSize: $0) }.map { ($0 * 1e9).rounded() / 1e9 }, [120, 85, 102.5],
+                    "分档: σ 宽 120 / 窄 85 点")
+        expectEqual([wide, tall].map { (p.meshWarpTextureScale(viewSize: $0) * 1e9).rounded() / 1e9 }, [0.8, 1],
+                    "分档: 扭曲取中间 80% / 整张")
+        let weights = stride(from: 0.8, through: 1.2, by: 0.01).map { p.landscapeWeight(viewSize: CGSize(width: 1000 * $0, height: 1000)) }
+        expectEqual(zip(weights, weights.dropFirst()).allSatisfy { $0 <= $1 && $1 - $0 < 0.2 }, true, "分档: 拖着改比例时连续、单调,不跳")
+        var hard = p
+        hard.orientationBlend = 0
+        expectEqual([hard.landscapeWeight(viewSize: CGSize(width: 1001, height: 1000)), hard.landscapeWeight(viewSize: square)], [1, 0],
+                    "分档: 过渡带为 0 时宽 > 高才算宽窗口")
+        expectEqual(p.landscapeWeight(viewSize: .zero), 1, "分档: 尺寸不对按宽窗口")
+        let portrait = StageBackdropLayout.make(viewSize: tall, backingScale: 2, parameters: p)
+        expectEqual(near(portrait.sigmaPoints, 85), true, "分档: 窄窗口的离屏面按 σ 85 点")
+        let made = StageBackdropUniforms.make(layout: portrait, parameters: p, time: 0, transitionMix: 1, schemeMix: 1)
+        expectEqual([made.saturation, made.meshWarpTextureScale], [2.0, 1], "分档: 窄窗口的 uniform 用窄那一档")
+        let warm = SIMD3(0.6, 0.4, 0.4)
+        var narrowTier = p
+        narrowTier.saturation = 2.0
+        expectEqual(near(StageBackdropColor.chain(warm, parameters: p, schemeMix: 1, grade: nil, viewSize: tall),
+                         StageBackdropColor.chain(warm, parameters: narrowTier, schemeMix: 1, grade: nil), 1e-12),
+                    true, "分档: CPU 调色链给了尺寸也按那一档")
+    }
+
+    // ---- 换歌的起转时刻(审计第 46 条)、暗 / 亮系数跟 App 外观(第 47 条) ----
+    do {
+        typealias P = StageBackdropPhase
+        expectEqual([P.seed(""), P.seed("a"), P.seed("foobar")], [0xcbf2_9ce4_8422_2325, 0xaf63_dc4c_8601_ec8c, 0x8594_4171_f739_67e8],
+                    "起转时刻: FNV-1a 64(标准测试向量)")
+        expectEqual(P.seedKey(artist: "Artist", title: "Title"), "Artist|Title", "起转时刻: 照原版写成「歌手|歌名」")
+        expectEqual([P.startTime(seedKey: "Artist|Title", parameters: p), P.startTime(seedKey: "歌手|歌名", parameters: p)], [2464, 4907],
+                    "起转时刻: 种子对 5040 秒取余(UTF-8 字节)")
+        expectEqual(["", "Artist|Title", "歌手|歌名", "x|y"].allSatisfy {
+            P.startTime(seedKey: $0, parameters: p) == AMBackdrop.startTime(seed: P.seed($0))
+        }, true, "起转时刻: 跟原版 AMBackdrop.startTime 一致")
+        typealias C = StageBackdropColorScheme
+        expectEqual([C.resolved(explicit: .dark, appIsDark: false, followsAppAppearance: true),
+                     C.resolved(explicit: .dark, appIsDark: true, followsAppAppearance: true),
+                     C.resolved(explicit: .light, appIsDark: nil, followsAppAppearance: true),
+                     C.resolved(explicit: .dark, appIsDark: false, followsAppAppearance: false)],
+                    [.light, .dark, .light, .dark], "暗 / 亮系数: 跟 App 外观;读不到或关掉跟随时用嵌入方设的")
+        let lit = StageBackdropUniforms.make(layout: StageBackdropLayout.make(viewSize: CGSize(width: 1100, height: 700), backingScale: 1, parameters: p),
+                                             parameters: p, time: 0, transitionMix: 1, schemeMix: C.light.mixValue)
+        expectEqual([lit.schemeMix, lit.factorForLightMode], [0, Float(0.8333)], "暗 / 亮系数: 浅色时着色器按 factorForLightMode 压黑")
     }
 
     // ---- 模糊核:成对双线性,权重和为 1,展开回去就是高斯 ----
@@ -321,12 +469,19 @@ func runStageBackdropTests() {
 
     // ---- 过渡状态机:途中换封面从屏上的混合值接着走,没上过屏的合并 ----
     do {
-        var f = StageBackdropCrossfade(duration: 0.6)
+        var f = StageBackdropCrossfade(duration: p.textureTransitionDuration, easesInOut: p.textureTransitionEasesInOut)
         expectEqual(f.mix(at: 0), 1, "过渡: 不在过渡时只显示目标")
         expectEqual(f.retarget(at: 10, animated: true), .promote, "过渡: 第一次换封面,原来那张变成「旧」")
         expectEqual(f.mix(at: 10), 0, "过渡: 从旧的那张起")
-        expectEqual(near(f.mix(at: 10.3), 0.5, 1e-6), true, "过渡: 一半时间走到一半")
-        expectEqual(f.mix(at: 10.6), 1, "过渡: 0.6 秒走完")
+        expectEqual(near(f.mix(at: 10.25), 0.5, 1e-9), true, "过渡: 一半时间走到一半")
+        expectEqual(near(f.mix(at: 10.125), 0.25, 1e-9), true, "过渡: 线性(四分之一时间走到四分之一)")
+        expectEqual(f.mix(at: 10.5), 1, "过渡: 0.5 秒走完")
+        expectEqual(near(f.progress(forMix: 0.3), 0.3, 1e-12), true, "过渡: 线性时混合值就是进度")
+        var eased = f
+        eased.easesInOut = true
+        expectEqual(near(eased.mix(at: 10.125), StageBackdropEasing.easeInOut(0.25), 1e-12) && eased.mix(at: 10.125) < 0.2, true,
+                    "过渡: easesInOut 开着时走 ease-in-out")
+        expectEqual(near(StageBackdropEasing.easeInOut(eased.progress(forMix: 0.3)), 0.3, 1e-9), true, "过渡: 反解进度对得回混合值")
         let shown = f.mix(at: 10.2)
         f.markDisplayed(mix: shown)
         expectEqual(f.retarget(at: 10.25, animated: true), .bake(mix: shown), "过渡: 途中又换,按屏上那一帧的混合值烘成新的「旧」")
@@ -401,10 +556,15 @@ func runStageBackdropTests() {
     // ---- uniform 布局:按 MSL 规则手排 ----
     do {
         typealias O = StageBackdropUniforms.Offset
-        expectEqual(StageBackdropUniforms.byteCount, 672, "uniform: 672 字节")
-        expectEqual([O.models, O.models + 3 * O.modelStride, O.inverseModels, O.meshWarpPhases],
-                    [128, 368, 432, 624], "uniform: 矩阵与 float4 都落在 16 字节边界")
+        expectEqual(StageBackdropUniforms.byteCount, 1536, "uniform: 1536 字节(按 16 字节补齐)")
+        expectEqual([O.models, O.models + 3 * O.modelStride, O.inverseModels, O.meshWarpPhases, O.fromInverseModels],
+                    [128, 368, 432, 624, 672], "uniform: 矩阵与 float4 都落在 16 字节边界")
         expectEqual(O.inverseViewMatrix, O.models + 3 * O.modelStride, "uniform: 追加字段紧接在 models[3] 后面")
+        expectEqual([O.meshWarpMix, O.meshWarpTextureScale, O.meshWarpColumns, O.meshWarpRows, O.meshWarpOffsets],
+                    [864, 868, 872, 876, 880], "uniform: 网格扭曲那几项紧接在 fromInverseModels[3] 后面,float2 数组按 8 字节对齐")
+        expectEqual(O.meshWarpOffsets + StageBackdropMeshWarp.maxPoints * 8 <= StageBackdropUniforms.byteCount
+                    && StageBackdropUniforms.byteCount % 16 == 0 && StageBackdropUniforms.byteCount <= 4096, true,
+                    "uniform: 装得下 9 × 9 个控制点,不超过 setFragmentBytes 的 4 KB")
         var u = StageBackdropUniforms()
         u.saturation = 2.5
         u.ceiling = 0.75
@@ -422,6 +582,20 @@ func runStageBackdropTests() {
         expectEqual(abs(center2.x - 0.7) < 1e-5 && abs(center2.y + 0.7) < 1e-5, true, "uniform: models[2].mtx 带上公转")
         expectEqual(made.models.map(\.timeScale), [240, 140, 180], "uniform: models[i].timeScale 是周期")
         expectEqual(made.textureTransitionMix, 0.25, "uniform: textureTransitionMix")
+        expectEqual(made.fromInverseModels, made.inverseModels, "uniform: 不给「旧」那张的偏移时跟目标同一套转角")
+        let shifted = StageBackdropUniforms.make(layout: layout, parameters: p, time: 60, transitionMix: 0.25, schemeMix: 1,
+                                                 modelTimeOffset: 100, fromModelTimeOffset: -20)
+        let at160 = StageBackdropUniforms.make(layout: layout, parameters: p, time: 160, transitionMix: 0.25, schemeMix: 1)
+        let at40 = StageBackdropUniforms.make(layout: layout, parameters: p, time: 40, transitionMix: 0.25, schemeMix: 1)
+        expectEqual(shifted.inverseModels == at160.inverseModels && shifted.models == at160.models, true,
+                    "uniform: 目标的三份副本按 time + modelTimeOffset 转")
+        expectEqual(shifted.fromInverseModels, at40.inverseModels, "uniform: 「旧」那张按 time + fromModelTimeOffset 转")
+        expectEqual([shifted.meshWarpMix, shifted.meshWarpPhases.x], [made.meshWarpMix, made.meshWarpPhases.x],
+                    "uniform: 扭曲只看动画时钟,不跟每首歌的转角偏移")
+        expectEqual([Int(made.meshWarpColumns), Int(made.meshWarpRows)], [9, 9], "uniform: 控制点网格 9 × 9")
+        let grid = StageBackdropMeshWarp.offsets(columns: 9, rows: 9, amplitude: p.meshWarpDisplacement, edgePush: p.meshWarpEdgePush)
+        expectEqual(made.meshWarpOffsets[40], SIMD2<Float>(Float(grid[40].x), Float(grid[40].y)), "uniform: 控制点位移按行主序写进去")
+        expectEqual(made.meshWarpMix, Float(StageBackdropMeshWarp.mix(time: 60, parameters: p)), "uniform: 这一刻的扭曲量")
         let k = StageBackdropKernel.gaussian(sigma: 5)
         let blur = StageBackdropBlurUniforms.bytes(for: k)
         let tapCount = blur.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 0, as: UInt32.self) }
@@ -489,6 +663,9 @@ private func stageBackdropGPUChecks(table: StageBackdropGradeTable) {
             out[22] = U.meshWarpFrequency; out[23] = U.modelShadeStep; out[24] = U.ditherStrength; out[25] = U.gradeStrength;
             out[26] = U.edgeFeather; out[27] = U.reserved; out[28] = float(B.tapCount); out[29] = B.centerWeight;
             out[30] = B.taps[0].x; out[31] = B.taps[0].y; out[32] = B.taps[\(StageBackdropKernel.maxTaps - 1)].y;
+            out[33] = U.fromInverseModels[1][2][0]; out[34] = U.meshWarpMix; out[35] = U.meshWarpTextureScale;
+            out[36] = float(U.meshWarpColumns); out[37] = float(U.meshWarpRows); out[38] = U.meshWarpOffsets[0].x;
+            out[39] = U.meshWarpOffsets[\(StageBackdropMeshWarp.maxPoints - 1)].y;
         }
         """
         var u = StageBackdropUniforms()
@@ -519,6 +696,13 @@ private func stageBackdropGPUChecks(table: StageBackdropGradeTable) {
         u.gradeStrength = 26
         u.edgeFeather = 27
         u.reserved = 28
+        u.fromInverseModels[1].columns.2.x = 34
+        u.meshWarpMix = 35
+        u.meshWarpTextureScale = 36
+        u.meshWarpColumns = 37
+        u.meshWarpRows = 38
+        u.meshWarpOffsets[0].x = 39
+        u.meshWarpOffsets[StageBackdropMeshWarp.maxPoints - 1].y = 40
         let taps = (0..<StageBackdropKernel.maxTaps).map { StageBackdropKernel.Tap(offset: 31, weight: $0 == 0 ? 32 : 33) }
         let kernel = StageBackdropKernel(sigma: 1, radius: 1, centerWeight: 30, taps: taps)
         var read: [Float] = []
@@ -538,9 +722,10 @@ private func stageBackdropGPUChecks(table: StageBackdropGradeTable) {
             compute.endEncoding()
             commandBuffer.commit()
             commandBuffer.waitUntilCompleted()
-            read = Array(UnsafeBufferPointer(start: out.contents().assumingMemoryBound(to: Float.self), count: 33))
+            read = Array(UnsafeBufferPointer(start: out.contents().assumingMemoryBound(to: Float.self), count: 40))
         }
         let expected: [Float] = [1.5] + (2...28).map(Float.init) + [Float(StageBackdropKernel.maxTaps), 30, 31, 32, 33]
+            + (34...40).map(Float.init)
         expectEqual(read, expected, "uniform 布局(GPU): Swift 按偏移写的每个字段,着色器读到的都是它")
     }
 
@@ -610,13 +795,15 @@ private func stageBackdropGPUChecks(table: StageBackdropGradeTable) {
         }
     }
 
-    // ---- 旋转 pass 的几何:逐纹素对照 CPU 的扭曲 + 叠层 + uv ----
+    // ---- 旋转 pass 的几何:逐纹素对照 CPU 的扭曲 + 叠层 + uv(模糊之前那层正弦位移默认关,这里打开一起核)----
     do {
+        var wp = p
+        wp.meshWarpAmplitude = 0.07
         let side = 64
         let size = CGSize(width: 900, height: 560)
         let time = 47.3
-        let layout = StageBackdropLayout.make(viewSize: size, backingScale: 1, parameters: p)
-        let uniforms = StageBackdropUniforms.make(layout: layout, parameters: p, time: time, transitionMix: 1, schemeMix: 1)
+        let layout = StageBackdropLayout.make(viewSize: size, backingScale: 1, parameters: wp)
+        let uniforms = StageBackdropUniforms.make(layout: layout, parameters: wp, time: time, transitionMix: 1, schemeMix: 1)
         var checked = 0
         var worst = 0.0
         if let texture = try? encoder.makeArtworkTexture(gradient(side: side)),
@@ -630,23 +817,23 @@ private func stageBackdropGPUChecks(table: StageBackdropGradeTable) {
             let halves: [UInt16] = bytes.withUnsafeBytes { Array($0.bindMemory(to: UInt16.self)) }
             let w = layout.offscreenWidth, h = layout.offscreenHeight
             let view = StageBackdropGeometry.viewTransform(viewSize: size).inverse!
-            let phases = StageBackdropWarp.phases(time: time, parameters: p)
+            let phases = StageBackdropWarp.phases(time: time, parameters: wp)
             let texelUnits = 2 / StageBackdropGeometry.viewScale(viewSize: size).x / Double(w)
-            let inverses = (0..<3).map { StageBackdropGeometry.modelTransform(model: $0, time: time, parameters: p).inverse! }
+            let inverses = (0..<3).map { StageBackdropGeometry.modelTransform(model: $0, time: time, parameters: wp).inverse! }
             func ramp(_ v: Double) -> Double { min(1, max(0, (v * Double(side) - 0.5) / Double(side - 1))) }
             for y in stride(from: 1, to: h - 1, by: 3) {
                 for x in stride(from: 1, to: w - 1, by: 3) where halves.count == w * h * 4 {
                     var u = view.apply(StageBackdropGeometry.ndc(texelX: x, y: y, width: w, height: h))
-                    u += StageBackdropWarp.displacement(atUnit: u, phases: phases, parameters: p)
+                    u += StageBackdropWarp.displacement(atUnit: u, phases: phases, parameters: wp)
                     // 离任何一层的边缘 3 个纹素以内的不比(那里有羽化)。
                     let nearEdge = (0..<3).contains { i in
                         let q = inverses[i].apply(u)
-                        return abs(max(abs(q.x), abs(q.y)) - 1) < 3 * texelUnits / p.models[i].halfSide
+                        return abs(max(abs(q.x), abs(q.y)) - 1) < 3 * texelUnits / wp.models[i].halfSide
                     }
-                    let hit = StageBackdropGeometry.topLayer(atUnit: u, time: time, parameters: p)
+                    let hit = StageBackdropGeometry.topLayer(atUnit: u, time: time, parameters: wp)
                     let uv = StageBackdropGeometry.textureCoordinate(quad: hit.quad)
                     guard !nearEdge, (0.03...0.97).contains(uv.x), (0.03...0.97).contains(uv.y) else { continue }
-                    let shade = 1 - Double(hit.model ?? 0) * p.modelShadeStep
+                    let shade = 1 - Double(hit.model ?? 0) * wp.modelShadeStep
                     let expected = SIMD3(ramp(uv.x), ramp(uv.y), 128.0 / 255) * shade
                     let o = (y * w + x) * 4
                     let gpu = SIMD3(Double(StageBackdropHalf.float(halves[o])), Double(StageBackdropHalf.float(halves[o + 1])),
@@ -691,13 +878,116 @@ private func stageBackdropGPUChecks(table: StageBackdropGradeTable) {
             _ = try? StageBackdropSnapshot.render(scene: scene, viewSize: size, backingScale: 1, time: 10, now: 0, schemeMix: 1)
             scene.setArtwork(b, at: 1, animated: true)
             scene.setArtwork(c, at: 1.01, animated: true)
-            let merged = try? StageBackdropSnapshot.render(scene: scene, viewSize: size, backingScale: 1, time: 10, now: 1.31, schemeMix: 1)
+            let merged = try? StageBackdropSnapshot.render(scene: scene, viewSize: size, backingScale: 1, time: 10,
+                                                           now: 1.01 + 0.5 * p.textureTransitionDuration, schemeMix: 1)
             let expected = try? StageBackdropSnapshot.render(encoder: encoder, from: a, to: c, transitionMix: 0.5, viewSize: size,
                                                              backingScale: 1, time: 10, parameters: p)
             if let merged, let expected {
                 expectEqual(maxDifference(merged, expected).max <= 1.0 / 255, true,
                             "过渡(GPU): 中间那张没上过屏就被换掉,直接从旧封面过渡到最新那张")
             }
+        }
+    }
+
+    // ---- 换歌的转角(审计第 46 条):新旧两张各按各的转角叠;同一张封面换了转角也过渡;过渡途中转角不同时不烘 ----
+    do {
+        let size = CGSize(width: 320, height: 200)
+        // a、b、d 是渐变(转角不同画面就不同),c 是纯色。
+        let a = gradient(side: 32), b = gradient(side: 48), c = solid(20, 90, 200), d = gradient(side: 40)
+        if let scene = try? StageBackdropScene(encoder: encoder, parameters: p) {
+            scene.setArtwork(a, at: 0, animated: false)
+            _ = try? StageBackdropSnapshot.render(scene: scene, viewSize: size, backingScale: 1, time: 10, now: 0, schemeMix: 1)
+            expectEqual(scene.setArtwork(b, at: 1, animated: true, phaseOffset: 100), true, "换歌转角(GPU): 换了封面、带新转角")
+            expectEqual([scene.fromPhaseOffset, scene.phaseOffset], [0, 100], "换歌转角(GPU): 旧那张留原来的转角,新那张用新的")
+            let start = try? StageBackdropSnapshot.render(scene: scene, viewSize: size, backingScale: 1, time: 10, now: 1, schemeMix: 1)
+            let oldAlone = try? StageBackdropSnapshot.render(encoder: encoder, to: a, viewSize: size, backingScale: 1, time: 10, parameters: p)
+            let oldTurned = try? StageBackdropSnapshot.render(encoder: encoder, to: a, viewSize: size, backingScale: 1, time: 110, parameters: p)
+            if let start, let oldAlone, let oldTurned {
+                expectEqual(maxDifference(start, oldAlone).max <= 1.0 / 255, true,
+                            "换歌转角(GPU): 过渡起点就是旧封面按它自己的转角(fromInverseModels)")
+                expectEqual(maxDifference(oldAlone, oldTurned).max > 4.0 / 255, true,
+                            "换歌转角(GPU): 转角差 100 秒画面看得出来(上一条才有意义)")
+            } else {
+                expectEqual(false, true, "换歌转角(GPU): 过渡起点画得出来")
+            }
+            // 扭曲 10 秒一个来回,time 10 和 110 扭得一样,差别只在转角。
+            let settled = try? StageBackdropSnapshot.render(scene: scene, viewSize: size, backingScale: 1, time: 10,
+                                                            now: 1 + p.textureTransitionDuration, schemeMix: 1)
+            let newAlone = try? StageBackdropSnapshot.render(encoder: encoder, to: b, viewSize: size, backingScale: 1, time: 110, parameters: p)
+            if let settled, let newAlone {
+                expectEqual(maxDifference(settled, newAlone).max <= 1.0 / 255, true,
+                            "换歌转角(GPU): 走完就是新封面在「动画时钟 + 偏移」那个转角")
+            } else {
+                expectEqual(false, true, "换歌转角(GPU): 走完那一帧画得出来")
+            }
+            expectEqual(scene.isTransitioning, false, "换歌转角(GPU): 走完收尾")
+
+            expectEqual(scene.setArtwork(b, at: 5, animated: true, phaseOffset: 100), false, "换歌转角(GPU): 同一张、同一个转角不重来")
+            expectEqual(scene.setArtwork(b, at: 5, animated: true, phaseOffset: 300), true,
+                        "换歌转角(GPU): 同一张专辑封面换了一首歌,照样过渡到新转角")
+            expectEqual([scene.fromPhaseOffset, scene.phaseOffset], [100, 300], "换歌转角(GPU): 从旧转角过渡到新转角")
+            expectEqual(scene.isTransitioning, true, "换歌转角(GPU): 在过渡")
+
+            // 画到 0.2:过渡途中新旧两张转角不同,混合结果烘不成一张。
+            _ = try? StageBackdropSnapshot.render(scene: scene, viewSize: size, backingScale: 1, time: 10, now: 5.1, schemeMix: 1)
+            let began = scene.crossfade.startTime
+            expectEqual(scene.setArtwork(c, at: 5.15, animated: true, phaseOffset: 300), true, "换歌转角(GPU): 同一首歌又来一张")
+            expectEqual(scene.crossfade.startTime == began && [scene.fromPhaseOffset, scene.phaseOffset] == [100, 300], true,
+                        "换歌转角(GPU): 过渡途中同一首歌又来一张(比如高清版),目标原地换掉、过渡接着走")
+            expectEqual(scene.setArtwork(d, at: 5.2, animated: true, phaseOffset: 700), true, "换歌转角(GPU): 过渡途中又换了一首")
+            expectEqual([scene.fromPhaseOffset, scene.phaseOffset], [100, 700],
+                        "换歌转角(GPU): 屏上大半还是旧的那张(0.2):留它当「旧」那张")
+            expectEqual(scene.crossfade.startTime, 5.2, "换歌转角(GPU): 从这一刻重新过渡")
+            _ = try? StageBackdropSnapshot.render(scene: scene, viewSize: size, backingScale: 1, time: 10, now: 5.5, schemeMix: 1)
+            expectEqual(scene.setArtwork(c, at: 5.55, animated: true, phaseOffset: 900), true, "换歌转角(GPU): 又换了一首")
+            expectEqual([scene.fromPhaseOffset, scene.phaseOffset], [700, 900],
+                        "换歌转角(GPU): 屏上大半已经是新的那张(0.6):新的那张升成「旧」那张")
+            let after = try? StageBackdropSnapshot.render(scene: scene, viewSize: size, backingScale: 1, time: 10, now: 5.55, schemeMix: 1)
+            let dAlone = try? StageBackdropSnapshot.render(encoder: encoder, to: d, viewSize: size, backingScale: 1, time: 710, parameters: p)
+            if let after, let dAlone {
+                expectEqual(maxDifference(after, dAlone).max <= 1.0 / 255, true, "换歌转角(GPU): 升成「旧」的那张按它自己的转角接着画")
+            } else {
+                expectEqual(false, true, "换歌转角(GPU): 升成「旧」之后那一帧画得出来")
+            }
+        }
+    }
+
+    // ---- 模糊之后的网格扭曲(审计第 44 条):扭曲量为 0 的那一刻跟不扭一模一样,扭满时看得出来,宽窗口只取中间那一块 ----
+    do {
+        let size = CGSize(width: 320, height: 200)
+        // σ 设小:扭曲挪动的细节不被大半径模糊抹平。
+        var sharp = p
+        sharp.blurSigmaPoints = 8
+        sharp.portraitBlurSigmaPoints = 8
+        var unwarped = sharp
+        unwarped.meshWarpStrength = 0
+        var uncropped = unwarped
+        uncropped.meshWarpLandscapeTextureScale = 1
+        let art = gradient(side: 32)
+        func shot(_ time: Double, _ q: StageBackdropParameters) -> StageBackdropSnapshot.Image? {
+            try? StageBackdropSnapshot.render(encoder: encoder, to: art, viewSize: size, backingScale: 1, time: time, parameters: q)
+        }
+        if let calm = shot(2.5, sharp), let calmUnwarped = shot(2.5, unwarped) {
+            expectEqual(maxDifference(calm, calmUnwarped).max == 0, true, "网格扭曲(GPU): 扭曲量为 0 的那一刻(2.5 秒)跟强度 0 一模一样")
+        } else {
+            expectEqual(false, true, "网格扭曲(GPU): 画得出来")
+        }
+        if let full = shot(7.5, sharp), let fullUnwarped = shot(7.5, unwarped) {
+            let diff = maxDifference(full, fullUnwarped)
+            expectEqual(diff.mean > 2.0 / 255, true,
+                        "网格扭曲(GPU): 扭满的那一刻(7.5 秒)看得出扭了(平均差 \(String(format: "%.1f", diff.mean * 255)) / 255)")
+        }
+        if let cropped = shot(2.5, unwarped), let whole = shot(2.5, uncropped) {
+            let w = cropped.width, h = cropped.height
+            let center = cropped.pixel(w / 2, h / 2) - whole.pixel(w / 2, h / 2)
+            var edge = 0.0
+            for y in 0..<h {
+                let e = cropped.pixel(1, y) - whole.pixel(1, y)
+                edge += (abs(e.x) + abs(e.y) + abs(e.z)) / 3
+            }
+            edge /= Double(h)
+            expectEqual(max(abs(center.x), abs(center.y), abs(center.z)) <= 3.0 / 255 && edge > 2.0 / 255, true,
+                        "网格扭曲(GPU): 宽窗口取模糊面中间 80%:中心不动、边上取的是往里那一圈(边上平均差 \(String(format: "%.1f", edge * 255)) / 255)")
         }
     }
 

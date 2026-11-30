@@ -212,6 +212,9 @@ public enum StageTTMLParser {
         var background: [RawToken] = []
         var inlineTranslation: String?
         var inlineRoman: String?
+        /// 背景人声 span 里自己的内联译文、读音(AMLL 方言:x-bg 里面再嵌 x-translation / x-roman)。
+        var inlineBackgroundTranslation: String?
+        var inlineBackgroundRoman: String?
     }
 
     private static let roleTranslation: Set<String> = ["x-translation"]
@@ -245,22 +248,35 @@ public enum StageTTMLParser {
         let transliteration = pickTrack(metadata?.all("transliteration") ?? [], preferred: options.preferredTransliterationLanguages,
                                         excludeTypes: [])
         var translations: [String: String] = [:]
+        var backgroundTranslations: [String: String] = [:]
         for text in translation?.all("text") ?? [] {
             guard let key = text.attr("for") else { continue }
             let value = collapse(text.textContent(skippingRoles: [roleBackground]))
             if !value.isEmpty { translations[key] = value }
+            // 背景人声的译文:同一个 `<text for>` 里的 x-bg 段(Apple TTML 的写法)。
+            let bg = collapse(backgroundText(text))
+            if !bg.isEmpty { backgroundTranslations[key] = bg }
         }
         var transliterations: [String: StageTransliteration] = [:]
+        var backgroundTransliterations: [String: StageTransliteration] = [:]
         let spacesInDocument = documentHasPlainSpaces(body)
         for text in transliteration?.all("text") ?? [] {
             guard let key = text.attr("for") else { continue }
-            let plain = collapse(text.textContent(skippingRoles: [roleBackground]))
-            guard !plain.isEmpty else { continue }
             var content = ParagraphContent()
             collect(text, bounds: (nil, nil), into: &content, background: false, newlineIsBoundary: !spacesInDocument)
-            let timed = content.main.contains { $0.begin != nil }
-            let syllables = timed ? finalize(content.main, lineBegin: nil, lineEnd: nil) : nil
-            transliterations[key] = StageTransliteration(text: plain, syllables: syllables)
+            let plain = collapse(text.textContent(skippingRoles: [roleBackground]))
+            if !plain.isEmpty {
+                let timed = content.main.contains { $0.begin != nil }
+                let syllables = timed ? finalize(content.main, lineBegin: nil, lineEnd: nil) : nil
+                transliterations[key] = StageTransliteration(text: plain, syllables: syllables)
+            }
+            // 背景人声的读音:同一个 `<text for>` 里的 x-bg 段,可以逐音节带时间。
+            let bgPlain = collapse(backgroundText(text))
+            if !bgPlain.isEmpty {
+                let timed = content.background.contains { $0.begin != nil }
+                let syllables = timed ? finalize(content.background, lineBegin: nil, lineEnd: nil) : nil
+                backgroundTransliterations[key] = StageTransliteration(text: bgPlain, syllables: syllables)
+            }
         }
         let songwriters = (metadata?.all("songwriter") ?? []).map { collapse($0.textContent()) }.filter { !$0.isEmpty }
 
@@ -332,6 +348,11 @@ public enum StageTTMLParser {
                                  transliteration: transliterations[key]
                                     ?? content.inlineRoman.map { StageTransliteration(text: collapse($0)) })
             if line.translation?.isEmpty == true { line.translation = nil }
+            line.backgroundTranslation = backgroundTranslations[key] ?? content.inlineBackgroundTranslation.map(collapse)
+            if line.backgroundTranslation?.isEmpty == true { line.backgroundTranslation = nil }
+            line.backgroundTransliteration = backgroundTransliterations[key]
+                ?? content.inlineBackgroundRoman.map { StageTransliteration(text: collapse($0)) }
+            if line.backgroundTransliteration?.text.isEmpty == true { line.backgroundTransliteration = nil }
             line.startsStanza = stanzaStarts.contains(paragraphIndex)
             lines.append(line)
             pendingEnds.append(declaredEnd == nil ? 1 : 0)
@@ -362,7 +383,28 @@ public enum StageTTMLParser {
 
         return StageDocument(
             timing: timing, language: language, durationMs: parseTime(body?.attr("dur")), agents: agents, lines: sorted,
-            songwriters: songwriters, translationLanguage: translation?.attr("lang"), transliterationLanguage: transliteration?.attr("lang"))
+            songwriters: songwriters, translationLanguage: translation?.attr("lang"), transliterationLanguage: transliteration?.attr("lang"),
+            translationAutomaticallyCreated: isAutomaticallyCreated(translation),
+            transliterationAutomaticallyCreated: isAutomaticallyCreated(transliteration))
+    }
+
+    /// 选中的那份副轨是不是机器自动生成:Apple TTML 的 `automaticallyCreated="true"`、聚合 TTML 的 `lm:auto="true"`
+    /// (属性按本地名存,前缀已去掉)。判据同引擎 `lyricsagg/ttml_read.go`。
+    private static func isAutomaticallyCreated(_ track: Node?) -> Bool {
+        guard let track else { return false }
+        return track.attr("automaticallyCreated")?.lowercased() == "true" || track.attr("auto")?.lowercased() == "true"
+    }
+
+    /// 一个元素里 x-bg 段的文字(多段用空格接起来;x-bg 可能包在别的 span 里)。
+    private static func backgroundText(_ node: Node) -> String {
+        var parts: [String] = []
+        func visit(_ n: Node) {
+            for child in n.elements {
+                if child.attr("role") == roleBackground { parts.append(child.textContent()) } else { visit(child) }
+            }
+        }
+        visit(node)
+        return parts.joined(separator: " ")
     }
 
     /// 同一类副轨(译文或音译)有多份时挑一份:先按想要的语言精确匹配,再按主语言,最后取第一份。
@@ -477,11 +519,20 @@ public enum StageTTMLParser {
                     continue
                 }
                 if let role, roleTranslation.contains(role) {
-                    if content.inlineTranslation == nil { content.inlineTranslation = e.textContent() }
+                    // 背景人声 span 里的内联译文是背景人声自己的,不能拿来当主句的译文(AMLL 把它写在 x-bg 里面,排在主句译文前)。
+                    if background {
+                        if content.inlineBackgroundTranslation == nil { content.inlineBackgroundTranslation = e.textContent() }
+                    } else if content.inlineTranslation == nil {
+                        content.inlineTranslation = e.textContent()
+                    }
                     continue
                 }
                 if let role, roleRoman.contains(role) {
-                    if content.inlineRoman == nil { content.inlineRoman = e.textContent() }
+                    if background {
+                        if content.inlineBackgroundRoman == nil { content.inlineBackgroundRoman = e.textContent() }
+                    } else if content.inlineRoman == nil {
+                        content.inlineRoman = e.textContent()
+                    }
                     continue
                 }
                 let begin = parseTime(e.attr("begin"))

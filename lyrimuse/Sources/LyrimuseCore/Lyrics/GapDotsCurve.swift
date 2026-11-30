@@ -1,9 +1,9 @@
 import Foundation
 
-/// 前奏/间奏「•••」三颗呼吸圆点的曲线。悬浮歌词 / 灵动岛 / 菜单栏共用上半部分 —— 前两面走
-/// SwiftUI 的 `LyricsGapDotsView`,菜单栏那一面是 CALayer 手排(状态栏项里没有活的 SwiftUI 视图
-/// 可挂,见 `MenuBarScrollingLabel` 头注),**视图搬不过去,曲线必须搬**,否则两套渲染的呼吸节奏
-/// 迟早各漂各的。歌词窗口走下半部分 `window*` 那一份(同一个视图,`.window` 样式)。
+/// 前奏/间奏「•••」三颗呼吸圆点的曲线。图层列表(`GapDotsNSView`,网页歌词副屏)和菜单栏共用上半部分 —— 菜单栏那一面是
+/// CALayer 手排(状态栏项里没有活的视图可挂,见 `MenuBarScrollingLabel` 头注),**视图搬不过去,曲线必须搬**,否则两套
+/// 渲染的呼吸节奏迟早各漂各的。下半部分 `window*` 那一份是 `GapDotsNSView` 的 `.window` 样式。悬浮歌词、歌词窗口、灵动岛的
+/// 间奏点在歌词舞台里(`StageInterludePose`)。
 ///
 /// 上半部分的常数拿真机跟 Apple Music 歌词页对拍量出来:整体同步放大缩小(不是错峰的打字提示器
 /// 波浪)、周期 7s、raised-cosine 平方逼近"停留久、鼓得快"的心跳感。
@@ -51,7 +51,7 @@ public enum GapDotsCurve {
     }
 
     /// 某颗点从 `fromMs` 到间奏结束的亮度关键帧 `(ms, opacity)`,线性插值即精确:progress 线性于时间,
-    /// `opacity(dot:progress:)` 只在 progress = dot/n、(dot+1)/n 处折一下。给 `LyricsGapDotsView` 交给
+    /// `opacity(dot:progress:)` 只在 progress = dot/n、(dot+1)/n 处折一下。给 `GapDotsNSView` 交给
     /// Core Animation 播(关键帧之间 CA 线性插值)。`fromMs` 已到或过了结束时间时返回空。
     public static func opacityKeyframes(dot: Int, startMs: Int, endMs: Int, fromMs: Double) -> [(ms: Double, opacity: Double)] {
         keyframes(dot: dot, startMs: startMs, endMs: endMs, fromMs: fromMs) { opacity(dot: dot, progress: $0) }

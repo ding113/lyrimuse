@@ -6,8 +6,8 @@ import os
 
 // 灵动岛卡片主视图(`NotchLyricsView`,主体在 NotchLyricsView.swift)的展开区:曲目信息头部与快捷操作、进度条与播放控制、没有曲目时的空闲面板。
 extension NotchLyricsView {
-    // hover 展开时多出来的这一块——下一句歌词预览 + 迷你进度条,用来强化"这是个歌词类
-    // 产品"而不是退化成通用媒体控制器;进度条属于"有余量就加"的加分项。
+    // hover 展开时多出来的这一块——下一句歌词预览的位置 + 迷你进度条 + 播放控制。下一句本身画在展开那一行的歌词舞台里
+    // (它往下多占了这一行,换句时下一句长到正位,同悬浮歌词);这里只把那一行的高度留出来,进度条和按键不挪。
     //
     // 曲目信息头部(歌名/歌手/专辑)**不在这里**——它在 body 里 lyricRow 前面,是一个
     // 独立的 `trackInfoHeader` 块(见 body 那段注释)。这里因此永远传
@@ -15,30 +15,13 @@ extension NotchLyricsView {
     // 的 `.frame(height:)` 里算过一次。
     var expandedContent: some View {
         VStack(alignment: .leading, spacing: 4) {
-            // `showsExpandedLyricPreview` 这一条跟下面 .frame(height:) 里留不留这行的高度
-            // 是**同一个值**(协议扩展里那份),别在这里换成别的判据。没有下一句(最后一句)时照样占这一行、
-            // 画一个空格,进度条和控制键不往上挪。见 05 章决策 75。
+            // `showsExpandedLyricPreview` 这一条跟下面 .frame(height:) 里留不留这行的高度、展开那一行往下多占的高度
+            // 是**同一个值**(协议扩展里那份),别在这里换成别的判据。没有下一句(最后一句)时照样占这一行,
+            // 进度条和控制键不往上挪。见 05 章决策 75。13 = `NotchExpandedMetrics.lyricPreviewBlock` 减掉下面那一份 4pt 间距。
             if controller.showsExpandedLyricPreview {
-                Text(nextLineDisplayText.isEmpty ? " " : nextLineDisplayText)
-                    // 跟副行同一个派生字体:它俩是同一类"辅助的下一句",字号不随主行变、粗细细一档。
-                    .font(playback.secondaryFont)
-                    .lyricTypesetting(nextLineDisplayText)
-                    .foregroundStyle(lyricInk.opacity(0.5))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .rainbowFill(lyricsRainbow, flowing: lyricsRainbowFlowing)
-                    // 「对齐方式」也管这一行。不能只改主歌词行:那样选了「居中」之后主行居中、这一行还贴着左边,看起来就是没做完
-                    // (同一个视觉属性别漏改一条路径,见 swiftUIAlignment 注释)。
-                    //
-                    // 用**这一行自己**的 `.frame(maxWidth:.infinity, alignment:)`,而不是
-                    // 去改外层 `VStack(alignment:)`:那个 VStack 里还有进度条和播放键,而
-                    // 下面那两条 `.padding(.bottom,)`/`.frame(height:)` 的高度算术是跟
-                    // `NotchExpandedMetrics` 对账的(注释里记着"两处一个开一个不开必然对不上"),
-                    // 动 VStack 的对齐属性等于把这一项的影响面从"一行文字"扩到整块布局。
-                    // Text 撑满整行宽之后它自己的 leading 对齐导线就落在容器左边缘,VStack 那
-                    // 一侧看到的仍是原来的形状;`.lineLimit(1)` 也保证高度不变。
-                    .frame(maxWidth: .infinity,
-                           alignment: playback.nextLineAlignment)
+                Color.clear
+                    .frame(height: NotchExpandedMetrics.lyricPreviewBlock - 4)
+                    .accessibilityHidden(true)
             }
 
             // 进度条独立成 NotchScrubber 子视图(拖动状态自持 + 30Hz 帧率上限),见其注释。
@@ -552,10 +535,6 @@ extension NotchLyricsView {
                     hoveredQuickAction = nil
                 }
             }
-    }
-
-    private var nextLineDisplayText: String {
-        playback.nextLineText ?? ""
     }
 
     // 必须用 checkForCurrentPlayerSafely(异步),不能用同步版本——理由跟

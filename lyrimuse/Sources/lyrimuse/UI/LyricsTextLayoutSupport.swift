@@ -2,31 +2,9 @@ import LyrimuseCore
 import SwiftUI
 
 // 几处歌词界面共用的排版件(原来写在旧悬浮歌词 `LyricsOverlayView.swift` 里,旧悬浮歌词退役时挪到这里):
-// 逐字换行布局 `WrapLayout` 和它的文字矩形旁路、歌词描边(OBS 输出、主题卡片、逐字行用)、「长句处理」两个排版件、
-// 行宽预算用的卡片内边距常量。新悬浮歌词走歌词舞台(`LyricsStage/`),不用这些。
-
-/// 「悬浮歌词样式」那套宽度(`AppSettings.overlayWidth`,现在只给 OBS 输出和它的断句预算用)的区间和步长。
-/// 原来的真源是旧悬浮歌词的编辑台(`OverlayEditorStage.widthRange`),编辑台随旧悬浮歌词退役,区间原样挪到这里。
-enum OverlayStyleWidth {
-    static let range: ClosedRange<Double> = 300 ... 1400
-    static let step: Double = 2
-
-    /// 先夹进区间再量化到步长(两端都是步长的整数倍,量化不会把值顶出界)。
-    static func snapped(_ raw: Double) -> Double {
-        let clamped = min(max(raw, range.lowerBound), range.upperBound)
-        return (clamped / step).rounded() * step
-    }
-}
-
-/// 悬浮歌词卡片的尺寸常量。放在非泛型类型上,卡片外的代码(LineLayoutBudgets)也能引用。
-enum OverlayMetrics {
-    /// lyricsCard 的水平内边距。算可用宽度要减掉它。
-    static let cardHorizontalPadding: CGFloat = 20
-    /// lyricsCard 的上下内边距。上边比下边少:第一行的行框在字顶上方自带一截空白(ascender 高过字形),
-    /// 两边给一样多时上沿看起来比下沿空。那截空白别靠压行高去省,高过汉字的字形会被裁。见 04 章决策 46。
-    static let cardTopPadding: CGFloat = 4
-    static let cardBottomPadding: CGFloat = 8
-}
+// 逐字换行布局 `WrapLayout` 和它的文字矩形旁路、歌词描边(逐字行用)、「长句处理」两个排版件。新悬浮歌词走歌词舞台
+// (`LyricsStage/`),不用这些。旧 OBS 输出那套宽度(`OverlayStyleWidth`)和卡片内边距(`OverlayMetrics`)随旧 OBS 样式
+// 退役(15 章)。
 
 // 悬浮窗背景透明、文字直接叠在桌面内容上,颜色/内容对不上时容易糊在一起——加一圈描边
 // 提高辨识度,是字幕类悬浮显示的常见做法。

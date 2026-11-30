@@ -20,10 +20,6 @@ struct NotchLyricsView: View {
     /// 提示挂上 / 撤掉只失效那一块。默认是惰性替身(编辑台预览永远看不到提示),真窗口传 `.shared`。
     var prompt: NotchUnknownPlayerPrompt = .inert
 
-    /// 把歌词行的宽度报给按宽度断句(LineLayoutWidthReporter)。只有真窗口传 true:编辑台里跑的也是这个视图,
-    /// 它的宽度跟真窗口不一样,报上去会把真窗口的断句覆盖掉。
-    var reportsLineLayout = false
-
     /// 广告态时向 `YouTubeMusicAdSkipCenter` 登记要门槛结果。只有真窗口传 true:编辑台预览也会进广告态,但它一登记,
     /// 设置页开着时就会跟着真广告对用户的浏览器发 AppleScript —— 预览不产生副作用。
     var drivesAdSkipGate = false
@@ -54,13 +50,12 @@ struct NotchLyricsView: View {
     /// 不该一路闪气泡);存整个 hint 而不只是文案,是因为气泡要**定位到那颗键**,文案和落点必须同源。
     @State var shownQuickActionTooltip: QuickActionHint?
 
-    init(controller: any NotchChromeSource, prompt: NotchUnknownPlayerPrompt = .inert, reportsLineLayout: Bool = false,
+    init(controller: any NotchChromeSource, prompt: NotchUnknownPlayerPrompt = .inert,
          drivesAdSkipGate: Bool = false, offersQuickActionsTip: Bool = false) {
         self.controller = controller
         chromeChanges = controller.chromeChanges
         _playback = StateObject(wrappedValue: NotchPlayback(gate: controller.feedGate))
         self.prompt = prompt
-        self.reportsLineLayout = reportsLineLayout
         self.drivesAdSkipGate = drivesAdSkipGate
         self.offersQuickActionsTip = offersQuickActionsTip
     }
@@ -319,7 +314,7 @@ struct NotchLyricsView: View {
     ///
     /// 淡出与淡入必须错开,不能同时进行,判据是 `staggered`(两份到底在不在同一个落点)。两份歌词行的纵向落点差正好是展开头部
     /// 的高度(`expandedTrackInfoHeaderHeight`,歌名+歌手+专辑全开是 55pt),横向则差着「稳态宽 vs 展开宽」:同一句歌词在窄容器里
-    /// 溢出跑马灯、在宽容器里装得下就按 restingAlignment 摆,两份的字根本不在同一个 x 上。这两份若在同一段时间里都停在半透明
+    /// 缩小、横滚,在宽容器里装得下就按对齐方式摆,两份的字根本不在同一个 x 上。这两份若在同一段时间里都停在半透明
     /// (卡片那条尺寸弹簧驱动 opacity 时就是如此,弹簧尾巴长,中段两份都在 0.4~0.6),视觉上会把两个错位的半透明副本积分成
     /// 「一个东西斜着滑过去」,是假位移,比真平移和干脆切换都难看。曲线与时序在 `NotchCardLayerActive`。反过来,两宽相等且展开
     /// 头部关掉时两份落点逐像素重合,那时错开会变成白闪一下,所以 `staggered` 必须按落点算、不能写死 true。
@@ -332,9 +327,8 @@ struct NotchLyricsView: View {
     /// 稳态歌词行贴顶行,展开歌词行再往下让出头部高度(`expandedTrackInfoHeaderHeight`,没头部时为 0);展开区在展开歌词行之下。
     /// 没有任何一块的 frame 在动画里改值;各块相对卡片的横向偏移随卡片宽变,跟卡片同一条弹簧走、正好抵掉卡片自己的位移,所以屏幕上没有平移。
     ///
-    /// 守则:① 藏着的那份**必须**停表 —— 逐字填色与迷你进度条的 TimelineView 都按环境值
-    /// `notchCardLayerActive` 暂停,否则 30Hz 热路径翻倍(性能审计盯住的那条);跑马灯是图层动画、不占主线程,
-    /// 只按窗口可见性停(见 `mainLyricLine`)。② 藏着的一律 `allowsHitTesting(false)`(里面有封面按钮、播放键、校准键)且对读屏
+    /// 守则:① 藏着的那份**必须**停表 —— 歌词舞台的显示链接(`NotchStageNSView`)与迷你进度条的 TimelineView 都按环境值
+    /// `notchCardLayerActive` 暂停,否则逐帧的热路径翻倍(性能审计盯住的那条)。② 藏着的一律 `allowsHitTesting(false)`(里面有封面按钮、播放键、校准键)且对读屏
     /// 隐藏 —— 都收在 `NotchCardLayerActive` 这一个修饰器里。③ 两个宽度从 chrome 拿(协议
     /// `steadyCardWidth` / `expandedCardWidth`),不能用 GeometryReader 的现值。④ 「显示歌词」关着时稳态
     /// 那份歌词行不建(那时稳态本来没有歌词行,`showsLyricRow` 的语义),展开那份照常。⑤ 这一层里**不准**
@@ -352,6 +346,8 @@ struct NotchLyricsView: View {
         // 就必须错开,否则两个错位的半透明副本会被看成「歌词斜着滑过去」。见头注那条。
         let staggered = headerHeight > 0 || controller.expandedCardWidth != controller.steadyCardWidth
         let showsList = controller.showsExpandedLyricList
+        // 列表只排带时间的歌词;状态句(广告中、暂无歌词…)由展开那一行写在列表那一格里。
+        let listShowsLyrics = showsList && playback.hasTimedLyrics
         // 必须是**显式**的 ZStack(alignment: .top),不能让 @ViewBuilder 直接吐一个 TupleView 再在外面套
         // .opacity:套了修饰符的 TupleView 是一个视图,里面几块按**居中**叠,外面 overlay 的 .top 只管这一个整体
         // —— 那样稳态下最高的那块(展开区)会把整体撑到 220pt、居中后歌词行被顶到卡片上方裁没了,
@@ -366,23 +362,27 @@ struct NotchLyricsView: View {
             }
             // 用户关掉「显示歌词」时稳态没有歌词行——但展开时哪怕关着也要照常画,见 showsLyricRow
             // 的注释(回归护栏:漏了展开这一档的表现是"展开后有下一句预览、却看不到正在播放的当前行")。
-            // 按宽度断句只认一份歌词行的宽:稳态那份(更窄)在就报它,不在(「显示歌词」关着)才报展开那份。
+            // 两份歌词行、多行歌词都是歌词舞台(`NotchStageLyricsView`,14-notch-stage.md),藏着的那一份停表。
             if controller.showsLyrics {
-                lyricRow(reportsWidth: reportsLineLayout)
+                lyricRow(role: .row)
                     .frame(width: controller.steadyCardWidth, height: controller.lyricRowHeight)
                     .padding(.top, top)
                     // 换歌翻牌的歌名盖在这一行上时让开(见 body 里那条 NotchTrackDropStrip)。
                     .modifier(NotchCardLayerActive(active: !expanded && shownTrackDrop == nil, staggered: staggered))
             }
-            // 开着多行歌词时展开那份歌词行让给列表,但照样建着、只是藏着(停表):「显示歌词」关着时按宽度断句报的是它。
-            lyricRow(reportsWidth: reportsLineLayout && !controller.showsLyrics)
-                .frame(width: controller.expandedCardWidth, height: controller.lyricRowHeight)
+            // 展开那一行:下面要不要多放一行下一句(`showsExpandedLyricPreview`)时往下多占那一行的高度,下一句画在舞台里,
+            // 展开区原来那一行字的位置留空(见 `expandedContent`)。开着多行歌词时让给列表、照样建着(停表);这首没有带时间的
+            // 歌词(状态句)时列表不出,由它占着列表那一格写那一句(舞台竖直居中)。
+            lyricRow(role: .expandedRow)
+                .frame(width: controller.expandedCardWidth,
+                       height: showsList ? controller.expandedLyricListHeight
+                           : controller.lyricRowHeight + (controller.showsExpandedLyricPreview ? NotchExpandedMetrics.lyricPreviewBlock : 0))
                 .padding(.top, top + headerHeight)
-                .modifier(NotchCardLayerActive(active: expanded && !showsList, staggered: staggered))
+                .modifier(NotchCardLayerActive(active: expanded && !listShowsLyrics, staggered: staggered))
             // 列表那一格同样是横幅的宿主:展开那份歌词行这时藏着,横幅盖在列表上。`showsTransientBanner` 认定展开态显示得了
             // 横幅,展开态里每一种歌词那一格都得接得住。
-            if showsList {
-                NotchTransientHost(tint: accentOrWhite) { NotchExpandedLyricList(tint: lyricListTint) }
+            if listShowsLyrics {
+                NotchTransientHost(tint: accentOrWhite) { NotchStageLyricsView(role: .list, ink: lyricListTint) }
                     .frame(width: controller.expandedCardWidth, height: controller.expandedLyricListHeight)
                     .padding(.top, top + headerHeight)
                     .modifier(NotchCardLayerActive(active: expanded, staggered: staggered, waitsForResize: true))
@@ -398,19 +398,19 @@ struct NotchLyricsView: View {
     }
 
     /// 灵动岛里几乎所有前景元素的颜色,见 NotchPlayback.accent。除了封面缩略图的描边(刻意的,见 artworkThumbnail 注释:磨砂玻璃
-    /// 风格下要给浅色封面兜一圈可见轮廓),前景都走这里:状态文字跟正常歌词在同一个 Group 里,一处写死白色,同一行就会出现
-    /// "有歌词时跟着封面色、一旦变成「暂无歌词」就突然跳回白"的闪动。
+    /// 风格下要给浅色封面兜一圈可见轮廓),前景都走这里。歌词舞台的状态句跟歌词同一个颜色(`lyricInk`),不会在「暂无歌词」时
+    /// 突然跳回白。
     var accentOrWhite: Color {
         // 组合逻辑(风格是不是「跟随封面」× 动态主色)已下沉进 NotchPlayback.accent / expandedAccent 预组合去重,这里按展开与否二选一。
         controller.isExpanded ? playback.expandedAccent : playback.accent
     }
 
-    /// 歌词选了彩虹(`NotchLyricsColor.rainbow`):歌词字(主行、副行、展开态「下一句」)用白色当蒙版、颜色由流动彩虹给。
-    /// 歌名、状态文字、音浪、进度线照旧跟强调色。
+    /// 歌词选了彩虹(`NotchLyricsColor.rainbow`):两份歌词行的字(主句、副行、下一句)当蒙版,颜色由流动彩虹给(舞台里画,
+    /// `StageNotchScene`)。歌名、音浪、进度线照旧跟强调色;多行歌词不画彩虹,跟强调色。
     var lyricsRainbow: Bool { playback.lyricsColor == .rainbow }
 
-    /// 歌词字的颜色:彩虹时是白色(只当蒙版的深浅),自定义时是用户挑的颜色,否则强调色。已唱用它、未唱打它的折,
-    /// 跟强调色那一档同一套。
+    /// 歌词字的颜色:彩虹时是白色(只当蒙版的深浅),自定义时是用户挑的颜色,否则强调色。已唱用它、未唱打它的折(舞台的
+    /// 「未唱部分」透明度)。
     var lyricInk: Color {
         switch playback.lyricsColor {
         case .accent: return accentOrWhite
@@ -421,31 +421,14 @@ struct NotchLyricsView: View {
 
     /// 展开时多行歌词列表的颜色:选了自定义跟歌词字,否则强调色(彩虹不进列表,05 章决策 120)。
     var lyricListTint: Color { playback.lyricsColor.tintsExpandedLyricList ? lyricInk : accentOrWhite }
-
-    /// 彩虹流不流:歌词时钟在走、灵动岛看得见时流。
-    var lyricsRainbowFlowing: Bool { playback.lyricsClockRunning && surfaceVisible }
-}
-
-extension View {
-    /// 灵动岛歌词字的上色:彩虹时字当蒙版(`rainbowFill`),文字阴影改从一份压黑的字副本画(阴影画不出彩虹底下那块
-    /// AppKit 视图),跟 `notchTextShadow` 同色同半径同偏移;否则就是 `notchTextShadow`。
-    @ViewBuilder
-    func notchLyricPaint(rainbow: Bool, flowing: Bool) -> some View {
-        if rainbow {
-            rainbowFill(true, flowing: flowing)
-                .background(colorMultiply(.black).opacity(0.45).blur(radius: 2).offset(y: 1))
-        } else {
-            notchTextShadow()
-        }
-    }
 }
 
 /// 歌词行 / 多行歌词那一格上「瞬态横幅盖歌词」这层壳,单独订阅 NotchTransientCenter:banner 只被这一格消费,订阅挂在
-/// NotchLyricsView 根上的话,音量连调时每档一次的 @Published 变化会打醒整卡 body(含封面背景/跑马灯/音浪)。下沉之后横幅
+/// NotchLyricsView 根上的话,音量连调时每档一次的 @Published 变化会打醒整卡 body(含封面背景/音浪)。下沉之后横幅
 /// 出现/消失只失效这一格。
 ///
 /// 歌词常驻,横幅盖上来时只藏起来(`NotchCardLayerActive`:透明、不吃点击、停表、对读屏隐藏),别写回 `if let banner … else` 换视图:
-/// 那样每弹一次横幅歌词行就拆掉重建,长句跑马灯从句首重来,逐字行重画整行位图。横幅自己的淡入淡出单独包一层,
+/// 那样每弹一次横幅歌词行就拆掉重建,歌词舞台整块重排、重新栅格化。横幅自己的淡入淡出单独包一层,
 /// `.animation(_:value:)` 的作用域不罩到歌词行上(05 章决策 101)。
 struct NotchTransientHost<Fallback: View>: View {
     @ObservedObject private var transients = NotchTransientCenter.shared

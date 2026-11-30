@@ -1,55 +1,67 @@
 import Foundation
 
-/// 时间线规则的可调参数(窗口和悬浮窗共用一份,放在各自的参数表里)。规则来源见 docs/research/lyrics-rewrite/edge-cases/。
+/// 时间线规则的可调参数(窗口和悬浮窗共用一份,放在各自的参数表里)。数值照 Apple Music:原版 Lyrimuse 对着 macOS「音乐」
+/// 录屏拟合的优先(docs/research/lyrics-rewrite/16-am-parity-audit.md、17-am-parity-timing.md),我们自己的边界处理在那之上补。
 public struct StageTimelineConfig: Codable, Equatable, Sendable {
-    /// 间隔 ≥ 这么多毫秒才出间奏点;两行之间短于它时上一行保持高亮到下一行开始(am-lyrics、AMLL 都是 7s)。
-    public var instrumentalBreakMinGapMs: Int = 7000
-    /// 前奏点:第一行开始得晚于这么多毫秒才出。
-    public var introMinMs: Int = 7000
-    /// 尾奏点:知道曲长、最后一句唱完后还有这么多毫秒才出(lyra 的规则);0 = 不出。
+    /// 间奏:此前所有已开始的行(含背景人声尾巴)唱完,到下一句行首 ≥ 这么多毫秒才出点(原版 `GapRule.minGapMs`)。
+    public var instrumentalBreakMinGapMs: Int = 6000
+    /// 前奏:第一句行首 ≥ 这么多毫秒才出点(原版 `GapRule.minIntroMs`)。
+    public var introMinMs: Int = 5000
+    /// 逐行歌词不知道上一行唱到几点(行尾就是下一行行首)时:两行行首相隔 ≥ 这么多毫秒才算间奏,并假定上一行唱了间隔的
+    /// 三分之一、最多 `plainAssumedSingingCapMs`(原版 `GapRule.minPlainIntervalMs` / `plainAssumedSingingCapMs`)。
+    public var plainIntervalMinMs: Int = 15000
+    public var plainAssumedSingingCapMs: Int = 8000
+    /// 尾奏点:知道曲长、最后一句唱完后还有这么多毫秒才出(lyra 的规则);0 = 不出(原版没有尾奏点)。
     public var outroMinMs: Int = 0
-    /// 下一行同时开始、或者是最后一行时,唱完再多亮这么久。
-    public var lastLineHoldMs: Int = 200
-    /// 真重叠:下一行开始后本行还有 ≥ 这么多个词没唱完(am-lyrics 的「拖过去 >1 个词」),滚动才留在本行。
+    /// 真重叠:下一行开始后本行还有 ≥ 这么多个词没唱完(am-lyrics 的「拖过去 >1 个词」),锚才留在本行(审计第 7 条,先维持)。
     public var overlapMinTrailingWords: Int = 2
     /// 另加一条:拖过去的部分 ≥ 这么多毫秒(0 = 只看词数)。
     public var overlapMinTrailingMs: Int = 0
-    /// 背景人声比主唱多唱 ≥ 这么多毫秒时延续到下一行上方。
+    /// 背景人声比主唱多唱、拖进下一行 ≥ 这么多毫秒时延续到下一行上方(只在 `carriesBackgroundToNextLine` 开着时)。
     public var backgroundCarryMinMs: Int = 800
-    /// 滚动预测提前量 = clamp(下一行起点 − 本行终点, min, max)。
-    public var lookAheadMinMs: Int = 350
-    public var lookAheadMaxMs: Int = 500
-    /// 同时处于「选中」的行数上限(Apple 的 maxSelectedLines);0 = 不设上限。超了只保留最晚开始的这么多行。
-    public var maxSelectedLines: Int = 0
-    /// 间奏点在间隔开始后多久才出现(前奏不等)。
-    public var interludeEnterDelayMs: Int = 500
-    /// 能显示的时长不足这么多毫秒就不出点,焦点直接给下一行。
+    /// 把拖进下一行的背景人声挪到下一行上方接着显示(am-lyrics 的做法),原行在主唱唱完、下一行开始时就退场。默认关:AM 的背景
+    /// 人声没唱完,这一行就不算唱完,原行留着、背景人声唱完才退(原版拟合:一行的结束 = max(主唱最晚的字, 背景人声最晚的字),
+    /// 17-am-parity-timing.md 第四轮)。
+    public var carriesBackgroundToNextLine: Bool = false
+    /// 背景人声越过下一句主唱开头 ≥ 这么多毫秒算真重叠:锚留在这一行,背景人声唱完才滚(原版 `overlapBackgroundMinMs`;
+    /// 背景人声是人工逐字对过的,越界就是真在唱)。不到这么多的越界当时间噪声,锚照常给下一句,这一行照样亮到背景人声唱完。
+    public var overlapBackgroundMinMs: Int = 100
+    /// 同时处于「选中」(含已选中未开唱)的行数上限(AM `maxSelectedLines`);0 = 不设上限。超了只留最晚开始的那么多行。
+    /// AM 的值不知道:原版同时亮的是当前行加往前最多三行重叠的行,先取 4。
+    public var maxSelectedLines: Int = 4
+    /// 间奏点在上一句唱完后多久才出现(原版 `GapRule.tailMarginMs`);这段时间里上一句还是选中的。前奏不等。
+    public var interludeEnterDelayMs: Int = 1200
+    /// 能显示的时长(出现到交出锚)不足这么多毫秒就不出点。
     public var interludeMinVisibleMs: Int = 910
-    /// 间奏点开始收起时(结束前这么多毫秒)就把锚交给下一行。
-    public var interludeHandoffMs: Int = 500
-    /// 滚动分组(better-lyrics):一行触发滚动时,这么多毫秒内要开始的行并进同一次滚动,组内景深都是 0、不错开,
-    /// 被并进的行到点不再单独触发滚动。
-    public var scrollGroupWindowMs: Int = 540
-    /// 被更早开始的长行包住的短行唱完就熄(+lastLineHoldMs),不陪着亮到下一行。
-    public var dimsNestedShortLines: Bool = true
-    /// 还在唱、离唱完还有超过这么多毫秒的行,顶部不许滚出可视区(lyra)。
+    /// 下一句行首前这么多毫秒点开始收起、锚交给下一句(原版 `GapRule.leadMs`):下一句先滚到锚位(已选中未开唱),
+    /// 开唱时只染色、不再滚动。
+    public var interludeHandoffMs: Int = 800
+    /// 还在唱、离唱完还有超过这么多毫秒的行,顶部不许滚出可视区(lyra);0 = 关。会挪锚,录屏看 AM 不这样就关(审计第 7 条)。
     public var partnerProtectMs: Int = 500
 
     public init() {}
 }
 
-/// 一段间奏(含前奏、尾奏):`afterLine` 是它前面那一行(前奏为 −1)。显示区间是 [visibleStartMs, endMs)。
+/// 一段间奏(含前奏、尾奏):`afterLine` 是它前面那一行(前奏为 −1)。
+///
+/// - `[visibleStartMs, handoffMs)`:点出现、占着锚和一排的区间;
+/// - `handoffMs`:点开始收起(原版 0.45 s 缩到 0.4 并淡出),同一刻锚交给下一句;
+/// - `endMs`:下一句行首(尾奏是曲末前一点)。
 public struct StageInterlude: Equatable, Sendable {
     public var afterLine: Int
+    /// 间奏从这里算起:此前所有已开始的行唱完(前奏为 0)。
     public var startMs: Int
     public var visibleStartMs: Int
+    public var handoffMs: Int
     public var endMs: Int
 
-    public init(afterLine: Int, startMs: Int, visibleStartMs: Int, endMs: Int) {
+    /// `handoffMs` 不给时等于 `endMs`。
+    public init(afterLine: Int, startMs: Int, visibleStartMs: Int, endMs: Int, handoffMs: Int? = nil) {
         self.afterLine = afterLine
         self.startMs = startMs
         self.visibleStartMs = visibleStartMs
         self.endMs = endMs
+        self.handoffMs = min(endMs, handoffMs ?? endMs)
     }
 }
 
@@ -67,6 +79,78 @@ public enum StageFocus: Equatable, Sendable {
     }
 }
 
+/// 一行此刻处于什么状态(Apple 的 selected / selectedUpcoming / deselected)。
+public enum StageLineRole: String, Codable, Equatable, Sendable {
+    /// 正在唱(selected):已选中,行首 ≤ t。
+    case selected
+    /// 已选中、还没开唱(selectedUpcoming):已经滚到锚位(或跟正在唱的行一起被选中),行首还没到。
+    case selectedUpcoming
+    /// 非当前行(deselected)。
+    case deselected
+}
+
+/// 一行此刻的状态。样子怎么画由样式那边定(17-am-parity-timing.md §0)。
+public struct StageLineState: Equatable, Sendable {
+    public var role: StageLineRole
+    /// 带符号的距离(行):选中的两种都是 0;上方已唱过的为负(−1 = 紧挨着的上一行),下方还没唱到的为正。间奏点占锚时它那一格
+    /// 算 0,前一行 −1、后一行 +1;开场(第一句还没被选中)时第一句 +1。不封顶,用的一方自己封顶。
+    public var distance: Int
+    /// 这一行是不是滚动锚(对准 selectedLinePosition 的那一行)。
+    public var isFocus: Bool
+
+    public init(role: StageLineRole, distance: Int, isFocus: Bool = false) {
+        self.role = role
+        self.distance = distance
+        self.isFocus = isFocus
+    }
+
+    public var isSelected: Bool { role != .deselected }
+    /// 上方已唱过的非当前行。
+    public var isAbove: Bool { role == .deselected && distance < 0 }
+    /// 下方还没唱到的非当前行。
+    public var isBelow: Bool { role == .deselected && distance > 0 }
+
+    /// 下方紧挨着的非当前行(没有更多信息时的默认)。
+    public static let below = StageLineState(role: .deselected, distance: 1)
+}
+
+/// 一帧的时间线状态:锚、选中的行、每行的状态、占锚的间奏点。纯值,场景每帧求一次(`StageTimeline.frame`)。
+public struct StageFrame: Equatable, Sendable {
+    /// 求值用的时刻(高亮时钟,已加 animationHeadstart);连续播放时不往回走。
+    public var timeMs: Double
+    /// 滚动锚。
+    public var focus: StageFocus?
+    /// 开场:第一句还没被选中。第一句放在 firstLineStartingPosition(有前奏点时点在它上面)。
+    public var isOpening: Bool
+    /// 选中的行(含已选中未开唱),升序。
+    public var selected: [Int]
+    /// 每行的状态,下标同 document.lines。
+    public var lines: [StageLineState]
+    /// 占着锚的间奏点(第几段)。
+    public var focusedInterlude: Int?
+
+    public init(timeMs: Double, focus: StageFocus?, isOpening: Bool, selected: [Int], lines: [StageLineState],
+                focusedInterlude: Int?) {
+        self.timeMs = timeMs
+        self.focus = focus
+        self.isOpening = isOpening
+        self.selected = selected
+        self.lines = lines
+        self.focusedInterlude = focusedInterlude
+    }
+
+    /// 第 i 行的状态(越界时按下方非当前行)。
+    public func state(_ i: Int) -> StageLineState {
+        lines.indices.contains(i) ? lines[i] : .below
+    }
+
+    /// 锚在哪一行(锚是间奏点、或者没有锚时 nil)。
+    public var focusLine: Int? {
+        if case let .line(i)? = focus { return i }
+        return nil
+    }
+}
+
 /// 背景人声延续:第 `fromLine` 行的背景人声在主唱唱完、下一行开始后还要唱一阵,挪到下一行主唱上方接着显示。
 public struct StageBackgroundCarry: Equatable, Sendable {
     public var fromLine: Int
@@ -76,25 +160,39 @@ public struct StageBackgroundCarry: Equatable, Sendable {
 }
 
 /// 整首歌的时间规则,建一次、之后每帧按时间查。都是纯函数,不存播放状态。
+///
+/// 每行的「选中」区间 `[selectStartMs, selectEndMs)`(17-am-parity-timing.md §1):
+/// - 进:逐字歌词「唱完即滚」——上一句唱完、下一句行首两者取早(原版拟合 AM),这时下一句滚到锚位、处于已选中未开唱;
+///   同时开始的几行一起进;前面有间奏点时在点收起那一刻(下一句行首前 0.8 s)进;整首逐行时到行首才进(审计第 5 条)。
+/// - 出:唱完就退成上方那一行(审计第 3 条);后面跟着间奏时等点出现(唱完后 1.2 s)才退;整首逐行时下一句进的时候退;
+///   最后一行一直选中(原版)。
+/// 「唱完」= 主唱和背景人声都唱完(原版拟合:一行的结束 = max(主唱最晚的字, 背景人声最晚的字)):背景人声还在唱,这一行就还是
+/// 正在唱的样子、背景人声不收;下一句没开始就不滚,下一句先开始了就两行一起选中,背景人声越过下一句开头 ≥100ms 时锚留在这一行、
+/// 背景人声唱完才滚。
 public struct StageTimeline: Sendable {
     public let document: StageDocument
     public let config: StageTimelineConfig
-    /// 每行亮到什么时候(不含)。
-    public let highlightEndMs: [Int]
+    /// 每行进入「选中」的时刻(单调不减)。
+    public let selectStartMs: [Int]
+    /// 每行退出「选中」、退成上方那一行的时刻;一直选中是 `Int.max`。
+    public let selectEndMs: [Int]
+    /// 每行唱完的时刻:主唱和背景人声里最晚的结束;打开背景人声延续(`carriesBackgroundToNextLine`)、挪到下一行的截在
+    /// max(主唱尾, 下一行行首)。
+    public let lineEndMs: [Int]
     /// 每行跟下一行是不是真重叠。
     public let substantialOverlap: [Bool]
     public let interludes: [StageInterlude]
     /// 第 i 行的背景人声能不能延续到第 i+1 行(nil = 不能)。
     public let carries: [StageBackgroundCarry?]
-    /// 主唱的起止(滚动、真重叠按它算)。
+    /// 主唱的起止(真重叠、守住还在唱的行按它算)。
     public let mainBeginMs: [Int]
     public let mainEndMs: [Int]
-    /// 每行所在滚动组的组首。
-    public let scrollGroupLeader: [Int]
     /// 每行在哪一侧。
     public let sides: [StageSide]
     public let isDuet: Bool
-    private let prefixMaxHighlightEnd: [Int]
+    /// 逐字文档「唱完即滚」;整首逐行时下一句行首才滚。
+    public let preScrolls: Bool
+    private let prefixMaxSelectEnd: [Int]
     private let begins: [Int]
 
     public init(document: StageDocument, config: StageTimelineConfig = StageTimelineConfig(),
@@ -102,49 +200,19 @@ public struct StageTimeline: Sendable {
         self.document = document
         self.config = config
         let lines = document.lines
+        let n = lines.count
         begins = lines.map(\.beginMs)
         mainBeginMs = lines.map(\.mainBeginMs)
         mainEndMs = lines.map(\.mainEndMs)
         let duet = StageDuet.sides(for: document, groupSide: groupSide)
         sides = duet.sides
         isDuet = duet.isDuet
-
-        var overlaps: [Bool] = []
-        for (i, line) in lines.enumerated() {
-            guard i + 1 < lines.count else {
-                overlaps.append(false)
-                continue
-            }
-            overlaps.append(Self.isSubstantialOverlap(line, nextBegin: lines[i + 1].mainBeginMs, config: config))
-        }
-        substantialOverlap = overlaps
-
-        var ends: [Int] = []
-        for i in lines.indices {
-            ends.append(Self.highlightEnd(index: i, lines: lines, config: config))
-        }
-        highlightEndMs = ends
-        var prefix: [Int] = []
-        var running = Int.min
-        for e in ends {
-            running = max(running, e)
-            prefix.append(running)
-        }
-        prefixMaxHighlightEnd = prefix
-
-        var leaders: [Int] = []
-        var leader = 0
-        for i in lines.indices {
-            if i == 0 || lines[i].mainBeginMs - lines[leader].mainBeginMs > config.scrollGroupWindowMs { leader = i }
-            leaders.append(leader)
-        }
-        scrollGroupLeader = leaders
-
-        interludes = Self.findInterludes(document, config: config)
+        let preScrolls = document.timing == .word
+        self.preScrolls = preScrolls
 
         var carryList: [StageBackgroundCarry?] = []
         for (i, line) in lines.enumerated() {
-            guard i + 1 < lines.count, let bgEnd = line.backgroundEndMs else {
+            guard i + 1 < n, let bgEnd = line.backgroundEndMs else {
                 carryList.append(nil)
                 continue
             }
@@ -152,7 +220,7 @@ public struct StageTimeline: Sendable {
             let start = max(line.mainEndMs, next.beginMs)
             let sameSide = duet.sides.indices.contains(i + 1) ? duet.sides[i] == duet.sides[i + 1] : true
             let sameAgent = line.agentID == nil || next.agentID == nil || line.agentID == next.agentID
-            if bgEnd - start >= config.backgroundCarryMinMs, sameSide, sameAgent,
+            if config.carriesBackgroundToNextLine, bgEnd - start >= config.backgroundCarryMinMs, sameSide, sameAgent,
                StageDuet.backgroundPlacement(line) == .after {
                 carryList.append(StageBackgroundCarry(fromLine: i, startMs: start, endMs: bgEnd))
             } else {
@@ -160,6 +228,81 @@ public struct StageTimeline: Sendable {
             }
         }
         carries = carryList
+
+        // 真重叠:主唱拖过去 ≥2 个词,或者背景人声越过下一句开头 ≥ overlapBackgroundMinMs(挪到下一行的背景人声不算,它跟着下一行走)。
+        var overlaps: [Bool] = []
+        for (i, line) in lines.enumerated() {
+            guard i + 1 < n else {
+                overlaps.append(false)
+                continue
+            }
+            let nextBegin = lines[i + 1].mainBeginMs
+            let mainOverlap = Self.isSubstantialOverlap(line, nextBegin: nextBegin, config: config)
+            let backgroundOverlap = carryList[i] == nil
+                && (line.backgroundEndMs.map { $0 - nextBegin >= config.overlapBackgroundMinMs } ?? false)
+            overlaps.append(mainOverlap || backgroundOverlap)
+        }
+        substantialOverlap = overlaps
+
+        let gaps = Self.findInterludes(document, config: config)
+        interludes = gaps
+
+        var ends: [Int] = []
+        for (i, line) in lines.enumerated() {
+            if carryList[i] != nil, i + 1 < n {
+                ends.append(max(line.mainEndMs, lines[i + 1].beginMs))
+            } else {
+                ends.append(max(line.vocalEndMs, line.beginMs))
+            }
+        }
+        lineEndMs = ends
+
+        var gapAfter: [Int: Int] = [:]
+        for (k, gap) in gaps.enumerated() where gapAfter[gap.afterLine] == nil { gapAfter[gap.afterLine] = k }
+
+        var starts = [Int](repeating: 0, count: n)
+        for i in 0..<n {
+            let begin = lines[i].beginMs
+            var s: Int
+            if let k = gapAfter[i - 1] {
+                s = gaps[k].handoffMs
+            } else if i == 0 || !preScrolls {
+                s = begin
+            } else if begin <= lines[i - 1].beginMs {
+                s = starts[i - 1]
+            } else {
+                s = min(ends[i - 1], begin)
+            }
+            s = min(s, begin)
+            if i > 0 { s = max(s, starts[i - 1]) }
+            starts[i] = s
+        }
+        selectStartMs = starts
+
+        var finishes = [Int](repeating: Int.max, count: n)
+        var i = n - 1
+        while i >= 0 {
+            if let k = gapAfter[i] {
+                finishes[i] = gaps[k].visibleStartMs
+            } else if i == n - 1 {
+                finishes[i] = Int.max
+            } else if preScrolls {
+                finishes[i] = ends[i]
+            } else {
+                // 整首逐行:下一句进来时退(背景人声还没唱完就等它唱完);同时开始的几行一起退。
+                finishes[i] = lines[i + 1].beginMs <= lines[i].beginMs
+                    ? finishes[i + 1] : max(starts[i + 1], lines[i].backgroundEndMs ?? Int.min)
+            }
+            i -= 1
+        }
+        selectEndMs = finishes
+        var prefix: [Int] = []
+        var running = Int.min
+        for e in finishes {
+            running = max(running, e)
+            prefix.append(running)
+        }
+        prefixMaxSelectEnd = prefix
     }
 
     // MARK: - 建表规则
@@ -172,9 +315,10 @@ public struct StageTimeline: Sendable {
         var wordEnds: [Int] = []
         var current: Int?
         for s in line.main {
-            current = max(current ?? s.endMs, s.endMs)
+            let end = max(current ?? s.endMs, s.endMs)
+            current = end
             if s.spaceAfter || StageScript.containsHanOrKana(s.text) {
-                wordEnds.append(current!)
+                wordEnds.append(end)
                 current = nil
             }
         }
@@ -182,65 +326,51 @@ public struct StageTimeline: Sendable {
         return wordEnds.filter { $0 > nextBegin }.count >= config.overlapMinTrailingWords
     }
 
-    /// 一行亮到什么时候(am-lyrics 的五条规则,行尾 = 行窗口的结束,含背景人声):
-    /// 1. 没有下一行,或下一行起点不晚于本行起点:行尾(+200ms,行尾晚于行首时)。
-    /// 2. 背景人声的尾巴晚于 max(主唱尾, 下一行起点):截在 max(主唱尾, 下一行起点),剩下的交给背景人声延续。
-    /// 3. 下一行起点早于行尾(重叠):行尾。
-    /// 4. 到下一行的间隔 ≥ 7s:行尾。
-    /// 5. 其余:保持到下一行起点。
-    /// 另加一条(edge-cases/web.md §3):被更早开始的行包住的短行(那一行在本行唱完后还在唱)唱完就熄,不陪着亮到下一行。
-    static func highlightEnd(index i: Int, lines: [StageLine], config: StageTimelineConfig) -> Int {
-        let line = lines[i]
-        let rawEnd = max(line.endMs, line.beginMs)
-        guard i + 1 < lines.count, lines[i + 1].beginMs > line.beginMs else {
-            return rawEnd > line.beginMs ? rawEnd + config.lastLineHoldMs : rawEnd
-        }
-        let nextBegin = lines[i + 1].beginMs
-        let leadEnd = line.mainEndMs
-        if let bgEnd = line.backgroundEndMs, bgEnd > max(leadEnd, nextBegin) {
-            return max(leadEnd, nextBegin)
-        }
-        if rawEnd > line.beginMs {
-            if nextBegin < rawEnd { return rawEnd }
-            if nextBegin - rawEnd >= config.instrumentalBreakMinGapMs { return rawEnd }
-        }
-        if config.dimsNestedShortLines {
-            var j = i - 1
-            while j >= 0, i - j <= 16 {
-                if lines[j].mainEndMs > rawEnd { return rawEnd + config.lastLineHoldMs }
-                j -= 1
-            }
-        }
-        return max(rawEnd, nextBegin)
-    }
-
-    /// 间奏:从「此前所有已开始的行(含背景人声尾巴)的最晚结束」到下一行起点 ≥ 7s。前奏从 0 起,不等;能显示的时长不足
-    /// 910ms 的不出。
+    /// 间奏(原版 `GapRule`,窗口两端留余量):
+    /// - 前奏:第一句行首 ≥ 5 s,从 0 起就出点,第一句行首前 0.8 s 交出锚;
+    /// - 间奏:此前所有已开始的行(含背景人声尾巴)的最晚结束到下一句行首 ≥ 6 s,唱完后 1.2 s 出点,下一句行首前 0.8 s 交出锚;
+    /// - 逐行、不知道上一行唱到几点(行尾就是下一行行首):两行行首相隔 ≥ 15 s,假定上一行唱了间隔的三分之一(最多 8 s),
+    ///   从那里出点;
+    /// - 尾奏(默认关):最后一句唱完后还有 `outroMinMs`。
+    /// 能显示的时长(出现到交出锚)不足 910ms 的不出。
     static func findInterludes(_ document: StageDocument, config: StageTimelineConfig) -> [StageInterlude] {
         let lines = document.lines
         var out: [StageInterlude] = []
-        guard let first = lines.first else { return out }
-        func make(after: Int, start: Int, end: Int, delay: Int) -> StageInterlude? {
-            let visible = start + delay
-            guard end - visible >= config.interludeMinVisibleMs else { return nil }
-            return StageInterlude(afterLine: after, startMs: start, visibleStartMs: visible, endMs: end)
+        guard let first = lines.first, document.timing != .none else { return out }
+        func make(after: Int, start: Int, visible: Int, end: Int, handoff: Int) -> StageInterlude? {
+            guard handoff - visible >= config.interludeMinVisibleMs else { return nil }
+            return StageInterlude(afterLine: after, startMs: start, visibleStartMs: visible, endMs: end, handoffMs: handoff)
         }
-        if first.beginMs >= config.introMinMs, let intro = make(after: -1, start: 0, end: first.beginMs, delay: 0) {
+        let lead = config.interludeHandoffMs
+        if first.beginMs >= config.introMinMs,
+           let intro = make(after: -1, start: 0, visible: 0, end: first.beginMs, handoff: first.beginMs - lead) {
             out.append(intro)
         }
         var tail = first.vocalEndMs
         if lines.count > 1 {
             for k in 1..<lines.count {
+                let prev = lines[k - 1]
                 let next = lines[k]
-                if next.beginMs - tail >= config.instrumentalBreakMinGapMs,
-                   let gap = make(after: k - 1, start: tail, end: next.beginMs, delay: config.interludeEnterDelayMs) {
+                if prev.lineSynced, prev.endMs >= next.beginMs {
+                    // 逐行、不知道上一行唱到几点。
+                    let interval = next.beginMs - prev.beginMs
+                    if interval >= config.plainIntervalMinMs {
+                        let assumedEnd = prev.beginMs + min(interval / 3, config.plainAssumedSingingCapMs)
+                        if let gap = make(after: k - 1, start: assumedEnd, visible: assumedEnd, end: next.beginMs,
+                                          handoff: next.beginMs - lead) {
+                            out.append(gap)
+                        }
+                    }
+                } else if next.beginMs - tail >= config.instrumentalBreakMinGapMs,
+                          let gap = make(after: k - 1, start: tail, visible: tail + config.interludeEnterDelayMs, end: next.beginMs,
+                                         handoff: next.beginMs - lead) {
                     out.append(gap)
                 }
                 tail = max(tail, next.vocalEndMs)
             }
         }
         if config.outroMinMs > 0, let duration = document.durationMs, duration - tail >= config.outroMinMs,
-           let outro = make(after: lines.count - 1, start: tail + 300, end: duration - 400, delay: 0) {
+           let outro = make(after: lines.count - 1, start: tail + 300, visible: tail + 300, end: duration - 400, handoff: duration - 400) {
             out.append(outro)
         }
         return out
@@ -258,13 +388,23 @@ public struct StageTimeline: Sendable {
         return lo - 1
     }
 
-    /// 此刻处于高亮期的行(升序):行首 ≤ t < 高亮结束。不设「锚前 N 行」的窗口;`maxSelectedLines` > 0 时只留最晚开始的那么多行。
-    public func activeLines(at t: Double) -> [Int] {
-        var i = audioIndex(at: t)
+    /// 最后一个进过「选中」(selectStart ≤ t)的行;还没有时 −1。
+    public func lastSelectStart(atOrBefore t: Double) -> Int {
+        var lo = 0, hi = selectStartMs.count
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if Double(selectStartMs[mid]) <= t { lo = mid + 1 } else { hi = mid }
+        }
+        return lo - 1
+    }
+
+    /// 此刻选中的行(含已选中未开唱),升序:selectStart ≤ t < selectEnd。`maxSelectedLines` > 0 时只留最晚开始的那么多行。
+    public func selectedLines(at t: Double) -> [Int] {
+        var i = lastSelectStart(atOrBefore: t)
         var out: [Int] = []
         while i >= 0 {
-            if Double(prefixMaxHighlightEnd[i]) <= t { break }
-            if Double(highlightEndMs[i]) > t { out.append(i) }
+            if Double(prefixMaxSelectEnd[i]) <= t { break }
+            if Double(selectEndMs[i]) > t { out.append(i) }
             i -= 1
         }
         out.reverse()
@@ -272,116 +412,143 @@ public struct StageTimeline: Sendable {
         return limit > 0 && out.count > limit ? Array(out.suffix(limit)) : out
     }
 
-    /// 按主唱起点算的高亮行(滚动用):主唱起点 ≤ t < 高亮结束。提前唱的背景人声不让一行抢先「开始」。
-    public func scrollActiveLines(at t: Double) -> [Int] {
-        activeLines(at: t).filter { Double(mainBeginMs[$0]) <= t }
+    /// 此刻正在唱的行(选中、行首 ≤ t),升序。
+    public func activeLines(at t: Double) -> [Int] {
+        selectedLines(at: t).filter { Double(begins[$0]) <= t }
     }
 
-    /// 滚动预测提前量:clamp(下一行起点 − 本行行尾, 350, 500)ms。重叠时差值为负,取下限。
-    public func lookAheadMs(at t: Double) -> Double {
-        let cur = audioIndex(at: t)
-        let lines = document.lines
-        guard cur >= 0, cur + 1 < lines.count else { return Double(config.lookAheadMinMs) }
-        let spacing = Double(lines[cur + 1].beginMs - lines[cur].endMs)
-        return min(Double(config.lookAheadMaxMs), max(Double(config.lookAheadMinMs), spacing))
-    }
-
-    /// t 落在哪一段间奏的显示区间里(画点用)。
+    /// t 落在哪一段间奏点的显示区间里:出现到下一句行首(点在交出锚之后还要收起一会儿)。
     public func interlude(at t: Double) -> Int? {
         interludes.firstIndex { Double($0.visibleStartMs) <= t && t < Double($0.endMs) }
     }
 
-    /// 间奏点占着锚的区间:出现到开始收起(结束前 `interludeHandoffMs`)。
+    /// 间奏点占着锚(也占着一排)的区间:出现到交出锚。
     public func interludeFocus(at t: Double) -> Int? {
-        interludes.firstIndex {
-            Double($0.visibleStartMs) <= t && t < Double($0.endMs - config.interludeHandoffMs)
+        interludes.firstIndex { Double($0.visibleStartMs) <= t && t < Double($0.handoffMs) }
+    }
+
+    /// 第 k 段间奏点此刻在不在排版里占一排(出现到交出锚)。
+    public func interludeHoldsRow(_ k: Int, at t: Double) -> Bool {
+        guard interludes.indices.contains(k) else { return false }
+        return Double(interludes[k].visibleStartMs) <= t && t < Double(interludes[k].handoffMs)
+    }
+
+    /// 锚的排序位置;锚不属于这条时间线(换了文档)时 nil。
+    public func position(of focus: StageFocus) -> Double? {
+        switch focus {
+        case let .line(i): return document.lines.indices.contains(i) ? Double(i) : nil
+        case let .interlude(k): return interludes.indices.contains(k) ? Double(interludes[k].afterLine) + 0.5 : nil
         }
     }
 
-    /// 滚动锚。`t` 是此刻(高亮时钟),`scrollTime` 是带预测提前量的滚动时钟。
+    /// 这一刻的整份状态。`previous` 是上一帧(同一条时间线);`jumped` 是这一帧时钟硬跳了(跳转、换歌、点按)。
     ///
-    /// 在预测时刻按主唱起点算的高亮行里取最晚的一行;但更早的一行还在唱、并且跟它的下一行真重叠时留在更早那行。最后换成那一行
-    /// 所在滚动组的组首(0.54s 内开始的行并成一次滚动)。没有高亮行时取预测时刻最后开始的那行;间奏点占锚时取间奏点;
-    /// 一行都没开始时取第一行。
-    public func focus(at t: Double, scrollTime: Double) -> StageFocus? {
-        guard !document.lines.isEmpty else { return nil }
-        if let k = interludeFocus(at: t) { return .interlude(k) }
-        // 间奏点开始收起(结束前 `interludeHandoffMs`)时锚已经交给下一行。
-        for gap in interludes where Double(gap.endMs - config.interludeHandoffMs) <= t && t < Double(gap.endMs) {
-            let next = gap.afterLine + 1
-            if next < document.lines.count { return .line(scrollGroupLeader[next]) }
-        }
-        let predictive = scrollActiveLines(at: scrollTime)
-        guard let latest = predictive.last else {
-            // 没有高亮行(重叠、嵌套的行都唱完了,下一行还没到):留在最后熄灭的那一行,不退回早就唱完的短行。
-            var idx = audioIndex(at: scrollTime)
-            while idx > 0, Double(mainBeginMs[idx]) > scrollTime { idx -= 1 }
-            guard idx >= 0 else { return .line(0) }
-            var best = idx
-            var j = idx - 1
-            while j >= 0, idx - j <= 16 {
-                if highlightEndMs[j] > highlightEndMs[best] { best = j }
-                j -= 1
-            }
-            return .line(scrollGroupLeader[best])
-        }
-        var anchor = latest
-        for i in predictive where i < latest {
-            if Double(mainEndMs[i]) > t, substantialOverlap[i] {
-                anchor = i
-                break
-            }
-        }
-        return .line(scrollGroupLeader[anchor])
-    }
-
-    /// 景深为 0 的行区间:锚所在的滚动组、此刻所有高亮行,以及它们之间的行(唱完了还夹在中间的行不缩小、不模糊)。
-    public func focusRange(focus: StageFocus?, active: [Int]) -> ClosedRange<Int>? {
-        var lo = Int.max, hi = Int.min
-        if case let .line(a)? = focus {
-            lo = a
-            hi = a
-            var j = a + 1
-            while j < scrollGroupLeader.count, scrollGroupLeader[j] == a {
-                hi = j
-                j += 1
-            }
-        }
-        if let first = active.first { lo = min(lo, first) }
-        if let last = active.last { hi = max(hi, last) }
-        return lo <= hi ? lo...hi : nil
-    }
-
-    /// 还在唱、离唱完还有超过 `partnerProtectMs` 的高亮行里最早的一行:它的顶部不许滚出可视区。
-    public func protectedLine(at t: Double) -> Int? {
-        activeLines(at: t).first { Double(mainEndMs[$0]) - t > Double(config.partnerProtectMs) && Double(mainBeginMs[$0]) <= t }
-    }
-
-    /// 背景人声展开与否:锚行,加上预测时刻还有没唱完的背景人声的高亮行。被延续到下一行的那一刻起收起。
-    public func backgroundExpanded(line i: Int, t: Double, scrollTime: Double, focus: StageFocus?) -> Bool {
-        let line = document.lines[i]
-        guard !line.background.isEmpty else { return false }
-        if let carry = carries[i], isCarryActive(carry, t: t, scrollTime: scrollTime) { return false }
-        let active = activeLines(at: t)
-        if case .line(i)? = focus, active.contains(i) || Double(line.beginMs) <= scrollTime { return true }
-        guard let bgEnd = line.backgroundEndMs, Double(bgEnd) > t else { return false }
-        return active.contains(i) || activeLines(at: scrollTime).contains(i)
-    }
-
-    /// 延续中的背景人声:主唱唱完、下一行开始(按预测时刻)、背景人声还没唱完、下一行还没结束。
-    public func isCarryActive(_ carry: StageBackgroundCarry, t: Double, scrollTime: Double) -> Bool {
+    /// 连续播放时状态不往回走:求值时刻取 max(t, 上一帧的时刻),时钟的小幅回调只让扫线退一点,不会让锚、选中的行倒回去。
+    public func frame(at rawT: Double, previous: StageFrame? = nil, jumped: Bool = false) -> StageFrame {
         let lines = document.lines
+        let n = lines.count
+        let continuous = !jumped && previous.map { $0.lines.count == n } == true
+        var t = rawT.isFinite ? rawT : (previous?.timeMs ?? 0)
+        if continuous, let previous, previous.timeMs > t { t = previous.timeMs }
+        guard n > 0 else {
+            return StageFrame(timeMs: t, focus: nil, isOpening: false, selected: [], lines: [], focusedInterlude: nil)
+        }
+        let selected = selectedLines(at: t)
+        let opening = Double(selectStartMs[0]) > t
+        var focus: StageFocus
+        if let k = interludeFocus(at: t) {
+            focus = .interlude(k)
+        } else if opening {
+            focus = .line(0)
+        } else if let latest = selected.last {
+            // 锚跟最晚选中的那一行;更早的一行还在唱(主唱或背景人声)、并且跟它的下一行真重叠时留在更早那行(am-lyrics,审计第 7 条
+            // 先维持;背景人声越界也算,背景人声唱完才滚)。
+            var anchor = latest
+            for i in selected where i < latest {
+                if Double(begins[i]) <= t, Double(lineEndMs[i]) > t, substantialOverlap[i] {
+                    anchor = i
+                    break
+                }
+            }
+            focus = .line(anchor)
+        } else {
+            // 兜底(规则上不会出现):留在最后一个进过选中的行。
+            focus = .line(max(0, lastSelectStart(atOrBefore: t)))
+        }
+        if continuous, let old = previous?.focus, let oldPosition = position(of: old), let newPosition = position(of: focus),
+           newPosition < oldPosition {
+            focus = old
+        }
+        var focusedInterlude: Int?
+        if case let .interlude(k) = focus { focusedInterlude = k }
+
+        var states = [StageLineState](repeating: .below, count: n)
+        let selectedSet = Set(selected)
+        switch focus {
+        case let .interlude(k):
+            // 间奏点那一格是 0:它前面的行在上方,后面的在下方。
+            let after = interludes[k].afterLine
+            for i in 0..<n { states[i].distance = i <= after ? i - after - 1 : i - after }
+        case let .line(a):
+            if selected.isEmpty, opening {
+                for i in 0..<n { states[i].distance = i + 1 }
+            } else {
+                let lo = min(selected.first ?? a, a)
+                let hi = max(selected.last ?? a, a)
+                for i in 0..<n {
+                    if i < lo {
+                        states[i].distance = i - lo
+                    } else if i > hi {
+                        states[i].distance = i - hi
+                    } else if !selectedSet.contains(i) {
+                        // 夹在选中的行中间:唱过的算上方第 1 行,还没进选中的算下方第 1 行。
+                        states[i].distance = Double(selectEndMs[i]) <= t ? -1 : 1
+                    }
+                }
+            }
+        }
+        for i in selected {
+            states[i].role = Double(begins[i]) <= t ? .selected : .selectedUpcoming
+            states[i].distance = 0
+        }
+        if case let .line(a) = focus, states.indices.contains(a) { states[a].isFocus = true }
+        return StageFrame(timeMs: t, focus: focus, isOpening: opening, selected: selected, lines: states,
+                          focusedInterlude: focusedInterlude)
+    }
+
+    /// 还在唱(主唱或背景人声)、离唱完还有超过 `partnerProtectMs` 的行里最早的一行:它的顶部不许滚出可视区(lyra)。
+    /// `partnerProtectMs` ≤ 0 时关。
+    public func protectedLine(at t: Double) -> Int? {
+        guard config.partnerProtectMs > 0 else { return nil }
+        return activeLines(at: t).first {
+            Double(lineEndMs[$0]) - t > Double(config.partnerProtectMs) && Double(mainBeginMs[$0]) <= t
+        }
+    }
+
+    /// 第 i 行此刻还在唱:行首到了、主唱或背景人声还没唱完(背景人声挪到下一行时截在挪走那一刻)。
+    public func isSinging(line i: Int, at t: Double) -> Bool {
+        guard lineEndMs.indices.contains(i) else { return false }
+        return Double(begins[i]) <= t && t < Double(lineEndMs[i])
+    }
+
+    /// 背景人声展开与否:行是选中的(正在唱、已选中未开唱都算)就展开,退成非当前行就收起;延续到下一行之后原行也收起。
+    public func backgroundExpanded(line i: Int, in frame: StageFrame) -> Bool {
+        guard document.lines.indices.contains(i), !document.lines[i].background.isEmpty else { return false }
+        if let carry = carries[i], isCarryActive(carry, t: frame.timeMs) { return false }
+        return frame.state(i).isSelected
+    }
+
+    /// 延续中的背景人声:原行主唱唱完、下一行已经选中(滚到锚位或者在唱)、背景人声还没唱完、下一行还没退场。
+    public func isCarryActive(_ carry: StageBackgroundCarry, t: Double) -> Bool {
         let next = carry.fromLine + 1
-        guard next < lines.count else { return false }
-        return Double(lines[next].beginMs) <= scrollTime
-            && Double(lines[carry.fromLine].mainEndMs) <= max(t, Double(lines[next].beginMs))
-            && Double(carry.endMs) > t
-            && t < Double(highlightEndMs[next])
+        guard selectStartMs.indices.contains(next) else { return false }
+        return Double(carry.startMs) <= t && t < Double(carry.endMs)
+            && Double(selectStartMs[next]) <= t && t < Double(selectEndMs[next])
     }
 
     /// 挂在第 `line` 行上方的延续背景人声(来自上一行),此刻显不显示。
-    public func incomingCarry(line: Int, t: Double, scrollTime: Double) -> StageBackgroundCarry? {
-        guard line > 0, let carry = carries[line - 1], isCarryActive(carry, t: t, scrollTime: scrollTime) else { return nil }
+    public func incomingCarry(line: Int, t: Double) -> StageBackgroundCarry? {
+        guard line > 0, carries.indices.contains(line - 1), let carry = carries[line - 1], isCarryActive(carry, t: t) else { return nil }
         return carry
     }
 
@@ -389,5 +556,32 @@ public struct StageTimeline: Sendable {
     public func interludeSide(_ k: Int) -> StageSide {
         let next = interludes[k].afterLine + 1
         return sides.indices.contains(next) ? sides[next] : .start
+    }
+
+    // MARK: - 旧接口(灵动岛的场景还在用;新代码用 `frame`)
+
+    /// 旧的「滚动预测提前量」。换行时机已经在选中区间里(唱完即滚),这里恒为 0。
+    public func lookAheadMs(at t: Double) -> Double { 0 }
+
+    /// 旧的锚查询:就是 `frame(at: t).focus`,`scrollTime` 不再用。
+    public func focus(at t: Double, scrollTime: Double) -> StageFocus? {
+        frame(at: t).focus
+    }
+
+    /// 旧的背景人声展开查询:选中的行展开(同 `backgroundExpanded(line:in:)`),`scrollTime`、`focus` 不再用。
+    public func backgroundExpanded(line i: Int, t: Double, scrollTime: Double, focus: StageFocus?) -> Bool {
+        guard document.lines.indices.contains(i), !document.lines[i].background.isEmpty else { return false }
+        if let carry = carries[i], isCarryActive(carry, t: t) { return false }
+        return selectedLines(at: t).contains(i)
+    }
+
+    /// 旧的延续查询,`scrollTime` 不再用。
+    public func isCarryActive(_ carry: StageBackgroundCarry, t: Double, scrollTime: Double) -> Bool {
+        isCarryActive(carry, t: t)
+    }
+
+    /// 旧的延续查询,`scrollTime` 不再用。
+    public func incomingCarry(line: Int, t: Double, scrollTime: Double) -> StageBackgroundCarry? {
+        incomingCarry(line: line, t: t)
     }
 }

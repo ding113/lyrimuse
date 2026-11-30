@@ -3,8 +3,9 @@ package main
 // 新聚合管线接进自动解析(docs/research/lyrics-rewrite/06-engine-integration.md)。
 //
 // 自动解析(首次解析、首轮先上屏、升级重试、补空、重评、手动重新匹配、按组重搜)不再「各源打分、取分最高的那一份」:
-// 过了身份 / 版本闸的候选全部交给 lyricsagg.Aggregate,按固定优先级(applemusic > musixmatch > amll > netease > qq >
-// soda > kugou > 其余)逐项取用正文、逐句时间、逐字时间、译文、读音、演唱者、背景人声,合成一份;正在放的播放器自己给的
+// 过了身份 / 版本闸的候选全部交给 lyricsagg.Aggregate,按固定优先级(applemusic > amll > netease > qq > soda > kugou >
+// musixmatch > 其余)逐项取用正文、逐句时间、逐字时间、逐音节、读音、演唱者、背景人声,译文另按 netease > qq > applemusic >
+// 其余(lyricsagg.FeaturePriority),合成一份;正在放的播放器自己给的
 // 那一份在对得上时当时间基准(TimeBasePlayerNative)。结果写回原来的正文格式(LRC / YRC / 译文 LRC / 罗马音 LRC / 背景
 // 人声轨),现有的渲染、导出、灵动岛、菜单栏、歌词管理照常读;出处记进条目的 lyrics_aggregation(跟 App 约定的 JSON),
 // TTML 落进 lyrimuse-lyrics-ttml/(lyricsttmlstore.go)。
@@ -52,6 +53,10 @@ type lyricsAggregation struct {
 	Matched *lyricsAggMatch `json:"matched,omitempty"`
 	// Covers:对上了的其余候选自带的封面(去重、最多 lyricsAggCoversMax 张,跟 Matched 那张重复的不记),按优先级排。
 	Covers []lyricsAggCover `json:"covers,omitempty"`
+	// Priority:合成时用的来源名次的指纹(lyricsagg.PrioritySignature,全局名次和按部分覆盖的名次一起算),也是契约之外的
+	// 可选键。名次改了之后(2026-11-30 把 Musixmatch 调到酷狗之后、译文单独一套名次),对不上的条目在下次播到时按新名次重新合成
+	// 一次(needsLyricsReaggregate);老条目没有这个键,也算对不上。合成规则改了看的是 Pipeline。
+	Priority string `json:"priority,omitempty"`
 }
 
 // lyricsAggMatch:lyrics_aggregation.matched。
@@ -77,7 +82,7 @@ type lyricsAggCover struct {
 // lyricsAggCoversMax:covers 最多记几张。
 const lyricsAggCoversMax = 5
 
-// dependsOn:这份聚合结果用到了哪些来源的东西(正文、逐句、逐字、译文、读音)。升级重试、重评判这一轮能不能推翻它时,
+// dependsOn:这份聚合结果用到了哪些来源的东西(正文、逐句、逐字、逐音节、译文、读音)。升级重试、重评判这一轮能不能推翻它时,
 // 这些来源这一轮都得回了话(autoLyricsDecidable)。
 func (a *lyricsAggregation) dependsOn() []string {
 	if a == nil {
@@ -93,7 +98,7 @@ func (a *lyricsAggregation) dependsOn() []string {
 	add(a.TimeBase)
 	for _, f := range a.Features {
 		switch f.Name {
-		case "text", "line_timing", "syllables", "translation", "transliteration":
+		case "text", "line_timing", "syllables", "subword_timing", "translation", "transliteration":
 			add(f.Source)
 			if rest, ok := strings.CutPrefix(f.Note, "mixed:"); ok {
 				for _, s := range strings.Split(rest, ",") {
@@ -114,6 +119,7 @@ var aggFeatureNames = map[string]string{
 	"text":             "text",
 	"lineTiming":       "line_timing",
 	"syllableTiming":   "syllables",
+	"subwordTiming":    "subword_timing", // 逐音节(21-syllable-layer.md);故意不叫 syllable…,App 把那几个名字都认成逐字层
 	"translation":      "translation",
 	"transliteration":  "transliteration",
 	"agents":           "speakers",
@@ -125,6 +131,31 @@ func aggFeatureName(n string) string {
 		return v
 	}
 	return n
+}
+
+// needsLyricsReaggregate:这条的歌词是按旧的来源名次(lyrics_aggregation.priority 跟现在的 lyricsagg.PrioritySignature
+// 对不上,老条目没有这个键也算)或者旧的合成规则(lyrics_aggregation.pipeline 小于现在的 lyricsagg.PipelineVersion,比如
+// 加逐音节层之前合成的)聚合出来的,播到时按现在的名次和规则重新合成一次(调用方走 rescoreLyrics)。两样一次就都跟上了:
+// 跟名次调整同一版发,每首只重搜一轮。
+//
+// 名次、规则改了**不动**打分版本号:版本号一落后,全量扫库(lyricsFullScanTier 第 2 层)和按组重搜(songShareState.due)会把整个库
+// 重新过一遍,对歌词源不温和。这里只在这首被播到时做,一首一首来。闸跟 needsLyricsRescore 一样:手改、纯音乐、钉过时间轴、
+// 关了「自动跟进算法升级」的都不动;节流跟它共用一套计数(这一版打分规则下试满次数不再试,两次之间至少隔
+// lyricsRescoreDeferInterval),来源没回话、没能重新合成的那几首不会每次播放都重搜一轮。纯函数,时间由调用方给。
+func needsLyricsReaggregate(e enrichEntry, pinned, autoUpgrade bool, now time.Time) bool {
+	if e.Lyrics.IsZero() || e.ManualLyrics || e.Instrumental || pinned || !autoUpgrade {
+		return false
+	}
+	if a := e.LyricsAggregation; a == nil || (a.Priority == lyricsagg.PrioritySignature() && a.Pipeline >= lyricsagg.PipelineVersion) {
+		return false
+	}
+	if e.lyricsRescoreScoring() == currentLyricsScoring && e.LyricsRescoreCount >= lyricsRescoreMaxAttempts {
+		return false
+	}
+	if e.LyricsRescoreTS > 0 && now.Unix()-e.LyricsRescoreTS < int64(lyricsRescoreDeferInterval/time.Second) {
+		return false
+	}
+	return true
 }
 
 // lyricsAggPriority:聚合时的来源优先级。用户导入的歌词(importstore.go,「优先使用」那种)排第一 —— 那是用户这首要用它的
@@ -348,6 +379,7 @@ func autoLyricsFor(artist, title, album string, durationSecs float64, scored []s
 		TimeBase:   doc.Prov.TimeBase,
 		Features:   aggFeatures(doc.Prov.Features),
 		Candidates: aggCandidateList(doc.Prov.Candidates, rejected, prio),
+		Priority:   lyricsagg.PrioritySignature(),
 	}
 	agg.Matched, agg.Covers = aggMatchedIdentity(lead, agg.Candidates, pass)
 	return &autoLyrics{pick: pick, lead: lead, agg: agg, ttml: lyricsagg.WriteTTML(doc), textDoc: doc, timings: timings}

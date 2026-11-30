@@ -146,6 +146,12 @@ struct LyricsWindowSettingsSection: View {
         SettingsRow(icon: "character.phonetic", title: L10n.t("读音")) {
             Toggle("", isOn: $settings.showRomanization)
         }
+        CardDivider()
+        // AM `prefersTransliteration`(「音乐」设置:原文和读音都显示时哪个大)。
+        SettingsRow(icon: "textformat.size", title: L10n.t("放大读音"),
+                    help: L10n.t("原文和读音同时显示时，读音按正文大小显示，原文缩小放在它下面")) {
+            Toggle("", isOn: $settings.lyricsWindowPrefersTransliteration)
+        }
     }
 
     // MARK: - 背景
@@ -263,6 +269,7 @@ enum LyricsWindowSettingsDefaults {
         s.lyricsWindowControlsAutoHide = false
         s.lyricsWindowLineSpacing = 1
         s.lyricsWindowDepthBlur = true
+        s.lyricsWindowPrefersTransliteration = false
         s.lyricsWindowDynamicBackground = true
         s.lyricsWindowBackgroundBrightness = LyricsWindowBackdropStyle.defaultBrightness
         s.lyricsWindowBackgroundFollowsMusic = AppSettings.defaultLyricsWindowBackgroundFollowsMusic

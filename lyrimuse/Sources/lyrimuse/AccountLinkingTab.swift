@@ -244,25 +244,6 @@ private let discordBadgeImage: NSImage = {
     return AppIconResolver.prerendered(image)
 }()
 
-// Telegram 品牌图(蓝底 + 白色纸飞机),标志矢量取自 Simple Icons(CC0)。整张不透明,圆角由调用方裁。
-// 「关于」页头的社群按钮用它;推送渠道的 Telegram 图标(NotificationPlatformBadge)用同一张资源。
-let telegramBadgeImage: NSImage = {
-    guard let path = Bundle.main.path(forResource: "TelegramIcon", ofType: "png"),
-          let image = NSImage(contentsOfFile: path) else {
-        return NSImage(systemSymbolName: "paperplane.fill", accessibilityDescription: nil) ?? NSImage()
-    }
-    return AppIconResolver.prerendered(image)
-}()
-
-// QQ 品牌图(蓝底 + 白色企鹅),标志矢量取自 Simple Icons(CC0)。整张不透明,圆角由调用方裁。「关于」页头的 QQ 群按钮用它。
-let qqGroupBadgeImage: NSImage = {
-    guard let path = Bundle.main.path(forResource: "QQIcon", ofType: "png"),
-          let image = NSImage(contentsOfFile: path) else {
-        return NSImage(systemSymbolName: "person.3.fill", accessibilityDescription: nil) ?? NSImage()
-    }
-    return AppIconResolver.prerendered(image)
-}()
-
 // ListenBrainz 官方 logo(左紫右橙的六边形)。跟 lastfmBadgeImage 同一套路:矢量描摹官方素材而不是
 // 截图抠像素 —— 原始 SVG 取自 MetaBrainz 自己的 design-system 仓库(brand/logos/ListenBrainz/.../logo_icon.svg),
 // 那边原文就是两个多边形(#353070 / #EB743B),照它的坐标重画成 PNG。
@@ -1971,11 +1952,11 @@ struct AccountLinkingTab: View {
             Spacer(minLength: 0)
             Button(L10n.t("拷贝名称")) {
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString("Lyrimuse", forType: .string)
+                NSPasteboard.general.setString(LyrimuseIdentity.displayName, forType: .string)
             }
             .buttonStyle(.link)
             .font(.system(size: 11))
-            .help(L10n.t("将「Lyrimuse」拷贝到剪贴板，用作申请页中的应用名称"))
+            .help(L10n.t("将「Cantilena」拷贝到剪贴板，用作申请页中的应用名称"))
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.05)))
@@ -2011,7 +1992,7 @@ struct AccountLinkingTab: View {
                 Text(L10n.t("正在获取授权令牌…")).font(.caption)
             }
         case .waitingForBrowserAuth:
-            Text(L10n.t("已在浏览器中打开 Last.fm 授权页面。请点按「Yes, allow access」完成授权，完成后将自动返回 Lyrimuse；如浏览器未自动跳转，也可返回此处点按下方按钮"))
+            Text(L10n.t("已在浏览器中打开 Last.fm 授权页面。请点按「Yes, allow access」完成授权，完成后将自动返回 Cantilena；如浏览器未自动跳转，也可返回此处点按下方按钮"))
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {

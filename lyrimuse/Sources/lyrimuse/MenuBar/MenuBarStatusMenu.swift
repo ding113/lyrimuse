@@ -180,19 +180,28 @@ final class MenuBarStatusMenu: NSObject, NSMenuDelegate {
         }
         menu.addItem(action(L10n.t("查看本次更新…"), symbol: "newspaper",
                             selector: #selector(openWhatsNew)))
-        menu.addItem(action(L10n.t("关于 Lyrimuse"), symbol: "info.circle",
+        menu.addItem(action(L10n.t("关于 Cantilena"), symbol: "info.circle",
                             selector: #selector(openAbout)))
+        // 「帮助」:跟主菜单的「帮助」同一组动作(AppMenuActions)。反馈、求助、功能清单和三项许可原在设置「关于」页,
+        // 关于页精简时挪来(07 章);许可那三项是 GPLv3 §5(d) 要留的入口。
         let help = NSMenu()
         help.autoenablesItems = false
         help.addItem(action(L10n.t("重新运行引导…"), symbol: "sparkles",
                             selector: #selector(rerunOnboarding)))
-        // 跟设置「关于」页的「反馈问题」同一个入口,见 FeedbackReporter。引导收尾页那句提示写的是这条路径。
+        // 引导收尾页那句提示写的是这条路径(「帮助」›「反馈问题…」)。
         help.addItem(action(L10n.t("反馈问题…"), symbol: "exclamationmark.bubble",
                             selector: #selector(reportIssue)))
+        help.addItem(action(L10n.t("邮件反馈"), symbol: "envelope", selector: #selector(emailFeedback)))
+        help.addItem(action(L10n.t("使用求助"), symbol: "questionmark.bubble", selector: #selector(openHelpForum)))
+        help.addItem(action(L10n.t("功能清单"), symbol: "list.bullet.rectangle", selector: #selector(openFeatureList)))
+        help.addItem(.separator())
+        help.addItem(action(L10n.t("版权说明"), symbol: "c.circle", selector: #selector(openUsageNotice)))
+        help.addItem(action(L10n.t("第三方许可"), symbol: "doc.text", selector: #selector(openThirdPartyLicenses)))
+        help.addItem(action(L10n.t("开源许可证"), symbol: "checkmark.seal", selector: #selector(openLicense)))
         menu.addItem(submenu(L10n.t("帮助"), symbol: "questionmark.circle", menu: help))
 
         menu.addItem(.separator())
-        let quit = action(L10n.t("退出 Lyrimuse"), symbol: "rectangle.portrait.and.arrow.right",
+        let quit = action(L10n.t("退出 Cantilena"), symbol: "rectangle.portrait.and.arrow.right",
                           selector: #selector(quit))
         quit.keyEquivalent = "q"
         quit.keyEquivalentModifierMask = .command
@@ -277,6 +286,12 @@ final class MenuBarStatusMenu: NSObject, NSMenuDelegate {
     @objc private func rerunOnboarding() { AppMenuActions.rerunOnboarding() }
     @objc private func resolveAutomationAlert() { AutomationAlertMonitor.shared.resolve() }
     @objc private func reportIssue() { AppMenuActions.reportIssue() }
+    @objc private func emailFeedback() { AppMenuActions.emailFeedback() }
+    @objc private func openHelpForum() { AppMenuActions.openHelpForum() }
+    @objc private func openFeatureList() { AppMenuActions.openFeatureList() }
+    @objc private func openUsageNotice() { AppMenuActions.openUsageNotice() }
+    @objc private func openThirdPartyLicenses() { AppMenuActions.openThirdPartyLicenses() }
+    @objc private func openLicense() { AppMenuActions.openLicense() }
     @objc private func searchLyrics() { AppActions.shared.openLyricsQuickSearch?() }
 
     @objc private func openAbout() { AppMenuActions.openAbout() }

@@ -13,7 +13,8 @@ public struct StageBackdropUniformModel: Equatable, Sendable {
 }
 
 /// 旋转、合成两个 pass 共用的 uniform(MSL 里的 `StageUniforms`)。前半段字段与顺序照 Music.app 的 `Uniforms`
-/// (viewMatrix … padding[3]、models[3]),后半段是 Lyrimuse 追加的:几何逆矩阵、扭曲相位、配色插值和几个渲染开关。
+/// (viewMatrix … padding[3]、models[3]),后半段是 Lyrimuse 追加的:几何逆矩阵、扭曲相位、配色插值和几个渲染开关,
+/// 换封面途中「旧」那张自己的逆矩阵(它有自己的转角,审计第 46 条),以及模糊之后网格扭曲的量和控制点(第 44 条)。
 /// 布局按 MSL 规则手排(float4x4 按 16 字节对齐),`write` 逐字段按偏移写,不依赖 Swift 结构体的内存布局;
 /// selftest 用一个计算着色器把每个字段读回来核对。
 public struct StageBackdropUniforms: Equatable, Sendable {
@@ -44,6 +45,15 @@ public struct StageBackdropUniforms: Equatable, Sendable {
     public var gradeStrength: Float = 0
     public var edgeFeather: Float = 1
     public var reserved: Float = 0
+    /// 换封面途中「旧」那张的三份副本逆变换(单位空间 → 方块坐标);不在过渡时同 `inverseModels`。
+    public var fromInverseModels = [simd_float4x4](repeating: matrix_identity_float4x4, count: 3)
+    /// 模糊之后的网格扭曲:这一刻的扭曲量(0 = 不扭)、取模糊面中间多大一块(1 = 整张)、控制点网格的列数 / 行数
+    /// 和位移(行主序,uv 单位;见 `StageBackdropMeshWarp`)。
+    public var meshWarpMix: Float = 0
+    public var meshWarpTextureScale: Float = 1
+    public var meshWarpColumns: UInt32 = 0
+    public var meshWarpRows: UInt32 = 0
+    public var meshWarpOffsets = [SIMD2<Float>](repeating: SIMD2<Float>(0, 0), count: StageBackdropMeshWarp.maxPoints)
 
     public init() {}
 
@@ -76,9 +86,18 @@ public struct StageBackdropUniforms: Equatable, Sendable {
         public static let gradeStrength = 660
         public static let edgeFeather = 664
         public static let reserved = 668
+        /// float4x4 按 16 字节对齐,紧接在 reserved 后面。
+        public static let fromInverseModels = 672
+        public static let meshWarpMix = 864
+        public static let meshWarpTextureScale = 868
+        public static let meshWarpColumns = 872
+        public static let meshWarpRows = 876
+        /// float2 数组按 8 字节对齐。
+        public static let meshWarpOffsets = 880
     }
 
-    public static let byteCount = 672
+    /// 880 + 81 × 8 = 1528,整个结构按 float4x4 的 16 字节对齐补齐。
+    public static let byteCount = 1536
 
     /// 按偏移写进 `pointer` 起的 `byteCount` 字节(先清零,padding 为 0)。
     public func write(to pointer: UnsafeMutableRawPointer) {
@@ -94,6 +113,7 @@ public struct StageBackdropUniforms: Equatable, Sendable {
             (Offset.meshWarpFrequency, meshWarpFrequency), (Offset.modelShadeStep, modelShadeStep),
             (Offset.ditherStrength, ditherStrength), (Offset.gradeStrength, gradeStrength),
             (Offset.edgeFeather, edgeFeather), (Offset.reserved, reserved),
+            (Offset.meshWarpMix, meshWarpMix), (Offset.meshWarpTextureScale, meshWarpTextureScale),
         ]
         for (offset, value) in scalars { pointer.storeBytes(of: value, toByteOffset: offset, as: Float.self) }
         for i in 0..<3 {
@@ -103,6 +123,14 @@ public struct StageBackdropUniforms: Equatable, Sendable {
             pointer.storeBytes(of: model.timeScale, toByteOffset: base + Offset.modelTimeScale, as: Float.self)
             let inverse = i < inverseModels.count ? inverseModels[i] : matrix_identity_float4x4
             pointer.storeBytes(of: inverse, toByteOffset: Offset.inverseModels + i * 64, as: simd_float4x4.self)
+            let fromInverse = i < fromInverseModels.count ? fromInverseModels[i] : matrix_identity_float4x4
+            pointer.storeBytes(of: fromInverse, toByteOffset: Offset.fromInverseModels + i * 64, as: simd_float4x4.self)
+        }
+        pointer.storeBytes(of: meshWarpColumns, toByteOffset: Offset.meshWarpColumns, as: UInt32.self)
+        pointer.storeBytes(of: meshWarpRows, toByteOffset: Offset.meshWarpRows, as: UInt32.self)
+        for k in 0..<StageBackdropMeshWarp.maxPoints {
+            let v = k < meshWarpOffsets.count ? meshWarpOffsets[k] : SIMD2<Float>(0, 0)
+            pointer.storeBytes(of: v, toByteOffset: Offset.meshWarpOffsets + k * 8, as: SIMD2<Float>.self)
         }
         pointer.storeBytes(of: inverseViewMatrix, toByteOffset: Offset.inverseViewMatrix, as: simd_float4x4.self)
         pointer.storeBytes(of: meshWarpPhases, toByteOffset: Offset.meshWarpPhases, as: SIMD4<Float>.self)
@@ -117,9 +145,13 @@ public struct StageBackdropUniforms: Equatable, Sendable {
     /// 一帧的 uniform:几何(视图比例、三份副本此刻的变换与逆变换)、扭曲相位、调色参数。
     /// `ditherScale` = 0 给浮点输出用(不抖)。`pulseScale` 是低频脉冲的整体缩放(`StageBackdropGeometry.pulse`,乘进三份
     /// 模型矩阵),`pulseLevel` 是那一刻的脉冲值 0…1(`bassPulseBrightness` 按它减轻压黑);不跳时 1 / 0。
+    /// `time` 是动画时钟(扭曲、`time` 字段按它);三份副本的转角按 `time + modelTimeOffset`,换封面途中「旧」那张按
+    /// `time + fromModelTimeOffset`(nil = 跟新的一样),每首歌的起转时刻就是这两个偏移(审计第 46 条)。
+    /// 饱和度、扭曲取多大一块按 `layout.viewSize` 的宽窄分档(第 43、44 条)。
     public static func make(layout: StageBackdropLayout, parameters p: StageBackdropParameters, time: Double,
                             transitionMix: Double, schemeMix: Double, ditherScale: Double = 1,
-                            pulseScale: Double = 1, pulseLevel: Double = 0) -> StageBackdropUniforms {
+                            pulseScale: Double = 1, pulseLevel: Double = 0,
+                            modelTimeOffset: Double = 0, fromModelTimeOffset: Double? = nil) -> StageBackdropUniforms {
         var u = StageBackdropUniforms()
         let view = StageBackdropGeometry.viewTransform(viewSize: layout.viewSize)
         u.viewMatrix = view.matrix
@@ -127,7 +159,7 @@ public struct StageBackdropUniforms: Equatable, Sendable {
         u.time = Float(time.truncatingRemainder(dividingBy: 86_400))
         u.textureTransitionMix = Float(min(1, max(0, transitionMix)))
         u.meshWarpTimeScale = Float(p.meshWarpTimeScale)
-        u.saturation = Float(p.saturation)
+        u.saturation = Float(p.tieredSaturation(viewSize: layout.viewSize))
         u.whiteScrimAlpha = Float(p.whiteScrimAlpha)
         let level = pulseLevel.isFinite ? min(1, max(0, pulseLevel)) : 0
         u.blackScrimAlpha = Float(p.blackScrimAlpha * (1 - p.bassPulseBrightness * level))
@@ -135,10 +167,26 @@ public struct StageBackdropUniforms: Equatable, Sendable {
         u.factorForLightMode = Float(p.factorForLightMode)
         u.floor = Float(p.floor)
         u.ceiling = Float(p.ceiling)
+        let modelTime = time + (modelTimeOffset.isFinite ? modelTimeOffset : 0)
+        let fromOffset = fromModelTimeOffset.flatMap { $0.isFinite ? $0 : nil } ?? modelTimeOffset
+        let fromTime = time + (fromOffset.isFinite ? fromOffset : 0)
         for i in 0..<StageBackdropParameters.modelCount {
-            let m = StageBackdropGeometry.modelTransform(model: i, time: time, parameters: p, pulseScale: pulseScale)
+            let m = StageBackdropGeometry.modelTransform(model: i, time: modelTime, parameters: p, pulseScale: pulseScale)
             u.models[i] = StageBackdropUniformModel(mtx: m.matrix, timeScale: Float(p.models[i].timeScale))
             u.inverseModels[i] = (m.inverse ?? .identity).matrix
+            let f = StageBackdropGeometry.modelTransform(model: i, time: fromTime, parameters: p, pulseScale: pulseScale)
+            u.fromInverseModels[i] = (f.inverse ?? .identity).matrix
+        }
+        let columns = min(StageBackdropMeshWarp.maxSide, max(2, p.meshWarpColumns))
+        let rows = min(StageBackdropMeshWarp.maxSide, max(2, p.meshWarpRows))
+        let grid = StageBackdropMeshWarp.offsets(columns: columns, rows: rows, amplitude: p.meshWarpDisplacement,
+                                                 edgePush: p.meshWarpEdgePush)
+        u.meshWarpMix = Float(StageBackdropMeshWarp.mix(time: time, parameters: p))
+        u.meshWarpTextureScale = Float(p.meshWarpTextureScale(viewSize: layout.viewSize))
+        u.meshWarpColumns = UInt32(columns)
+        u.meshWarpRows = UInt32(rows)
+        for (k, v) in grid.enumerated() where k < StageBackdropMeshWarp.maxPoints {
+            u.meshWarpOffsets[k] = SIMD2<Float>(Float(v.x), Float(v.y))
         }
         let phases = StageBackdropWarp.phases(time: time, parameters: p)
         u.meshWarpPhases = SIMD4<Float>(Float(phases.x), Float(phases.y), Float(phases.z), Float(phases.w))

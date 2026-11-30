@@ -74,7 +74,7 @@ struct LyrimuseApp: App {
         // 让窗口尺寸完全跟着 OnboardingView 自己声明的 .frame(width:height:) 走。
         // .hiddenTitleBar 是给整窗玻璃底让路(玻璃要通到窗顶);标题文字由
         // OnboardingWindowBackground 设回可见,见那边的头注。
-        Window(L10n.t("欢迎使用 Lyrimuse"), id: "onboarding") {
+        Window(L10n.t("欢迎使用 Cantilena"), id: "onboarding") {
             OnboardingView()
         }
         // 引导不常驻「窗口」菜单,重来走「帮助 › 重新运行引导…」。

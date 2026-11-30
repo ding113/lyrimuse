@@ -44,10 +44,22 @@ type aggCorpusEntry struct {
 
 func aggOptions(timeBase string) lyricsagg.Options {
 	return lyricsagg.Options{
-		TimeBase:     timeBase,
-		T2S:          toSimplified,
-		IsCreditLine: func(s string) bool { return isCreditLine(s) || lyricsagg.IsDefaultCreditLine(s) },
+		TimeBase:        timeBase,
+		T2S:             toSimplified,
+		IsCreditLine:    func(s string) bool { return isCreditLine(s) || lyricsagg.IsDefaultCreditLine(s) },
+		FeaturePriority: aggFeaturePriority(),
 	}
+}
+
+// aggFeaturePriority:包里按部分覆盖的名次表(现在只有译文:网易云 › QQ › Apple Music),每张表最前面加上用户导入、选了
+// 「优先使用」的那一份(importLyricsSource)。那是用户点名这首要用的歌词,它的每一部分都排第一,单独定了名次的译文也一样
+// (2026-11-30 定)。没有表的部分照全局名次,import 本来就在 lyricsAggPriority 的第一位。
+func aggFeaturePriority() map[string][]string {
+	out := make(map[string][]string, len(lyricsagg.FeaturePriority))
+	for feature, order := range lyricsagg.FeaturePriority {
+		out[feature] = append([]string{importLyricsSource}, order...)
+	}
+	return out
 }
 
 // aggOptionsFor:同 aggOptions,署名判断放过这一轮候选里认出的演唱者标签(lyricSpeakerLabels,isCreditLineWithSpeakers):

@@ -66,11 +66,11 @@ enum ICloudConfigImportPrompt {
             let lyricsCount = lyricsData == nil ? 0 : (await LyricsBackupStore.peek(lyricsData!)?.files ?? 0)
 
             let alert = NSAlert()
-            alert.messageText = L10n.t("在 iCloud 中发现 Lyrimuse 备份")
+            alert.messageText = L10n.t("在 iCloud 中发现 Cantilena 备份")
             let lyricsLine = lyricsCount > 0
                 ? String(format: L10n.plural("其中包含 %@ 个歌词文件，将一并恢复", count: lyricsCount), "\(lyricsCount)")
                 : ""
-            alert.informativeText = detail + L10n.t("导入将包含账号和所有个人设置，完成后重启 Lyrimuse") + lyricsLine
+            alert.informativeText = detail + L10n.t("导入将包含账号和所有个人设置，完成后重启 Cantilena") + lyricsLine
             alert.addButton(withTitle: L10n.t("导入并重启"))
             alert.addButton(withTitle: L10n.t("跳过"))
             // .accessory 策略的 App 不会自动抢到前台,不激活的话这个弹窗可能压在别的
@@ -85,7 +85,7 @@ enum ICloudConfigImportPrompt {
             // 认不出、解不开:什么都没写,说一声、不重启,照常往下走引导(同设置页导入)。歌词和备份目录也不动,
             // 配置都没写进去,单独铺歌词 / 改备份目录只会留下半吊子状态。
             guard await ConfigPortability.importData(data) else {
-                await showNotice(L10n.t("导入失败：该文件不是 Lyrimuse 的设置备份，或已损坏。当前设置未更改"))
+                await showNotice(L10n.t("导入失败：该文件不是 Cantilena 的设置备份，或已损坏。当前设置未更改"))
                 continuation()
                 return
             }

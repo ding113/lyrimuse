@@ -3,7 +3,7 @@ import Foundation
 
 // 悬浮歌词「随背景自动调整」阴影的纯逻辑:背后那块屏幕的亮度网格和读数、读数怎么变成阴影倍数之后的平滑(滞回 + 缓动)、
 // 读数取哪一块(最近几句字占过的地方)、取样器什么时候该跑、跑多快。策略本身(读数 → 倍数)在 `StageReadability`。
-// App 侧的取样器(ScreenCaptureKit)、设置页预览、可读性台都用这里,selftest「overlay-backdrop」组钉着。
+// App 侧的取样器(ScreenCaptureKit)、设置页预览、可读性台都用这里,selftest「overlay-adaptive-shadow」组钉着。
 // 来龙去脉见 docs/research/lyrics-rewrite/13-overlay-adaptive-shadow.md。
 
 // MARK: - 亮度网格

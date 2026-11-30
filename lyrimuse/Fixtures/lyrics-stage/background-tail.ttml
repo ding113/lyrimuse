@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 合成夹具(原创文字):背景人声比主唱晚结束 200ms / 600ms / 1.5s 各一组,先是下一句在背景人声唱完之后才开始(不重叠),
+     再是下一句在背景人声唱完之前就开始、背景人声越过下一句开头 150ms / 400ms / 1.2s(真重叠),最后一组只越过 50ms(时间噪声)。
+     背景人声没唱完,这一行就不算唱完(17-am-parity-timing.md 第四轮)。行与行之间的空隙都短于 6s,不出间奏点。 -->
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" itunes:timing="Word" xml:lang="en">
+<head>
+<metadata>
+<ttm:agent type="person" xml:id="v1"/>
+</metadata>
+</head>
+<body dur="0:40.000">
+<div begin="0:01.000" end="0:37.500">
+<p begin="0:01.000" end="0:03.200" itunes:key="L1" ttm:agent="v1"><span begin="0:01.000" end="0:02.000">Short</span> <span begin="0:02.000" end="0:03.000">tail</span><span ttm:role="x-bg"><span begin="0:02.600" end="0:03.200">(tail)</span></span></p>
+<p begin="0:04.000" end="0:05.500" itunes:key="L2" ttm:agent="v1"><span begin="0:04.000" end="0:04.700">Plain</span> <span begin="0:04.700" end="0:05.500">answer</span></p>
+<p begin="0:06.500" end="0:09.100" itunes:key="L3" ttm:agent="v1"><span begin="0:06.500" end="0:07.500">Middle</span> <span begin="0:07.500" end="0:08.500">tail</span><span ttm:role="x-bg"><span begin="0:08.000" end="0:08.600">(middle</span> <span begin="0:08.600" end="0:09.100">tail)</span></span></p>
+<p begin="0:10.000" end="0:11.500" itunes:key="L4" ttm:agent="v1"><span begin="0:10.000" end="0:10.700">Plain</span> <span begin="0:10.700" end="0:11.500">answer</span></p>
+<p begin="0:12.500" end="0:16.000" itunes:key="L5" ttm:agent="v1"><span begin="0:12.500" end="0:13.500">Long</span> <span begin="0:13.500" end="0:14.500">tail</span><span ttm:role="x-bg"><span begin="0:14.000" end="0:15.000">(long</span> <span begin="0:15.000" end="0:16.000">tail)</span></span></p>
+<p begin="0:17.000" end="0:18.500" itunes:key="L6" ttm:agent="v1"><span begin="0:17.000" end="0:17.700">Plain</span> <span begin="0:17.700" end="0:18.500">answer</span></p>
+<p begin="0:19.500" end="0:21.700" itunes:key="L7" ttm:agent="v1"><span begin="0:19.500" end="0:20.500">Short</span> <span begin="0:20.500" end="0:21.500">overlap</span><span ttm:role="x-bg"><span begin="0:21.000" end="0:21.700">(overlap)</span></span></p>
+<p begin="0:21.550" end="0:23.000" itunes:key="L8" ttm:agent="v1"><span begin="0:21.550" end="0:22.300">Quick</span> <span begin="0:22.300" end="0:23.000">answer</span></p>
+<p begin="0:24.000" end="0:26.600" itunes:key="L9" ttm:agent="v1"><span begin="0:24.000" end="0:25.000">Middle</span> <span begin="0:25.000" end="0:26.000">overlap</span><span ttm:role="x-bg"><span begin="0:25.500" end="0:26.100">(middle</span> <span begin="0:26.100" end="0:26.600">overlap)</span></span></p>
+<p begin="0:26.200" end="0:27.700" itunes:key="L10" ttm:agent="v1"><span begin="0:26.200" end="0:26.900">Quick</span> <span begin="0:26.900" end="0:27.700">answer</span></p>
+<p begin="0:28.700" end="0:32.200" itunes:key="L11" ttm:agent="v1"><span begin="0:28.700" end="0:29.700">Long</span> <span begin="0:29.700" end="0:30.700">overlap</span><span ttm:role="x-bg"><span begin="0:30.200" end="0:31.200">(long</span> <span begin="0:31.200" end="0:32.200">overlap)</span></span></p>
+<p begin="0:31.000" end="0:32.800" itunes:key="L12" ttm:agent="v1"><span begin="0:31.000" end="0:31.800">Quick</span> <span begin="0:31.800" end="0:32.800">answer</span></p>
+<p begin="0:33.800" end="0:36.000" itunes:key="L13" ttm:agent="v1"><span begin="0:33.800" end="0:34.800">Barely</span> <span begin="0:34.800" end="0:35.800">touching</span><span ttm:role="x-bg"><span begin="0:35.300" end="0:36.000">(touching)</span></span></p>
+<p begin="0:35.950" end="0:37.500" itunes:key="L14" ttm:agent="v1"><span begin="0:35.950" end="0:36.700">Quick</span> <span begin="0:36.700" end="0:37.500">answer</span></p>
+</div>
+</body>
+</tt>

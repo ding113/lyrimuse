@@ -2,19 +2,6 @@ import AppKit
 import LyrimuseCore
 import SwiftUI
 
-/// 悬浮窗歌词卡片四行字体的 AppKit 孪生(见 `AppSettings.overlayNSFonts`)。
-///
-/// 收成一个结构体而不是四个 `@Published`:它们必然同时变(同一次 `recomputeFonts()`),
-/// 拆成四个只会让订阅方多写三条订阅、还得自己保证拿到的是同一代。
-struct OverlayNSFonts: Equatable {
-    var main: NSFont = .systemFont(ofSize: 20, weight: .bold)
-    var romanization: NSFont = .systemFont(ofSize: 13, weight: .medium)
-    var translation: NSFont = .systemFont(ofSize: 14, weight: .regular)
-    var preview: NSFont = .systemFont(ofSize: 14, weight: .medium)
-    /// 下一句逐词读音:读音字号再乘下一句的比例。
-    var previewRomanization: NSFont = .systemFont(ofSize: 9, weight: .medium)
-}
-
 /// "这段文字不换行的话要多宽" —— 对唱两侧留白让多少全靠它
 /// (`OverlayCardGeometry.elasticInsetScale`)。
 ///

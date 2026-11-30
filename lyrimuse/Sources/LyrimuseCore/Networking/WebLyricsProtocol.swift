@@ -302,9 +302,9 @@ public enum WebLyricsLANAddress {
 }
 
 /// 网页歌词、OBS 两个服务的链接。`host` 是 `localhost`、局域网 IP 或 `<本地主机名>.local`;本机回环不带密钥,别的设备带。
-/// 两个服务各占一个端口,根路径就是各自的页面,不靠查询串区分。
+/// 两个服务各占一个端口,根路径就是各自的页面,不靠查询串区分;OBS 那个服务另有 `/window`(歌词窗口样式,`ObsStageStyle.path`)。
 public enum WebLyricsLinks {
-    public static func url(host: String, port: Int, token: String? = nil, preview: Bool = false) -> URL? {
+    public static func url(host: String, port: Int, token: String? = nil, preview: Bool = false, path: String = "/") -> URL? {
         var items: [URLQueryItem] = []
         if preview { items.append(URLQueryItem(name: "preview", value: "1")) }
         if let token { items.append(URLQueryItem(name: "k", value: token)) }
@@ -312,9 +312,18 @@ public enum WebLyricsLinks {
         parts.scheme = "http"
         parts.host = host
         parts.port = port
-        parts.path = "/"
+        parts.path = path.hasPrefix("/") ? path : "/" + path
         parts.queryItems = items.isEmpty ? nil : items
         return parts.url
+    }
+}
+
+/// 局域网链接那几行显示的地址带上路径(根路径不带):OBS 的歌词窗口样式写成 `<名字>:<端口>/window`,两条一眼分得开。不带密钥。
+public enum WebLyricsLANPathAddress {
+    public static func text(of link: URL) -> String? {
+        guard let base = WebLyricsLANAddress.text(of: link) else { return nil }
+        let path = link.path
+        return path.isEmpty || path == "/" ? base : base + path
     }
 }
 

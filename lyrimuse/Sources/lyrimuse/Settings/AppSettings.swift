@@ -250,7 +250,7 @@ extension LyricsRestingAlignment {
 
     /// SwiftUI 侧的对齐值。灵动岛两处消费方(`MarqueeText.restingAlignment` 和展开态
     /// 「下一句」那一行的 `.frame(alignment:)`)都用它,**一份映射两处读** —— 同一个视觉属性
-    /// 不要再按路径各写一份(对照 `OverlayStyleSettingsRows` 顶部注释)。
+    /// 不要再按路径各写一份。
     ///
     /// 菜单栏不走这里:那一侧是 CALayer 手排(`MenuBarScrollingLabel` 直接算
     /// `contentLayer.position.x`),没有 SwiftUI 对齐值可用。
@@ -280,8 +280,8 @@ final class AppSettings: ObservableObject {
         /// 已废弃:全局「卡拉OK效果」拆成三个展示面各自的开关,只在 init() 里读一次做迁移
         /// (已登记进 ConfigPortability.obsoleteDefaultsKeys,init 末尾清掉)。
         static let preferWordLevelKaraoke = "np:preferWordLevelKaraoke"
-        /// 悬浮歌词 / 灵动岛各自的「卡拉OK效果」;菜单栏那颗是早就有的 menuBarLyricsKaraoke。
-        static let overlayLyricsKaraoke = "np:overlayLyricsKaraoke"
+        /// 灵动岛的「卡拉OK效果」;菜单栏那颗是早就有的 menuBarLyricsKaraoke。悬浮歌词那颗(`np:overlayLyricsKaraoke`)随旧 OBS
+        /// 样式退役(15 章),旧全局键的迁移照样把灵动岛那颗迁出来。
         static let notchLyricsKaraoke = "np:notchLyricsKaraoke"
         static let lyricsChineseVariant = "np:lyricsChineseVariant"
         static let japaneseReadingStyle = "np:japaneseReadingStyle"
@@ -322,7 +322,13 @@ final class AppSettings: ObservableObject {
         static let obsLyricsAllowLAN = "np:obsLyricsAllowLAN"
         static let obsLyricsToken = "np:obsLyricsToken"
         static let obsLyricsPort = "np:obsLyricsPort"
-        static let obsSongCard = "np:obsSongCard"
+        // OBS 输出的两种样式(歌词舞台出帧,15 章):尺寸(预设名,如 1920x540)、帧率,歌词窗口样式另有左栏和透明背景两项。
+        static let obsOverlaySize = "np:obsOverlaySize"
+        static let obsOverlayFrameRate = "np:obsOverlayFrameRate"
+        static let obsWindowSize = "np:obsWindowSize"
+        static let obsWindowFrameRate = "np:obsWindowFrameRate"
+        static let obsWindowShowsArtwork = "np:obsWindowShowsArtwork"
+        static let obsWindowTransparent = "np:obsWindowTransparent"
         static let discordBadge = "np:discordBadge"
         static let discordButtonListen = "np:discordButtonListen"
         static let discordButtonGetLyrimuse = "np:discordButtonGetLyrimuse"
@@ -335,16 +341,6 @@ final class AppSettings: ObservableObject {
         static let discordLine2 = "np:discordLine2"
         static let discordLine3 = "np:discordLine3"
         static let discordLabelArtistAlbum = "np:discordLabelArtistAlbum"
-        static let showNextLinePreview = "np:showNextLinePreview"
-        static let overlayDuetAlignmentOverride = "np:overlayDuetAlignmentOverride"
-        static let overlayLineOverflow = "np:overlayLineOverflow"
-        static let overlayLineChangeAnimation = "np:overlayLineChangeAnimation"
-        static let overlayRomanizationSpacing = "np:overlayRomanizationSpacing"
-        static let overlayTranslationSpacing = "np:overlayTranslationSpacing"
-        static let overlayNextLineSpacing = "np:overlayNextLineSpacing"
-        static let overlayRomanizationScale = "np:overlayRomanizationScale"
-        static let overlayTranslationScale = "np:overlayTranslationScale"
-        static let overlayNextLineScale = "np:overlayNextLineScale"
         static let showLyricsInMenuBar = "np:showLyricsInMenuBar"
         static let showLyricsInTouchBar = "np:showLyricsInTouchBar"
         static let touchBarLyricsKaraoke = "np:touchBarLyricsKaraoke"
@@ -395,39 +391,12 @@ final class AppSettings: ObservableObject {
         static let menuBarLyricsContent = "np:menuBarLyricsContent"
         static let lyricsOffsetStepMs = "np:lyricsOffsetStepMs"
         static let manualPickLocksLyrics = "np:manualPickLocksLyrics"
-        static let textStrokeEnabled = "np:textStrokeEnabled"
-        static let textStrokeColorHex = "np:textStrokeColorHex"
-        // 悬浮歌词描边粗细(偏细 / 标准 / 偏粗),见 `OverlayTextStrokeWidth`。
-        static let textStrokeWidth = "np:textStrokeWidth"
-        static let karaokeUnsungFollowsCoverArt = "np:karaokeUnsungFollowsCoverArt"
-        static let karaokeUnsungColorHex = "np:karaokeUnsungColorHex"
-        static let fontFamilyName = "np:fontFamilyName"
-        static let fontSize = "np:fontSize"
-        static let overlayFontWeight = "np:overlayFontWeight"
-        static let overlayWidth = "np:overlayWidth"
         static let notchContentWidth = "np:notchContentWidth"
         // 灵动岛 hover 展开后的宽度(上限;`notchContentWidth` 是下限)。np: 前缀同上。
         static let notchExpandedContentWidth = "np:notchExpandedContentWidth"
         // 灵动岛卡片底部圆角:没展开时 / 展开时各一个。存盘值的含义见 NotchOutline.defaultRadiusSetting。
         static let notchCornerRadius = "np:notchCornerRadius"
         static let notchExpandedCornerRadius = "np:notchExpandedCornerRadius"
-        static let foregroundColorHex = "np:foregroundColorHex"
-        static let backgroundColorHex = "np:backgroundColorHex"
-        // 悬浮歌词的字换成流动彩虹(配色主题的一项,`ColorTheme.rainbow`)。
-        static let overlayRainbow = "np:overlayRainbow"
-        // 悬浮歌词背景毛玻璃。np: 前缀 = 随配置导出/搬家走(这是偏好,不是机器状态)。
-        static let overlayBackgroundGlass = "np:overlayBackgroundGlass"
-        // 毛玻璃「浓淡」档位。只在上面那颗开着时才生效,但键本身独立存——关着玻璃再打开,
-        // 浓淡该停在用户上次选的档,不因为玻璃关过一次就丢。
-        static let overlayGlassIntensity = "np:overlayGlassIntensity"
-        // 悬浮歌词文字的不透明度(0.2~1),见 `OverlayTextOpacity`。
-        // "跟随封面"——桌面悬浮歌词的前景色改用当前曲目封面算出的动态高亮色,见
-        // PlaybackCoordinator.displayForegroundColor。跟 foregroundColorHex 是独立的
-        // 两个字段:开着这个模式时 foregroundColorHex 仍然保留、当"没有封面数据时的
-        // 备用色"用,不会被覆盖/清空。
-        // 作用范围**只有桌面悬浮歌词**;灵动岛的跟随封面是 `notchCardStyle` 的「跟随封面」选项,
-        // 两边独立,详见 NotchCardStyle 上方那段注释。
-        static let followsCoverArt = "np:followsCoverArt"
         static let lockPosition = "np:lockPosition"
         // 这两个键的**作用范围只有桌面悬浮歌词**,灵动岛那一份是下面的 notchHide* 两个。
         // 键名沿用旧名不改,取值范围写在 @Published 那两处的注释里。
@@ -469,6 +438,9 @@ final class AppSettings: ObservableObject {
         static let floatingLyricsUnsungOpacity = "np:floatingLyricsUnsungOpacity"
         static let floatingLyricsSnapsToCenter = "np:floatingLyricsSnapsToCenter"
         static let floatingLyricsAdaptiveShadow = "np:floatingLyricsAdaptiveShadow"
+        static let floatingLyricsTranslationScale = "np:floatingLyricsTranslationScale"
+        static let floatingLyricsTransliterationScale = "np:floatingLyricsTransliterationScale"
+        static let floatingLyricsNextLineScale = "np:floatingLyricsNextLineScale"
         // 跟 L10n.swift 里的 languageOverrideKey 必须是同一个字符串——那边只读、这里
         // 只写(负责持久化+驱动"通用"tab 的语言 Picker),两处各自独立实现,不要互相
         // import,理由见 L10n.swift 顶部注释(L10n 不依赖 @MainActor 的 AppSettings)。
@@ -496,6 +468,7 @@ final class AppSettings: ObservableObject {
         static let lyricsWindowFontScalePercent = "np:lyricsWindowFontScalePercent"
         static let lyricsWindowLineSpacing = "np:lyricsWindowLineSpacing"
         static let lyricsWindowDepthBlur = "np:lyricsWindowDepthBlur"
+        static let lyricsWindowPrefersTransliteration = "np:lyricsWindowPrefersTransliteration"
         static let lyricsWindowDynamicBackground = "np:lyricsWindowDynamicBackground"
         static let lyricsWindowBackgroundBrightness = "np:lyricsWindowBackgroundBrightness"
         /// 动态背景「随音乐律动」。这台机器的偏好、不随配置搬家(要这台机器的「仅系统录音」授权,同 notchEqualizerFollowsAudio)。
@@ -550,16 +523,8 @@ final class AppSettings: ObservableObject {
         // 用户以后重新打开这个模式,下次启动又会被旧的 false 关掉)。
         static let legacyClassicOverlayVisible = "np:overlayVisible"
         static let legacyNotchOverlayVisible = "np:notchOverlayVisible"
-        // 存的是 JSON 字符串,不是 Data——这个文件里所有持久化字段一直是纯 String/Bool/
-        // enum 原语(见 AppearanceHelpers.swift 顶部注释:图的是 `defaults read` 能直接
-        // 看懂),自定义配色主题数组是个例外,但用 JSON 编码成字符串(不是 Data blob)
-        // 存,`defaults read` 好歹还能读出一段可辨认的 JSON 文本,不是不可读的乱码。
-        static let customColorThemesJSON = "np:customColorThemesJSON"
-        // 上一轮内置主题的升级迁移跑过没有(见 migrateLegacyBuiltInTheme)。
-        static let legacyBuiltInThemesMigrated = "np:legacyBuiltInThemesMigrated"
-        // 平台 id → 已配对浏览器 bundle id 集合。同样存 JSON 字符串(不是 Data),理由见
-        // customColorThemesJSON 上面那条注释;Set 编码出来是 JSON 数组,`defaults read`
-        // 照样能看懂。
+        // 平台 id → 已配对浏览器 bundle id 集合。存 JSON 字符串,不是 Data:这个文件里的持久化字段都是纯 String / Bool /
+        // enum 原语(`defaults read` 能直接看懂),字典用 JSON 编码成字符串,`defaults read` 照样读得出;Set 编码出来是 JSON 数组。
         static let browserPlatformPairsJSON = "np:browserPlatformPairsJSON"
         // 用户手动挑进来的浏览器 bundle id → 探测判定出的引擎族("chromium"/"safari")。
         // 同样存 JSON 字符串,理由同上。
@@ -573,33 +538,7 @@ final class AppSettings: ObservableObject {
         static let telemetryEnabled = "np:telemetryEnabled"
     }
 
-    // 字体/字号的默认值,跟配色四项(见下方 init())一样单独给一个有名字的默认值:
-    // init() 和「恢复默认」(`OverlayStyleDefaults.restoreTextAndColors()`)都读这两个,不各自硬编码一遍数字/字符串。
-    // 默认字体跟随系统 —— 空字符串就是"跟随系统"的表示法,见 fontFamilyName 那条属性和
-    // FontFamilyPicker。
-    static let defaultFontFamilyName = ""
-    static let defaultFontSize = 31.0
-    /// 悬浮歌词主字号的可调范围。设置页「文字」浮层和菜单栏面板快捷设置两根滑杆都读这一份。
-    static let overlayFontSizeRange: ClosedRange<Double> = 14...64
-    static let defaultOverlayLyricsKaraoke = true
     static let defaultNotchLyricsKaraoke = true
-    /// 悬浮歌词字号往大(`direction` = 1)或往小(-1)走一档(2pt)后的值,夹在 `overlayFontSizeRange` 里。
-    /// ⚙ 菜单「字号」那一行和放大 / 缩小字号快捷键共用。
-    static func steppedOverlayFontSize(from size: Double, direction: Int) -> Double {
-        min(max(size.rounded() + Double(direction * 2), overlayFontSizeRange.lowerBound), overlayFontSizeRange.upperBound)
-    }
-    /// 悬浮歌词主歌词行的字重档位,默认 `.semibold`(「较粗」)。其余三行由这一档推导(规则和档位差见
-    /// `OverlayFontWeight`),`.semibold` 档推的是 主 8 / 罗马音 5 / 译文 4 / 下一句 5。默认值的来历见
-    /// 04 章「默认值的一次整体校准」。
-    static let defaultOverlayFontWeight: OverlayFontWeight = .semibold
-
-    // 文字色「跟随封面」的默认值:init()、「恢复默认」和内置主题「默认」
-    // (`ColorTheme.initialDefault`)都读它,不各自硬编码。nonisolated:`ColorTheme` 的内置预设
-    // 在非隔离上下文里构造。
-    nonisolated static let defaultFollowsCoverArt = true
-    // 未唱色「跟随封面」的默认值,同上三处都读它。两处都跟随时不会变成同一个颜色:未唱那一半取封面色
-    // 再乘 `WordKaraokeGradient.dimOpacity`(见 OverlayPlayback 的 displayKaraokeUnsungColor)。
-    nonisolated static let defaultKaraokeUnsungFollowsCoverArt = true
 
     // 灵动岛「重置」按钮(编辑台工具栏第一行)要恢复的那一批默认值——
     // 风格 + 左右耳 + 屏幕 + 全部内容开关,不含 `notchOverlayEnabled`(总开关)和
@@ -749,7 +688,7 @@ final class AppSettings: ObservableObject {
     static let defaultMenuBarLyricsTextColorHex = ""
     static let defaultMenuBarLyricsFillColorHex = ""
     /// 菜单栏歌词的字体族。空串 = 跟随系统菜单栏(`FontFamilyPicker` 那套"空串 = 跟随系统"哨兵,
-    /// 跟悬浮歌词 `fontFamilyName` / 灵动岛 `notchFontFamilyName` 同一条规则,别为这一面另起一套)。
+    /// 跟灵动岛 `notchFontFamilyName` / 歌词窗口 `lyricsWindowFontFamily` 同一条规则,别为这一面另起一套)。
     /// 在「重置」范围内。
     static let defaultMenuBarLyricsFontFamily = ""
     /// 菜单栏歌词的粗细。类型直接复用 `OverlayFontWeight`(LyrimuseCore 里那条六档阶梯):
@@ -791,18 +730,9 @@ final class AppSettings: ObservableObject {
 
     private let defaults: UserDefaults
 
-    /// 悬浮歌词 / 灵动岛的「卡拉OK效果」:这一面要不要按逐字时间轴填色。关掉就把
-    /// 有逐字数据的行压成整行高亮(`SyncedLyricLine.lineLevel`),没有逐字数据的歌本来就是整行。
-    ///
-    /// 按形态各一颗(悬浮歌词 →「文字」浮层,灵动岛 →「歌词行」浮层,菜单栏 → 既有的
-    /// `menuBarLyricsKaraoke`):卡拉OK是某个面怎么画的问题,跟繁简 / 罗马音那类改歌词内容本身的
-    /// 设置不是一类,所以不做成引擎层的全局开关。歌词窗口(歌词舞台)恒按逐字填色,没有这一颗。
-    ///
-    /// didSet 只写 UserDefaults;生效靠各展示面的 playback 模型订阅这个 @Published 重新压行,
-    /// 见 `OverlayPlayback` / `NotchPlayback` 的 `currentLine` 订阅。
-    @Published var overlayLyricsKaraoke: Bool {
-        didSet { defaults.set(overlayLyricsKaraoke, forKey: Keys.overlayLyricsKaraoke) }
-    }
+    /// 灵动岛的「卡拉OK效果」:这一面要不要按逐字时间轴填色。关掉就把有逐字数据的行压成整行高亮
+    /// (`SyncedLyricLine.lineLevel`),没有逐字数据的歌本来就是整行。菜单栏那颗是既有的 `menuBarLyricsKaraoke`;
+    /// 歌词窗口、悬浮歌词(歌词舞台)恒按逐字填色,没有这一颗。didSet 只写 UserDefaults,生效靠 `NotchPlayback` 订阅它重新压行。
     @Published var notchLyricsKaraoke: Bool {
         didSet { defaults.set(notchLyricsKaraoke, forKey: Keys.notchLyricsKaraoke) }
     }
@@ -1015,9 +945,27 @@ final class AppSettings: ObservableObject {
     @Published var obsLyricsAllowLAN: Bool {
         didSet { defaults.set(obsLyricsAllowLAN, forKey: Keys.obsLyricsAllowLAN) }
     }
-    /// OBS 页左上角的歌名卡(歌名、歌手、专辑、封面)什么时候显示,见 `WebLyricsObsPayload.SongCard`。
-    @Published var obsSongCard: WebLyricsObsPayload.SongCard {
-        didSet { defaults.set(obsSongCard.rawValue, forKey: Keys.obsSongCard) }
+    /// OBS 悬浮歌词样式(`/`)的输出尺寸(`ObsStageSize` 的预设名,存坏了按默认 1920x540)和帧率(24 / 30 / 60)。
+    @Published var obsOverlaySize: String {
+        didSet { defaults.set(obsOverlaySize, forKey: Keys.obsOverlaySize) }
+    }
+    @Published var obsOverlayFrameRate: Int {
+        didSet { defaults.set(obsOverlayFrameRate, forKey: Keys.obsOverlayFrameRate) }
+    }
+    /// OBS 歌词窗口样式(`/window`)的输出尺寸(默认 1920x1080)和帧率。
+    @Published var obsWindowSize: String {
+        didSet { defaults.set(obsWindowSize, forKey: Keys.obsWindowSize) }
+    }
+    @Published var obsWindowFrameRate: Int {
+        didSet { defaults.set(obsWindowFrameRate, forKey: Keys.obsWindowFrameRate) }
+    }
+    /// 歌词窗口样式的左栏只画封面和歌名(播放控制在直播画面里点不了,不画)。默认开。
+    @Published var obsWindowShowsArtwork: Bool {
+        didSet { defaults.set(obsWindowShowsArtwork, forKey: Keys.obsWindowShowsArtwork) }
+    }
+    /// 歌词窗口样式不画背景、透明叠在直播画面上(同悬浮歌词那条的透明拼帧)。默认关。
+    @Published var obsWindowTransparent: Bool {
+        didSet { defaults.set(obsWindowTransparent, forKey: Keys.obsWindowTransparent) }
     }
     /// OBS 局域网链接里的密钥,同 `webLyricsToken` 但另一把。本机专属,不进配置备份。
     @Published private(set) var obsLyricsToken: String
@@ -1091,64 +1039,6 @@ final class AppSettings: ObservableObject {
     }
     @Published var discordLabelArtistAlbum: Bool {
         didSet { defaults.set(discordLabelArtistAlbum, forKey: Keys.discordLabelArtistAlbum) }
-    }
-    @Published var showNextLinePreview: Bool {
-        didSet { defaults.set(showNextLinePreview, forKey: Keys.showNextLinePreview) }
-    }
-    /// 悬浮歌词的对齐方式覆盖。只有 `LyricsOverlayView` 读它,消费方分工见
-    /// `OverlayDuetAlignmentOverride` 声明处注释。
-    @Published var overlayDuetAlignmentOverride: OverlayDuetAlignmentOverride {
-        didSet {
-            defaults.set(overlayDuetAlignmentOverride.rawValue, forKey: Keys.overlayDuetAlignmentOverride)
-        }
-    }
-    /// 悬浮歌词一行放不下时换行还是滚动。同样只有 `LyricsOverlayView` 读它,取舍见
-    /// `OverlayLineOverflow` 声明处注释。
-    @Published var overlayLineOverflow: OverlayLineOverflow {
-        didSet { defaults.set(overlayLineOverflow.rawValue, forKey: Keys.overlayLineOverflow) }
-    }
-    /// 悬浮歌词换句时,下一句从它的位置移到当前行(仿 LyricsX)。只有 `LyricsOverlayView` 读它,见 04 章决策 52。
-    @Published var overlayLineChangeAnimation: Bool {
-        didSet { defaults.set(overlayLineChangeAnimation, forKey: Keys.overlayLineChangeAnimation) }
-    }
-    /// 悬浮歌词卡片里读音 / 译文 / 下一句各自离上一行多远(pt)。存原值,读的地方夹回范围,见 `OverlayRowSpacing`。
-    @Published var overlayRomanizationSpacing: Double {
-        didSet { defaults.set(overlayRomanizationSpacing, forKey: Keys.overlayRomanizationSpacing) }
-    }
-    @Published var overlayTranslationSpacing: Double {
-        didSet { defaults.set(overlayTranslationSpacing, forKey: Keys.overlayTranslationSpacing) }
-    }
-    @Published var overlayNextLineSpacing: Double {
-        didSet { defaults.set(overlayNextLineSpacing, forKey: Keys.overlayNextLineSpacing) }
-    }
-    /// 上面三项合成一组(夹回范围)。
-    var overlayRowSpacing: OverlayRowSpacing.Values {
-        .init(romanization: overlayRomanizationSpacing, translation: overlayTranslationSpacing,
-              nextLine: overlayNextLineSpacing)
-    }
-    /// 悬浮歌词读音 / 译文 / 下一句的字号占主句的比例。存原值,读的地方夹回范围,见 `OverlayRowFontScale`。
-    @Published var overlayRomanizationScale: Double {
-        didSet {
-            defaults.set(overlayRomanizationScale, forKey: Keys.overlayRomanizationScale)
-            recomputeFonts()
-        }
-    }
-    @Published var overlayTranslationScale: Double {
-        didSet {
-            defaults.set(overlayTranslationScale, forKey: Keys.overlayTranslationScale)
-            recomputeFonts()
-        }
-    }
-    @Published var overlayNextLineScale: Double {
-        didSet {
-            defaults.set(overlayNextLineScale, forKey: Keys.overlayNextLineScale)
-            recomputeFonts()
-        }
-    }
-    /// 上面三项合成一组(夹回范围)。
-    var overlayRowFontScale: OverlayRowFontScale.Values {
-        .init(romanization: overlayRomanizationScale, translation: overlayTranslationScale,
-              nextLine: overlayNextLineScale)
     }
     // 默认关闭:状态栏平时只是个不起眼的小图标,打开后会换成当前歌词行的文字,占用
     // 面积明显变大——不应该在谁都没主动选择的情况下就改变状态栏原有的观感。
@@ -1275,7 +1165,7 @@ final class AppSettings: ObservableObject {
     // 就**原样用**,不做任何自动提亮/反白换色;唯一例外是菜单打开的反白态,文字仍换
     // selectedMenuItemTextColor —— 选中蓝底上什么自定义色都可能看不清。
     // 只存 hex 不缓存 Color:消费方是 AppKit 位图渲染(MenuBarScrollingLabel),要的是
-    // NSColor;跟 foregroundColorHex 那套"didSet 缓存 Color"服务的 SwiftUI 场景不同。
+    // NSColor,不是 SwiftUI 的 Color。
     @Published var menuBarLyricsTextColorHex: String {
         didSet { defaults.set(menuBarLyricsTextColorHex, forKey: Keys.menuBarLyricsTextColorHex) }
     }
@@ -1301,8 +1191,8 @@ final class AppSettings: ObservableObject {
     @Published var menuBarCenterScreen: String {
         didSet { defaults.set(menuBarCenterScreen, forKey: Keys.menuBarCenterScreen) }
     }
-    /// 菜单栏歌词的字体族,见 `defaultMenuBarLyricsFontFamily`。跟 `fontFamilyName` /
-    /// `notchFontFamilyName` 同一条"空串 = 跟随系统"规则,消费方是 `MenuBarMarqueeRenderer`。
+    /// 菜单栏歌词的字体族,见 `defaultMenuBarLyricsFontFamily`。跟 `notchFontFamilyName` /
+    /// `lyricsWindowFontFamily` 同一条"空串 = 跟随系统"规则,消费方是 `MenuBarMarqueeRenderer`。
     @Published var menuBarLyricsFontFamily: String {
         didSet { defaults.set(menuBarLyricsFontFamily, forKey: Keys.menuBarLyricsFontFamily) }
     }
@@ -1407,51 +1297,6 @@ final class AppSettings: ObservableObject {
     // 菜单栏那一格显示歌词还是「歌名 — 歌手」。见 MenuBarLyricsContent。
     @Published var menuBarLyricsContent: MenuBarLyricsContent {
         didSet { defaults.set(menuBarLyricsContent.rawValue, forKey: Keys.menuBarLyricsContent) }
-    }
-    // 悬浮窗背景透明,文字直接叠在桌面内容上——桌面壁纸/其它窗口文字撞色时容易糊在一起,
-    // 加个描边提高辨识度。纯展示开关,LyricsOverlayView 每次渲染都直接读这个值,不需要
-    // 像 lockPosition/hideDuringScreenCapture 那样额外调用某个单例的方法"生效"。
-    //
-    // 描边(非模糊阴影)效果参考了 katagaki/DJDX 仓库的 Canvas+alphaThreshold+blur
-    // 技术(见 LyricsOverlayView.swift 的 OptionalTextStroke)。UserDefaults key 没有
-    // 保留旧名做迁移——本机单用户的本地设置,旧值语义已经对不上新的渲染方式,不如直接
-    // 改名、重新走一遍默认值。
-    @Published var textStrokeEnabled: Bool {
-        didSet { defaults.set(textStrokeEnabled, forKey: Keys.textStrokeEnabled) }
-    }
-    // #RRGGBBAA,含 alpha。默认 #000000A6(黑色、alpha≈0.65),没碰过这个设置的人从阴影切到描边后颜色不会跳变。
-    // 粗细是另一项 `textStrokeWidth`。
-    @Published var textStrokeColorHex: String {
-        didSet {
-            defaults.set(textStrokeColorHex, forKey: Keys.textStrokeColorHex)
-            textStrokeColor = Color(hexWithAlpha: textStrokeColorHex, fallback: .black.opacity(0.65))
-        }
-    }
-    /// 悬浮歌词描边粗细三档,没存过是「标准」,启动不写回。换行 / 滚动两种模式和按描边预留算的排版都读它。
-    /// 不进配色主题。见 04 章决策 106。
-    @Published var textStrokeWidth: OverlayTextStrokeWidth {
-        didSet { defaults.set(textStrokeWidth.rawValue, forKey: Keys.textStrokeWidth) }
-    }
-    // 卡拉OK"已唱/未唱"两段颜色。跟"文字颜色"是完全独立的一对——已唱色 = 文字颜色,未唱色是
-    // 这一对里单独的一半,不是"文字颜色调暗"那种派生关系。
-    // **形状照抄 followsCoverArt/foregroundColorHex 那一对**:这里只管持久化和固定色值,
-    // "跟随封面"开着时的动态值由 OverlayPlayback 现算(见该文件 karaokeUnsungColor 的
-    // CombineLatest3),跟 foregroundColorHex 与 followsCoverArt 的分工完全对称。
-    //
-    // 已唱/未唱是两个独立的、平级的颜色,各自都能选"跟随封面"或"具体颜色"。**不要**再加一个
-    // "要不要自定义未唱色"的开关卡在未唱色前面。
-    //
-    // 固定色值和「跟随封面」开关都是 ColorTheme 的字段(套用主题时跟文字色一起换,理由见 ColorTheme 头注)。
-    @Published var karaokeUnsungFollowsCoverArt: Bool {
-        didSet { defaults.set(karaokeUnsungFollowsCoverArt, forKey: Keys.karaokeUnsungFollowsCoverArt) }
-    }
-    // 没存过这个键时取"当前文字色在 dimOpacity 下的样子"当默认值(算法见 init() 里的
-    // dimmedForegroundHex);存过之后它就是彻底独立的存储,不再跟着文字色联动。
-    @Published var karaokeUnsungColorHex: String {
-        didSet {
-            defaults.set(karaokeUnsungColorHex, forKey: Keys.karaokeUnsungColorHex)
-            karaokeUnsungColor = Color(hexWithAlpha: karaokeUnsungColorHex, fallback: .white.opacity(0.35))
-        }
     }
     // 只负责持久化——不在这里连带调 LyricsOverlayWindowController.shared.setLocked(_:),
     // 那样会在 AppSettings 自己的 init() 里触发 didSet、顺带在其它单例还没构造完成时
@@ -1607,6 +1452,17 @@ final class AppSettings: ObservableObject {
     }
     /// 上面那个键,给只想盯这一项的视图用(`@AppStorage`,不用为了它观察整个 AppSettings)。
     static let floatingLyricsAdaptiveShadowKey = Keys.floatingLyricsAdaptiveShadow
+    /// 悬浮歌词译文、读音、下一句的大小:相对主句字号的比例(`FloatingLyricsStyle`,40%…100%),默认同原来写死的比例。
+    /// 叠到参数表上要重新排版的(译文、读音)由设置页滑杆节流提交;下一句每帧现读。
+    @Published var floatingLyricsTranslationScale: Double {
+        didSet { defaults.set(floatingLyricsTranslationScale, forKey: Keys.floatingLyricsTranslationScale) }
+    }
+    @Published var floatingLyricsTransliterationScale: Double {
+        didSet { defaults.set(floatingLyricsTransliterationScale, forKey: Keys.floatingLyricsTransliterationScale) }
+    }
+    @Published var floatingLyricsNextLineScale: Double {
+        didSet { defaults.set(floatingLyricsNextLineScale, forKey: Keys.floatingLyricsNextLineScale) }
+    }
     /// App 普通窗口的外观,改了当场生效(`AppAppearanceMode.apply`)。启动时那一次在 AppDelegate。默认 `.system`。
     @Published var appearanceMode: AppAppearanceMode {
         didSet {
@@ -1761,7 +1617,7 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(motionCoverEnabled, forKey: Keys.motionCoverEnabled) }
     }
 
-    /// 歌词窗口的歌词字体族。**空串 = 跟随系统**,跟 `fontFamilyName`(悬浮歌词)/
+    /// 歌词窗口的歌词字体族。**空串 = 跟随系统**,跟
     /// `notchFontFamilyName`(灵动岛)/ `menuBarLyricsFontFamily`(菜单栏)同一条规则,别为这一面
     /// 另起一套。只作用于**歌词文字**(正文 / 译文 / 罗马音),播控、时间、曲目信息那些界面元素
     /// 照旧走系统字体 —— 跟悬浮歌词那边的取舍一致:字体是给"要读的内容"配的,不是给控件配的。
@@ -1796,6 +1652,10 @@ final class AppSettings: ObservableObject {
     /// 景深模糊:非当前行按离焦点的距离虚化,默认开。
     @Published var lyricsWindowDepthBlur: Bool {
         didSet { defaults.set(lyricsWindowDepthBlur, forKey: Keys.lyricsWindowDepthBlur) }
+    }
+    /// 放大读音(AM `prefersTransliteration`):原文和读音都显示时读音当主句、原文缩到读音那一行,默认关。
+    @Published var lyricsWindowPrefersTransliteration: Bool {
+        didSet { defaults.set(lyricsWindowPrefersTransliteration, forKey: Keys.lyricsWindowPrefersTransliteration) }
     }
     /// 动态背景(Metal,跟随封面),默认开;关掉垫近黑的纯色。
     @Published var lyricsWindowDynamicBackground: Bool {
@@ -1945,15 +1805,14 @@ final class AppSettings: ObservableObject {
     }
     /// 装得下的短句在歌词行里靠哪边。跟菜单栏共用 `LyricsRestingAlignment`,取值范围与失效条件见那个类型。
     ///
-    /// 消费方是 `NotchLyricsView.lyricRowContent` 传给 `MarqueeText.restingAlignment` 的
-    /// 那个参数(以及展开态的「下一句」预览,见那两处注释)——所以它**只影响渲染、不影响
-    /// 几何**,不需要过 `NotchChromeSource`/`NotchExpandedMetrics` 那套高度链路,走
-    /// `NotchPlayback` 现读即可(同 `notchLyricRowShowsArtwork` 那批的取舍)。
+    /// 消费方是灵动岛的歌词舞台(`NotchStageLyrics.style` → `NotchLyricsStyle`):「自动」按居左排、对唱分左右,别的三档
+    /// 所有行按选的对齐排(数据源去掉演唱者)。**只影响渲染、不影响几何**,不过 `NotchChromeSource`/`NotchExpandedMetrics`
+    /// 那套高度链路。
     @Published var notchLyricsAlignment: LyricsRestingAlignment {
         didSet { defaults.set(notchLyricsAlignment.rawValue, forKey: Keys.notchLyricsAlignment) }
     }
-    /// 灵动岛歌词行的颜色:跟着强调色、自定义色,或沿歌词流动的彩虹(主行、副行、展开态「下一句」;自定义还管展开时的多行歌词列表,
-    /// 05 章决策 120、153)。只影响渲染,走 `NotchPlayback` 现读,同 `notchLyricsAlignment`。
+    /// 灵动岛歌词行的颜色:跟着强调色、自定义色,或沿歌词流动的彩虹(两份歌词行的主句、副行、下一句;自定义还管展开时的多行
+    /// 歌词列表,05 章决策 120、153)。只影响渲染:`NotchPlayback` 现读,由 `NotchLyricsView.lyricInk` 交给歌词舞台。
     @Published var notchLyricsColor: NotchLyricsColor {
         didSet { defaults.set(notchLyricsColor.rawValue, forKey: Keys.notchLyricsColor) }
     }
@@ -1962,28 +1821,28 @@ final class AppSettings: ObservableObject {
         didSet { defaults.set(notchLyricsColorHex, forKey: Keys.notchLyricsColorHex) }
     }
     /// 灵动岛歌词行的「副行」:主行下面那 11pt 显示什么,四选一(不显示 / 下一句 / 译文 / 罗马音)。
-    /// 文字走 `NotchPlayback` 现读,跟 `notchLyricsAlignment` 一样;几何上它决定歌词行要不要装下两行
+    /// 文字由歌词舞台画(`StageNotchStyle.secondary`),跟 `notchLyricsAlignment` 一样;几何上它决定歌词行要不要装下两行
     /// (`notchEffectiveLyricRowHeight`),另外选「下一句」时展开区那行「下一句歌词预览」被顶掉,
     /// 那条由控制器订阅两个 @Published 合成,判据在 Core `LyricSecondaryLine.expandedNextLinePreviewVisible`。
     @Published var notchSecondaryLine: LyricSecondaryLine {
         didSet { defaults.set(notchSecondaryLine.rawValue, forKey: Keys.notchSecondaryLine) }
     }
-    /// 副行选了译文 / 读音、这首却一句都没有时:改显示下一句(默认)或只显示歌词。按整首判
-    /// (`PlaybackCoordinator.shownSecondaryLine`);歌词行高度、展开区留不留「下一句」那一行仍按 `notchSecondaryLine` 定。
+    /// 副行选了译文 / 读音、这首却一句都没有时:改显示下一句(默认)或只显示歌词。按整首判(歌词舞台按这首的文档判,
+    /// `StageNotchStyle.resolvedSecondary`);歌词行高度、展开区留不留「下一句」那一行仍按 `notchSecondaryLine` 定。
     @Published var notchSecondaryFallback: LyricSecondaryFallback {
         didSet { defaults.set(notchSecondaryFallback.rawValue, forKey: Keys.notchSecondaryFallback) }
     }
     /// 灵动岛歌词的字体族 / 粗细 / 字号(设置页灵动岛工具栏第二行「字体」浮层与抽屉「字体」组)。
-    /// 文字本身走 `NotchPlayback` 现读,跟 `notchLyricsAlignment` 一样;字号上限由 `NotchLyricRowMetrics.mainFontSizeRange`
+    /// 文字本身由歌词舞台按这三项排(`NotchStageLyrics.style`);字号上限由 `NotchLyricRowMetrics.mainFontSizeRange`
     /// 倒推、保证副行开着时两行塞得进行高上限。字号另外决定歌词行高度的下限(`notchEffectiveLyricRowHeight`),
     /// 那一半是几何,走 `NotchChromeSource.lyricRowHeight`。
     ///
     /// 只管**歌词文字**(主行、副行、展开区「下一句」预览、广告态那一格):耳朵里的歌名 / 歌手模块、曲目信息头部、
     /// 时间和按键是卡片本身的界面,不跟着走 —— 悬浮歌词和菜单栏的字体设置也只管歌词,三个面同一条边界。
     ///
-    /// 字号只调**主行**;副行和展开预览固定 11pt(`NotchLyricRowMetrics.secondaryFontSize`)、粗细比主行细一档
-    /// (`OverlayFontWeight.notchSecondarySteps`),理由见 Core 那两个常量的注释。三个派生 `Font` 在
-    /// `recomputeNotchFonts()` 里算好,渲染路径只读(同悬浮歌词那四个派生字体的取舍)。
+    /// 字号只调**主行**;副行和下一句固定 11pt(`StageNotchStyle.secondaryFontSize`,同 `NotchLyricRowMetrics.secondaryFontSize`),
+    /// 字重跟主行一样(舞台一行一个字重,同悬浮歌词)。广告那一格的两个派生 `Font` 在 `recomputeNotchFonts()` 里算好,
+    /// 渲染路径只读。
     @Published var notchFontFamilyName: String {
         didSet {
             defaults.set(notchFontFamilyName, forKey: Keys.notchFontFamilyName)
@@ -2055,42 +1914,6 @@ final class AppSettings: ObservableObject {
     @Published var notchScreenID: String {
         didSet { defaults.set(notchScreenID, forKey: Keys.notchScreenID) }
     }
-    // 字体族名——空字符串表示"跟随系统",不用额外 enum/Optional 表达"未设置"。
-    @Published var fontFamilyName: String {
-        didSet {
-            defaults.set(fontFamilyName, forKey: Keys.fontFamilyName)
-            recomputeFonts()
-        }
-    }
-    // 主歌词行字号(pt)。罗马音/译文/下一句预览三行的字号从这个值按比例换算(0.65x/0.7x)。
-    @Published var fontSize: Double {
-        didSet {
-            defaults.set(fontSize, forKey: Keys.fontSize)
-            recomputeFonts()
-        }
-    }
-    // 主歌词行字重。跟字号同一个模式:
-    // 这里选的是**主歌词行**那一档,罗马音/译文/下一句三行按固定的档位差推导(见
-    // `OverlayFontWeight` 里那三个 `*Steps` 常量)。
-    //
-    // **只归悬浮歌词**。歌词窗口刻意不复用这一整套主题(见 LyricsWindowView 顶部注释:
-    // foregroundColor / textStrokeEnabled / fontFamilyName / fontSize / overlayWidth 都不吃),
-    // 灵动岛和菜单栏各有自己的一套。别因为名字里没有 overlay 就以为它是全局的 —— 所以这个
-    // 键名带了 `overlay` 前缀,跟旁边两个没带前缀的历史遗留键(fontFamilyName / fontSize,
-    // 它们同样只归悬浮歌词)不一样,新键不重复那个含糊。
-    @Published var overlayFontWeight: OverlayFontWeight {
-        didSet {
-            defaults.set(overlayFontWeight.rawValue, forKey: Keys.overlayFontWeight)
-            recomputeFonts()
-        }
-    }
-    // 悬浮窗宽度(pt)。字号已经能调到 36pt,宽度却一直写死 640——字号调大后长歌词行
-    // 很快就得换行,这里加个滑块让宽度也能跟着字号/个人喜好调。只在 didSet 里通知
-    // WindowController 实时应用,不在这个 model 层直接碰 NSWindow(跟 lockPosition 等
-    // 既有窗口相关设置同一个模式,由 SettingsView 里的 Binding.set 显式调用)。
-    @Published var overlayWidth: Double {
-        didSet { defaults.set(overlayWidth, forKey: Keys.overlayWidth) }
-    }
     // 灵动岛歌词的固定宽度(pt):只在 didSet 里持久化,不在这个 model 层碰 NSWindow;每个灵动岛实例自己订阅它
     // (`NotchLyricsWindowController` init)。灵动岛宽度不跟着歌词内容变化,保持固定。
     @Published var notchContentWidth: Double {
@@ -2112,86 +1935,11 @@ final class AppSettings: ObservableObject {
     @Published var notchExpandedCornerRadius: Double {
         didSet { defaults.set(notchExpandedCornerRadius, forKey: Keys.notchExpandedCornerRadius) }
     }
-    // #RRGGBBAA。默认值统一取 ColorTheme.defaultTheme,不在这里硬编码(也别在这里复述它是哪一套,
-    // 以 ColorTheme.defaultTheme 的注释为准)。
-    @Published var foregroundColorHex: String {
-        didSet {
-            defaults.set(foregroundColorHex, forKey: Keys.foregroundColorHex)
-            foregroundColor = Color(hexWithAlpha: foregroundColorHex, fallback: .white)
-        }
-    }
-    // #RRGGBBAA。默认 alpha=0(全透明),保留"没有背景、文字直接浮在桌面上"的原有观感——
-    // 没主动去设置面板改过的人,悬浮窗外观应该跟改动前逐像素一致。
-    @Published var backgroundColorHex: String {
-        didSet {
-            defaults.set(backgroundColorHex, forKey: Keys.backgroundColorHex)
-            backgroundColor = Color(hexWithAlpha: backgroundColorHex, fallback: .clear)
-            backgroundIsVisible = Self.backgroundVisible(hex: backgroundColorHex, glass: overlayBackgroundGlass)
-        }
-    }
-    /// 悬浮歌词的字换成沿行流动的彩虹(`RainbowLyrics`):已唱全亮、未唱打 `RainbowLyrics.unsungOpacity` 的折,
-    /// 文字色和未唱色(含跟随封面)这时只是备用。配色主题的一项(`ColorTheme.rainbow`),OBS 网页跟着它。见 04 章决策 78。
-    @Published var overlayRainbow: Bool {
-        didSet { defaults.set(overlayRainbow, forKey: Keys.overlayRainbow) }
-    }
-    // 悬浮歌词背景毛玻璃(默认关)。开着时卡片底下垫一层系统材质(.regularMaterial,
-    // 跟灵动岛「磨砂玻璃」风格同一种材质语言),上面的 backgroundColorHex 变成盖在玻璃上的
-    // 着色:背景色全透明就是纯玻璃,alpha 越高越接近纯色卡片。关着时就是透明或纯色卡片。
-    // 不塞进 ColorTheme:用户自存主题与 hasSameColors 判定都不用迁移。
-    @Published var overlayBackgroundGlass: Bool {
-        didSet {
-            defaults.set(overlayBackgroundGlass, forKey: Keys.overlayBackgroundGlass)
-            backgroundIsVisible = Self.backgroundVisible(hex: backgroundColorHex, glass: overlayBackgroundGlass)
-        }
-    }
-    // 毛玻璃「浓淡」:不只是开关,还能调强度。
-    // SwiftUI 的 Material 做不成连续滑杆——真要连续调得包一层
-    // NSVisualEffectView 自己控制,代价明显更大,详见 OverlayGlassIntensity 声明处。开的是
-    // Material 全部五档(超薄/薄/常规/厚/特厚),复用「粗细」那颗下拉的写法。默认 `.regular`。
-    @Published var overlayGlassIntensity: OverlayGlassIntensity {
-        didSet { defaults.set(overlayGlassIntensity.rawValue, forKey: Keys.overlayGlassIntensity) }
-    }
     /// 读盘时把数值夹进滑杆的范围。
     static func clamped(_ value: Double, to range: ClosedRange<Double>) -> Double {
         min(max(value, range.lowerBound), range.upperBound)
     }
 
-    /// 「背景可见」= 背景色 alpha > 0.02 **或**毛玻璃开着。三处联动都读它:窗口阴影
-    /// (LyricsOverlayWindowController)、拖拽捕获层(LyricsOverlayView.overlayBackground)、
-    /// 编辑台的虚线边界(OverlayEditorStage)。玻璃是一块实打实的卡片,阴影和边界的语义跟纯色一致。
-    static func backgroundVisible(hex: String, glass: Bool) -> Bool {
-        glass || (NSColor(hexStringWithAlpha: hex)?.alphaComponent ?? 0) > 0.02
-    }
-    /// karaokeUnsungColorHex 首次没有存过时的默认值:把 `foregroundHex` 的 alpha 乘上
-    /// `WordKaraokeGradient.dimOpacity`,RGB 不变 —— 数值上就是"文字颜色在 dimOpacity 下的样子",
-    /// 不管用户的文字颜色实际是什么。
-    /// 纯颜色换算、不碰任何状态,所以 nonisolated:`ColorTheme` 的解码和内置预设都在非隔离上下文里调它。
-    nonisolated static func dimmedForegroundHex(_ foregroundHex: String) -> String {
-        guard let rgb = NSColor(hexStringWithAlpha: foregroundHex)?.usingColorSpace(.sRGB) else {
-            return "#FFFFFF59"
-        }
-        return NSColor(
-            srgbRed: rgb.redComponent, green: rgb.greenComponent, blue: rgb.blueComponent,
-            alpha: rgb.alphaComponent * WordKaraokeGradient.dimOpacity
-        ).hexStringWithAlpha
-    }
-    // 见 Keys.followsCoverArt 注释。纯持久化,不在这里连带计算任何缓存值——实际生效
-    // 靠 PlaybackCoordinator.displayForegroundColor 读取这个开关+按曲目算出的动态色,
-    // 跟 foregroundColorHex/backgroundColorHex 那种"存 hex→didSet 里转 Color 缓存"的
-    // 模式不一样,因为这个开关本身不是一个颜色值。
-    @Published var followsCoverArt: Bool {
-        didSet { defaults.set(followsCoverArt, forKey: Keys.followsCoverArt) }
-    }
-    // 用户在"外观"设置里"把当前配色存为新主题"存下的自定义配色主题列表(ColorTheme.swift)——
-    // 跟内置预设(ColorTheme.builtInPresets,不持久化、每次都是同一份字面量)分开存放,
-    // 这里只放用户自己存的那些。JSON 编码成字符串持久化的理由见 Keys.customColorThemesJSON
-    // 注释。
-    @Published var customColorThemes: [ColorTheme] {
-        didSet {
-            let json = (try? JSONEncoder().encode(customColorThemes)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-            defaults.set(json, forKey: Keys.customColorThemesJSON)
-        }
-    }
     // 设置页「网页版」卡片:哪个网页音乐平台(BrowserPositionProbe.supportedPlatforms 的 id)配对了哪些
     // 浏览器(FeatureSettingsStore.trustedPlayers 的 bundle id)。只是 AppSettings 这边的持久化——真正让探针
     // 生效要靠写配对的地方双写进 BrowserPositionProbe.shared.platformBrowserPairs(见 BrowserPairing,跟
@@ -2235,109 +1983,35 @@ final class AppSettings: ObservableObject {
         }
     }
 
-    // 缓存值——LyricsOverlayView.body 随 poller.currentLine 每 50ms 重跑一次(逐字填色
-    // 需要),不应该每次渲染都重新解析 hex 字符串/重新查 NSFontManager(会在换行瞬间跟
-    // 换行动画的重新挂载撞在同一帧、造成卡顿感)。只在真正的输入(字体/字号/颜色四个
-    // 字段)变化时的 didSet 里重算一次,渲染路径只读这些已经算好的值。
-    @Published private(set) var foregroundColor: Color = .white
-    @Published private(set) var backgroundColor: Color = .clear
-    @Published private(set) var backgroundIsVisible: Bool = false
-    @Published private(set) var textStrokeColor: Color = .black.opacity(0.65)
-    @Published private(set) var karaokeUnsungColor: Color = .white.opacity(0.35)
-    @Published private(set) var mainFont: Font = .system(size: 20, weight: .bold)
-    @Published private(set) var romanizationFont: Font = .system(size: 13, weight: .medium)
-    @Published private(set) var translationFont: Font = .system(size: 14, weight: .regular)
-    @Published private(set) var previewFont: Font = .system(size: 14, weight: .medium)
-    /// 下一句逐词读音:读音字号再乘下一句的比例,下一句连同读音是它开唱后的等比缩小版(04 章决策 83)。
-    @Published private(set) var previewRomanizationFont: Font = .system(size: 9, weight: .medium)
-    /// 上面几份字体的 AppKit 孪生。悬浮窗要知道"这一行不换行得多宽"才能决定对唱两侧留白让多少
-    /// (见 `OverlayCardGeometry.elasticInsetScale`),而测宽只能用 `NSFont`。必须跟对应的
-    /// `Font` 在**同一次** `recomputeFonts()` 里由同一组入参派生 —— 各算各的迟早会漂,而漂了不会
-    /// 报错,只会让留白让多让少差一点(同 `notchMainNSFont` 那条)。
-    @Published private(set) var overlayNSFonts = OverlayNSFonts()
-    // 灵动岛歌词的三个派生字体,同上只在输入变化时重算、渲染路径只读:主行 / 主行同字号细一档
-    // (广告态倒计时那截,跟「广告中」并排、刻意比它轻)/ 副行与展开区「下一句」预览(固定 11pt、细一档)。
-    // 初值 = 加设置前 NotchLyricsView 里那三处硬编码,init() 末尾 recomputeNotchFonts() 立刻覆盖。
+    // 灵动岛广告那一格的两个派生字体,同上只在输入变化时重算、渲染路径只读:「广告中」用主行那一份 / 第几条、倒计时同字号
+    // 细一档(跟「广告中」并排、刻意比它轻)。歌词本身由歌词舞台按同一组设置排(`NotchStageLyrics.style`)。
+    // 初值 = 加设置前 NotchLyricsView 里那两处硬编码,init() 末尾 recomputeNotchFonts() 立刻覆盖。
     @Published private(set) var notchMainFont: Font = .system(size: 13, weight: .semibold)
     @Published private(set) var notchMainDetailFont: Font = .system(size: 13, weight: .medium)
-    @Published private(set) var notchSecondaryFont: Font = .system(size: 11, weight: .medium)
-    /// 主行那份字体的 AppKit 孪生。灵动岛歌词行的跟唱滚动要知道每个词画出来多宽,而测宽只能用
-    /// `NSFont`。必须跟 `notchMainFont` 在**同一次** `recomputeNotchFonts()` 里由同一组入参派生 ——
-    /// 各算各的迟早会漂,而漂了不会报错,只会让滚动偏移逐词错位。
-    @Published private(set) var notchMainNSFont: NSFont = .systemFont(ofSize: 13, weight: .semibold)
-    /// 副行那份字体的 AppKit 孪生,按宽度断句量副行宽用。同上,跟 `notchSecondaryFont` 同一次派生。
-    @Published private(set) var notchSecondaryNSFont: NSFont = .systemFont(ofSize: 11, weight: .medium)
 
-    // 四行的字重从**用户选的那一档**推导(档位差见 `OverlayFontWeight`,那边有 selftest 钉着阶梯)。
-    // 副行三行的字号 = 主句字号 × `overlayRowFontScale` 那一项。
-    private func recomputeFonts() {
-        let weight = overlayFontWeight
-        let size = CGFloat(fontSize)
-        let scale = overlayRowFontScale
-        mainFont = .overlayFont(
-            familyName: fontFamilyName, size: size, weight: weight)
-        romanizationFont = .overlayFont(
-            familyName: fontFamilyName, size: size * scale.romanization,
-            weight: weight.lighter(by: OverlayFontWeight.romanizationSteps))
-        translationFont = .overlayFont(
-            familyName: fontFamilyName, size: size * scale.translation,
-            weight: weight.lighter(by: OverlayFontWeight.translationSteps))
-        previewFont = .overlayFont(
-            familyName: fontFamilyName, size: size * scale.nextLine,
-            weight: weight.lighter(by: OverlayFontWeight.nextLinePreviewSteps))
-        previewRomanizationFont = .overlayFont(
-            familyName: fontFamilyName, size: size * scale.nextLine * scale.romanization,
-            weight: weight.lighter(by: OverlayFontWeight.romanizationSteps))
-        // AppKit 孪生:同一组入参、同一次派生,别在别处另算一遍。
-        overlayNSFonts = OverlayNSFonts(
-            main: .overlayFont(familyName: fontFamilyName, size: size, weight: weight),
-            romanization: .overlayFont(
-                familyName: fontFamilyName, size: size * scale.romanization,
-                weight: weight.lighter(by: OverlayFontWeight.romanizationSteps)),
-            translation: .overlayFont(
-                familyName: fontFamilyName, size: size * scale.translation,
-                weight: weight.lighter(by: OverlayFontWeight.translationSteps)),
-            preview: .overlayFont(
-                familyName: fontFamilyName, size: size * scale.nextLine,
-                weight: weight.lighter(by: OverlayFontWeight.nextLinePreviewSteps)),
-            previewRomanization: .overlayFont(
-                familyName: fontFamilyName, size: size * scale.nextLine * scale.romanization,
-                weight: weight.lighter(by: OverlayFontWeight.romanizationSteps)))
-    }
-
-    /// 灵动岛那三个派生字体。字体族空串 = 系统字体、族名没装时回落系统字体,都由 `Font.overlayFont`
-    /// 兜底;字号夹回 Core 的合法区间。默认三件推出来的正好是加设置前的三处硬编码(13 semibold / 13 medium /
-    /// 11 medium),selftest 钉着粗细那一档的推导。
+    /// 灵动岛广告那一格的两个派生字体。字体族空串 = 系统字体、族名没装时回落系统字体,都由 `Font.overlayFont`
+    /// 兜底;字号夹回 Core 的合法区间。默认两件推出来的正好是加设置前的两处硬编码(13 semibold / 13 medium),
+    /// selftest 钉着粗细那一档的推导。
     private func recomputeNotchFonts() {
         let family = notchFontFamilyName
         let size = NotchLyricRowMetrics.clampedMainFontSize(CGFloat(notchFontSize))
         let weight = notchFontWeight
         let lighter = weight.lighter(by: OverlayFontWeight.notchSecondarySteps)
         notchMainFont = .overlayFont(familyName: family, size: size, weight: weight)
-        notchMainNSFont = .overlayFont(familyName: family, size: size, weight: weight)
         notchMainDetailFont = .overlayFont(familyName: family, size: size, weight: lighter)
-        notchSecondaryFont = .overlayFont(
-            familyName: family, size: NotchLyricRowMetrics.secondaryFontSize, weight: lighter)
-        notchSecondaryNSFont = .overlayFont(
-            familyName: family, size: NotchLyricRowMetrics.secondaryFontSize, weight: lighter)
     }
 
     /// `defaults` 只有遥测造「全默认的那一份」时才传别的(`telemetryDefaultSettingValues`)。
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        // 一次性迁移:全局「卡拉OK效果」拆成三个展示面各自的开关。老用户如果把全局那颗
-        // **关了**,三个面当时实际都是整行高亮 —— 拆完必须三边都还是关,兜底写 true 的话他的歌词会在
-        // 某次升级后悄悄变回逐字填色、而他什么都没改过。旧键 init 末尾由 pruneObsoleteDefaults 清掉,
-        // 所以迁出来的值要**立刻落盘**(init 里的赋值不触发 didSet),不然下次启动读到 nil 又回默认。
-        // (局部变量而不是回读 self.xxx:init 里所有存储属性赋完之前不准碰 self,同下面
-        //  legacyHideDuringCapture 那段的写法。)
+        // 一次性迁移:全局「卡拉OK效果」拆成各展示面自己的开关。老用户如果把全局那颗**关了**,当时实际都是整行高亮 —— 拆完
+        // 灵动岛那颗必须还是关,兜底写 true 的话他的歌词会在某次升级后悄悄变回逐字填色。旧键 init 末尾由 pruneObsoleteDefaults
+        // 清掉,所以迁出来的值要**立刻落盘**(init 里的赋值不触发 didSet)。(局部变量而不是回读 self.xxx:init 里所有存储属性
+        // 赋完之前不准碰 self。)
         let legacyKaraoke = defaults.object(forKey: Keys.preferWordLevelKaraoke) as? Bool
-        let overlayKaraoke = (defaults.object(forKey: Keys.overlayLyricsKaraoke) as? Bool) ?? legacyKaraoke ?? Self.defaultOverlayLyricsKaraoke
         let notchKaraoke = (defaults.object(forKey: Keys.notchLyricsKaraoke) as? Bool) ?? legacyKaraoke ?? Self.defaultNotchLyricsKaraoke
-        overlayLyricsKaraoke = overlayKaraoke
         notchLyricsKaraoke = notchKaraoke
         if legacyKaraoke != nil {
-            defaults.set(overlayKaraoke, forKey: Keys.overlayLyricsKaraoke)
             defaults.set(notchKaraoke, forKey: Keys.notchLyricsKaraoke)
         }
         japaneseReadingStyle = defaults.string(forKey: Keys.japaneseReadingStyle)
@@ -2429,7 +2103,14 @@ final class AppSettings: ObservableObject {
         // 继承来的值当场落盘(init 里的赋值不触发 didSet):不落的话之后只关网页歌词,下次启动 OBS 也跟着关了。
         if storedObs == nil { defaults.set(obsEnabled, forKey: Keys.obsLyricsEnabled) }
         obsLyricsAllowLAN = (defaults.object(forKey: Keys.obsLyricsAllowLAN) as? Bool) ?? false
-        obsSongCard = defaults.string(forKey: Keys.obsSongCard).flatMap(WebLyricsObsPayload.SongCard.init(rawValue:)) ?? .off
+        obsOverlaySize = ObsStageSize.stored(defaults.string(forKey: Keys.obsOverlaySize), style: .overlay).id
+        obsOverlayFrameRate = ObsStageFrameRate.clamped((defaults.object(forKey: Keys.obsOverlayFrameRate) as? Int)
+                                                        ?? ObsStageFrameRate.standard)
+        obsWindowSize = ObsStageSize.stored(defaults.string(forKey: Keys.obsWindowSize), style: .window).id
+        obsWindowFrameRate = ObsStageFrameRate.clamped((defaults.object(forKey: Keys.obsWindowFrameRate) as? Int)
+                                                       ?? ObsStageFrameRate.standard)
+        obsWindowShowsArtwork = (defaults.object(forKey: Keys.obsWindowShowsArtwork) as? Bool) ?? true
+        obsWindowTransparent = (defaults.object(forKey: Keys.obsWindowTransparent) as? Bool) ?? false
         obsLyricsPort = WebLyricsPort.clamped((defaults.object(forKey: Keys.obsLyricsPort) as? Int) ?? WebLyricsPort.obsStandard,
                                               fallback: WebLyricsPort.obsStandard)
         if let token = defaults.string(forKey: Keys.obsLyricsToken), !token.isEmpty {
@@ -2465,28 +2146,6 @@ final class AppSettings: ObservableObject {
         discordLine3 = defaults.string(forKey: Keys.discordLine3).flatMap(DiscordPresence.LineContent.init(rawValue:)) ?? .album
         discordShowProgress = (defaults.object(forKey: Keys.discordShowProgress) as? Bool) ?? true
         discordLabelArtistAlbum = (defaults.object(forKey: Keys.discordLabelArtistAlbum) as? Bool) ?? false
-        // 默认开。多显示一句下文对跟读几乎总是有用的,而这一项本身不占额外窗口高度。
-        showNextLinePreview = (defaults.object(forKey: Keys.showNextLinePreview) as? Bool) ?? true
-        overlayDuetAlignmentOverride = defaults.string(forKey: Keys.overlayDuetAlignmentOverride)
-            .flatMap(OverlayDuetAlignmentOverride.init(rawValue:)) ?? .automatic
-        // 默认 .wrap:换行是这个窗口一直以来的行为,滚动是另一档可选项 —— 升级上来的人
-        // 排版必须逐像素不变。
-        overlayLineOverflow = defaults.string(forKey: Keys.overlayLineOverflow)
-            .flatMap(OverlayLineOverflow.init(rawValue:)) ?? .wrap
-        // 默认关:换句一直是直接换掉,升级上来的人看到的不变。
-        overlayLineChangeAnimation = (defaults.object(forKey: Keys.overlayLineChangeAnimation) as? Bool) ?? false
-        overlayRomanizationSpacing = (defaults.object(forKey: Keys.overlayRomanizationSpacing) as? Double)
-            ?? OverlayRowSpacing.defaultValue
-        overlayTranslationSpacing = (defaults.object(forKey: Keys.overlayTranslationSpacing) as? Double)
-            ?? OverlayRowSpacing.defaultValue
-        overlayNextLineSpacing = (defaults.object(forKey: Keys.overlayNextLineSpacing) as? Double)
-            ?? OverlayRowSpacing.defaultValue
-        overlayRomanizationScale = (defaults.object(forKey: Keys.overlayRomanizationScale) as? Double)
-            ?? OverlayRowFontScale.Item.romanization.defaultValue
-        overlayTranslationScale = (defaults.object(forKey: Keys.overlayTranslationScale) as? Double)
-            ?? OverlayRowFontScale.Item.translation.defaultValue
-        overlayNextLineScale = (defaults.object(forKey: Keys.overlayNextLineScale) as? Double)
-            ?? OverlayRowFontScale.Item.nextLine.defaultValue
         showLyricsInMenuBar = (defaults.object(forKey: Keys.showLyricsInMenuBar) as? Bool) ?? false
         showLyricsInTouchBar = (defaults.object(forKey: Keys.showLyricsInTouchBar) as? Bool) ?? false
         touchBarLyricsKaraoke = (defaults.object(forKey: Keys.touchBarLyricsKaraoke) as? Bool) ?? Self.defaultTouchBarLyricsKaraoke
@@ -2585,13 +2244,6 @@ final class AppSettings: ObservableObject {
         // 夹进设置页 Stepper 的区间(0.05~2 秒):导入 / 手改成 0 或负数时,提前 / 延后快捷键会没反应或反过来。
         lyricsOffsetStepMs = min(max((defaults.object(forKey: Keys.lyricsOffsetStepMs) as? Int) ?? 200, 50), 2000)
         manualPickLocksLyrics = (defaults.object(forKey: Keys.manualPickLocksLyrics) as? Bool) ?? false
-        textStrokeEnabled = (defaults.object(forKey: Keys.textStrokeEnabled) as? Bool) ?? ColorTheme.defaultTheme.textStrokeEnabled
-        overlayBackgroundGlass = (defaults.object(forKey: Keys.overlayBackgroundGlass) as? Bool) ?? false
-        overlayRainbow = (defaults.object(forKey: Keys.overlayRainbow) as? Bool) ?? false
-        overlayGlassIntensity = defaults.string(forKey: Keys.overlayGlassIntensity)
-            .flatMap(OverlayGlassIntensity.init(rawValue:)) ?? .default
-        textStrokeColorHex = defaults.string(forKey: Keys.textStrokeColorHex) ?? ColorTheme.defaultTheme.textStrokeColorHex
-        textStrokeWidth = defaults.string(forKey: Keys.textStrokeWidth).flatMap(OverlayTextStrokeWidth.init(rawValue:)) ?? .default
         lockPosition = (defaults.object(forKey: Keys.lockPosition) as? Bool) ?? false
         overlayFollowsActiveScreen = defaults.bool(forKey: Keys.overlayFollowsActiveScreen)
         floatingLyricsFontSize = (defaults.object(forKey: Keys.floatingLyricsFontSize) as? Double) ?? FloatingLyricsStyle.defaultFontSize
@@ -2609,6 +2261,12 @@ final class AppSettings: ObservableObject {
         floatingLyricsSnapsToCenter = (defaults.object(forKey: Keys.floatingLyricsSnapsToCenter) as? Bool) ?? true
         // 默认开,同 `FloatingLyricsStyle.defaultAdaptiveShadow`(功能清单的生成脚本按这里的字面量核默认值,selftest 核两处一致)。
         floatingLyricsAdaptiveShadow = (defaults.object(forKey: Keys.floatingLyricsAdaptiveShadow) as? Bool) ?? true
+        floatingLyricsTranslationScale = (defaults.object(forKey: Keys.floatingLyricsTranslationScale) as? Double)
+            ?? FloatingLyricsStyle.defaultTranslationScale
+        floatingLyricsTransliterationScale = (defaults.object(forKey: Keys.floatingLyricsTransliterationScale) as? Double)
+            ?? FloatingLyricsStyle.defaultTransliterationScale
+        floatingLyricsNextLineScale = (defaults.object(forKey: Keys.floatingLyricsNextLineScale) as? Double)
+            ?? FloatingLyricsStyle.defaultNextLineScale
         // 灵动岛那两个的**兜底不是 false,而是悬浮歌词那一份的值**(拆分时的
         // 迁移)。拆之前两个形态共用一份,老用户如果配的是"截屏时隐藏",拆完必须两边都还
         // 隐藏 —— 兜底写 false 的话,他的灵动岛会在某次升级后**悄悄开始出现在截图里**,而他
@@ -2718,6 +2376,7 @@ final class AppSettings: ObservableObject {
         lyricsWindowLineSpacing = Self.clamped((defaults.object(forKey: Keys.lyricsWindowLineSpacing) as? Double) ?? 1,
                                                to: LyricsWindowStyle.lineSpacingRange)
         lyricsWindowDepthBlur = (defaults.object(forKey: Keys.lyricsWindowDepthBlur) as? Bool) ?? true
+        lyricsWindowPrefersTransliteration = (defaults.object(forKey: Keys.lyricsWindowPrefersTransliteration) as? Bool) ?? false
         lyricsWindowDynamicBackground = (defaults.object(forKey: Keys.lyricsWindowDynamicBackground) as? Bool) ?? true
         lyricsWindowBackgroundBrightness = Self.clamped(
             (defaults.object(forKey: Keys.lyricsWindowBackgroundBrightness) as? Double)
@@ -2783,7 +2442,7 @@ final class AppSettings: ObservableObject {
         notchSecondaryFallback = defaults.string(forKey: Keys.notchSecondaryFallback)
             .flatMap(LyricSecondaryFallback.init(rawValue:)) ?? Self.defaultNotchSecondaryFallback
         // 字体三件:没存过一律落到默认常量;粗细的 rawValue 被手改坏时同样走兜底,不让一个坏字符串
-        // 把灵动岛歌词变成随机档(同 overlayFontWeight 那条)。
+        // 把灵动岛歌词变成随机档。
         notchFontFamilyName = defaults.string(forKey: Keys.notchFontFamilyName) ?? Self.defaultNotchFontFamilyName
         notchFontWeight = defaults.string(forKey: Keys.notchFontWeight)
             .flatMap(OverlayFontWeight.init(rawValue:)) ?? Self.defaultNotchFontWeight
@@ -2797,20 +2456,6 @@ final class AppSettings: ObservableObject {
         notchFollowsActiveScreen = (defaults.object(forKey: Keys.notchFollowsActiveScreen) as? Bool)
             ?? Self.defaultNotchFollowsActiveScreen
         notchScreenID = defaults.string(forKey: Keys.notchScreenID) ?? Self.defaultNotchScreenID
-        fontFamilyName = defaults.string(forKey: Keys.fontFamilyName) ?? Self.defaultFontFamilyName
-        // 手改过、旧版写下的越界值夹回滑杆的范围,不然窗口按它画、滑杆却顶在头上。
-        let storedFontSize = (defaults.object(forKey: Keys.fontSize) as? Double) ?? Self.defaultFontSize
-        fontSize = min(max(storedFontSize, Self.overlayFontSizeRange.lowerBound), Self.overlayFontSizeRange.upperBound)
-        // 没存过(老用户 / 全新安装)一律落到 Self.defaultOverlayFontWeight。rawValue 被手改坏时也走这条兜底,
-        // 不让一个坏字符串把悬浮歌词的字重变成随机档。
-        overlayFontWeight = defaults.string(forKey: Keys.overlayFontWeight)
-            .flatMap(OverlayFontWeight.init(rawValue:)) ?? Self.defaultOverlayFontWeight
-        // 默认 488pt(从 640 改下来 —— 用户把自己在用的这一版悬浮歌词配置定为默认,
-        // 他的宽度调整条停在 488)。 宽度**不在**「恢复默认」的范围里(跟锁定位置一起排除,
-        // 见 OverlayStyleDefaults.restoreTextAndColors 的头注),所以这个数字只对新装 / 没存过
-        // 这个键的配置生效。合法区间的唯一真源是 OverlayStyleWidth.range(300…1400)。
-        let storedWidth = (defaults.object(forKey: Keys.overlayWidth) as? Double) ?? 488
-        overlayWidth = min(max(storedWidth, OverlayStyleWidth.range.lowerBound), OverlayStyleWidth.range.upperBound)
         // 手改过、导入的越界值夹回滑杆的范围(同悬浮歌词宽度),不然窗口按它画、滑杆顶在头上。
         let notchRange = NotchWidthBounds.storageRange
         let storedNotchWidth = (defaults.object(forKey: Keys.notchContentWidth) as? Double) ?? Self.defaultNotchContentWidth
@@ -2822,30 +2467,6 @@ final class AppSettings: ObservableObject {
         notchExpandedContentWidth = min(max(storedNotchExpanded, notchRange.lowerBound), notchRange.upperBound)
         notchCornerRadius = (defaults.object(forKey: Keys.notchCornerRadius) as? Double) ?? Self.defaultNotchCornerRadius
         notchExpandedCornerRadius = (defaults.object(forKey: Keys.notchExpandedCornerRadius) as? Double) ?? Self.defaultNotchExpandedCornerRadius
-        foregroundColorHex = defaults.string(forKey: Keys.foregroundColorHex) ?? ColorTheme.defaultTheme.foregroundColorHex
-        backgroundColorHex = defaults.string(forKey: Keys.backgroundColorHex) ?? ColorTheme.defaultTheme.backgroundColorHex
-        followsCoverArt = (defaults.object(forKey: Keys.followsCoverArt) as? Bool) ?? Self.defaultFollowsCoverArt
-        // 没存过时:全新安装取默认值;升级上来的老用户(存过未唱色 = 启动过)沿用当时的缺省 false,
-        // 否则他们的未唱色会在升级后突然改成封面色。
-        let storedUnsungFollows = defaults.object(forKey: Keys.karaokeUnsungFollowsCoverArt) as? Bool
-        let unsungFollows = storedUnsungFollows
-            ?? (defaults.string(forKey: Keys.karaokeUnsungColorHex) == nil ? Self.defaultKaraokeUnsungFollowsCoverArt : false)
-        karaokeUnsungFollowsCoverArt = unsungFollows
-        // 推出来的值当场落盘:判据看的是未唱色存没存过,之后哪一处写了未唱色,下次启动就推成另一个值。
-        if storedUnsungFollows == nil { defaults.set(unsungFollows, forKey: Keys.karaokeUnsungFollowsCoverArt) }
-        // 这里还不能读 foregroundColorHex 算真正的默认值——Swift 的类初始化规则是"所有
-        // 存储属性都赋过值之前不能读 self 的任何属性",哪怕那个属性在**这同一个 init() 里**
-        // 已经在上面赋过值了。真正的派生挪到 init() 末尾(那时所有属性都已就绪,`recomputeFonts()`
-        // 等其它派生值也是在那里算的)——这里先存一下"到底存没存过",用一个占位值顶着。
-        let storedKaraokeUnsungColorHex = defaults.string(forKey: Keys.karaokeUnsungColorHex)
-        karaokeUnsungColorHex = storedKaraokeUnsungColorHex ?? "#FFFFFF59"
-        if let json = defaults.string(forKey: Keys.customColorThemesJSON),
-           let data = json.data(using: .utf8),
-           let themes = try? JSONDecoder().decode([ColorTheme].self, from: data) {
-            customColorThemes = themes
-        } else {
-            customColorThemes = []
-        }
         if let json = defaults.string(forKey: Keys.browserPlatformPairsJSON),
            let data = json.data(using: .utf8),
            let pairs = try? JSONDecoder().decode([String: Set<String>].self, from: data) {
@@ -2868,58 +2489,12 @@ final class AppSettings: ObservableObject {
             browserJSVerifiedAt = [:]
         }
         // didSet 对属性在自己 init() 里的这次赋值不会触发(Swift 语义:属性观察者不响应
-        // "首次赋初值"这一步),不能赌它会连带把上面 7 个缓存值填对——显式调一次,幂等、
-        // 无副作用。
-        recomputeFonts()
+        // "首次赋初值"这一步),不能赌它会连带把派生的字体填对——显式调一次,幂等、无副作用。
         recomputeNotchFonts()
-        foregroundColor = Color(hexWithAlpha: foregroundColorHex, fallback: .white)
-        backgroundColor = Color(hexWithAlpha: backgroundColorHex, fallback: .clear)
-        backgroundIsVisible = Self.backgroundVisible(hex: backgroundColorHex, glass: overlayBackgroundGlass)
-        textStrokeColor = Color(hexWithAlpha: textStrokeColorHex, fallback: .black.opacity(0.65))
-        // 没存过这个键(全新装这个字段 / 老用户升级)才在这里补上真正的默认值——现在所有
-        // 属性都已经赋过值,读 foregroundColorHex 是安全的(上面 storedKaraokeUnsungColorHex
-        // 那条注释解释了为什么不能在加载阶段就读)。这一次赋值是 init() 里的第二次赋值,
-        // didSet 会正常触发,顺带把下面这行要设的 karaokeUnsungColor 设好——但为了这里的
-        // 意图一目了然,仍然显式再设一遍,不依赖 didSet 的副作用。
-        // 文字色还是默认那一套时,未唱色取「默认」主题里的值,全新安装的样子才等于那一套主题;
-        // 老用户改过文字色的,仍按他的文字色淡化。
-        if storedKaraokeUnsungColorHex == nil {
-            let defaultTheme = ColorTheme.defaultTheme
-            karaokeUnsungColorHex = foregroundColorHex == defaultTheme.foregroundColorHex
-                ? defaultTheme.karaokeUnsungColorHex
-                : AppSettings.dimmedForegroundHex(foregroundColorHex)
-        }
-        karaokeUnsungColor = Color(hexWithAlpha: karaokeUnsungColorHex, fallback: .white.opacity(0.35))
         // 顺手把功能改名/删除之后遗留下来的死键清掉(名单和理由见
         // ConfigPortability.obsoleteDefaultsKeys)。放在最后:上面那些读取全部完成之后再动
         // UserDefaults,不会影响本次启动读到的任何值。
         ConfigPortability.pruneObsoleteDefaults()
-        // 老版本启动过必然存过未唱色(那时 init 末尾那次赋值会落盘),拿它区分"升级"和"全新安装"。
-        migrateLegacyBuiltInTheme(hadPriorLaunch: storedKaraokeUnsungColorHex != nil)
-    }
-
-    /// 内置主题换过一轮(04 章决策 34),旧的六套不再出现在列表里。升级后第一次启动时,如果当前配色
-    /// 正好是旧的某一套,就用原名存进「我的配色主题」,用户换走之后还能换回来。只跑一次;全新安装不跑
-    /// (新装的默认配色跟旧「黑字描边」四个字段相同,跑了会平白多出一套);当前配色已经是某套新预设或
-    /// 某个自存主题、或已有同名自存主题时不存。存的是用户此刻看到的完整配色(含未唱色与跟随封面),
-    /// 不是旧预设的四个字段。
-    private func migrateLegacyBuiltInTheme(hadPriorLaunch: Bool) {
-        guard !defaults.bool(forKey: Keys.legacyBuiltInThemesMigrated) else { return }
-        defaults.set(true, forKey: Keys.legacyBuiltInThemesMigrated)
-        guard hadPriorLaunch else { return }
-        let legacy = ColorTheme.legacyBuiltInPresets.first {
-            $0.matchesLegacyFields(
-                foregroundHex: foregroundColorHex, backgroundHex: backgroundColorHex,
-                strokeEnabled: textStrokeEnabled, strokeHex: textStrokeColorHex)
-        }
-        guard let legacy else { return }
-        let current = ColorTheme.current(self)
-        let known = ColorTheme.builtInPresets + customColorThemes
-        guard !known.contains(where: { $0.hasSameColors(as: current) || $0.name == legacy.name }) else { return }
-        customColorThemes.append(ColorTheme.current(self, name: legacy.name))
-        // 显式落盘:这个方法从 init 里调,别依赖 didSet 在这里一定会触发。
-        let json = (try? JSONEncoder().encode(customColorThemes)).flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
-        defaults.set(json, forKey: Keys.customColorThemesJSON)
     }
 
     // 把 lyricsOffsetStepMs(毫秒)格式成"0.2"/"0.05"/"1.0"这种干净的秒数文案——

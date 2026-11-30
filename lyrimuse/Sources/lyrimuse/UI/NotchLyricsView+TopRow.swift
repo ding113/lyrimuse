@@ -25,7 +25,7 @@ extension NotchLyricsView {
     var notchSeam: some View {
         ZStack {
             if controller.notchWidth > 0, controller.hasTrack {
-                Text(verbatim: "Lyrimuse")
+                Text(verbatim: LyrimuseIdentity.displayName)
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .foregroundStyle(seamTextColor)
                     .padding(.horizontal, 9)

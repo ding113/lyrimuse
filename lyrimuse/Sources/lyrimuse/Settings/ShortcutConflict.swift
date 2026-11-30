@@ -40,7 +40,7 @@ enum ShortcutConflict {
             case .otherHotkey:
                 return L10n.t("请更换组合，或先清除该项")
             case .mainMenu:
-                return L10n.t("请更换组合，否则 Lyrimuse 位于前台时，按下该组合会同时触发菜单中的对应项")
+                return L10n.t("请更换组合，否则 Cantilena 位于前台时，按下该组合会同时触发菜单中的对应项")
             case .system:
                 return L10n.t("请更换组合。系统占用的组合无法注册，录制后也不会生效；如需使用，请先在「系统设置 → 键盘 → 键盘快捷键」中关闭系统的对应项")
             }

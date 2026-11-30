@@ -316,10 +316,10 @@ struct OnboardingView: View {
             }
         }
         .onPreferenceChange(OnboardingIconCenterKey.self) { welcomeIconCenter = $0 }
-        // 窗口标题跟着界面语言走。App.swift 里 `Window(L10n.t("欢迎使用 Lyrimuse"), id:)`
+        // 窗口标题跟着界面语言走。App.swift 里 `Window(L10n.t("欢迎使用 Cantilena"), id:)`
         // 的那个标题在 scene 构造时**只求值一次**,用户在第一步把语言切成英文之后它还是
         // 中文;`.navigationTitle` 每次重算 body 都会重新应用,正好补上这一处。
-        .navigationTitle(L10n.t("欢迎使用 Lyrimuse"))
+        .navigationTitle(L10n.t("欢迎使用 Cantilena"))
         // 见 `currentStep` 头注:这一条负责把 `step` 这个**存储值**拉回合法区间(设置窗口
         // 同时开着、改了播放器集合时 steps 会变短)。渲染那一刻的安全由 currentStep 兜。
         .onChange(of: steps.count) { _, newCount in
@@ -513,7 +513,7 @@ struct OnboardingView: View {
                 }
                 .accessibilityHidden(true)
                 .onboardingReveal(0, when: welcomeRevealed, instant: true)
-            Text(L10n.t("欢迎使用 Lyrimuse"))
+            Text(L10n.t("欢迎使用 Cantilena"))
                 .font(.system(size: 26, weight: .bold))
                 .multilineTextAlignment(.center)
                 // 月桂冠伸到图标下面约 40pt,标题让开它。
@@ -561,7 +561,7 @@ struct OnboardingView: View {
                     .toggleStyle(.switch)
                     .controlSize(.mini)
             }
-            .help(L10n.t("用于改进 Lyrimuse：版本、系统、用了哪些功能和崩溃报告，不含歌名和账号"))
+            .help(L10n.t("用于改进 Cantilena：版本、系统、用了哪些功能和崩溃报告，不含歌名和账号"))
             .padding(.leading, 14)
             .padding(.trailing, 10)
             .padding(.vertical, 7)
@@ -569,7 +569,7 @@ struct OnboardingView: View {
                                       fallbackStroke: Color.primary.opacity(0.08))
             .padding(.top, 10)
             .onboardingReveal(4, when: welcomeRevealed)
-            // 一句不阻断的告知 + 链接,正文在 README(见 LegalNotices 头注),设置「关于」页
+            // 一句不阻断的告知 + 链接,正文在 README(见 LegalNotices 头注),「帮助」菜单(主菜单和菜单栏右键菜单)
             // 还有同一个入口。刻意**不做**阻断式的「接受」页:引导的原则是介绍性内容不锁下一步,GPL 个人
             // 工具也没有需要「接受」的条款 —— 「接受版本号存偏好」那套是分发渠道场景的产物。
             HStack(spacing: 4) {
@@ -596,7 +596,7 @@ struct OnboardingView: View {
                 .font(.title2.bold())
                 .onboardingReveal(0)
             // 这句不逐个列播放器名:网格里的卡片就是完整清单,文案里再列一遍每加一家就得回来改。
-            Text(L10n.t("Lyrimuse 将显示正在播放的 App 的歌词，之后可随时在设置中更改"))
+            Text(L10n.t("Cantilena 将显示正在播放的 App 的歌词，之后可随时在设置中更改"))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
@@ -674,7 +674,7 @@ struct OnboardingView: View {
             Text(L10n.t("YouTube Music 使用哪个浏览器？"))
                 .font(.title2.bold())
                 .onboardingReveal(0)
-            Text(L10n.t("YouTube Music 在浏览器中播放，Lyrimuse 需通过所用浏览器读取播放进度。请选择常用的浏览器（可多选），随后在系统授权请求中选择「允许」。之后可在设置的「播放器 › 网页版」中更改"))
+            Text(L10n.t("YouTube Music 在浏览器中播放，Cantilena 需通过所用浏览器读取播放进度。请选择常用的浏览器（可多选），随后在系统授权请求中选择「允许」。之后可在设置的「播放器 › 网页版」中更改"))
                 .foregroundStyle(.secondary)
                 .onboardingReveal(1)
             if candidates.isEmpty {
@@ -827,9 +827,9 @@ struct OnboardingView: View {
                     accessibilityRow
                 }
                 setupDivider
-                setupRow(icon: "power", tint: .secondary, title: L10n.t("开机时自动启动 Lyrimuse"), subtitle: nil) {
+                setupRow(icon: "power", tint: .secondary, title: L10n.t("开机时自动启动 Cantilena"), subtitle: nil) {
                     // 标题传给开关本身再 labelsHidden:视觉不变,旁白读得出这是哪个开关。
-                    Toggle(L10n.t("开机时自动启动 Lyrimuse"), isOn: $settings.launchAtLoginEnabled)
+                    Toggle(L10n.t("开机时自动启动 Cantilena"), isOn: $settings.launchAtLoginEnabled)
                         .labelsHidden()
                         .toggleStyle(.switch)
                 }
@@ -956,7 +956,7 @@ struct OnboardingView: View {
         }
         let trackTargets = pendingAutomation.filter { $0.automationUse == .readsTrack }
         if !trackTargets.isEmpty {
-            lines.append(L10n.formatNames(L10n.t("自动化权限可让 Lyrimuse 准确识别%@正在播放的歌曲，并可在歌词上直接控制播放"),
+            lines.append(L10n.formatNames(L10n.t("自动化权限可让 Cantilena 准确识别%@正在播放的歌曲，并可在歌词上直接控制播放"),
                                 automation.playerNames(trackTargets)))
         }
         if !fdaTargets.isEmpty, fullDiskAccess.grant(fdaTargets) != .granted {

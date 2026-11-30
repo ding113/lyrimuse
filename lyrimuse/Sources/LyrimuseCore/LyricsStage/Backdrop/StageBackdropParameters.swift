@@ -20,6 +20,10 @@ public enum StageBackdropColorScheme: String, Codable, Sendable, CaseIterable {
 /// 后叠」拟合出来的对比度 1.07、饱和 2.3 这里不用:Metal 版照 AM 的顺序先叠后模糊。iOS 那几家(Lyricify / YouLy+)的
 /// 周期是 120 / 70 / 90 秒,比例相同、绝对值差一倍,要对照 iOS 时改 `models[i].timeScale`。
 ///
+/// 2026-11-30 起按「离 Apple Music 原版最近」补齐(`docs/research/lyrics-rewrite/20-am-parity-backdrop.md`,审计第 43–47 条):
+/// 饱和度和模糊按窗口宽窄分档、扭曲改到模糊之后、换封面 0.5 秒线性、换歌按歌名哈希定起始转角、暗 / 亮两套系数跟 App
+/// 的外观走。这些值都在下面有名字,等录屏校准时只改数字。
+///
 /// 调参:`<数据目录>/lyrimuse-stage-backdrop.json`(`StageBackdropTuning`)里写了哪个键就覆盖哪个,没写的不动;
 /// `models` 按下标逐份合并(`[{}, {"timeScale": 70}]` 只改第二份的周期)。视图按 mtime 每秒看一次这个文件,存盘即生效。
 public struct StageBackdropParameters: Codable, Equatable, Sendable {
@@ -56,10 +60,12 @@ public struct StageBackdropParameters: Codable, Equatable, Sendable {
 
     // MARK: - 与 Music.app uniform 同名
 
-    /// 网格扭曲的时间尺度(秒):扭曲各分量的相位 = 角频率 × time / meshWarpTimeScale。越大扭得越慢。
-    /// 5 取自 Lyricify-Backgrounds 着色器里同名常量(它的 iOS 歌词态网格 10 秒往返一次)。
+    /// 网格扭曲的时间尺度(秒,AM 的 `meshWarpTimeScale`):扭曲在原样和扭满之间往返,一个来回 2 × meshWarpTimeScale 秒
+    /// (`StageBackdropMeshWarp.phase`)。5 取自 Lyricify-Backgrounds 着色器里同名常量(iOS 歌词态 10 秒一个往返)。
+    /// 模糊之前那层正弦位移(`meshWarpAmplitude`,默认关)也按它定速度。
     public var meshWarpTimeScale = 5.0
-    /// 提饱和倍数,Rec.709 亮度权重,在 sRGB 编码值上算(同 AM)。
+    /// 提饱和倍数(宽窗口那一档),Rec.709 亮度权重,在 sRGB 编码值上算(同 AM)。2.4 是原版从 AM 的渲染器读到、
+    /// 注释写明「宽窗口那一档」的值;窄窗口那一档见 `portraitSaturation`。
     public var saturation = 2.4
     /// 混白:颜色朝白插这么多(压黑之后)。
     public var whiteScrimAlpha = 0.1
@@ -84,11 +90,13 @@ public struct StageBackdropParameters: Codable, Equatable, Sendable {
     public var clockwise = true
     /// 每往上一份副本多压暗的比例(`AMBackdrop` 0.65 → 0.6425 → 0.635,相对第一份每份约 1.15%)。
     public var modelShadeStep = 0.0115
-    /// 网格扭曲的位移幅度(单位同 `Model`,视图长边一半 = 1)。0 = 不扭。
-    public var meshWarpAmplitude = 0.07
-    /// 网格扭曲的空间频率倍数(越大起伏越密)。
+    /// 模糊之前那层低频正弦位移的幅度(单位同 `Model`,视图长边一半 = 1)。这是 Lyrimuse 自己加的;AM(照 Lyricify)
+    /// 扭的是模糊之后的画面(`meshWarpStrength` 那一套),所以默认 0 = 关,留着只为对照。
+    public var meshWarpAmplitude = 0.0
+    /// 上面那层正弦位移的空间频率倍数(越大起伏越密)。
     public var meshWarpFrequency = 1.0
-    /// 模糊 σ(点)。AM 按绝对点数取、不随窗口缩放(`AMBackdrop.blurSigmaPoints`)。
+    /// 模糊 σ(点,宽窗口那一档)。AM 按绝对点数取、不随窗口缩放(`AMBackdrop.blurSigmaPoints`);窄窗口那一档见
+    /// `portraitBlurSigmaPoints`。
     public var blurSigmaPoints = 120.0
     /// 大于 0 时 σ 按视图宽度折算:σ = blurSigmaPoints × 宽 / blurReferenceWidth(`AMBackdrop.referenceWidth` 是 1100)。
     public var blurReferenceWidth = 0.0
@@ -97,8 +105,11 @@ public struct StageBackdropParameters: Codable, Equatable, Sendable {
     public var offscreenPointsPerTexel = 7.0
     /// 副本边缘的羽化宽度(离屏纹素)。0 = 硬边。
     public var edgeFeatherTexels = 1.0
-    /// 换封面的交叉过渡时长(秒,ease-in-out);在模糊之前按 `textureTransitionMix` 混新旧两张封面。
-    public var textureTransitionDuration = 0.6
+    /// 换封面的交叉过渡时长(秒);在模糊之前按 `textureTransitionMix` 混新旧两张封面。0.5 秒线性取自 Lyricify
+    /// (AM 的时长和曲线都不知道,临时,审计第 45 条)。
+    public var textureTransitionDuration = 0.5
+    /// 过渡曲线:false = 线性(Lyricify),true = ease-in-out(cubic-bezier 0.42, 0, 0.58, 1)。
+    public var textureTransitionEasesInOut = false
     /// 切换暗 / 亮配色的过渡时长(秒)。
     public var colorSchemeTransitionDuration = 0.35
     /// 压红 / 蓝色表的强度(0 = 不过色表,1 = 照 `AMBackdrop.lutCorrect`)。
@@ -107,6 +118,50 @@ public struct StageBackdropParameters: Codable, Equatable, Sendable {
     public var ditherStrength = 1.0
     /// 背景帧率上限。
     public var framesPerSecond = 30.0
+
+    // MARK: 按窗口宽窄分档(审计第 43 条)
+
+    /// 窄窗口那一档的提饱和倍数。宽窗口那一档是 `saturation`(2.4)。窄窗口的值原版没留下,取 YouLy+ iPad 背景歌词态
+    /// 竖屏的 2.0:它横屏那一档正好也是 2.4、模糊 σ 120 点,跟原版从 AM 读到的宽窗口两项一致。
+    public var portraitSaturation = 2.0
+    /// 窄窗口那一档的模糊 σ(点):YouLy+ 歌词态竖屏 85(横屏 120 = `blurSigmaPoints`)。
+    public var portraitBlurSigmaPoints = 85.0
+    /// 宽窄的分界(宽 / 高):高于它按宽窗口那一档(YouLy+ 按宽 > 高算横屏)。
+    public var orientationAspect = 1.0
+    /// 分界两侧这么宽的比例范围内两档平滑过渡(宽 / 高之差,中心在 `orientationAspect`),拖着改窗口比例时不跳。
+    public var orientationBlend = 0.1
+
+    // MARK: 网格扭曲(审计第 44 条,模糊之后)
+
+    /// 扭曲强度(0 = 不扭,1 = 控制点走满)。结构照 Lyricify 的歌词态「pinch」:控制点网格 → 规则网格上的 Catmull–Clark
+    /// 细分(极限是双三次 B 样条)→ 在原样和扭满之间按 smoothstep(三角波) 往返 → 扭的是已经模糊好的那张面。
+    /// 控制点数据是我们自己生成的(`StageBackdropMeshWarp.offsets`),不用 Lyricify 的预设(可能源自 Apple)。
+    public var meshWarpStrength = 1.0
+    /// 自己生成的那份控制点数据的幅度(视图宽 / 高为 1;`StageBackdropMeshWarp.offsets`)。0.24 时位移均方根约 0.11、
+    /// 最大约 0.23,落在 Lyricify 横屏预设的范围里(均方根 0.10–0.17)。待录屏校准。
+    public var meshWarpDisplacement = 0.24
+    /// 边上的控制点往外推多少(相对 `meshWarpDisplacement`):画面边上取样只往里收,不出模糊面。
+    public var meshWarpEdgePush = 0.25
+    /// 控制点网格的列数、行数(Lyricify 横屏 9×9、竖屏 6×6;我们两种方向都用 9×9,过分界时不换网格、画面不跳)。
+    public var meshWarpColumns = 9
+    public var meshWarpRows = 9
+    /// 扭曲时只取模糊面中间多大一块(宽窗口 / 窄窗口;Lyricify 横屏 0.8、竖屏 1),给控制点位移留边。
+    public var meshWarpLandscapeTextureScale = 0.8
+    public var meshWarpPortraitTextureScale = 1.0
+
+    // MARK: 换歌时的转角(审计第 46 条)
+
+    /// 换歌时新封面从哪个转角起转:true = 照原版按「歌手|歌名」的 FNV-1a 哈希定(`StageBackdropPhase`,同一首歌每次
+    /// 一样);false = 接着当前角度转。暂停时转动冻结(原版、AM 一样)。
+    public var phasePerTrack = true
+    /// 起转时刻对它取余(秒):三份周期 240 / 140 / 180 的最小公倍数(原版 `AMBackdrop.cycle`)。
+    public var trackPhaseCycleSeconds = 5040.0
+
+    // MARK: 暗 / 亮两套系数(审计第 47 条)
+
+    /// 背景的暗 / 亮配色跟 App 的外观走(浅色 → `factorForLightMode`),同 AM 的背景按外观分两套系数。
+    /// 歌词窗口本身固定深色(白字)不变。false = 只认嵌入方设的 `colorScheme`。
+    public var followsAppAppearance = true
 
     // MARK: 低频脉冲(「随音乐律动」,`StageBackdropPulseFollower`)
 
@@ -179,6 +234,18 @@ public struct StageBackdropParameters: Codable, Equatable, Sendable {
         p.offscreenPointsPerTexel = clamp(p.offscreenPointsPerTexel, 1, 64, d.offscreenPointsPerTexel)
         p.edgeFeatherTexels = clamp(p.edgeFeatherTexels, 0, 8, d.edgeFeatherTexels)
         p.textureTransitionDuration = clamp(p.textureTransitionDuration, 0, 10, d.textureTransitionDuration)
+        p.portraitSaturation = clamp(p.portraitSaturation, 0, 8, d.portraitSaturation)
+        p.portraitBlurSigmaPoints = clamp(p.portraitBlurSigmaPoints, 0, 2000, d.portraitBlurSigmaPoints)
+        p.orientationAspect = clamp(p.orientationAspect, 0.1, 10, d.orientationAspect)
+        p.orientationBlend = clamp(p.orientationBlend, 0, 4, d.orientationBlend)
+        p.meshWarpStrength = clamp(p.meshWarpStrength, 0, 2, d.meshWarpStrength)
+        p.meshWarpDisplacement = clamp(p.meshWarpDisplacement, 0, 0.5, d.meshWarpDisplacement)
+        p.meshWarpEdgePush = clamp(p.meshWarpEdgePush, 0, 1, d.meshWarpEdgePush)
+        p.meshWarpColumns = min(StageBackdropMeshWarp.maxSide, max(2, p.meshWarpColumns))
+        p.meshWarpRows = min(StageBackdropMeshWarp.maxSide, max(2, p.meshWarpRows))
+        p.meshWarpLandscapeTextureScale = clamp(p.meshWarpLandscapeTextureScale, 0.1, 1, d.meshWarpLandscapeTextureScale)
+        p.meshWarpPortraitTextureScale = clamp(p.meshWarpPortraitTextureScale, 0.1, 1, d.meshWarpPortraitTextureScale)
+        p.trackPhaseCycleSeconds = clamp(p.trackPhaseCycleSeconds, 1, 1_000_000, d.trackPhaseCycleSeconds)
         p.colorSchemeTransitionDuration = clamp(p.colorSchemeTransitionDuration, 0, 10, d.colorSchemeTransitionDuration)
         p.gradeStrength = clamp(p.gradeStrength, 0, 1, d.gradeStrength)
         p.ditherStrength = clamp(p.ditherStrength, 0, 4, d.ditherStrength)

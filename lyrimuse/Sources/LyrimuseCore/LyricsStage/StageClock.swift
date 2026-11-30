@@ -4,8 +4,11 @@ import Foundation
 ///
 ///     t_lyrics = 锚点外推(progress + 经过时间 × rate) + 歌词偏移 − 输出设备延迟 + 外部修正
 ///
-/// 调用方每帧把「此刻播放器给的歌词时间」(已经外推、加了偏移、减了输出延迟)喂进来,这里只做两件事:
-/// - **平滑追赶**:新样本和外推值相差 < 0.5s 时用 τ=300ms 的低通慢慢追上;超过 0.5s(跳转、换歌)直接跳,并报告跳了。
+/// 调用方每帧把「此刻播放器给的歌词时间」(已经外推、加了偏移、减了输出延迟)喂进来,这里做三件事:
+/// - **平滑追赶**:新样本和外推值相差 < 0.5s 时只用 τ=300ms 的低通慢慢追上,不硬跳(AM 日志「difference is smaller than half
+///   a second, ignoring」,审计第 8 条);≥ 0.5s(跳转、换歌)直接跳,并报告跳了。
+/// - **点按后冻结**:点了一句之后 `lineTapProgressFreezeDuration` 内不采纳播放器给的时间,舞台从点的那一句行首自己往前走
+///   (AM 日志「less than 1 second since last tap, ignoring」);到点后照常追,差得远就跳过去(「Forcing an update」)。
 /// - **外部修正**:音频对齐组件(实时检测人声起点,估计整首歌词早了 / 晚了多少)通过 `applyExternalCorrection` 给一个
 ///   修正量,这里按时间常数和最大斜率缓慢靠过去,画面上看不出跳变。`currentCorrectionMs` 只读,调试用。
 ///
@@ -14,15 +17,10 @@ public struct StageClock: Equatable, Sendable {
     public struct Parameters: Codable, Equatable, Sendable {
         /// 追赶低通的时间常数(毫秒)。
         public var catchUpTauMs: Double = 300
-        /// 新样本和外推值相差超过这么多(毫秒)一定直接跳。
+        /// 新样本和外推值相差到这么多(毫秒)才硬跳;差得少只平滑追(AM 忽略 0.5s 以内的修正)。
         public var hardJumpThresholdMs: Double = 500
-        /// 跳转判定(AMLL 的 SeekDetector):播放中往前多走了 max(`seekForwardMinMs`, `seekForwardFactor` × 帧间隔)
-        /// 就算跳转;往回退超过 `seekBackwardToleranceMs` 一律算跳转(容差只吸收锚点重发的抖动)。停着时变化超过
-        /// `pausedSeekMs` 算跳转。
-        public var seekForwardMinMs: Double = 150
-        public var seekForwardFactor: Double = 0.5
-        public var seekBackwardToleranceMs: Double = 60
-        public var pausedSeekMs: Double = 150
+        /// 点了一句之后这么久(毫秒)不采纳播放器的时间(AM `lineTapProgressFreezeDuration`;日志里是 1 秒,待录屏核对)。
+        public var lineTapProgressFreezeDuration: Double = 1000
         /// 单帧 dt 上限(毫秒):掉帧、断点调试回来不会一下冲很远。
         public var maxFrameDtMs: Double = 50
         /// 外部修正的时间常数(毫秒)和最大斜率(每秒墙钟最多改多少秒歌词时间,0.35 = 歌词时间最多快 / 慢 35%)。
@@ -37,7 +35,7 @@ public struct StageClock: Equatable, Sendable {
     public struct Tick: Equatable, Sendable {
         /// 平滑后的歌词时间,已叠外部修正(毫秒)。
         public var timeMs: Double
-        /// 这一帧是硬跳(跳转、换歌、首帧)。
+        /// 这一帧是硬跳(跳转、换歌、首帧、点按)。
         public var jumped: Bool
         /// 夹过上限的帧间隔(毫秒)。
         public var dtMs: Double
@@ -53,6 +51,10 @@ public struct StageClock: Equatable, Sendable {
     public private(set) var currentCorrectionMs: Double = 0
     /// 外部修正正在靠近的目标。
     public private(set) var correctionTargetMs: Double = 0
+    /// 点按冻结还剩多久(毫秒);> 0 时不采纳样本。
+    public private(set) var tapFreezeRemainingMs: Double = 0
+    /// 点按那一下还没报出去的硬跳。
+    private var pendingTapJump = false
 
     public init(parameters: Parameters = Parameters()) {
         self.parameters = parameters
@@ -83,9 +85,21 @@ public struct StageClock: Equatable, Sendable {
         if immediately { currentCorrectionMs = 0 }
     }
 
-    /// 换歌、跳转等场合:下一帧直接用样本,不追赶。
+    /// 换歌、跳转等场合:下一帧直接用样本,不追赶;点按冻结也作废。
     public mutating func invalidate() {
         initialized = false
+        tapFreezeRemainingMs = 0
+        pendingTapJump = false
+    }
+
+    /// 点了一句:舞台时间(已叠外部修正的那个)当场落到 `timeMs`,下一帧报一次硬跳(锚可以往回走、远了整页滚过去);
+    /// 之后 `lineTapProgressFreezeDuration` 内不采纳样本,自己按速率往前走。
+    public mutating func tap(toMs timeMs: Double) {
+        guard timeMs.isFinite else { return }
+        smoothedMs = timeMs - currentCorrectionMs
+        initialized = true
+        tapFreezeRemainingMs = max(0, parameters.lineTapProgressFreezeDuration)
+        pendingTapJump = true
     }
 
     /// 走一帧。`sampleMs` 是此刻播放器给的歌词时间;`playing` 为假时只追样本不外推。
@@ -101,18 +115,20 @@ public struct StageClock: Equatable, Sendable {
             lastRate = effectiveRate
         }
         var jumped = false
-        if !initialized || !sampleMs.isFinite || rateChanged {
+        if pendingTapJump || tapFreezeRemainingMs > 0 {
+            // 点按冻结:不看样本,从点的那一刻按速率自己走。
+            jumped = pendingTapJump
+            pendingTapJump = false
+            if !jumped { smoothedMs += elapsed * effectiveRate }
+            tapFreezeRemainingMs = max(0, tapFreezeRemainingMs - elapsed)
+        } else if !initialized || !sampleMs.isFinite || rateChanged {
             smoothedMs = sampleMs.isFinite ? sampleMs : smoothedMs
             initialized = true
             jumped = true
         } else {
             let predicted = smoothedMs + elapsed * effectiveRate
             let error = sampleMs - predicted
-            let forwardLimit = playing
-                ? max(parameters.seekForwardMinMs, parameters.seekForwardFactor * min(elapsed, 800))
-                : parameters.pausedSeekMs
-            if abs(error) > parameters.hardJumpThresholdMs || error > forwardLimit
-                || error < -max(parameters.seekBackwardToleranceMs, playing ? 0 : parameters.pausedSeekMs) {
+            if abs(error) >= parameters.hardJumpThresholdMs {
                 smoothedMs = sampleMs
                 jumped = true
             } else {

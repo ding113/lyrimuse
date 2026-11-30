@@ -175,6 +175,27 @@ func TestSwiftAggregationOrderMatchesDefaultPriority(t *testing.T) {
 	}
 }
 
+// 按部分覆盖的名次(lyricsagg.FeaturePriority):设置页「歌词来源」卡的说明写着译文的顺序,Swift 那边的
+// LyricsSource.translationAggregationOrder 必须跟聚合器的译文那张表同序(2026-11-30 用户定:网易云 › QQ › Apple Music › 其余)。
+func TestSwiftTranslationOrderMatchesFeaturePriority(t *testing.T) {
+	const swiftPath = "../lyrimuse/Sources/lyrimuse/Settings/FeatureSettingsStore.swift"
+	swiftRaw, err := os.ReadFile(swiftPath)
+	if err != nil {
+		t.Skipf("读不到 %s: %v", swiftPath, err)
+	}
+	m := regexp.MustCompile(`translationAggregationOrder: \[LyricsSource\] = \[([^\]]*)\]`).FindStringSubmatch(string(swiftRaw))
+	if m == nil {
+		t.Fatal("Swift 侧找不到 LyricsSource.translationAggregationOrder")
+	}
+	var swift []string
+	for _, tok := range regexp.MustCompile(`\.(\w+)`).FindAllStringSubmatch(m[1], -1) {
+		swift = append(swift, tok[1])
+	}
+	if want := lyricsagg.FeaturePriority["translation"]; !slices.Equal(swift, want) {
+		t.Errorf("译文名次对不上:\n  App:    %v\n  聚合器: %v", swift, want)
+	}
+}
+
 // 源特有的失败原因代码必须在**两处**消费面都接上:搜索弹窗的
 // `lyricSourceFailureReasons`(searchcli.go)和设置页测试按钮的那个 switch
 // (testlyricsourcescli.go)。

@@ -560,126 +560,99 @@ func runWebLyricsTests() {
                     "网页歌词: .local 名字不分大小写")
     }
 
-    // ---- OBS 消息 ----
+    // ---- OBS 输出(歌词舞台画好推画面,15 章)----
     do {
-        expectEqual(WebLyricsObsPayload.obsTimelineMs(timelineMs: 10_000, bundleID: "com.apple.Music", playerOffsets: [:], globalOffsetMs: 180),
-                    9_820, "网页歌词: OBS 扣掉「全部播放器」那档(耳机延迟)")
-        expectEqual(WebLyricsObsPayload.obsTimelineMs(timelineMs: 10_000, bundleID: "com.google.Chrome",
-                                                      playerOffsets: ["com.google.Chrome": 400], globalOffsetMs: 180),
-                    10_000, "网页歌词: 这个播放器单独配过偏移时照常算")
-        expectEqual(WebLyricsObsPayload.obsTimelineMs(timelineMs: 10_000, bundleID: nil, playerOffsets: ["x": 1], globalOffsetMs: 180),
-                    9_820, "网页歌词: 不知道是哪个播放器时按「全部」那档扣")
-        expectEqual(WebLyricsObsPayload.cssColor(red: 1, green: 0.5, blue: 0, alpha: 0.35), "rgba(255,128,0,0.35)", "网页歌词: CSS 颜色")
-        expectEqual(WebLyricsObsPayload.cssColor(red: 2, green: -1, blue: 0, alpha: 3), "rgba(255,0,0,1.0)", "网页歌词: CSS 颜色夹值")
-        expectEqual(OverlayFontWeight.allCases.map(WebLyricsObsPayload.cssWeight), [300, 400, 500, 600, 700, 800], "网页歌词: 字重映射")
-        expectEqual(WebLyricsObsPayload.cssWeights(.semibold), [600, 400, 300, 400], "网页歌词: 读音 / 译文 / 下一句的字重照悬浮歌词的档位差")
-        let styleJSON = WebLyricsObsPayload.style(.init(
-            fontFamily: "", fontSize: 31, weights: [600, 400, 300, 400], sung: "rgba(0,0,0,1.0)", unsung: "rgba(0,0,0,0.55)",
-            stroke: nil, card: nil, showRomanization: true, showTranslation: false, showNextLine: true, karaoke: true,
-            alignment: .leading, overflow: .scroll, spacing: .init(romanization: 4, translation: 6, nextLine: 99),
-            width: 640, hideWhenPaused: true, lineChangeAnimation: true, duetStageInset: 76, duetCenterInset: 84))
-        let styleObject = (try? JSONSerialization.jsonObject(with: Data(styleJSON.utf8))) as? [String: Any]
-        expectEqual(styleObject?["next"] as? Bool, true, "网页歌词: style 带下一句开关")
-        expectEqual(styleObject?["align"] as? String, "leading", "网页歌词: style 带对齐方式")
-        expectEqual(styleObject?["overflow"] as? String, "scroll", "网页歌词: style 带换行或滚动")
-        expectEqual(styleObject?["width"] as? Double, 640, "网页歌词: style 带悬浮歌词宽度")
-        expectEqual(styleObject?["hidePaused"] as? Bool, true, "网页歌词: style 带暂停时隐藏")
-        expectEqual(styleObject?["anim"] as? Bool, true, "网页歌词: style 带换句动画")
-        expectEqual(styleObject?["rainbow"] == nil, true, "网页歌词: 没选彩虹时 style 不带彩虹")
-        expectEqual(styleObject?["strokeWidth"] == nil, true, "网页歌词: 不描边时 style 不带描边粗细")
-        let rainbowJSON = WebLyricsObsPayload.style(.init(
-            fontFamily: "", fontSize: 31, weights: [600, 400, 300, 400], sung: "rgba(255,255,255,1.0)", unsung: "rgba(255,255,255,0.45)",
-            stroke: "rgba(0,0,0,0.9)", card: nil, showRomanization: true, showTranslation: false, showNextLine: true, karaoke: true,
-            alignment: .leading, overflow: .scroll, spacing: .init(romanization: 4, translation: 6, nextLine: 99),
-            width: 640, hideWhenPaused: true, lineChangeAnimation: true, duetStageInset: 76, duetCenterInset: 84, rainbow: true))
-        let rainbowObject = (try? JSONSerialization.jsonObject(with: Data(rainbowJSON.utf8))) as? [String: Any]
-        expectEqual(rainbowObject?["strokeWidth"] as? Double, 1.2, "网页歌词: 描边时 style 带描边粗细,默认档 1.2")
-        let thinJSON = WebLyricsObsPayload.style(.init(
-            fontFamily: "", fontSize: 31, weights: [600, 400, 300, 400], sung: "rgba(0,0,0,1.0)", unsung: "rgba(0,0,0,0.55)",
-            stroke: "rgba(255,255,255,1.0)", strokeWidth: .thin, card: nil, showRomanization: true, showTranslation: false,
-            showNextLine: true, karaoke: true, alignment: .leading, overflow: .wrap, spacing: .standard, width: 640,
-            hideWhenPaused: true, lineChangeAnimation: false, duetStageInset: 76, duetCenterInset: 84))
-        expectEqual(((try? JSONSerialization.jsonObject(with: Data(thinJSON.utf8))) as? [String: Any])?["strokeWidth"] as? Double,
-                    Double(OverlayTextStrokeWidth.thin.points), "网页歌词: 描边粗细跟悬浮歌词那一档")
-        let rainbow = rainbowObject?["rainbow"] as? [String: Any]
-        expectEqual((rainbow?["stops"] as? [String])?.count, RainbowLyrics.cycleStops.count,
-                    "网页歌词: 彩虹带一圈的色标(首尾同色)")
-        expectEqual((rainbow?["stops"] as? [String])?.first, (rainbow?["stops"] as? [String])?.last, "网页歌词: 彩虹色标首尾同色")
-        expectEqual(rainbow?["seconds"] as? Double, RainbowLyrics.cycleSeconds, "网页歌词: 彩虹带一圈的秒数")
-        expectEqual(rainbow?["unsung"] as? Double, RainbowLyrics.unsungOpacity, "网页歌词: 彩虹带未唱的透明度")
-        let duet = WebLyricsObsPayload.duetInsets(overlayWidth: 640, fontSize: 31)
-        expectEqual(duet.stage, Double(OverlayCardGeometry.duetStageInset(availableWidth: 600, fontSize: 31)),
-                    "网页歌词: 对唱舞台缩进同悬浮歌词(可用宽度 = 宽度 − 40)")
-        expectEqual(duet.center, Double(LyricDuetLayout.insets(for: .leading, availableWidth: 600, fontSize: 31).trailing),
-                    "网页歌词: 合唱两侧留白同悬浮歌词")
-        expectEqual(styleObject?["spacing"] as? [Double], [4, 6, OverlayRowSpacing.range.upperBound], "网页歌词: style 行距夹回范围")
-        expectEqual(styleObject?["scale"] as? [Double], [0.65, 0.7, 0.7], "网页歌词: style 不给比例时按默认副行字号")
-        let scaledJSON = WebLyricsObsPayload.style(.init(
-            fontFamily: "", fontSize: 31, weights: [600, 400, 300, 400], sung: "rgba(255,255,255,1.0)", unsung: "rgba(255,255,255,0.45)",
-            stroke: nil, card: nil, showRomanization: true, showTranslation: true, showNextLine: true, karaoke: true,
-            alignment: .leading, overflow: .wrap, spacing: .standard,
-            scale: .init(romanization: 0.5, translation: 0.9, nextLine: 2), width: 640, hideWhenPaused: false,
-            lineChangeAnimation: false, duetStageInset: 76, duetCenterInset: 84))
-        let scaled = (try? JSONSerialization.jsonObject(with: Data(scaledJSON.utf8))) as? [String: Any]
-        expectEqual(scaled?["scale"] as? [Double], [0.5, 0.9, 1], "网页歌词: style 带副行字号比例,夹回范围")
-        let obsPage = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("lyrimuse/WebLyrics/WebLyricsPages.swift"), encoding: .utf8)) ?? ""
-        expectEqual(["{ em: rowEm(0),", "{ em: rowEm(1),", "big ? 1 : rowEm(2)", "font-size:${rowEm(0) / mainEm}em;"]
-                        .allSatisfy { obsPage.contains($0) }, true,
-                    "网页歌词: 读音 / 译文 / 下一句的字号按 style.scale 排")
+        expectEqual(ObsStageStyle(path: "/"), .overlay, "OBS: 根路径是悬浮歌词样式(已有的链接照用)")
+        expectEqual(ObsStageStyle(path: "/window"), .window, "OBS: /window 是歌词窗口样式")
+        expectEqual(ObsStageStyle(path: "/window/"), .window, "OBS: /window/ 也认")
+        expectEqual(ObsStageStyle(path: "/card") == nil, true, "OBS: 认不出的路径不给页面")
+        expectEqual(ObsStageStyle.allCases.map(\.path), ["/", "/window"], "OBS: 两种样式的路径")
+        expectEqual(ObsStageStyle(query: ["s": "window"]), .window, "OBS: 连接查询串带样式")
+        expectEqual(ObsStageStyle(query: [:]), .overlay, "OBS: 旧页面不带样式时按悬浮歌词")
+        expectEqual(ObsStageStyle(query: ["s": "bogus"]), .overlay, "OBS: 认不出的样式按悬浮歌词")
 
-        let withWords = LyricsSyncEngine()
-        _ = withWords.load(lyrics: "[00:01.00]あい\n[00:05.00]うえ", lyricsTr: "[00:01.00]啊\n[00:05.00]呜", lyricsRoma: "",
-                           lyricsYRC: "[1000,800](1000,400,0)あ(1400,400,0)い\n[5000,800](5000,400,0)う(5400,400,0)え")
-        let json = WebLyricsObsPayload.track(id: "t", lines: withWords.allLines(idPrefix: "t"), gaps: withWords.gapMarkers())
-        let object = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
-        let encoded = object?["lines"] as? [[String: Any]] ?? []
-        expectEqual(object?["type"] as? String, "track", "网页歌词: track 消息类型")
-        expectEqual(encoded.count, 2, "网页歌词: 行数")
-        expectEqual(encoded.first?["t"] as? Int, 1_000, "网页歌词: 行起点")
-        expectEqual(encoded.first?["text"] as? String, "あい", "网页歌词: 整行文字")
-        expectEqual((encoded.first?["w"] as? [[Any]])?.count, 2, "网页歌词: 逐字每个字一项")
-        expectEqual((encoded.first?["w"] as? [[Any]])?.first?.count, 3, "网页歌词: 逐字是 [起点, 时长, 字]")
-        expectEqual(encoded.first?["tr"] as? String, "啊", "网页歌词: 译文")
-        expectEqual(encoded.first?["s"] == nil, true, "网页歌词: 没有对唱声部的行省略 s")
-        let groups = encoded.first?["g"] as? [[Any]]
-        expectEqual(groups?.compactMap { $0.first as? Int }.reduce(0, +), (encoded.first?["w"] as? [[Any]])?.count,
-                    "网页歌词: 日文逐词读音按顺序覆盖整行的字")
-        let segmented = withWords.surfaceWindowLines(.overlay, idPrefix: "t")
-        expectEqual(segmented.map(\.timeMs), [1_000, 5_000], "网页歌词: 悬浮歌词断好的段带开始时刻(没开拆分时一行一段)")
-        expectEqual(object?["gaps"] is [Any], true, "网页歌词: 带间奏列表")
-        let lineLevel = LyricsSyncEngine()
-        _ = lineLevel.load(lyrics: "[00:01.00]整行歌词", lyricsTr: "", lyricsRoma: "", lyricsYRC: "")
-        let plainObject = (try? JSONSerialization.jsonObject(with: Data(
-            WebLyricsObsPayload.track(id: "p", lines: lineLevel.allLines(idPrefix: "p"), gaps: []).utf8))) as? [String: Any]
-        let plainLines = plainObject?["lines"] as? [[String: Any]] ?? []
-        expectEqual(plainLines.first?["text"] as? String, "整行歌词", "网页歌词: 整行歌词的文字")
-        expectEqual(plainLines.first?["w"] == nil, true, "网页歌词: 没有逐字时间的行省略 w")
-        let pos = WebLyricsObsPayload.position(timelineMs: 1_234, rate: 1, state: .paused)
-        expectEqual(pos, #"{"pos":1234,"rate":1,"state":"paused","type":"pos"}"#, "网页歌词: pos 消息")
+        expectEqual(ObsStageSize.stored(nil, style: .overlay), ObsStageSize.overlayDefault, "OBS: 悬浮歌词默认尺寸")
+        expectEqual(ObsStageSize.overlayDefault.id, "1920x540", "OBS: 悬浮歌词默认 1920 × 540")
+        expectEqual(ObsStageSize.windowDefault.id, "1920x1080", "OBS: 歌词窗口默认 1920 × 1080")
+        expectEqual(ObsStageSize.stored("1280x720", style: .window).id, "1280x720", "OBS: 存的尺寸是预设时照用")
+        expectEqual(ObsStageSize.stored("1280x720", style: .overlay), ObsStageSize.overlayDefault, "OBS: 不在这一样式预设里的尺寸回默认")
+        expectEqual(ObsStageSize.presets(for: .overlay).contains(ObsStageSize.overlayDefault)
+                        && ObsStageSize.presets(for: .window).contains(ObsStageSize.windowDefault), true, "OBS: 默认尺寸在预设里")
+        expectEqual(ObsStageFrameRate.clamped(60), 60, "OBS: 帧率 60 照用")
+        expectEqual(ObsStageFrameRate.clamped(45), ObsStageFrameRate.standard, "OBS: 不在选项里的帧率回 30")
 
-        expectEqual(styleObject?["songCard"] as? String, "off", "网页歌词: style 带歌名卡档位(没给时按不显示)")
-        let songObject = (try? JSONSerialization.jsonObject(with: Data(WebLyricsObsPayload.song(
-            id: "七里香\u{1F}周杰伦", title: "七里香", artist: "周杰伦", album: "七里香", cover: nil).utf8))) as? [String: Any]
-        expectEqual(songObject?["type"] as? String, "song", "网页歌词: song 消息类型")
-        expectEqual(songObject?["id"] as? String, "七里香\u{1F}周杰伦", "网页歌词: song 的 id 跟 track 同一种拼法")
-        expectEqual(songObject?["album"] as? String, "七里香", "网页歌词: song 带专辑")
-        expectEqual(songObject?["cover"] == nil, true, "网页歌词: 没有封面时省略 cover")
-        let bigCover: Data? = {
-            guard let ctx = CGContext(data: nil, width: 600, height: 400, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-            ctx.setFillColor(CGColor(red: 1, green: 0.5, blue: 0, alpha: 1))
-            ctx.fill(CGRect(x: 0, y: 0, width: 600, height: 400))
-            guard let image = ctx.makeImage() else { return nil }
-            return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
-        }()
-        let coverURL = bigCover.flatMap { WebLyricsObsPayload.coverDataURL($0) }
-        let coverBytes = coverURL.flatMap { Data(base64Encoded: String($0.dropFirst("data:image/jpeg;base64,".count))) }
-        expectEqual(coverURL?.hasPrefix("data:image/jpeg;base64,"), true, "网页歌词: 封面转成 JPEG 的 data URL")
-        expectEqual(coverBytes.map { CoverArtReplacementGate.pixelSize(of: $0).width }, WebLyricsObsPayload.coverMaxPixels,
-                    "网页歌词: 封面最长边缩到上限")
-        expectEqual(coverBytes.map { CoverArtReplacementGate.pixelSize(of: $0).height }, 171, "网页歌词: 封面缩放保持比例")
-        expectEqual(WebLyricsObsPayload.coverDataURL(Data("not an image".utf8)) == nil, true, "网页歌词: 读不出来的封面返回 nil")
+        let canvas = ObsStageCanvas(pixelWidth: 1920, pixelHeight: 540)
+        expectEqual(canvas.scale, 1.5, "OBS: 画布按 1280 点宽排,1920 像素宽 = 1.5 倍")
+        expectEqual(canvas.pointSize, CGSize(width: 1280, height: 360), "OBS: 画布的点尺寸")
+
+        // 透明输出的拼帧:颜色在上、alpha 在下,隔一个宏块,起点对齐 16。
+        let overlay = ObsStagePlan(style: .overlay, size: .overlayDefault, frameRate: 30, transparent: true)
+        expectEqual(overlay.packing?.arrangement, .stacked, "OBS 拼帧: 1920 × 540 上下拼")
+        expectEqual(overlay.packing?.alphaY, 560, "OBS 拼帧: alpha 区从 544 + 16 起")
+        expectEqual([overlay.encodedWidth, overlay.encodedHeight], [1920, 1100], "OBS 拼帧: 1920 × 540 编成 1920 × 1100")
+        let windowClear = ObsStagePlan(style: .window, size: .windowDefault, frameRate: 30, transparent: true)
+        expectEqual([windowClear.encodedWidth, windowClear.encodedHeight, windowClear.packing?.alphaY ?? -1], [1920, 2184, 1104],
+                    "OBS 拼帧: 1920 × 1080 编成 1920 × 2184")
+        let wide = ObsStagePlan(style: .overlay, size: ObsStageSize(width: 3840, height: 1080), frameRate: 30, transparent: true)
+        expectEqual([wide.encodedWidth, wide.encodedHeight, wide.canvas.pixelWidth], [3840, 2184, 3840], "OBS 拼帧: 3840 × 1080 照原尺寸拼")
+        let uhd = ObsStagePlan(style: .window, size: ObsStageSize(width: 3840, height: 2160), frameRate: 30, transparent: true)
+        expectEqual([uhd.canvas.pixelWidth, uhd.canvas.pixelHeight, uhd.encodedWidth, uhd.encodedHeight], [1920, 1080, 1920, 2184],
+                    "OBS 拼帧: 4K 透明拼不进编码器上限,画小一档再拼(网页按画布等比放大)")
+        let opaque = ObsStagePlan(style: .window, size: ObsStageSize(width: 3840, height: 2160), frameRate: 60, transparent: false)
+        expectEqual(opaque.packing == nil && opaque.encodedWidth == 3840 && opaque.encodedHeight == 2160, true,
+                    "OBS 拼帧: 不透明时不拼,原尺寸编")
+        let tall = ObsAlphaPacking(width: 1000, height: 2500)
+        expectEqual([tall?.alphaX ?? -1, tall?.alphaY ?? -1, tall?.packedWidth ?? -1, tall?.packedHeight ?? -1], [1024, 0, 2024, 2500],
+                    "OBS 拼帧: 上下拼超过 4096 时左右拼")
+        expectEqual(tall?.arrangement, .sideBySide, "OBS 拼帧: 左右拼")
+        expectEqual(ObsAlphaPacking(width: 4096, height: 4096) == nil, true, "OBS 拼帧: 两种都放不下时不拼")
+        expectEqual(ObsAlphaPacking.fits(width: 4096, height: 2304), true, "OBS 拼帧: 4096 × 2304 = 36864 宏块,正好放得下")
+        expectEqual(ObsAlphaPacking.fits(width: 4096, height: 2320), false, "OBS 拼帧: 宏块数超过上限")
+
+        // layout 消息:网页按它切颜色区、alpha 区。
+        func object(_ text: String) -> [String: Any] {
+            (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] ?? [:]
+        }
+        let layout = object(ObsStageMessage.layout(overlay))
+        expectEqual(layout["type"] as? String, "layout", "OBS 消息: layout")
+        expectEqual(layout["style"] as? String, "overlay", "OBS 消息: 样式")
+        expectEqual(layout["anchor"] as? String, "bottom", "OBS 消息: 悬浮歌词贴底")
+        expectEqual([layout["w"] as? Int ?? 0, layout["h"] as? Int ?? 0, layout["fps"] as? Int ?? 0], [1920, 540, 30], "OBS 消息: 画布和帧率")
+        expectEqual(layout["color"] as? [Int], [0, 0, 1920, 540], "OBS 消息: 颜色区")
+        expectEqual(layout["alpha"] as? [Int], [0, 560, 1920, 540], "OBS 消息: alpha 区")
+        let opaqueLayout = object(ObsStageMessage.layout(ObsStagePlan(style: .window, size: .windowDefault, frameRate: 60, transparent: false)))
+        expectEqual(opaqueLayout["alpha"] == nil, true, "OBS 消息: 不透明时没有 alpha 区")
+        expectEqual(opaqueLayout["anchor"] as? String, "center", "OBS 消息: 歌词窗口居中")
+        expectEqual(ObsStageMessage.layout(overlay).hasPrefix("{\"alpha\":"), true, "OBS 消息: 键按字母排(同一帧几何发出同一串)")
+
+        // 时间轴:扣「全部播放器」那档(设备延迟),这个播放器单独配过偏移时不扣。
+        expectEqual(ObsStageTimeline.deviceOffsetMs(bundleID: "com.apple.Music", playerOffsets: [:], globalOffsetMs: 180), 180,
+                    "OBS: 扣掉「全部播放器」那档(耳机延迟)")
+        expectEqual(ObsStageTimeline.deviceOffsetMs(bundleID: "com.google.Chrome", playerOffsets: ["com.google.Chrome": 50],
+                                                    globalOffsetMs: 180), 0, "OBS: 播放器单独配过偏移时不扣")
+        expectEqual(ObsStageTimeline.deviceOffsetMs(bundleID: nil, playerOffsets: ["x": 1], globalOffsetMs: 180), 180,
+                    "OBS: 不知道是哪个播放器时照扣")
+
+        // 悬浮歌词样式什么时候露出来:有歌、不在广告 / 口白里、没开「暂停时隐藏」或正在播。
+        expectEqual([ObsStageVisibility.overlayShows(hasTrack: true, onBreak: false, playing: true, hideWhenNotPlaying: true),
+                     ObsStageVisibility.overlayShows(hasTrack: true, onBreak: false, playing: false, hideWhenNotPlaying: false),
+                     ObsStageVisibility.overlayShows(hasTrack: true, onBreak: false, playing: false, hideWhenNotPlaying: true),
+                     ObsStageVisibility.overlayShows(hasTrack: true, onBreak: true, playing: true, hideWhenNotPlaying: false),
+                     ObsStageVisibility.overlayShows(hasTrack: false, onBreak: false, playing: true, hideWhenNotPlaying: false)],
+                    [true, true, false, false, false], "OBS: 悬浮歌词样式的显示条件")
+        expectEqual(abs(ObsStageVisibility.stepOpacity(0, toward: 1, dt: ObsStageVisibility.fadeSeconds / 2) - 0.5) < 1e-9, true,
+                    "OBS: 淡入按时间线性走")
+        expectEqual(ObsStageVisibility.stepOpacity(0.9, toward: 1, dt: 1), 1, "OBS: 淡入不过头")
+        expectEqual(ObsStageVisibility.stepOpacity(1, toward: 0, dt: 1), 0, "OBS: 淡出不过头")
+
+        let panel = ObsStageOverlayLayout.panelFrame(canvas: canvas.pointSize, fontSize: 31, style: StageOverlayStyle())
+        let panelInside: Bool = panel.minX >= 0 && panel.maxX <= 1280 && panel.minY >= 0 && panel.maxY <= 360
+        let panelCentered: Bool = abs(panel.midX - 640) <= 1 && panel.height > 0
+        expectEqual([panelInside, panelCentered], [true, true], "OBS: 悬浮歌词面板水平居中、整块在画布里")
+
+        let pane = ObsStageWindowOptions(showsArtwork: false).paneOptions
+        expectEqual([pane.showsArtwork, pane.showsControls], [false, false], "OBS: 歌词窗口样式的左栏不画播放控制,封面跟开关走")
+        expectEqual(ObsStageWindowOptions().paneOptions.showsArtwork, true, "OBS: 左栏默认画封面和歌名")
     }
 
     // ---- 离屏拼图层树 ----
@@ -741,12 +714,6 @@ func runWebLyricsTests() {
         let pages = app("WebLyrics/WebLyricsPages.swift")
         expectEqual(sourceBytes(pages, contain: "get('preview') === '1') document.body.classList.add('preview');"), true,
                     "网页歌词: OBS 页带 preview=1 时铺棋盘格底")
-        expectEqual(sourceHas(pages, ".row > .in.cols { display: inline-flex; flex-wrap: wrap; align-items: stretch; }")
-                        && sourceHas(pages, "justify-content: space-between; align-items: center;"), true,
-                    "网页歌词: 逐词读音各列同高、读音贴列底(汉字假名的行框比拉丁字母高,按列顶排读音一高一低)")
-        expectEqual(sourceBytes(pages, contain: "(tail ? `<span class=\"gap\">${esc(tail)}</span>` : '')")
-                        && sourceBytes(pages, contain: "padding:0 .12em;"), true,
-                    "网页歌词: 组末尾的空格挪到列外、读音两侧留白,相邻读音不首尾相接")
         expectEqual(sourceBytes(pages, contain: "height: 100vh") || sourceBytes(pages, contain: "height:100vh"), false,
                     "网页歌词: 画布、视频别按 100vh 铺(iOS Safari 比看得见的高度多出工具栏那截,上下留黑边)")
         expectEqual(sourceBytes(pages, contain: "const box = canvas.getBoundingClientRect();")
@@ -762,16 +729,20 @@ func runWebLyricsTests() {
                     "网页歌词: 改端口重新监听,另一个的端口变了也重新核")
         expectEqual(sourceBytes(server, contain: "if Self.otherPort(of: channel) == port {"), true,
                     "网页歌词: 两个服务端口相同时都不监听")
-        expectEqual(sourceBytes(server, contain: "let page = channel == .obs ? WebLyricsPages.obsPage() : WebLyricsPages.screenPage()"), true,
-                    "网页歌词: 网页、OBS 各占一个端口,根路径就是各自的页面")
-        expectEqual(sourceBytes(pages, contain: "--sung:var(--sung-reading)"), true,
-                    "网页歌词: 逐词读音的已唱色走单独的变量(写成引用自己的 --sung 会整段失效、读音看不见)")
-        expectEqual(sourceBytes(pages, contain: "setInterval(() => { if (performance.now() - lastTick > 50) tick(); }, 33);"), true,
-                    "网页歌词: OBS 页 rAF 停了由定时器接着刷(OBS 失焦时 rAF 会停)")
-        expectEqual(sourceBytes(pages, contain: "<feGaussianBlur id=\"lmBlur\" in=\"SourceAlpha\""), true,
-                    "网页歌词: OBS 页描边照悬浮歌词用模糊剪影")
-        expectEqual(sourceBytes(pages, contain: "html += '<div class=\"row dots\"><i></i><i></i><i></i></div>';"), true,
-                    "网页歌词: OBS 页前奏 / 间奏画「•••」")
+        expectEqual(sourceHas(server, "if request.path != \"/ws\", let html = self.page(for: request.path) {")
+                        && sourceHas(server, "case .screen: return path == \"/\" ? WebLyricsPages.screenPage() : nil")
+                        && sourceHas(server, "case .obs: return ObsStageStyle(path: path).map { WebLyricsPages.obsPage(style: $0) }"), true,
+                    "网页歌词: 网页、OBS 各占一个端口;OBS 根路径是悬浮歌词样式(已有的链接照用)、/window 是歌词窗口样式")
+        expectEqual(sourceHas(server, "obsStage.add(connection, style: ObsStageStyle(query: request.query), video: WebLyricsVideo.wantsVideo(request.query))"),
+                    true, "网页歌词: OBS 连接按查询串里的样式接到 ObsStageHub(缺了按悬浮歌词)")
+        expectEqual(sourceBytes(server, contain: "\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; connect-src 'self' ws: wss:; frame-ancestors 'none'\""),
+                    true, "网页歌词: OBS 页跟副屏同一条 CSP,没有放松")
+        expectEqual(FileManager.default.fileExists(atPath: appDir.appendingPathComponent("WebLyrics/WebLyricsObsFeed.swift").path), false,
+                    "网页歌词: 旧 OBS 样式那条(WebLyricsObsFeed)删干净")
+        for retired in ["songCardShown", "lmRainbow", "id=\"card\"", "#card", "SONG_HOLD", "lmBlur", "applySong("] {
+            expectEqual(sourceBytes(pages, contain: retired), false, "网页歌词: 旧 OBS 页的「\(retired)」删干净")
+        }
+        expectEqual(sourceHas(pages, "obsSourceVisibleChanged"), true, "网页歌词: OBS 页认浏览器源的显示 / 隐藏(藏起来时 App 不出帧)")
         // 不连外部地址:任何「scheme://」(http、https、ws、wss…)、引号 / 括号 / 等号后面的协议相对地址(`src="//cdn…"`、
         // `url(//…)`)、外链样式表都不许有。连回 App 的 WebSocket 由 location 推出来,不写地址。
         let externalRefs = [#"[A-Za-z][A-Za-z0-9+.\-]*://"#, #"["'(=]\s*//[A-Za-z0-9]"#, #"@import|<link\b"#]
@@ -790,36 +761,15 @@ func runWebLyricsTests() {
         expectEqual(sourceBytes(gapDots, contain: "guard c.running, window != nil || rendersDetached else { return }"), true,
                     "网页歌词: 间奏点离屏时也装动画")
         let pagesSource = app("WebLyrics/WebLyricsPages.swift")
-        // 彩虹(04 章决策 78):按整页坐标铺(逐字分段颜色连得上)、未唱按透明度打折、副行整行打折、暂停时停住;
-        // App 那边两色照旧发(歌名卡、三点用),彩虹开关一变就重发样式。
-        expectEqual(sourceBytes(pagesSource, contain: "background-image: var(--rb); background-size: var(--rbw) 100%; background-repeat: repeat-x; background-attachment: fixed;")
-                        && sourceBytes(pagesSource, contain: "rgba(0,0,0,var(--rbu)) var(--p, 0%)")
-                        && sourceBytes(pagesSource, contain: "const fade = style.rainbow && o.pct ? `opacity:${o.pct / 100};` : '';")
-                        && sourceBytes(pagesSource, contain: "#card.rainbow .rb, #card.rainbow .w { -webkit-background-clip: text; background-clip: text; color: transparent !important;")
-                        && sourceBytes(pagesSource, contain: "const rb = inner.includes('class=\"w\"') ? '' : ' rb';")
-                        && sourceBytes(pagesSource, contain: "@media (prefers-reduced-motion: reduce) { #card.rainbow .rb, #card.rainbow .w { animation: none; } }")
-                        && sourceBytes(pagesSource, contain: "card.classList.toggle('paused', !playing);")
-                        && sourceBytes(pagesSource, contain: "card.classList.toggle('rainbow', !!style.rainbow);"), true,
-                    "网页歌词: OBS 彩虹按整页坐标铺、只铺在没有逐字片段的行和逐字片段上、强制字透明、未唱和副行按透明度打折、暂停和减弱动态效果时停住")
-        expectEqual(sourceBytes(pagesSource, contain: "animation: lmRainbow var(--rbs) linear infinite; animation-delay: var(--rbd, 0s); }")
-                        && sourceBytes(pagesSource, contain: "if (style.rainbow) card.style.setProperty('--rbd', rainbowDelay());")
-                        && sourceBytes(pagesSource, contain: "if (style.rainbow) before.ghost.style.setProperty('--rbd', rainbowDelay());")
-                        && sourceBytes(pagesSource, contain: "return -((performance.now() / 1000) % style.rainbow.seconds) + 's';"), true,
-                    "网页歌词: OBS 彩虹换句重建的行和淡出的旧句都按整页同一个时钟接着流,不从起点重来")
-        let obsFeed = app("WebLyrics/WebLyricsObsFeed.swift")
-        expectEqual(sourceBytes(obsFeed, contain: "let sung = (s.followsCoverArt ? p.artworkAccentColor : nil) ?? s.foregroundColor")
-                        && sourceBytes(obsFeed, contain: "rainbow: s.overlayRainbow))")
-                        && sourceBytes(obsFeed, contain: "s.$overlayRainbow.map { _ in () }.eraseToAnyPublisher(),"), true,
-                    "网页歌词: OBS 跟悬浮歌词的彩虹,歌名卡照旧用原色,开关一变就重发样式")
         expectEqual(sourceBytes(pagesSource, contain: "ws.send(JSON.stringify({ ptr: [phase,"), true, "网页歌词: 副屏把按下、拖动、抬起发回 App")
         expectEqual(sourceBytes(pagesSource, contain: "if (downLink && linkAt(u, v) === downLink) window.open(downLink, '_blank', 'noopener');"),
                     true, "网页歌词: 平台页在手指抬起那一刻由网页自己打开(等 App 回话再开会被浏览器拦掉)")
         expectEqual(sourceBytes(app("WebLyrics/WebLyricsScreen.swift"), contain: "private let moreMenu = LyricsMoreMenuModel()"),
                     true, "网页歌词: 副屏「…」菜单的直接动作走 LyricsMoreMenuModel")
         expectEqual(sourceBytes(pagesSource, contain: "touch-action: none;"), true, "网页歌词: 副屏画布自己接拖动,浏览器不拿去滚页面、缩放")
-        expectEqual(sourceBytes(app("WebLyrics/WebLyricsServer.swift"),
-                                contain: "if case .screen = role { server?.screens.message(self, payload: frame.payload) }"), true,
-                    "网页歌词: 只有副屏连接的文本帧当点按 / 可见性")
+        expectEqual(sourceHas(app("WebLyrics/WebLyricsServer.swift"),
+                              "if case .screen = role {\n server?.screens.message(self, payload: frame.payload)\n } else if role == .obs {\n server?.obsStage.message(self, payload: frame.payload)"), true,
+                    "网页歌词: 副屏连接的文本帧当点按 / 可见性,OBS 连接的当可见性 / 到帧回执")
         expectEqual(sourceBytes(pagesSource, contain: "document.addEventListener('visibilitychange', sendVisibility);"), true,
                     "网页歌词: 副屏网页可见性一变就报给 App")
         expectEqual(sourceBytes(pagesSource, contain: "socket.onopen = () => { retry = 1000; sendVisibility(); if (statsOn) sendStatsToggle(); };"), true,
@@ -836,8 +786,6 @@ func runWebLyricsTests() {
                     && sourceBytes(screenSource, contain: "let next = playing && leadMs > 0 ? PlaybackCoordinator.shared.lyricsLookahead(leadMs: leadMs) : nil")
                     && sourceBytes(screenSource, contain: "isPlaying: playback.lyricsClockRunning, surfaceVisible: true,"),
                     true, "网页歌词: 副屏按歌词时钟停表,锚点冻住就不再提前画、当场发现暂停")
-        expectEqual(sourceBytes(app("WebLyrics/WebLyricsObsFeed.swift"), contain: "state = p.lyricsClockRunning ? .playing : .paused"),
-                    true, "网页歌词: OBS 那条锚点冻住就报暂停(网页把速率 0 当 1 倍速往前推)")
         expectEqual(sourceBytes(screenSource, contain: "timer = DispatchSource.makeTimerSource(queue: queue)"), true,
                     "网页歌词: 副屏出帧在自己的队列上按节拍画,不挂在主线程定时器上")
         expectEqual(sourceBytes(screenSource, contain: "private let titleLayer = CATextLayer()"), false,
@@ -846,8 +794,8 @@ func runWebLyricsTests() {
                     "网页歌词: 连上后先告诉网页这一版的 revision,旧网页自己刷新")
         expectEqual(sourceBytes(pagesSource, contain: "if (m.type === 'hello') checkRevision(m.rev);"), true,
                     "网页歌词: 副屏网页认 hello")
-        expectEqual(sourceBytes(pagesSource, contain: "else if (m.type === 'hello') checkRevision(m.rev);"), true,
-                    "网页歌词: OBS 网页认 hello")
+        expectEqual(pagesSource.components(separatedBy: "if (m.type === 'hello') checkRevision(m.rev);").count, 3,
+                    "网页歌词: OBS 网页(两种样式同一个页面模板)也认 hello")
         expectEqual(sourceBytes(pagesSource, contain: "setInterval(() => { if (performance.now() - lastFrame > 50) present(); }, 16);"), true,
                     "网页歌词: 副屏 rAF 不来时由定时器接着放(从别的 App 打开的浏览器小窗里 rAF 可能一直不来)")
         expectEqual(sourceBytes(pagesSource, contain: "queue[i].t + wait <= now")
@@ -919,43 +867,6 @@ func runWebLyricsTests() {
         expectEqual(sourceHas(app("WebLyrics/WebLyricsScreen.swift"),
                               "SafeSerialization.jsonData([\"type\": \"links\", \"items\": items], options: [.sortedKeys]),"), true,
                     "网页歌词: 链接位置消息按排好序的键序列化,没变就不重发")
-        expectEqual(sourceHas(sourceBody("function nextRow(next, em, weight) {", in: pagesSource),
-                              "if (perWord(next)) return row(columns(next, false, 1), { ...opts, cols: true });"), true,
-                    "网页歌词: 下一句不论间奏还是唱着都逐词标读音,读音跟这一行一起缩(同悬浮歌词)")
-        expectEqual([sourceHas(sourceBody("function nextRow(next, em, weight) {", in: pagesSource), "cls: 'next', fit: em }"),
-                     sourceHas(pagesSource, ".row.next > .in { max-width: calc(100% * var(--fit, 1)); }"),
-                     sourceHas(pagesSource, "#card.scroll .row > .in { max-width: none;")],
-                    [true, true, true], "网页歌词: 下一句最宽只到行宽 × 字号比例,断点跟开唱后一致;滚动模式不限")
-        // 歌名卡什么时候显示:取出 OBS 页里那个纯函数,在 JavaScriptCore 里跑
-        do {
-            let obsPage = pagesSource
-            let helper: String? = {
-                guard let a = obsPage.range(of: "const SONG_HOLD = 5000;"),
-                      let b = obsPage.range(of: "function applySong(", range: a.upperBound..<obsPage.endIndex) else { return nil }
-                return String(obsPage[a.lowerBound..<b.lowerBound])
-            }()
-            let ctx = JSContext()
-            if let helper { ctx?.evaluateScript(helper) }
-            func shown(_ args: String) -> String { ctx?.evaluateScript("String(songCardShown(\(args)))")?.toString() ?? "nil" }
-            expectEqual(helper != nil && ctx?.exception == nil, true, "网页歌词 歌名卡: 显示判断在 JavaScriptCore 里跑得起来")
-            expectEqual(shown("'always', true, 0, 60000, true"), "true", "网页歌词 歌名卡: 一直显示")
-            expectEqual(shown("'always', false, 0, 0, true"), "false", "网页歌词 歌名卡: 停播 / 暂停隐藏时不显示")
-            expectEqual(shown("'off', true, 0, 0, false"), "false", "网页歌词 歌名卡: 不显示")
-            expectEqual(shown("'songChange', true, 1000, 5999, true"), "true", "网页歌词 歌名卡: 换歌后 5 秒内显示")
-            expectEqual(shown("'songChange', true, 1000, 6000, true"), "false", "网页歌词 歌名卡: 换歌 5 秒后收起")
-            expectEqual(shown("'songChange', true, 1000, 60000, false"), "true", "网页歌词 歌名卡: 换歌时显示那档里,没歌词时一直显示")
-            expectEqual(shown("undefined, true, 0, 0, false"), "false", "网页歌词 歌名卡: 还没收到 style 时不显示")
-            expectEqual(sourceHas(obsPage, "else if (m.type === 'song') { if (!song || song.id !== m.id) songSince = 0; song = m; applySong(); }")
-                            && sourceHas(obsPage, "const hasLyrics = !!(track && song && track.id === song.id && track.lines.length > 0);"), true,
-                        "网页歌词 歌名卡: 换了一首才重新计时;有没有歌词按同一首的 track 判")
-            expectEqual(sourceHas(app("WebLyrics/WebLyricsObsFeed.swift"), "songCard: s.obsSongCard, rainbow: s.overlayRainbow))")
-                            && sourceHas(app("WebLyrics/WebLyricsObsFeed.swift"), "s.$obsSongCard.map { _ in () }.eraseToAnyPublisher(),")
-                            && sourceHas(app("WebLyrics/WebLyricsObsFeed.swift"), "for message in [lastStyle, lastTrack, lastPosition, lastSong] where !message.isEmpty"), true,
-                        "网页歌词 歌名卡: 档位随 style 发、改了就重发;新连上的网页补发 song")
-            expectEqual(sourceHas(app("Settings/AppSettings.swift"),
-                                  "obsSongCard = defaults.string(forKey: Keys.obsSongCard).flatMap(WebLyricsObsPayload.SongCard.init(rawValue:)) ?? .off"), true,
-                        "网页歌词 歌名卡: 默认不显示")
-        }
         // MediaSource 封装:从页面脚本里取出 viaMse 到 receiveMse 之前那段纯函数,在 JavaScriptCore 里拿 App 实际发出的 avcC 跑
         do {
             let helpers: String? = {
@@ -1101,8 +1012,6 @@ func runWebLyricsTests() {
         expectEqual(sourceBytes(app("WebLyrics/WebLyricsChrome.swift"), contain: "4 + max(value?.size.width ?? 0, widestValue)")
                         && sourceBytes(app("WebLyrics/WebLyricsChrome.swift"), contain: "4 + widestButtons + 10 + 6)"), true,
                     "网页歌词: 「…」菜单宽度按出现「重置」、数值最长时留足(偏移一变就变宽的话 ± 跟着右移,连点「＋」落空)")
-        expectEqual(sourceHas(app("WebLyrics/WebLyricsObsFeed.swift"), "if subs.isEmpty { subscribe() }\n        clients[ObjectIdentifier(connection)] = connection"), true,
-                    "网页歌词: OBS 第一条连接先订阅再登记(登记在前会把样式、整首歌词、位置各收两份)")
         expectEqual(sourceBytes(app("WebLyrics/WebLyricsScreen.swift"), contain: "moved: false, seeks: chromeShown)")
                         && sourceBytes(app("WebLyrics/WebLyricsScreen.swift"), contain: "if !moved, seeks { seekToLine(at: p) }"), true,
                     "网页歌词: 控件收着时点歌词只唤出控件、不跳转(触屏上本想点一下叫出控件,会把歌跳走)")

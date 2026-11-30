@@ -625,17 +625,15 @@ func runNotchTests() {
                         secondary != .nextLine,
                         "副行: 用户开着展开区预览,只有「下一句」把它顶掉(\(secondary.rawValue))")
         }
-        // 整首没有译文 / 读音时(「无译文时 / 无读音时」):换成下一句时展开区那行「下一句」留空不重复,只显示歌词时
-        // 主行回到提前亮出的那一句、副行没字;有一句带译文就照旧。
+        // 整首没有译文 / 读音时(「无译文时 / 无读音时」):换成下一句,或只显示歌词时主行回到提前亮出的那一句、副行没字;
+        // 有一句带译文就照旧。(菜单栏、触控栏按这一份;灵动岛的副行在歌词舞台里按文档判,`StageNotchStyle.resolvedSecondary`。)
         func row(_ text: String, translation: String? = nil) -> SyncedLyricLine {
             SyncedLyricLine(romanization: nil, translation: translation, mainText: text, words: nil, wordGroups: nil, side: nil)
         }
         let plain = [row("故事的小黄花"), row("从出生那年就飘着")]
         let viaNext = LyricSecondaryLine.translation.resolved(in: plain, fallback: .nextLine)
         let viaMain = LyricSecondaryLine.translation.resolved(in: plain, fallback: .mainOnly)
-        expectEqual([viaNext.expandedPreviewText(next: "B", afterCompact: "C"),
-                     viaMain.expandedPreviewText(next: "B", afterCompact: "C")], [nil, "C"],
-                    "副行回退: 换成下一句时展开区预览留空,只显示歌词时接提前亮出的那一句往后数")
+        expectEqual([viaNext, viaMain], [.nextLine, .off], "副行回退: 整首没有译文时换成下一句,或只显示歌词")
         expectEqual([viaNext.secondaryText(currentLine: plain[0], nextLineText: "从出生那年就飘着"),
                      viaMain.secondaryText(currentLine: plain[0], nextLineText: "从出生那年就飘着")],
                     ["从出生那年就飘着", nil], "副行回退: 副行换成下一句,或没有字")
@@ -643,11 +641,9 @@ func runNotchTests() {
                      viaMain.displayedLine(compactLine: plain[1], currentLine: plain[0])?.plainText],
                     ["故事的小黄花", "从出生那年就飘着"], "副行回退: 只显示歌词时主行按单行取句(提前亮出下一句)")
         let withTranslation = LyricSecondaryLine.translation.resolved(in: plain + [row("晴天", translation: "Sunny")], fallback: .mainOnly)
-        expectEqual([withTranslation.expandedPreviewText(next: "B", afterCompact: "C"),
-                     withTranslation.secondaryText(currentLine: plain[0], nextLineText: "B")], ["B", nil],
-                    "副行回退: 有一句带译文就照旧(没译文的句子副行空着、展开区照常预览下一句)")
-        expectEqual(LyricSecondaryLine.allCases.map { $0.expandedPreviewText(next: "B", afterCompact: "C") }, ["C", nil, "B", "B"],
-                    "副行回退: 展开区预览只在副行就是下一句时留空")
+        expectEqual(withTranslation, .translation, "副行回退: 有一句带译文就照旧")
+        expectEqual(withTranslation.secondaryText(currentLine: plain[0], nextLineText: "B"), nil,
+                    "副行回退: 有一句带译文时,没译文的句子副行空着")
         typealias R = NotchLyricRowMetrics
         expectEqual(R.rowHeight, 44, "副行: 歌词行高度的上限仍是 44(加「高度」这项之前的固定高度)")
         expectEqual(R.twoLineStackHeight, 31, "副行: 15 + 3 + 13 = 31")
@@ -963,8 +959,10 @@ func runNotchTests() {
                         "灵动岛接线: 全部屏幕的副本下一拍再算,不在 willSet 里读到旧的屏幕设置")
             expectEqual(sourceHas(controller, "guard pinnedScreenID != nil else {\n setVisible(false)\n return\n }\n NotchLyricsWindowController.shared.setVisible(false)"), true,
                         "灵动岛接线: 副本上的 ✕ 转给主实例关,主实例和副本一起收掉")
-            expectEqual(sourceHas(view, "LayerMarquee(id: playback.displayLine?.plainText ?? \"\",\n edgeFadeWidth: NotchMetrics.lyricEdgeFadeWidth,\n restingAlignment: playback.mainLyricAlignment,\n loops: false,\n isActive: surfaceVisible) {\n lyricContent(layerActive: layerActive)\n .font(playback.mainFont)"), true,
-                        "灵动岛接线: 没有逐字时间的歌词行走图层跑马灯、滚到句尾就停,按窗口可见性停,字体在里面再写一次(05 章决策 99)")
+            expectEqual(sourceHas(view, "NotchStageLyricsView(role: role, ink: lyricInk, rainbow: lyricsRainbow)")
+                        && !sourceBytes(view, contain: "OverlayScrollingLyricRow(") && !sourceBytes(view, contain: "LyricsGapDotsView(")
+                        && !sourceBytes(view, contain: "lyricContent(layerActive:"), true,
+                        "灵动岛接线: 歌词那一格是歌词舞台(悬浮歌词那条管线的单行版),旧的图层逐字行、跑马灯歌词、间奏三点退役(14 章)")
             expectEqual(sourceHas(view, "return LayerMarquee(id: text, restingAlignment: alignment, isActive: surfaceVisible) {"), true,
                         "灵动岛接线: 耳朵里的歌名 / 歌手走图层跑马灯、按窗口可见性停(05 章决策 99)")
             expectEqual(sourceBytes(view, contain: "MarqueeText("), false,
@@ -975,10 +973,10 @@ func runNotchTests() {
             expectEqual(sourceHas(view, "if controller.hasTrack {\n cardBodyLayer\n")
                         && sourceHas(view, ".modifier(NotchCardLayerActive(active: !controller.isCollapsed))"), true,
                         "灵动岛接线: 收起时顶行以下那一块常驻、只藏起来,收起态里悬停展开时照样错开淡入(05 章决策 101)")
-            expectEqual(sourceHas(src("NotchWindowRoot.swift"), "reportsLineLayout: controller.reportsLineLayoutWidth")
-                        && sourceHas(controller, "var reportsLineLayoutWidth: Bool { pinnedScreenID == nil }")
+            expectEqual(!sourceBytes(src("NotchWindowRoot.swift"), contain: "reportsLineLayout")
+                        && !sourceBytes(controller, contain: "reportsLineLayoutWidth")
                         && !src("NotchWindowRoot.swift").contains("=== NotchLyricsWindowController.shared"), true,
-                        "灵动岛接线: 「按宽度断句」的宽度只让主实例报,副本不覆盖;别在视图里跟 .shared 比身份,那是 .shared 自己 init 里的递归初始化、启动即崩(05 章决策 102)")
+                        "灵动岛接线: 「按宽度断句」那一路随旧歌词行退役(歌词舞台自己缩、滚,14 章);别在视图里跟 .shared 比身份,那是 .shared 自己 init 里的递归初始化、启动即崩(05 章决策 102)")
             expectEqual(sourceHas(controller, "if shrinking, inPlace, window.isVisible"), true,
                         "灵动岛接线: 只有原地变窄才晚半秒缩窗,换屏、挪位置当场到位(05 章决策 102)")
             expectEqual(sourceHas(src("NotchWindowRoot.swift"), ".animation(vanishAnimation) {\n $0.scaleEffect(controller.isVanished ? 0.001 : 1, anchor: .top)")
@@ -1003,9 +1001,11 @@ func runNotchTests() {
                         "灵动岛接线: 暂停时隐藏的初值读设置,冷启动不闪")
             expectEqual(controller.components(separatedBy: "resetHoverAfterHide()").count - 1, 4,
                         "灵动岛接线: 两条收走窗口的路、窗口被挡住(锁屏 / 屏保 / 熄屏)都清悬停状态")
-            expectEqual(view.contains("p.$currentLyricsOffsetMs")
-                            && view.contains("timingEpoch: LyricsTimingEpoch.of(anchor: playback.anchor, pausedPositionMs: playback.pausedPositionMs,"), true,
-                        "灵动岛接线: 订阅总偏移,偏移一变当前行重装")
+            // 歌词偏移(14 章):歌词舞台每帧按 `lyricsTimelineMs()`(位置 + 总偏移)取时间,偏移一变下一帧就按新时间取句、填色;
+            // 停着、舞台已经停表时,偏移一变把它叫醒重画一次。
+            expectEqual(sourceHas(src("../LyricsStage/NotchStageLyrics.swift"), "p.$currentLyricsOffsetMs.map { _ in () }.eraseToAnyPublisher(),")
+                            && sourceHas(src("../LyricsStage/StageSource.swift"), "let raw = Double(coordinator.lyricsTimelineMs()) - audio"), true,
+                        "灵动岛接线: 订阅总偏移,偏移一变当前行重装(舞台每帧按总偏移取时间,停表时叫醒)")
             // 先算几何再建 hostingView:SwiftUI 第一次排版就拿终值,卡片不从占位窗口里那份旧版位置弹过去。见 05 章决策 64。
             let initBody = controller.components(separatedBy: "convenience init(pinnedScreenID: String?, presentsOnLockScreen: Bool = false) {").last ?? ""
             let geometryAt = initBody.range(of: "recomputeGeometry(animate: false)")?.lowerBound
@@ -1014,11 +1014,12 @@ func runNotchTests() {
                         "灵动岛接线: 初始化先算几何再建 hostingView")
             expectEqual(initBody.contains("hosting.frame = NSRect(origin: .zero, size: panel.frame.size)"), true,
                         "灵动岛接线: hostingView 按算好的窗口尺寸建,不按占位尺寸")
-            // 展开区下一句那一行跟它留的高度同一个判据:最后一句没有下一句时照样占位,下面的进度条和控制键不上挪。见 05 章决策 75。
-            expectEqual(sourceHas(view, "if controller.showsExpandedLyricPreview {\n                Text(nextLineDisplayText.isEmpty ? \" \" : nextLineDisplayText)"),
-                        true, "灵动岛接线: 展开区最后一句时下一句那一行留空占位")
-            expectEqual(view.contains("if controller.showsExpandedLyricPreview, !nextLineDisplayText.isEmpty"), false,
-                        "灵动岛接线: 展开区下一句为空时不再拿掉那一行")
+            // 展开区下一句那一行跟它留的高度同一个判据,恒占位(下一句由歌词舞台画在展开那一行的下半截,14 章),
+            // 最后一句没有下一句时下面的进度条和控制键也不上挪。见 05 章决策 75。
+            expectEqual(sourceHas(view, "if controller.showsExpandedLyricPreview {\n Color.clear\n .frame(height: NotchExpandedMetrics.lyricPreviewBlock - 4)"),
+                        true, "灵动岛接线: 展开区下一句那一行恒占位,字由歌词舞台画")
+            expectEqual(view.contains("nextLineDisplayText"), false,
+                        "灵动岛接线: 展开区不再自己排下一句的字(旧预览退役)")
         }
 
         // 跟随封面背景:换图两层交叉淡入,旧图不透明地留在下面 —— 直接换 Image 内容会让旧图当场消失、
@@ -1705,15 +1706,10 @@ func runNotchTests() {
                         "里程碑契约: 哪个实例都不在屏(全屏时隐藏、锁屏、熄屏)时不判、不记账,这一档留着以后报")
             // 05 章审计修复的接线(04 章悬浮歌词同类问题的对照修法)。
             let notchView = notchCardSource(src)
-            expectEqual(notchView.contains("var lyricsClockRunning: Bool { isPlayingNow && !(anchor?.isFrozen ?? false) }")
-                        && notchView.contains("paused: !playback.lyricsClockRunning || playback.currentLineFillSettled || !layerActive,")
-                        && notchView.contains("isPlaying: playback.lyricsClockRunning, isVisible: layerActive,")
-                        && notchView.contains("rate: playback.playbackRate,"), true,
-                        "图层主行契约: 暂停通知先到、锚点已冻时也停表;倍速按速率排")
             expectEqual(notchView.contains("if !playback.isPlayingNow {\n                    Text(adRemainingText(total: clock.durationMs, position: clock.positionMs))"), true,
                         "广告倒计时契约: Kaset 广告暂停时停在取样那一刻,不按墙钟往下走")
-            expectEqual(notchView.contains("Text(playback.hasPlainLyrics ? L10n.t(\"仅有纯文本，无时间戳\") : L10n.t(\"暂无歌词\"))"), true,
-                        "占位文字契约: 只有纯文本歌词时同悬浮歌词说「仅有纯文本，无时间戳」")
+            expectEqual(!notchView.contains("L10n.t(\"暂无歌词\")") && !notchView.contains("L10n.t(\"搜索歌词中…\")"), true,
+                        "占位文字契约: 灵动岛不再自己写状态句,同悬浮歌词那一条判定链(`FloatingLyricsSource`)画在歌词舞台里")
             expectEqual(ctrlSrc.contains("let shrinking = frame.width < window.frame.width - 0.5")
                         && ctrlSrc.contains("DispatchQueue.main.asyncAfter(deadline: .now() + Self.windowShrinkDelay, execute: work)"), true,
                         "几何契约: 窗口变窄等卡片的弹簧收完再缩,卡片两侧不被窗口切成直边")
@@ -2284,13 +2280,7 @@ func runNotchTests() {
         expectEqual(LyricSecondaryLine.off.displayedLine(compactLine: nil, currentLine: current), nil,
                     "主行取句: 副行关着、长间奏中段没有提前量 = nil,不退回当前句")
 
-        // 展开区「下一句」预览接主行显示的那一句往后数:副行关着时主行提前亮出下一句,预览得是下下句。
-        expectEqual(LyricSecondaryLine.off.expandedNextLine(next: "下一句", afterCompact: "下下句"), "下下句",
-                    "下一句预览: 副行关着 = 接提前亮出的那句往后数")
-        for kind in [LyricSecondaryLine.nextLine, .translation, .romanization] {
-            expectEqual(kind.expandedNextLine(next: "下一句", afterCompact: "下下句"), "下一句",
-                        "下一句预览: 副行开着(\(kind))= 主行是当前句,接它往后数")
-        }
+        // 单行展示面(灵动岛那一面的 `notchLyrics`,换歌翻牌的时机、音浪、复制当前歌词读它)提前亮出下一句时,「下一句」按它数。
         do {
             // 第 1 句 12000 唱完、第 2 句 12100 开唱;第 2 句 14100 唱完、第 3 句 30000 才开唱。
             let yrc = "[10000,2000](10000,2000,0)first line\n"
@@ -2314,16 +2304,6 @@ func runNotchTests() {
             let last = engine.surfaceTick(.notch, atMs: 30_500)
             expectEqual(last.compactNextText, nil, "下一句预览: 最后一句没有下一句")
         }
-        do {
-            let view = notchCardSource {
-                (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-                    .deletingLastPathComponent().appendingPathComponent("lyrimuse/UI/" + $0), encoding: .utf8)) ?? ""
-            }
-            expectEqual(view.contains("secondary.expandedPreviewText(next: lyrics.nextText, afterCompact: lyrics.compactNextText)")
-                        && view.contains("secondary.expandedNextLine(next: lyrics.nextSide, afterCompact: lyrics.compactNextSide)"), true,
-                        "下一句预览接线: 文字和声部都按主行显示的那句取(文字在副行这首就是下一句时留空)")
-        }
-
         // 够格的间奏里当前句当作没有:副行开着时主行画「•••」,副行的下一句照旧,译文跟着没有。
         let sung = SyncedLyricLine(romanization: nil, translation: "译文", mainText: "唱完的那句", words: nil, wordGroups: nil, side: nil)
         let masked = LyricSecondaryLine.currentLine(sung, inMarkedInterlude: true)
@@ -2476,28 +2456,23 @@ func runNotchTests() {
         let notchFeed = read("NotchPlayback.swift")
         expectEqual([sourceHas(notchFeed, "init(gate: SurfaceFeedGate? = nil) {\n if let gate { subs.append(gate.$isLive.sink { [live] in live.send($0) }) }"),
                      notchFeed.contains("gated(by: live, assign: \\.currentLine, on: self)"),
-                     notchFeed.contains("gated(by: live, assign: \\.displayLine, on: self)"),
-                     notchFeed.contains("gated(by: live, assign: \\.secondaryText, on: self)"),
-                     notchFeed.contains("gated(by: live, assign: \\.nextLineText, on: self)"),
-                     notchFeed.contains("gated(by: live, assign: \\.currentLineFillSettled, on: self)"),
-                     notchFeed.contains("self?.displayLine = $0") || notchFeed.contains("self?.currentLine = $0"),
+                     notchFeed.contains("self?.currentLine = $0"),
                      sourceHas(viewStruct, "_playback = StateObject(wrappedValue: NotchPlayback(gate: controller.feedGate))"),
                      sourceHas(controller, "var feedGate: SurfaceFeedGate? { surfaceFeed }"),
                      sourceHas(controller, "surfaceFeed.set(true)\n window?.orderFrontRegardless()"),
                      sourceHas(controller, "defer {\n syncFeedGate()"),
                      sourceHas(controller, "self.window?.orderOut(nil) // isVanished 保持 true:下次露面从刘海里长出来\n self.syncFeedGate()")],
-                    [true, true, true, true, true, true, false, true, true, true, true, true],
-                    "换句停发: 灵动岛换句才变的几项走闸,窗口上屏之前开闸、收走之后关闸")
+                    [true, true, false, true, true, true, true, true],
+                    "换句停发: 灵动岛换句才变的那一项(当前句)走闸,窗口上屏之前开闸、收走之后关闸")
         expectEqual(viewStruct.contains("private var cardLayerActive"), false,
                     "停表契约: NotchLyricsView 不许在自己的属性上按层读 notchCardLayerActive(那样藏着的那份永不停表)")
-        expectEqual(view.components(separatedBy: "NotchLayerActiveReader {").count - 1 >= 2, true,
-                    "停表契约: 主歌词行与广告倒计时都经 NotchLayerActiveReader 在层内读")
-        expectEqual(view.contains("layerKaraokeLine(words: words, layerActive: layerActive)")
-                    && view.contains("lyricContent(layerActive: layerActive)"), true,
-                    "停表契约: 逐字歌词行与其余占位吃的是层内读到的值")
-        expectEqual(view.contains("currentLineFillSettled || !layerActive,"), true,
-                    "停表契约: 逐字歌词行按层内的值停表")
-        expectEqual(view.contains("isVisible: layerActive"), true, "停表契约: 间奏三点按层内的值停表")
+        expectEqual(view.components(separatedBy: "NotchLayerActiveReader {").count - 1 >= 1, true,
+                    "停表契约: 广告倒计时经 NotchLayerActiveReader 在层内读")
+        let stageView = read("../LyricsStage/NotchStageLyrics.swift")
+        expectEqual(sourceHas(stageView, "@Environment(\\.notchCardLayerActive) private var active")
+                    && sourceHas(stageView, "NotchStageRepresentable(role: role, ink: NotchStageLyrics.hex(ink), rainbow: rainbow, active: active, handle: handle)")
+                    && sourceHas(stageView, "let suspended = !active || idleStopped || window == nil"), true,
+                    "停表契约: 歌词舞台在自己那一层里读 notchCardLayerActive,藏着、窗口看不见、不在窗口里都停表(14 章 §8)")
         expectEqual(view.contains(".transformEnvironment(\\.notchCardLayerActive) { $0 = $0 && active }"), true,
                     "停表契约: 层修饰器与外层取与,不覆盖(外层是窗口可见性)")
         expectEqual(view.contains(".environment(\\.notchCardLayerActive, active)"), false,
@@ -2754,19 +2729,21 @@ func runNotchTests() {
                     && sourceHas(controller, "userToggle: AppSettings.shared.notchExpandedShowsNextLine, secondary: row.secondary)\n if self.expandedShowsNextLine != nextLine { self.expandedShowsNextLine = nextLine }\n self.recomputeGeometry(animate: false)"), true,
                     "willSet 契约: 改副行时重算窗口高度用新副行判「下一句」那一行,不回退去读 AppSettings 里的旧值")
 
-        // 主行取句的规则只有 Core 一份。
-        expectEqual(view.contains("secondary.displayedLine(compactLine: compact, currentLine: current)"), true,
-                    "主行取句契约: 灵动岛调 Core 的 displayedLine")
-        expectEqual(view.contains("showsSecondaryRow ? current : compact"), false,
-                    "主行取句契约: 灵动岛不许再内联写一份取句规则")
-        expectEqual(view.contains("Publishers.CombineLatest4(p.$notchLyrics.map(\\.compactLine), shownCurrentLine,"), true,
-                    "间奏三点契约: 主行取句吃的是间奏里当作没有的当前句")
-        expectEqual(view.contains("Publishers.CombineLatest3(shownCurrentLine, p.$notchLyrics.map(\\.nextText)"), true,
-                    "间奏三点契约: 副行文本吃同一份当前句")
-        expectEqual(view.contains("raw?.isMarked(in: markers) ?? false"), true,
-                    "间奏三点契约: 只有够格的间奏才换成「•••」")
-        expectEqual(view.contains("playback.shownSecondaryLine.gapDotsWindow(raw, compactPlaceholder: playback.compactShowsPlaceholder)"), true,
-                    "间奏三点契约: 三点窗口走 Core 的 gapDotsWindow")
+        // 主行取句、间奏三点都在歌词舞台里(14 章 §4):当前句按舞台时间线的焦点取(同悬浮歌词);间奏点是舞台的间奏点
+        // (入场、呼吸、退场同悬浮歌词),间奏 / 前奏门槛跟时间线的配置走(`StageTimelineConfig`,14 章 §6)。卡片里不再有自己的一份。
+        expectEqual(StageSurfaceParameters.notchSurface.timeline == StageTimelineConfig(), true,
+                    "间奏三点契约: 灵动岛的间奏 / 前奏门槛跟时间线的配置走,不另设")
+        let notchScene = read("../LyricsStage/StageNotchScene.swift")
+        expectEqual(sourceHas(notchScene, "timeline = StageTimeline(document: doc, config: params.timeline, groupSide: params.groupSide)")
+                    && sourceHas(notchScene, "var newFocus = timeline.focus(at: hl, scrollTime: scrollTime)"), true,
+                    "主行取句契约: 灵动岛那一行按舞台时间线的焦点取句(同悬浮歌词)")
+        expectEqual(view.contains("secondary.displayedLine(") || view.contains("showsSecondaryRow ? current : compact"), false,
+                    "主行取句契约: 卡片里不许再有一份取句规则")
+        expectEqual(sourceHas(notchScene, "let pose = interlude.map { timeline.interludes[$0].pose(at: hl, params.interlude) } ?? .hidden")
+                    && sourceHas(notchScene, "StageOverlayDotsNode(fontSize: fontSize, params: params.interlude, color: color,"), true,
+                    "间奏三点契约: 间奏点是舞台的间奏点,只在时间线认的间奏里出(门槛同悬浮歌词)")
+        expectEqual(view.contains("isMarked(in: markers)") || view.contains("shownCurrentLine"), false,
+                    "间奏三点契约: 卡片里不再自己判间奏、不再有「间奏里当作没有的当前句」那一份")
         expectEqual(view.contains("NotchClockPhase.tick(for: anchor, epoch: clockEpoch, countdownFromMs: countdownFromMs)")
                     && view.contains("for: anchor, countdownFromMs: module == .remaining ? playback.currentDurationMs : nil)")
                     && view.contains("NotchTimeFormat.clockSchedule(for: anchor, countdownFromMs: total)")
@@ -2938,19 +2915,6 @@ func runNotchTests() {
                     "简介契约: 同歌手的别的专辑最多试 3 张,对不上换下一张")
         expectEqual(sourceHas(store, "case .failed:\n                return\n            }\n            self.albumPages[ref.id] = .some(fetched)"), true,
                     "简介契约: 失败不记(下次再试),取到和都 404 都记")
-    }
-
-    // ---- 藏着的那一层歌词行不重画(源码契约) ----
-    // 灵动岛的稳态 / 展开两份歌词行常驻、靠透明度轮流显示;藏着的那份换句时不该照样重画位图、重装动画。
-    do {
-        let ui = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("lyrimuse/UI")
-        let row = (try? String(contentsOf: ui.appendingPathComponent("OverlayScrollingLyricRow.swift"),
-                               encoding: .utf8)) ?? ""
-        expectEqual(row.contains("@Environment(\\.notchCardLayerActive) private var layerActive"), true,
-                    "隐藏层契约: 共用歌词行把「这一层显示着没有」当输入读(翻回 true 才会重新 updateNSView)")
-        expectEqual(sourceHas(row, "guard layerActive else { return }\n        view.apply(spec: spec, nowMs: nowMs())"), true,
-                    "隐藏层契约: 藏着时不调 apply(不重画位图、不装动画)")
     }
 
     // ---- 自画图标:灵动岛、触控栏两枚(系统符号里没有,`SurfaceGlyph`) ----
@@ -3206,7 +3170,7 @@ func runNotchTests() {
         expectEqual(v.components(separatedBy: "?? playback.currentDurationMs, tint: progressLineTint,").count == 3
                     && sourceHas(v, "private var progressLineTint: Color {\n playback.vividDeepAccent ?? accentOrWhite\n }"), true,
                     "进度线: 底边和耳朵两档都用封面大片那种色相的深色版,没有时退回前景色")
-        expectEqual(sourceHas(v, "NotchExpandedLyricList(tint: lyricListTint)")
+        expectEqual(sourceHas(v, "NotchStageLyricsView(role: .list, ink: lyricListTint)")
                     && sourceHas(v, ".modifier(NotchCardLayerActive(active: expanded, staggered: staggered, waitsForResize: true))")
                     && sourceHas(v, "if waitsForResize { return curve.delay(Self.resizeSettleDelay) }")
                     && sourceHas(v, ".transformEnvironment(\\.notchCardLayerActive) { $0 = $0 && active }\n // 曲线只套在透明度上")
@@ -3239,6 +3203,7 @@ func runNotchTests() {
     }
 
     // ---- 展开态多行歌词 ----
+    // 列表本身是歌词舞台的列表呈现(`StageListScene`,参数见 14 章 §3.3);这里钉卡片几何和接线。
     do {
         typealias M = NotchExpandedMetrics
         expectEqual(M.lyricListPitch(secondaryRow: false), 23, "多行歌词: 一行 16 + 行距 7")
@@ -3246,128 +3211,26 @@ func runNotchTests() {
         expectEqual(M.lyricListHeight(lineCount: 5, secondaryRow: false), 115, "多行歌词: 5 行高 115")
         expectEqual(M.lyricListHeight(lineCount: 3, secondaryRow: false), 69, "多行歌词: 3 行高 69")
         expectEqual(M.lyricListHeight(lineCount: 7, secondaryRow: true), 308, "多行歌词: 7 行带译文高 308")
-        // 当前句上面放下 (行数 − 1) / 2 整行:锚 a 满足 a × (视口 − 行高) = 上面那几行的高度。
-        expectEqual([3, 5, 7].map { M.lyricListActiveAnchor(lineCount: $0, secondaryRow: false) },
-                    [23.0 / 53, 46.0 / 99, 69.0 / 145], "多行歌词: 3 / 5 / 7 行时当前句上面正好 1 / 2 / 3 整行")
-        expectEqual(M.lyricListActiveAnchor(lineCount: 3, secondaryRow: true), 44.0 / 95,
-                    "多行歌词: 带译文 / 读音时按带小字的行高算")
-        let anchor3 = M.lyricListActiveAnchor(lineCount: 3, secondaryRow: false)
-        expectEqual(abs((anchor3 * (69 - 16)) - 23) < 1e-9 && M.lyricListEdgeFade == 3.5, true,
-                    "多行歌词: 3 行时当前句顶在第 23pt(上一句整行在视口里),渐隐只有行距一半")
         expectEqual([0, 4, 6, 100].map(M.clampedLyricListLineCount), [3, 3, 5, 7],
                     "多行歌词: 存下的行数不在 3 / 5 / 7 里时取最近一档,一样近取小的")
         expectEqual(LyricSecondaryLine.allCases.map(\.showsLyricListSecondary), [false, false, true, true],
                     "多行歌词: 副行选译文 / 读音时每句下面跟一行小字,「下一句」不跟")
 
-        // 摆法:格高正好整数行时跟锚位公式一致;格高按带小字定、这首却一句小字都没有时,边上不露半截行。
-        for (lines, secondary) in [(3, false), (5, false), (7, false), (3, true), (7, true)] {
-            let h = M.lyricListHeight(lineCount: lines, secondaryRow: secondary)
-            let p = M.lyricListPlacement(height: h, secondaryRow: secondary)
-            let fade = min(0.5, M.lyricListEdgeFade / h)
-            expectEqual(abs(p.activeAnchor - M.lyricListActiveAnchor(lineCount: lines, secondaryRow: secondary)) < 1e-9
-                        && p.topClear == 0 && abs(p.topOpaque - fade) < 1e-9 && abs(p.bottomOpaque - (1 - fade)) < 1e-9
-                        && p.bottomClear == 1, true,
-                        "多行歌词: \(lines) 行\(secondary ? "带小字" : "")正好整数行时锚位、渐隐跟原来一样")
-        }
-        for lines in M.lyricListLineCounts {
-            let h = M.lyricListHeight(lineCount: lines, secondaryRow: true)
-            let p = M.lyricListPlacement(height: h, secondaryRow: false)
-            let pitch = M.lyricListPitch(secondaryRow: false), rowHeight = pitch - M.lyricListLineSpacing
-            let currentTop = p.activeAnchor * (h - rowHeight)
-            // 从当前句往上下逐行走,露在全透明区外面的必须是整行。
-            var partial: [CGFloat] = []
-            var visible = 0
-            for k in -20...20 {
-                let top = currentTop + CGFloat(k) * pitch, bottom = top + rowHeight
-                let shownTop = max(top, p.topClear * h), shownBottom = min(bottom, p.bottomClear * h)
-                guard shownBottom > shownTop + 1e-6 else { continue }
-                if shownBottom - shownTop < rowHeight - 1e-6 { partial.append(top) } else { visible += 1 }
-            }
-            expectEqual(partial, [], "多行歌词: \(lines) 行的格高、这首没有小字时边上不露半截行")
-            expectEqual(visible, Int(h / pitch), "多行歌词: \(lines) 行的格高、这首没有小字时放得下几整行就排几行")
-        }
-        let noSecondary = M.lyricListPlacement(height: 132, secondaryRow: false)
-        expectEqual(abs(noSecondary.topClear * 132 - 8.5) < 1e-9 && abs(noSecondary.activeAnchor * (132 - 16) - 54.5) < 1e-9, true,
-                    "多行歌词: 3 行带小字的格高(132)里排 5 行不带小字的,多出的 17pt 上下各 8.5,当前句在中间那行")
-        expectEqual(M.lyricListPlacement(height: 0, secondaryRow: false).activeAnchor, 0, "多行歌词: 还没量到高度时不算锚位")
-
-        // 间奏「•••」停在当前句那一格、开场时第一句停在当前句那一格:按图层列表的排法(上下逐项隔一个行距、锚位对齐
-        // `top + a × 高 = a × 视口`)摆出来,露在全透明区外面的每一项(歌词行、「•••」那一排)都必须是整项。
-        func cutItems(height h: CGFloat, songSecondary: Bool, placement p: M.LyricListPlacement, gapHeight: CGFloat,
-                      intro: Bool) -> [CGFloat] {
-            let pitch = M.lyricListPitch(secondaryRow: songSecondary), spacing = M.lyricListLineSpacing
-            let rowHeight = pitch - spacing
-            var items: [(top: CGFloat, height: CGFloat)] = []
-            if intro {
-                let first = p.activeAnchor * (h - rowHeight)
-                items.append((first - spacing - gapHeight, gapHeight))
-                items += (0...20).map { (first + CGFloat($0) * pitch, rowHeight) }
-            } else {
-                let gapTop = p.activeAnchor * (h - gapHeight)
-                items.append((gapTop, gapHeight))
-                items += (1...20).map { (gapTop - CGFloat($0) * pitch, rowHeight) }
-                items += (0...20).map { (gapTop + gapHeight + spacing + CGFloat($0) * pitch, rowHeight) }
-            }
-            return items.compactMap { item in
-                let shownTop = max(item.top, p.topClear * h), shownBottom = min(item.top + item.height, p.bottomClear * h)
-                guard shownBottom > shownTop + 1e-6 else { return nil }
-                return shownBottom - shownTop < item.height - 1e-6 ? item.top : nil
-            }
-        }
-        for lines in M.lyricListLineCounts {
-            for (cellSecondary, songSecondary) in [(false, false), (true, true), (true, false)] {
-                let h = M.lyricListHeight(lineCount: lines, secondaryRow: cellSecondary)
-                let p = M.lyricListPlacement(height: h, secondaryRow: songSecondary)
-                let label = "\(lines) 行\(cellSecondary ? "带小字的格高" : "")\(songSecondary ? "、这首带小字" : cellSecondary ? "、这首没有小字" : "")"
-                expectEqual(p.gapRowHeight, M.lyricListPitch(secondaryRow: songSecondary) - M.lyricListLineSpacing,
-                            "多行歌词: \(label)时「•••」那一排跟一句一样高")
-                expectEqual(cutItems(height: h, songSecondary: songSecondary, placement: p, gapHeight: p.gapRowHeight, intro: false),
-                            [], "多行歌词: \(label)、间奏里边上不露半截行")
-                expectEqual(cutItems(height: h, songSecondary: songSecondary, placement: p, gapHeight: p.gapRowHeight, intro: true),
-                            [], "多行歌词: \(label)、开场时边上不露半截行")
-            }
-        }
-        let p3 = M.lyricListPlacement(height: 69, secondaryRow: false)
-        expectEqual(cutItems(height: 69, songSecondary: false, placement: p3, gapHeight: 13 * 0.5, intro: false).isEmpty, false,
-                    "多行歌词: 「•••」那一排只有半个字号高时,3 行的底边露出下一句的上半截")
-
-        // 这首有没有小字按真有的算:选译文时至少一句带译文,选读音时至少一句带读音或逐词标注。
-        func row(roma: String? = nil, translation: String? = nil, groups: Bool = false) -> SyncedLyricLine {
-            let words = [SyncedLyricWord(text: "故事", startMs: 0, durationMs: 400)]
-            return SyncedLyricLine(romanization: roma, translation: translation, mainText: "故事",
-                                   words: groups ? words : nil,
-                                   wordGroups: groups ? [SyncedLyricWordGroup(id: 0, words: words, romanization: "gu shi")] : nil,
-                                   side: nil)
-        }
-        let plain = [row(), row()]
-        expectEqual(LyricSecondaryLine.translation.showsLyricListSecondary(in: plain), false,
-                    "多行歌词: 选译文、这首一句译文都没有时不算带小字")
-        expectEqual(LyricSecondaryLine.translation.showsLyricListSecondary(in: plain + [row(translation: "")]), false,
-                    "多行歌词: 空译文不算")
-        expectEqual(LyricSecondaryLine.translation.showsLyricListSecondary(in: plain + [row(translation: "Story")]), true,
-                    "多行歌词: 有一句带译文就按带小字算")
-        expectEqual(LyricSecondaryLine.romanization.showsLyricListSecondary(in: plain + [row(translation: "Story")]), false,
-                    "多行歌词: 选读音时只看读音")
-        expectEqual(LyricSecondaryLine.romanization.showsLyricListSecondary(in: plain + [row(roma: "gu shi")])
-                    && LyricSecondaryLine.romanization.showsLyricListSecondary(in: plain + [row(groups: true)]), true,
-                    "多行歌词: 整行读音或逐词标注都算带小字")
-        expectEqual(LyricSecondaryLine.nextLine.showsLyricListSecondary(in: [row(roma: "a", translation: "b")])
-                    || LyricSecondaryLine.off.showsLyricListSecondary(in: [row(roma: "a", translation: "b")]), false,
-                    "多行歌词: 副行选「下一句」/ 不显示时列表不带小字")
-
         let uiDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("lyrimuse/UI")
         func src(_ n: String) -> String { (try? String(contentsOf: uiDir.appendingPathComponent(n), encoding: .utf8)) ?? "" }
         let v = notchCardSource(src), ctrl = src("NotchLyricsWindowController.swift")
-        let stage = notchStageSource(src), list = src("NotchExpandedLyricList.swift")
+        let stage = notchStageSource(src), list = src("../LyricsStage/NotchStageLyrics.swift")
         expectEqual(sourceHas(v, "var showsExpandedLyricList: Bool { cardLayout.showsExpandedLyricList }")
                     && sourceHas(v, "var showsExpandedLyricPreview: Bool { cardLayout.showsExpandedLyricPreview }"), true,
                     "多行歌词: 这首有歌词、不在广告时才换成列表,开着时不画下一句预览")
         expectEqual(sourceHas(v, "func cardHeight(expanded: Bool) -> CGFloat { cardLayout.cardHeight(expanded: expanded) }")
                     && sourceHas(v, "+ (showsList ? controller.expandedLyricListHeight : controller.lyricRowHeight))"), true,
                     "多行歌词: 卡片高度和展开区落点读同一个判据")
-        expectEqual(sourceHas(v, ".modifier(NotchCardLayerActive(active: expanded && !showsList, staggered: staggered))"), true,
-                    "多行歌词: 展开那份歌词行让给列表时藏着停表")
+        expectEqual(sourceHas(v, "let listShowsLyrics = showsList && playback.hasTimedLyrics")
+                    && sourceHas(v, ".modifier(NotchCardLayerActive(active: expanded && !listShowsLyrics, staggered: staggered))")
+                    && sourceHas(v, "height: showsList ? controller.expandedLyricListHeight"), true,
+                    "多行歌词: 展开那一行让给列表时藏着停表;这首没有带时间的歌词时它占着列表那一格写状态句")
         expectEqual(sourceHas(ctrl, "height: max(geo.notchHeight + max(lyricRowHeight, expandedLyricListHeight) + expandedExtraHeightMax,")
                     && sourceHas(v, "var expandedExtraHeightMax: CGFloat { cardLayout.expandedExtraHeightMax }"), true,
                     "多行歌词: 窗口按列表和歌词行里高的那个留,开着时不留下一句预览那一截")
@@ -3377,45 +3240,28 @@ func runNotchTests() {
                     "多行歌词: 编辑台舞台按列表留高度,两项进「恢复默认」")
         expectEqual(sourceHas(stage, "if chrome.isExpanded, chrome.showsExpandedLyricList {\n lyricHeight = chrome.expandedLyricListHeight"),
                     true, "多行歌词: 编辑台预览卡上「歌词行」那块可点区域框整段列表,「展开态」那块从列表下面开始")
-        expectEqual(sourceHas(list, "interactive: false,\n minimumEdgePadding: 0,\n placement: placement(height: proxy.size.height),\n handle: listHandle)")
-                    && sourceHas(src("LyricsLayerList.swift"), "var y = max(minimumEdgePadding, viewport * 0.395)"), true,
-                    "多行歌词: 列表留白不套歌词窗口那条 88pt 下限,没有当前句时第一句不掉到视口下沿")
-        let layerList = src("LyricsLayerList.swift")
-        expectEqual(sourceHas(list, "introAnchor: p.activeAnchor, anchorsIntroWithoutMarker: true,\n gapRowHeight: p.gapRowHeight)")
-                    && sourceHas(layerList, "let gapHeight = placement.gapHeight(fontSize: fontSize)")
-                    && sourceHas(layerList, "return aligned(gapY, placement.gapHeight(fontSize: s.style.fontSize), placement.activeAnchor)")
-                    && sourceHas(layerList, "y: gapY + (placement.gapHeight(fontSize: s.style.fontSize) - dot) / 2")
-                    && sourceHas(layerList, "if !rowY.isEmpty, s.gapMarkers[-1] != nil || placement.anchorsIntroWithoutMarker {\n return aligned(rowY[0], rows[0].size.height, placement.introAnchor)"),
-                    true, "多行歌词: 「•••」那一排的高度、开场锚位由灵动岛的摆法给,排版、滚动、点的位置读同一份")
-        expectEqual(sourceHas(layerList, "static let window = LyricsLayerListPlacement(activeAnchor: 0.37, topClear: 0.075, topOpaque: 0.2,\n bottomOpaque: 0.9, bottomClear: 1)")
-                    && sourceHas(layerList, "var introAnchor: CGFloat = 0.52")
-                    && sourceHas(layerList, "func gapHeight(fontSize: CGFloat) -> CGFloat { gapRowHeight ?? fontSize * 0.5 }"), true,
-                    "多行歌词: 歌词窗口的「•••」仍是半个字号、开场仍锚 52%")
-        expectEqual(sourceHas(list, "NotchExpandedMetrics.lyricListPlacement(height: height, secondaryRow: feed.showsSecondaryRow)")
-                    && sourceHas(list, "secondary.showsLyricListSecondary(in: MiniLyricsSelection.lines(all, karaoke: karaoke).lazy.map(\\.line))")
-                    && !list.contains("feed.secondaryLine.showsLyricListSecondary"), true,
-                    "多行歌词: 摆法按这首歌实际有没有小字算行距,不按设置里的副行")
-        expectEqual(sourceHas(v, "if showsList {\n NotchTransientHost(tint: accentOrWhite) { NotchExpandedLyricList(tint: lyricListTint) }"), true,
+        expectEqual(sourceHas(v, "if listShowsLyrics {\n NotchTransientHost(tint: accentOrWhite) { NotchStageLyricsView(role: .list, ink: lyricListTint) }"), true,
                     "多行歌词: 列表那一格也是横幅的宿主,展开且显示列表时横幅照样看得见")
         let layerActiveBody = sourceBody("struct NotchCardLayerActive: ViewModifier", in: src("NotchCardModifiers.swift"))
         expectEqual(sourceHas(layerActiveBody, ".allowsHitTesting(active)")
                     && sourceHas(layerActiveBody, ".accessibilityHidden(!active)"), true,
                     "灵动岛卡片: 藏着的那一块不吃点击、对读屏隐藏(NotchCardLayerActive)")
-        expectEqual(sourceHas(list, "suspendsBlur: true,")
-                    && sourceHas(list, "surfaceVisible: layerActive,"), true,
-                    "多行歌词: 不做景深模糊、所在那一层看不见时停表")
-        expectEqual(sourceHas(list, "guard PlaybackCoordinator.shared.acceptsSeek, lines.indices.contains(index) else { return }")
-                    && sourceHas(list, "toMs: max(0, lines[index].timeMs - PlaybackCoordinator.shared.currentLyricsOffsetMs))")
-                    && sourceHas(list, "if PlaybackCoordinator.shared.acceptsSeek {\n Color.clear\n .contentShape(Rectangle())"), true,
+        expectEqual(sourceHas(list, "host = StageHostView(kind: role == .list ? .window : .notch, params: lyrics.parameters(role: role, ink: \"\", rainbow: false))")
+                    && sourceHas(list, "host.source = role == .list ? lyrics.listSource : lyrics.source")
+                    && sourceHas(list, "filtered = doc.timing == .none ? .empty : doc"), true,
+                    "多行歌词: 列表是歌词窗口那个场景(StageListScene),读同一份数据源,状态句不当整页排")
+        expectEqual(sourceHas(list, "guard PlaybackCoordinator.shared.acceptsSeek, let document = host.source?.document,")
+                    && sourceHas(list, "PlaybackCoordinator.shared.seek(toMs: max(0, document.lines[index].beginMs - PlaybackCoordinator.shared.currentLyricsOffsetMs))")
+                    && sourceHas(list, "if role == .list, PlaybackCoordinator.shared.acceptsSeek {\n Color.clear\n .contentShape(Rectangle())"), true,
                     "多行歌词: 点一句跳过去(减回歌词偏移),播放器不能挪进度时只看不点")
-        expectEqual(sourceHas(list, "case .active(let point): listHandle.view?.hoverLine(at: point)")
-                    && sourceHas(list, "guard let index = listHandle.view?.lineIndex(at: value.location) else { return }"), true,
-                    "多行歌词: 悬停和点按由 SwiftUI 接住,再按位置问列表是哪一行(同层 AppKit 视图收不到鼠标)")
-        expectEqual(sourceHas(list, ".onDisappear { listHandle.view?.hoverLine(at: nil) }")
-                    && sourceHas(list, ".accessibilityHidden(true)"), true,
-                    "多行歌词: 接鼠标那一层撤掉时放掉点亮的那句,对读屏隐藏")
-        expectEqual(sourceHas(src("LyricsLayerList.swift"), "override func hitTest(_ point: NSPoint) -> NSView? { interactive ? super.hitTest(point) : nil }"),
-                    true, "多行歌词: 列表自己不接鼠标,滚轮落到灵动岛的手势上")
+        expectEqual(sourceHas(list, "case .active(let point): handle.view?.hover(at: point)")
+                    && sourceHas(list, ".gesture(SpatialTapGesture().onEnded { value in handle.view?.seek(at: value.location) })")
+                    && sourceHas(list, "guard let index = host.listScene?.lineIndex(at: point) else { return }"), true,
+                    "多行歌词: 悬停和点按由 SwiftUI 接住,再按位置问场景是哪一行(同层 AppKit 视图收不到鼠标)")
+        expectEqual(sourceHas(list, ".onDisappear { handle.view?.hover(at: nil) }")
+                    && sourceHas(list, ".accessibilityHidden(true)")
+                    && sourceHas(list, "override func hitTest(_ point: NSPoint) -> NSView? { nil }"), true,
+                    "多行歌词: 接鼠标那一层撤掉时放掉点亮的那句,对读屏隐藏;舞台自己不接鼠标,滚轮落到灵动岛的手势上")
     }
 
     // ---- 锁屏时显示(05 章决策 122) ----
@@ -3479,16 +3325,16 @@ func runNotchTests() {
         expectEqual(rgb("#FF800040"), [255, 128, 0], "歌词颜色: 存着的不透明度不用,字恒不透明")
         expectEqual(rgb("3366CC"), [51, 102, 204], "歌词颜色: 不带井号、不带不透明度也认")
         expectEqual([rgb(""), rgb("#XYZ")], [[255, 255, 255], [255, 255, 255]], "歌词颜色: 没选过或认不出时是白色")
+        // 未唱部分(歌词舞台按文字颜色给不透明度):黑底上不暗于白字打同一个折,深色不沉底;白字就是那个折;封顶后已唱、未唱仍分得开。
         func luma(_ c: (r: Double, g: Double, b: Double)) -> Double { 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b }
         let orange = C.customRGB(hex: "#FF8000FF")
-        let orangeUnsung = C.customUnsungRGB(hex: "#FF8000FF", opacity: 0.35)
-        expectEqual(luma(orangeUnsung) >= 0.35 - 0.001 && luma(orangeUnsung) > luma((orange.r * 0.35, orange.g * 0.35, orange.b * 0.35)),
-                    true, "歌词颜色: 自定义色未唱的部分不暗于白字打同一个折,比直接打折亮")
-        expectEqual(luma(orangeUnsung) < luma(orange) && orangeUnsung.r > orangeUnsung.g && orangeUnsung.g > orangeUnsung.b, true,
-                    "歌词颜色: 未唱仍比已唱暗,色相族不变")
-        let whiteUnsung = C.customUnsungRGB(hex: "", opacity: 0.35)
-        expectEqual([whiteUnsung.r, whiteUnsung.g, whiteUnsung.b].allSatisfy { abs($0 - 0.35) < 0.001 }, true,
-                    "歌词颜色: 白色未唱就是同一个折的灰,跟强调色档白字时一样")
+        let orangeAlpha = NotchLyricsStyle.unsungAlpha(ink: "#FF8000", base: 0.35)
+        expectEqual(abs(luma(orange) * orangeAlpha - 0.35) < 0.001 && orangeAlpha > 0.35 && orangeAlpha < 1, true,
+                    "歌词颜色: 自定义色未唱的部分不暗于白字打同一个折,比直接打折亮,仍比已唱暗")
+        expectEqual(NotchLyricsStyle.unsungAlpha(ink: "#FFFFFF", base: 0.35), 0.35, "歌词颜色: 白字未唱就是那个折,跟强调色档白字时一样")
+        expectEqual([NotchLyricsStyle.unsungAlpha(ink: "#101010", base: 0.35), NotchLyricsStyle.unsungAlpha(ink: "#000000", base: 0.35)],
+                    [0.85, 0.85], "歌词颜色: 很暗的颜色封顶 0.85,已唱、未唱仍分得开")
+        expectEqual(NotchLyricsStyle.unsungAlpha(ink: "nope", base: 0.35), 0.35, "歌词颜色: 认不出的颜色原样给那个折")
         expectEqual(C.allCases.filter(\.tintsExpandedLyricList).map(\.rawValue), ["custom"],
                     "歌词颜色: 展开时的多行歌词列表只跟自定义,彩虹、强调色两档照旧跟强调色")
 
@@ -3511,14 +3357,14 @@ func runNotchTests() {
                     "歌词颜色: 自定义色走 NotchPlayback 现读")
         let view = app("UI/NotchLyricsView.swift")
         expectEqual(sourceHas(app("UI/NotchLyricsView+LyricRow.swift"),
-                              "baseColor: playback.lyricsColor == .custom ? playback.lyricsCustomUnsungColor\n: fg.withAlphaComponent(")
-                        && sourceHas(playback, "lyricsCustomUnsungColor = NSColor(srgbRed: u.r, green: u.g, blue: u.b, alpha: 1)")
-                        && sourceHas(playback, "NotchLyricsColor.customUnsungRGB(hex: hex, opacity: WordKaraokeGradient.dimOpacity)"), true,
-                    "歌词颜色: 自定义时逐字行未唱部分用提亮后的不透明色")
+                              "NotchStageLyricsView(role: role, ink: lyricInk, rainbow: lyricsRainbow)")
+                        && sourceHas(app("LyricsStage/NotchStageLyrics.swift"),
+                                     "NotchStageRepresentable(role: role, ink: NotchStageLyrics.hex(ink), rainbow: rainbow, active: active, handle: handle)"),
+                    true, "歌词颜色: 歌词字的颜色和彩虹交给歌词舞台(未唱部分按颜色给不透明度,`NotchLyricsStyle.unsungAlpha`)")
         expectEqual(sourceHas(view, "case .custom: return playback.lyricsCustomColor")
                         && sourceHas(view, "case .rainbow: return .white")
                         && sourceHas(view, "case .accent: return accentOrWhite")
-                        && sourceHas(view, "NotchExpandedLyricList(tint: lyricListTint)")
+                        && sourceHas(view, "NotchStageLyricsView(role: .list, ink: lyricListTint)")
                         && sourceHas(view, "playback.lyricsColor.tintsExpandedLyricList ? lyricInk : accentOrWhite"), true,
                     "歌词颜色: 歌词字按三档取色,多行列表只在自定义时跟歌词字")
         let row = sourceBody("private struct NotchLyricsColorRow: View", in: app("SettingsView.swift"))

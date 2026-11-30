@@ -5,7 +5,9 @@ import Foundation
 /// 几何和转动相位一直连续。这里只管时间和决策,纹理由 `StageBackdropScene` 按返回的动作摆。
 ///
 /// - 过渡途中又来一张:把屏上**正显示的**混合结果(最后一帧用的混合值)烘成新的「旧」那张,从它接着过渡到新封面,
-///   画面不跳。两张封面在同一个 uv 上混,所以混合结果本身就能存成一张封面纹理。
+///   画面不跳。两张封面转角一样时在同一个 uv 上混,所以混合结果本身就能存成一张封面纹理;转角不一样(中途换了歌,
+///   审计第 46 条)时烘不成一张,由 `StageBackdropScene.setArtwork` 另行处理。
+/// - 曲线默认线性、时长 0.5 秒(Lyricify;AM 的不知道,审计第 45 条),`easesInOut` 可改回 ease-in-out。
 /// - 连续几次换封面、中间一帧都没画出来:只换目标、「旧」那张不动(合并成一次过渡)。
 /// - 不可见、还没画过第一帧时换封面:直接换上,不过渡。
 public struct StageBackdropCrossfade: Equatable, Sendable {
@@ -23,13 +25,16 @@ public struct StageBackdropCrossfade: Equatable, Sendable {
 
     /// 过渡时长(秒)。
     public var duration: Double
+    /// 过渡曲线:false = 线性,true = ease-in-out(cubic-bezier 0.42, 0, 0.58, 1)。
+    public var easesInOut: Bool
     /// 过渡开始的时刻;nil = 没在过渡(只显示目标)。
     public private(set) var startTime: Double?
     /// 换目标之后画到屏上的最后一帧用的混合值;nil = 换目标之后一帧都还没画。
     public private(set) var displayedMix: Double?
 
-    public init(duration: Double) {
+    public init(duration: Double, easesInOut: Bool = false) {
         self.duration = duration
+        self.easesInOut = easesInOut
     }
 
     /// 线性进度 0…1;不在过渡时 1。
@@ -39,9 +44,22 @@ public struct StageBackdropCrossfade: Equatable, Sendable {
         return min(1, max(0, (now - start) / duration))
     }
 
-    /// 着色器用的混合值(ease-in-out 之后):0 = 只有「旧」那张,1 = 只有目标。
+    /// 着色器用的混合值(过曲线之后):0 = 只有「旧」那张,1 = 只有目标。
     public func mix(at now: Double) -> Double {
-        StageBackdropEasing.easeInOut(progress(at: now))
+        let t = progress(at: now)
+        return easesInOut ? StageBackdropEasing.easeInOut(t) : t
+    }
+
+    /// `mix` 的反函数:要画混合值为 `mix` 的那一帧,线性进度该是多少(离屏截图用)。
+    public func progress(forMix mix: Double) -> Double {
+        let m = mix.isFinite ? min(1, max(0, mix)) : 1
+        guard easesInOut else { return m }
+        var lo = 0.0, hi = 1.0
+        for _ in 0..<50 {
+            let t = (lo + hi) / 2
+            if StageBackdropEasing.easeInOut(t) < m { lo = t } else { hi = t }
+        }
+        return (lo + hi) / 2
     }
 
     /// 还在过渡(包括已经走完、还没 `settle` 的那一刻)。

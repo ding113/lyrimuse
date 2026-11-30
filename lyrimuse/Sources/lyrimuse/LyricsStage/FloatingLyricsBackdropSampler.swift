@@ -219,7 +219,7 @@ final class FloatingLyricsBackdropSampler {
     }
 
     /// 停下来以后阴影怎么办:还会回来的(换歌、暂停藏起来、锁屏)留着最后的强度,状态句挂太久再缓回固定强度;
-    /// 不会再有读数的(关掉、没权限、「截屏时隐藏」)缓回固定强度。网格一律丢掉。
+    /// 不会再有读数的(关掉、没权限)缓回固定强度。网格一律丢掉。
     private func applyStopped(_ reason: StageBackdropSampling.StopReason) {
         guard reason != .fakeReading else { return }
         let hold = StageBackdropSampling.holdsLastShadow(reason)

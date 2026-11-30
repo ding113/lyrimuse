@@ -7,11 +7,57 @@ import (
 	"time"
 )
 
-// DefaultPriority 是固定的来源优先级(2026-11-29 定):Apple Music 第一,Musixmatch 第二、AMLL 社区第三,
-// 其后是网易云、QQ、汽水、酷狗,再往后是补充来源。
+// DefaultPriority 是固定的来源优先级(全局名次),正文、逐句、逐字、逐音节、读音、演唱者、背景人声都按它;FeaturePriority
+// 里有表的部分(现在只有译文)按那张表覆盖。Apple Music 第一,AMLL 社区第二,网易云第三,其后是 QQ、汽水、酷狗、Musixmatch,
+// 再往后是补充来源。2026-11-29 定;2026-11-30 用户把 Musixmatch 调到酷狗之后(原来排第二)。名次一改 PrioritySignature
+// 就变,已经聚合过的条目在下次播到时按新名次重新合成(引擎 needsLyricsReaggregate),不碰打分版本号。
 var DefaultPriority = []string{
-	"applemusic", "musixmatch", "amll", "netease", "qq", "soda", "kugou",
+	"applemusic", "amll", "netease", "qq", "soda", "kugou", "musixmatch",
 	"lrclib", "kuwo", "migu", "lyricfind", "deezer", "vibe", "genie", "petitlyrics", "zing", "megalobiz",
+}
+
+// FeaturePriority:按部分覆盖名次。某一部分(特性名同出处里的写法:text、lineTiming、syllableTiming、subwordTiming、
+// translation、transliteration、agents、backgroundVocals)在这里有一张表时,这一部分按「表里的来源按表的顺序在前,其余照全局
+// 名次」挑来源(Options.rankFor);没有表的部分照全局名次。2026-11-30 用户定译文名次:网易云 › QQ 音乐 › Apple Music ›
+// 其余(其余照全局名次,LRCMux 仍在最后)。
+var FeaturePriority = map[string][]string{
+	"translation": {"netease", "qq", "applemusic"},
+}
+
+// PrioritySignature:DefaultPriority 连同 FeaturePriority 的指纹。引擎把它记进条目的 lyrics_aggregation.priority;条目上记的
+// 跟它对不上,就是按旧名次合成的。
+func PrioritySignature() string { return PrioritySignatureFor(DefaultPriority, FeaturePriority) }
+
+// PrioritySignatureOf:一张全局名次表(没有按部分覆盖)的指纹。
+func PrioritySignatureOf(order []string) string { return PrioritySignatureFor(order, nil) }
+
+// PrioritySignatureFor:全局名次 order 加上按部分覆盖的名次 overrides 的指纹:源名按名次用 ">" 连起来,有覆盖的部分按特性名
+// 排好、各写成「特性名=表」接在后面(用 ";" 隔开),整串算 FNV-1a 64 位、写成 16 位十六进制。没有覆盖时跟只算全局名次的
+// 那个写法一样。
+func PrioritySignatureFor(order []string, overrides map[string][]string) string {
+	parts := []string{strings.Join(order, ">")}
+	features := make([]string, 0, len(overrides))
+	for f, list := range overrides {
+		if len(list) > 0 {
+			features = append(features, f)
+		}
+	}
+	sort.Strings(features)
+	for _, f := range features {
+		parts = append(parts, f+"="+strings.Join(overrides[f], ">"))
+	}
+	h := uint64(14695981039346656037)
+	for _, c := range []byte(strings.Join(parts, ";")) {
+		h ^= uint64(c)
+		h *= 1099511628211
+	}
+	const digits = "0123456789abcdef"
+	out := make([]byte, 16)
+	for i := len(out) - 1; i >= 0; i-- {
+		out[i] = digits[h&0xf]
+		h >>= 4
+	}
+	return string(out)
 }
 
 // 时间基准策略。
@@ -25,7 +71,9 @@ var ErrNoCandidates = errors.New("lyricsagg: no usable candidates")
 
 // Options 是一轮聚合的设置。
 type Options struct {
+	// Priority 是全局名次;FeaturePriority 是按部分覆盖的名次(nil 时用包里的 FeaturePriority,要不覆盖就传空表)。
 	Priority           []string
+	FeaturePriority    map[string][]string
 	TimeBase           string
 	TranslationLang    string
 	T2S                func(string) string
@@ -42,6 +90,9 @@ type Options struct {
 func (o *Options) defaults() {
 	if len(o.Priority) == 0 {
 		o.Priority = DefaultPriority
+	}
+	if o.FeaturePriority == nil {
+		o.FeaturePriority = FeaturePriority
 	}
 	if o.TimeBase == "" {
 		o.TimeBase = TimeBasePlayerNative
@@ -69,6 +120,18 @@ func (o Options) rank(src string) int {
 	return len(o.Priority) + 100
 }
 
+// rankFor:某一部分的名次。这一部分在 FeaturePriority 里有表时,表里的来源按表的顺序排在最前,其余按全局名次跟在后面;
+// 没有表就是全局名次。
+func (o Options) rankFor(feature, src string) int {
+	head := o.FeaturePriority[feature]
+	for i, s := range head {
+		if s == src {
+			return i
+		}
+	}
+	return len(head) + o.rank(src)
+}
+
 // aligned 是一个候选对基准的对齐结果。
 type aligned struct {
 	c         Candidate
@@ -77,6 +140,7 @@ type aligned struct {
 	tm        TimeMap
 	lineMatch float64
 	timing    bool // 时间类特性能不能用
+	subword   bool // 整首判成了逐音节来源(IsSubwordCandidate)
 	byBase    map[int]LinePair
 }
 
@@ -93,15 +157,21 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 	opt.defaults()
 	prov := Provenance{Pipeline: PipelineVersion, Generated: opt.Now().UTC().Format(time.RFC3339)}
 
-	// 1. 清洗、时长过滤。
+	// 1. 清洗、时长过滤;括号写的背景人声拆出来挂成背景人声(SplitParenBackground,拆之前先记下有没有结构化的背景人声);
+	// 顺带判一次是不是逐音节来源(在候选自己的计时单元上判,21-syllable-layer.md §3)。
 	type kept struct {
-		c      Candidate
-		timing bool
+		c            Candidate
+		timing       bool
+		subword      bool
+		bgStructured bool
 	}
 	var cands []kept
 	for _, c := range in {
 		c = Clean(c, CleanOptions{IsCreditLine: opt.IsCreditLine, Title: track.Title, Artist: track.Artist, Norm: Normalizer{T2S: opt.T2S, Chinese: true}})
-		cp := CandidateProv{Source: c.Source, Lines: len(c.Lines), Syllables: hasSyllables(c)}
+		bgStructured := hasStructuredBG(c)
+		c, _ = SplitParenBackground(c)
+		subword := IsSubwordCandidate(c)
+		cp := CandidateProv{Source: c.Source, Lines: len(c.Lines), Syllables: hasSyllables(c), Subword: subword}
 		if len(c.Lines) < 2 {
 			cp.Status, cp.Reason = "rejected", "too-few-lines"
 			if len(c.Lines) == 0 {
@@ -124,7 +194,7 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 		case "source-duration":
 			timing = false // 正文还能用(译文、读音),时间轴不能用
 		}
-		cands = append(cands, kept{c, timing})
+		cands = append(cands, kept{c, timing, subword, bgStructured})
 	}
 	if len(cands) == 0 {
 		return Doc{Prov: prov}, TextTimings{}, ErrNoCandidates
@@ -159,9 +229,21 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 	}
 	order := append([]int(nil), main...)
 	sort.SliceStable(order, func(a, b int) bool { return rank[order[a]] < rank[order[b]] })
+	// orderFor:某一部分挑来源的次序。这一部分在 opt.FeaturePriority 里有表时按 rankFor 把主簇重排一遍(稳定排序),没有表
+	// 就是全局名次 order。下面每一部分都经它挑,按部分覆盖名次不用写特例分支。
+	orderFor := func(feature string) []int {
+		if len(opt.FeaturePriority[feature]) == 0 {
+			return order
+		}
+		o := append([]int(nil), order...)
+		sort.SliceStable(o, func(a, b int) bool {
+			return opt.rankFor(feature, cands[o[a]].c.Source) < opt.rankFor(feature, cands[o[b]].c.Source)
+		})
+		return o
+	}
 
-	// 4. 文本基准 = 主簇里优先级最高的。
-	T := order[0]
+	// 4. 文本基准 = 主簇里正文这一部分名次最高的。
+	T := orderFor("text")[0]
 	base := cands[T].c
 
 	// 5. 逐候选对齐到基准。
@@ -176,7 +258,7 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 	baseStarts := starts(base)
 	for _, i := range order {
 		k := cands[i]
-		a := &aligned{c: k.c, idx: i, timing: k.timing, byBase: map[int]LinePair{}}
+		a := &aligned{c: k.c, idx: i, timing: k.timing, subword: k.subword, byBase: map[int]LinePair{}}
 		if i == T {
 			for j := range base.Lines {
 				a.pairs = append(a.pairs, LinePair{Base: []int{j}, Cand: []int{j}, Sim: 1})
@@ -213,8 +295,9 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 
 	// 6. 时间基准。
 	TB := -1
+	lineOrder := orderFor("lineTiming")
 	if opt.TimeBase == TimeBasePlayerNative && track.PlayerSource != "" {
-		for _, i := range order {
+		for _, i := range lineOrder {
 			if cands[i].c.Source == track.PlayerSource && usable(i) && al[i].timing && al[i].lineMatch >= 0.6 {
 				TB = i
 				break
@@ -222,7 +305,7 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 		}
 	}
 	if TB < 0 {
-		for _, i := range order {
+		for _, i := range lineOrder {
 			if usable(i) && al[i].timing {
 				TB = i
 				break
@@ -269,8 +352,9 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 
 	// 8. 逐字时间:每一行取优先级最高、投影成功、跟行首对得上的那个源。
 	perLine := make([][]textTiming, len(out)) // 每行投影成功的全部文本来源,给音频仲裁用
+	sylOrder := orderFor("syllableTiming")
 	for j := range out {
-		for _, i := range order {
+		for _, i := range sylOrder {
 			a := al[i]
 			if !usable(i) || !a.timing && i != T || !hasSyllables(a.c) {
 				continue
@@ -293,10 +377,37 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 			if i != TB && abs(pr.Start-out[j].Start) > 1500 {
 				continue // 这一行映射过来跟逐句时间差太多,不可信
 			}
-			perLine[j] = append(perLine[j], textTiming{source: a.c.Source, family: sourceFamily(a.c.Source), pieces: pr.Pieces})
+			perLine[j] = append(perLine[j], textTiming{source: a.c.Source, family: sourceFamily(a.c.Source), pieces: pr.Pieces, subword: a.subword})
 			if out[j].SylSource == "" {
 				out[j].Pieces = pr.Pieces
 				out[j].SylSource = a.c.Source
+			}
+		}
+	}
+
+	// 8b. 逐音节(21-syllable-layer.md §4.3),只看有字母文字多字母词的行:逐字层的来源本身是逐音节来源的,这一行的分段已经
+	// 带着词内切分,直接记;否则按逐音节这一部分的名次找投影成功的逐音节来源,把它的词内切分并进逐字层(词的起止留逐字层的,
+	// mergeSubword),头一家对不上(两家这一行的时间不是同一份)就看下一家。perLine 里各家的分段不动,音频仲裁照旧拿各家自己的。
+	for j := range out {
+		if out[j].SylSource == "" || len(perLine[j]) == 0 || !hasAlphaWord(out[j].Text()) {
+			continue
+		}
+		if perLine[j][0].subword {
+			out[j].SubwordSource = out[j].SylSource
+			continue
+		}
+		rest := append([]textTiming(nil), perLine[j][1:]...)
+		sort.SliceStable(rest, func(a, b int) bool {
+			return opt.rankFor("subwordTiming", rest[a].source) < opt.rankFor("subwordTiming", rest[b].source)
+		})
+		for _, t := range rest {
+			if !t.subword {
+				continue
+			}
+			if merged, ok := mergeSubword(out[j].Pieces, t.pieces); ok {
+				out[j].Pieces = merged
+				out[j].SubwordSource = t.source
+				break
 			}
 		}
 	}
@@ -307,18 +418,44 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 	// 时间仲裁(ApplyAudio),跟引擎事后拿 App 交来的对齐结果走同一条路;背景人声、逐音节读音也就跟着整体偏移一起搬。
 	finishLineBounds(out, track.DurationMs)
 
-	// 10. 演唱者、背景人声:取优先级最高、带这两项、对得上的源。
+	// 10. 演唱者、背景人声:各按自己那一部分的名次,取最靠前、带这一项、对得上的源。背景人声一份歌词只取一个来源:有结构化
+	// 背景人声(逐字 TTML 的 x-bg)的来源优先,没有再按名次(包括第 1 步从括号拆出来的)。
 	agentSrc, bgSrc := -1, -1
-	for _, i := range order {
-		if !usable(i) {
-			continue
-		}
-		if agentSrc < 0 && hasAgents(cands[i].c) {
+	for _, i := range orderFor("agents") {
+		if usable(i) && hasAgents(cands[i].c) {
 			agentSrc = i
+			break
 		}
-		if bgSrc < 0 && al[i].timing && hasBG(cands[i].c) {
-			bgSrc = i
+	}
+	bgOrder := orderFor("backgroundVocals")
+	for _, structured := range []bool{true, false} {
+		for _, i := range bgOrder {
+			if usable(i) && al[i].timing && hasBG(cands[i].c) && (!structured || cands[i].bgStructured) {
+				bgSrc = i
+				break
+			}
 		}
+		if bgSrc >= 0 {
+			break
+		}
+	}
+	// wordTimedBG:背景人声来源在第 j 行只有逐行时间(比如 LRC 里单独成行的括号行)时,找别家同一行(1:1 对上)文字一样、
+	// 带逐字的背景人声,借它的时间;文字归一后要一样,内容照旧是背景人声来源给的那一句。
+	wordTimedBG := func(j int, ref Vocal) *OutVocal {
+		key := norm.NormString(ref.Text)
+		for _, i := range bgOrder {
+			if i == bgSrc || !usable(i) || !al[i].timing {
+				continue
+			}
+			p, ok := al[i].byBase[j]
+			if !ok || len(p.Base) != 1 || len(p.Cand) != 1 {
+				continue
+			}
+			if v := al[i].c.Lines[p.Cand[0]].BG; v != nil && len(v.Syl) > 0 && key != "" && norm.NormString(v.Text) == key {
+				return vocalPieces(*v, toFinal(i))
+			}
+		}
+		return nil
 	}
 	if agentSrc >= 0 {
 		a := al[agentSrc]
@@ -338,18 +475,42 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 			if !ok || p.Base[0] != j {
 				continue
 			}
-			if v := a.c.Lines[p.Cand[0]].BG; v != nil && strings.TrimSpace(v.Text) != "" {
-				out[j].BG = vocalPieces(*v, f)
-				out[j].End = max(out[j].End, out[j].BG.End)
+			v := a.c.Lines[p.Cand[0]].BG
+			if v == nil || strings.TrimSpace(v.Text) == "" {
+				continue
 			}
+			bg := vocalPieces(*v, f)
+			if len(v.Syl) == 0 {
+				if wt := wordTimedBG(j, *v); wt != nil {
+					bg = wt
+				}
+			}
+			if bg.End <= bg.Start {
+				// 逐行来源没有行尾的括号行:背景人声唱到下一行开始(没有下一行就到这一行的行尾)。
+				end := out[j].End
+				if j+1 < len(out) {
+					end = max(end, out[j+1].Start)
+				}
+				bg.End = max(bg.Start, end)
+				for k := range bg.Pieces {
+					if bg.Pieces[k].Timed && bg.Pieces[k].End <= bg.Pieces[k].Start {
+						bg.Pieces[k].End = bg.End
+					}
+				}
+			}
+			if bgRepeatsMain(norm, out, j, bg) {
+				continue
+			}
+			out[j].BG = bg
+			out[j].End = max(out[j].End, bg.End)
 		}
 	}
 
-	// 11. 译文:按优先级取一个来源。
+	// 11. 译文:按译文这一部分的名次取一个来源(FeaturePriority 里有一张:网易云 › QQ › Apple Music › 其余照全局名次)。
 	chineseSong := script == ScriptChinese
 	if !(chineseSong && strings.HasPrefix(strings.ToLower(opt.TranslationLang), "zh")) {
 	transLoop:
-		for _, i := range order {
+		for _, i := range orderFor("translation") {
 			if !usable(i) {
 				continue
 			}
@@ -361,6 +522,8 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 				if !coverageOK(got, len(out)) || mostlyRestates(norm, out, got) {
 					continue
 				}
+				// 行数对不上的补齐(2:1 配对按逗号拆、译文行数少的补空行),再把逗号规范成空格(translation.go)。
+				got = fixTranslationLines(out, got, al[i], i == T, cands[i].c.Lines, tr.Lines)
 				for j, t := range got {
 					out[j].Translation = t.Text
 				}
@@ -372,9 +535,9 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 		}
 	}
 
-	// 12. 读音:按优先级取一个来源;逐音节的只在它就是这一行逐字时间的来源时保留逐音节。
+	// 12. 读音:按读音这一部分的名次取一个来源;逐音节的只在它就是这一行逐字时间的来源时保留逐音节。
 romaLoop:
-	for _, i := range order {
+	for _, i := range orderFor("transliteration") {
 		if !usable(i) {
 			continue
 		}
@@ -436,6 +599,9 @@ romaLoop:
 	if f, ok := syllableFeature(out); ok {
 		prov.Features = append(prov.Features, f)
 	}
+	if f, ok := subwordFeature(out); ok {
+		prov.Features = append(prov.Features, f)
+	}
 	if agentSrc >= 0 {
 		prov.Features = append(prov.Features, FeatureProv{Name: "agents", Source: cands[agentSrc].c.Source})
 	}
@@ -443,7 +609,7 @@ romaLoop:
 		prov.Features = append(prov.Features, FeatureProv{Name: "backgroundVocals", Source: cands[bgSrc].c.Source})
 	}
 	for i, k := range cands {
-		cp := CandidateProv{Source: k.c.Source, Lines: len(k.c.Lines), Syllables: hasSyllables(k.c)}
+		cp := CandidateProv{Source: k.c.Source, Lines: len(k.c.Lines), Syllables: hasSyllables(k.c), Subword: k.subword}
 		switch {
 		case !inMain[i]:
 			cp.Status, cp.Reason = "rejected", "outlier"

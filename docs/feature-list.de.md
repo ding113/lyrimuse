@@ -40,7 +40,6 @@ Diese Funktionen bleiben nach der Installation aus. Schalte sie zuerst in den Ei
 | [Liedtext auf der Touch Bar](#feature-touch-bar-lyrics) | Einstellungen › Liedtext-Anzeige › Touch Bar › Touch Bar-Liedtext |
 | [Touch Bar macht beim Tippen Platz](#feature-touch-bar-collapse-while-typing) | Einstellungen › Liedtext-Anzeige › Touch Bar › Verhalten › Beim Tippen einklappen |
 | [Liedtextfenster-Hintergrund im Takt der Musik](#feature-lyrics-window-music-pulse) | Einstellungen › Liedtext-Anzeige › Liedtextfenster › Hintergrund › Im Takt pulsieren |
-| [Zeilenwechsel](#feature-line-transition) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Zeilenwechsel |
 | [Position sperren](#feature-lock-position) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Position › Position sperren |
 | [Steuerung beim Daraufzeigen](#feature-hover-controls) | Einstellungen › Liedtext-Anzeige › Menüleiste › Verhalten › Steuerung beim Überfahren zeigen |
 | [Unsichtbar in Bildschirmfotos und bei Bildschirmfreigabe](#feature-hide-in-screenshots) | Einstellungen › Liedtext-Anzeige › Schwebender Text › Automatisch ausblenden › In Bildschirmfotos ausblenden |
@@ -99,7 +98,7 @@ Verbinde dein Apple Music-Konto unter „Liedtextquellen“, um die Liedtexte vo
 
 ### Aggregation in fester Reihenfolge
 
-Alle Quellen werden gleichzeitig abgefragt. Ergebnisse, die nicht zum Titel passen (Länge, Version oder Text), werden verworfen, der Rest wird auf eine gemeinsame Zeitachse gebracht; Text, Zeilen- und Worttiming, Übersetzung und Aussprache stammen jeweils aus der ranghöchsten Quelle, die mit den anderen übereinstimmt: Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, dann die übrigen.
+Alle Quellen werden gleichzeitig abgefragt. Ergebnisse, die nicht zum Titel passen (Länge, Version oder Text), werden verworfen, der Rest wird auf eine gemeinsame Zeitachse gebracht; Text, Zeilen- und Worttiming, Übersetzung und Aussprache stammen jeweils aus der ranghöchsten Quelle, die mit den anderen übereinstimmt: Apple Music, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, Musixmatch, dann die übrigen. Für Übersetzungen gilt eine eigene Reihenfolge: zuerst NetEase Cloud Music, QQ Music und Apple Music, danach dieselbe Rangfolge.
 
 - Einstellungen: Liedtext › Quelle › Alle Quellen werden gleichzeitig abgefragt und in fester Reihenfolge zusammengeführt
 
@@ -256,7 +255,7 @@ Zeigt alle chinesischen Liedtexte in vereinfachten oder traditionellen Zeichen, 
 
 ### Lange Zeilen teilen, kurze zusammenfassen
 
-Schwebender Text, Notch, Menüleiste und Touch Bar teilen Zeilen, die für ihre Breite zu lang sind, und fassen Zeilen zusammen, die zu schnell vorbeihuschen, jeweils nach der eigenen Breite. Das Liedtextfenster zeigt jede Zeile unverändert. Zwei getrennte Schalter.
+Schwebender Text, Menüleiste und Touch Bar teilen Zeilen, die für ihre Breite zu lang sind, und fassen Zeilen zusammen, die zu schnell vorbeihuschen, jeweils nach der eigenen Breite. Das Liedtextfenster zeigt jede Zeile unverändert. Zwei getrennte Schalter.
 
 - Standardmäßig aus
 - Einstellungen: Liedtext › Timing und Umbrüche › Lange Zeilen teilen
@@ -304,7 +303,7 @@ Mit „Vollständiges Wort-Timing berechnen“ wird nach jedem Song im Hintergru
 
 ### Schwebender Text
 
-Liedtext, der über allen Fenstern schwebt, immer im Vordergrund, Wort für Wort aufleuchtend, auf einem weichen dunklen Schimmer, der ihn auf hellen, dunklen und Foto-Hintergründen lesbar hält. Er erscheint unten mittig auf dem Bildschirm; halte ihn gedrückt und ziehe ihn an eine andere Stelle, an der Mittellinie rastet er beim Vorbeiziehen ein. Jeder Bildschirm merkt sich seine eigene Position, oder der Text folgt dem Bildschirm des Fensters, das du gerade nutzt. Lange Zeilen brechen zuerst um und werden dann als Ganzes verkleinert, nie abgeschnitten; bei Duetten stehen die beiden Stimmen links und rechts oder bekommen unterschiedliche Farben. Umschrift, Übersetzung und die nächste Zeile können dazu erscheinen, und der globale Kurzbefehl ⇧⌘F blendet ihn jederzeit ein oder aus.
+Liedtext, der über allen Fenstern schwebt, immer im Vordergrund, Wort für Wort aufleuchtend, auf einem weichen dunklen Schimmer, der ihn auf hellen, dunklen und Foto-Hintergründen lesbar hält. Er erscheint unten mittig auf dem Bildschirm; halte ihn gedrückt und ziehe ihn an eine andere Stelle, an der Mittellinie rastet er beim Vorbeiziehen ein. Jeder Bildschirm merkt sich seine eigene Position, oder der Text folgt dem Bildschirm des Fensters, das du gerade nutzt. Lange Zeilen brechen zuerst um und werden dann als Ganzes verkleinert, nie abgeschnitten; bei Duetten stehen die beiden Stimmen links und rechts oder bekommen unterschiedliche Farben. Umschrift, Übersetzung und die nächste Zeile können dazu erscheinen, jeweils in eigener Größe, und der globale Kurzbefehl ⇧⌘F blendet ihn jederzeit ein oder aus.
 
 - Standardmäßig ein
 - Einstellungen: Liedtext-Anzeige › Schwebender Text › Schwebender Text
@@ -315,6 +314,9 @@ Liedtext, der über allen Fenstern schwebt, immer im Vordergrund, Wort für Wort
 - Einstellungen: Liedtext-Anzeige › Schwebender Text › Layout › Max. Zeilen pro Vers
 - Einstellungen: Liedtext-Anzeige › Schwebender Text › Layout › Duette
 - Einstellungen: Liedtext-Anzeige › Schwebender Text › Text › Schatten
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Text › Größe der Übersetzung
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Text › Größe der Umschrift
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › Text › Größe der nächsten Zeile
 - Einstellungen: Liedtext-Anzeige › Schwebender Text › Inhalt › Nächste Zeile
 - Einstellungen: Tastaturkurzbefehle › Schwebenden Text ein-/ausblenden
 
@@ -332,7 +334,7 @@ Der Schatten des schwebenden Texts folgt laufend dem, was dahinter liegt: schwä
 
 ### Liedtext an der Notch
 
-Eine Kapsel im Stil der Dynamic Island neben der Notch oben auf dem Bildschirm; Macs ohne Notch und externe Displays bekommen ebenfalls eine. Jede Seite kann Titel, Künstler, Album, Cover, Wiedergabesteuerung oder verstrichene bzw. verbleibende Zeit zeigen, neben einer bewegten Audiowelle. Zeige darauf, um sie auszuklappen: mit Steuerung, verschiebbarem Fortschrittsbalken, Liedtext-Timing und Schnelltasten wie Favorit und Liedtext suchen. Während Werbung zählt sie die verbleibende Zeit herunter.
+Eine Kapsel im Stil der Dynamic Island neben der Notch oben auf dem Bildschirm; Macs ohne Notch und externe Displays bekommen ebenfalls eine. Der Liedtext nutzt dieselbe Wort-für-Wort-Hervorhebung und dieselben Zeilenübergänge wie der schwebende Text, optional mit einer zweiten Zeile für die nächste Zeile, Übersetzung oder Aussprache; zu lange Zeilen werden erst verkleinert und laufen dann im Gesang mit. Jede Seite kann Titel, Künstler, Album, Cover, Wiedergabesteuerung oder verstrichene bzw. verbleibende Zeit zeigen, neben einer bewegten Audiowelle. Zeige darauf, um sie auszuklappen: mit Steuerung, verschiebbarem Fortschrittsbalken, Liedtext-Timing und Schnelltasten wie Favorit und Liedtext suchen. Während Werbung zählt sie die verbleibende Zeit herunter.
 
 - Standardmäßig aus
 - Einstellungen: Liedtext-Anzeige › Notch › Notch-Text
@@ -388,6 +390,7 @@ Ganzseitiger Liedtext nach dem Vorbild der Liedtextansicht von Apple Music: link
 - Einstellungen: Tastaturkurzbefehle › Liedtextfenster öffnen
 - Einstellungen: Liedtext-Anzeige › Liedtextfenster › Hintergrund › Dynamischer Hintergrund
 - Einstellungen: Liedtext-Anzeige › Liedtextfenster › Layout › Tiefenunschärfe
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Inhalt › Umschrift größer
 - Einstellungen: Liedtext-Anzeige › Liedtextfenster › Layout › Ausrichtung
 - Einstellungen: Liedtext-Anzeige › Liedtextfenster › Text › Größe
 - Einstellungen: Liedtext-Anzeige › Liedtextfenster › Layout › Cover anzeigen
@@ -425,15 +428,11 @@ Wenn nichts läuft, zeigen das Menüleisten-Panel und die ausgeklappte Notch den
 
 ### Erscheinungsbild
 
-Schrift (die des Systems oder deine eigene .ttf / .otf), Größe, Stärke, Text- und Hintergrundfarbe, Kontur und Milchglas. Die OBS-Ausgabe bringt Farbdesigns mit und kann eigene sichern; die Textfarbe kann dem Albumcover folgen, und OBS-Ausgabe, Notch, Menüleiste und Touch Bar können auch als Regenbogen fließen. Tastaturkurzbefehle machen den schwebenden Text auch spontan größer oder kleiner.
+Liedtextfenster, Notch und Menüleiste haben jeweils eigene Schrift (die des Systems oder deine eigene .ttf / .otf), Größe und Stärke; der Text in Notch, Menüleiste und Touch Bar kann dem Albumcover folgen oder als Regenbogen fließen. Tastaturkurzbefehle machen den schwebenden Text auch spontan größer oder kleiner.
 
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Design
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Meine Designs
+- Einstellungen: Liedtext-Anzeige › Liedtextfenster › Text › Schrift
 - Einstellungen: Liedtext-Anzeige › Notch › Textzeile › Liedtextfarbe
 - Einstellungen: Liedtext-Anzeige › Menüleiste › Farbe › Regenbogen
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Schrift
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Milchglas-Hintergrund
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Konturstärke
 - Einstellungen: Tastaturkurzbefehle › Schwebenden Text vergrößern
 - Einstellungen: Tastaturkurzbefehle › Schwebenden Text verkleinern
 
@@ -441,22 +440,12 @@ Schrift (die des Systems oder deine eigene .ttf / .otf), Größe, Stärke, Text-
 
 ### Karaoke Wort für Wort
 
-Jedes Wort leuchtet auf, während es gesungen wird. Schwebender Text und Liedtextfenster leuchten immer Wort für Wort; OBS-Ausgabe, Notch, Menüleiste und Touch Bar haben jeweils einen eigenen Schalter, aus heißt, dass die ganze Zeile auf einmal aufleuchtet.
+Jedes Wort leuchtet auf, während es gesungen wird. Schwebender Text, Liedtextfenster und OBS-Ausgabe leuchten immer Wort für Wort; Notch, Menüleiste und Touch Bar haben jeweils einen eigenen Schalter, aus heißt, dass die ganze Zeile auf einmal aufleuchtet.
 
 - Standardmäßig ein
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Karaoke-Effekt
 - Einstellungen: Liedtext-Anzeige › Notch › Textzeile › Karaoke-Effekt
 - Einstellungen: Liedtext-Anzeige › Menüleiste › Farbe › Karaoke-Effekt
 - Einstellungen: Liedtext-Anzeige › Touch Bar › Farbe › Karaoke-Effekt
-
-<a id="feature-line-transition"></a>
-
-### Zeilenwechsel
-
-Wenn die OBS-Ausgabe zur nächsten Zeile wechselt, gleitet die alte Zeile nach oben und die neue folgt, statt einfach ausgetauscht zu werden.
-
-- Standardmäßig aus
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe › Zeilenwechsel
 
 <a id="feature-lock-position"></a>
 
@@ -616,13 +605,14 @@ Die Audiowelle in der Notch folgt dem Ton, den der Player tatsächlich abspielt,
 
 ### Web-Liedtext: Smartphone oder Tablet als zweiter Bildschirm oder OBS-Browserquelle
 
-Liedtext im Webbrowser. „Web-Liedtext“ zeigt ganzseitig Cover, Titelinfos und mitlaufenden Liedtext; „OBS-Ausgabe“ hat einen transparenten Hintergrund und eigene Schriften und Farben (unter „Stil der OBS-Ausgabe“), dazu oben links eine Titelkarte (Titel, Künstler und Cover), die immer, bei Titelwechsel oder nie erscheint. Jede hat einen eigenen Port und eine eigene Einstellung fürs lokale Netzwerk. Beide sind nur auf diesem Mac verfügbar, bis du „Zugriff im lokalen Netzwerk erlauben“ einschaltest; dann können Geräte im selben Netzwerk einen QR-Code scannen und sich über einen Link mit Zugriffsschlüssel verbinden. Mit „Fernsteuerung erlauben“ kann die Seite auch die Wiedergabe steuern und zu einer Zeile springen.
+Liedtext im Webbrowser. Web-Liedtext zeigt eine ganze Seite mit Cover, Songinfos und mitlaufendem Text. Die OBS-Ausgabe bietet je Stil eine Adresse für die Browserquelle: den Stil schwebender Text mit transparentem Hintergrund und den Stil Liedtextfenster mit bewegtem Hintergrund und dem Cover links; beide zeichnet dieselbe Liedtext-Engine wie in der App, sie folgen den Einstellungen für schwebenden Text bzw. das Liedtextfenster und haben eigene Größe und Bildrate. Jeder Dienst hat seinen eigenen Port und seine eigene Einstellung fürs lokale Netzwerk. Zunächst sind beide nur auf diesem Mac erreichbar; mit „Zugriff aus dem lokalen Netzwerk erlauben“ lassen sie sich auf Geräten im selben Netzwerk über einen Link mit Zugriffsschlüssel öffnen (Web-Liedtext zeigt zusätzlich einen QR-Code). Mit „Fernsteuerung erlauben“ kann die Seite auch die Wiedergabe steuern und zu einer Zeile springen.
 
 - Standardmäßig aus
 - Einstellungen: Liedtext-Anzeige › Liedtextfenster › Web-Liedtext
 - Einstellungen: Liedtext-Anzeige › Liedtextfenster › Web-Liedtext › Zugriff im lokalen Netzwerk erlauben
 - Einstellungen: Liedtext-Anzeige › Schwebender Text › OBS › OBS-Ausgabe
-- Einstellungen: Liedtext-Anzeige › Schwebender Text › OBS › Titelkarte
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › OBS › Stil „Schwebender Text“
+- Einstellungen: Liedtext-Anzeige › Schwebender Text › OBS › Stil „Liedtextfenster“
 - Einstellungen: Liedtext-Anzeige › Liedtextfenster › Web-Liedtext › Fernsteuerung erlauben
 
 <a id="section-players"></a>
@@ -927,8 +917,7 @@ Sucht selbst nach neuen Versionen; lies die Hinweise und installiere über die S
 
 Bündelt Protokolle, Absturzberichte und App-Status in einer Datei, ohne Zugangsdaten und deinen Benutzernamen. „Problem melden“ öffnet ein GitHub-Issue, in dem Version, macOS und Player bereits ausgefüllt sind.
 
-- Einstellungen: Über › Diagnose & Daten › Diagnose exportieren
-- Einstellungen: Über › Updates & Hilfe › Problem melden
+- Einstellungen: Allgemein › Diagnose & Daten › Diagnose exportieren
 
 <a id="feature-telemetry"></a>
 
@@ -936,18 +925,18 @@ Bündelt Protokolle, Absturzberichte und App-Status in einer Datei, ohne Zugangs
 
 Sendet höchstens einmal täglich Version, macOS, aktivierte Funktionen und Absturzzusammenfassungen an den eigenen Server des Entwicklers, um zu entscheiden, was zuerst behoben wird. Nie Titelnamen, Künstler, lokale Pfade oder Konten. Standardmäßig an; schalte es in den Einstellungen oder auf dem Willkommensbildschirm aus.
 
-- Einstellungen: Über › Diagnose & Daten › Anonyme Nutzungsdaten senden
+- Einstellungen: Allgemein › Diagnose & Daten › Anonyme Nutzungsdaten senden
 
 <a id="section-all-settings"></a>
 
 ## Alle Einstellungen
 
-Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 320. Gib einen Namen in das Suchfeld oben in der Seitenleiste der Einstellungen ein, um direkt dorthin zu springen.
+Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 296. Gib einen Namen in das Suchfeld oben in der Seitenleiste der Einstellungen ein, um direkt dorthin zu springen.
 
 ### Liedtext › Quelle
 
 - **Liedtextquellen**
-- **Alle Quellen werden gleichzeitig abgefragt und in fester Reihenfolge zusammengeführt**: Text, Zeilen- und Worttiming, Übersetzung und Aussprache stammen jeweils aus der ranghöchsten Quelle, die mit den anderen übereinstimmt, und werden dann auf eine gemeinsame Zeitachse gebracht und zusammengeführt
+- **Alle Quellen werden gleichzeitig abgefragt und in fester Reihenfolge zusammengeführt**: Text, Zeilen- und Worttiming, Übersetzung und Aussprache stammen jeweils aus der ranghöchsten Quelle, die mit den anderen übereinstimmt, und werden dann auf eine gemeinsame Zeitachse gebracht und zusammengeführt. Für Übersetzungen gilt eine eigene Reihenfolge: zuerst NetEase Cloud Music, QQ Music und Apple Music, danach die Rangfolge unten
 - **Liedtext aus der Datei bevorzugen**: Bei lokalen Dateien zuerst die gleichnamige .lrc-Datei oder eingebetteten Liedtext nutzen
 - **Nach Algorithmus-Update neu wählen**: Im Hintergrund neu bewertet; kann zu einer besseren Version wechseln
 - **Liedtext für gleiche Titel teilen**: Eine Kopie pro Aufnahme über Player und Albumversionen hinweg; Änderungen gelten überall
@@ -1007,8 +996,8 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 320. Gib einen N
 - **Bedienungshilfen**
 - **Systemaudioaufnahme**
 - **Bildschirmaufnahme**
-- **LX Music Open API**: Lyrimuse liest über diese API die Wiedergabeposition von LX Music und regelt seine Lautstärke
-- **Pear Desktop-API**: Lyrimuse liest über diese API ID und Typ des aktuellen Titels sowie die Warteschlange aus Pear Desktop
+- **LX Music Open API**: Cantilena liest über diese API die Wiedergabeposition von LX Music und regelt seine Lautstärke
+- **Pear Desktop-API**: Cantilena liest über diese API ID und Typ des aktuellen Titels sowie die Warteschlange aus Pear Desktop
 - **Liedtext-Engine**: Liest den Wiedergabestatus und lädt Liedtext und Cover
 
 ### Player › Starten & Beenden
@@ -1027,6 +1016,9 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 320. Gib einen N
 ### Liedtext-Anzeige › Schwebender Text › Text
 
 - **Größe**
+- **Größe der Übersetzung**: Prozentsatz von „Größe“, dahinter die daraus berechnete Größe. Ändert sich mit „Größe“ mit
+- **Größe der Umschrift**: Prozentsatz von „Größe“, dahinter die daraus berechnete Größe. Ändert sich mit „Größe“ mit
+- **Größe der nächsten Zeile**: Prozentsatz von „Größe“, dahinter die daraus berechnete Größe. Ändert sich mit „Größe“ mit
 - **Zeilenabstand**
 - **Deckkraft Ungesungenes**: Wie hell die noch nicht gesungenen Wörter beim Karaoke sind
 - **Schatten**: Unter dem Text liegt ein weicher, dunkler Schein. Auf Schwarz ist er kaum zu sehen, auf Weiß oder unruhigen Hintergründen hält er den Text lesbar; wähle „Stark“, wenn er schwer lesbar bleibt
@@ -1043,7 +1035,7 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 320. Gib einen N
 
 - **Umschrift**
 - **Übersetzung**
-- **Nächste Zeile**
+- **Nächste Zeile**: „Ohne Übersetzung“ blendet die nächste Zeile aus, solange die aktuelle eine Übersetzung hat, damit nicht vier Zeilen übereinanderstehen
 
 ### Liedtext-Anzeige › Schwebender Text › Position
 
@@ -1062,40 +1054,19 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 320. Gib einen N
 
 ### Liedtext-Anzeige › Schwebender Text › OBS
 
-- **OBS-Ausgabe**: Lege den Liedtext als Browserquelle über deinen Stream. Setze Breite und Höhe auf deine OBS-Leinwandgröße
+- **OBS-Ausgabe**: Füge in OBS eine Browserquelle mit einer der Adressen unten hinzu; sie sieht genauso aus wie der schwebende Text oder das Liedtextfenster in der App
+- **Stil „Schwebender Text“**
+- **Stil „Liedtextfenster“**
 - **URL der Browserquelle**
-- **Titelkarte**: Zeigt Titel, Künstler und Cover oben links
+- **Größe**
+- **Bildrate**: 30 fps sind schon flüssig; 60 fps sind noch flüssiger, verdoppeln aber die Last für App und OBS
+- **Cover und Titel anzeigen**: Zeigt links Cover, Titel und Interpret wie die linke Spalte des Liedtextfensters; die Wiedergabesteuerung lässt sich im Stream nicht anklicken und wird daher weggelassen
+- **Transparenter Hintergrund**: Kein Hintergrund, der Text liegt direkt über dem Stream. Text im Liedtextfenster hat keinen Schatten und ist auf hellen Bildern schwer lesbar; als Overlay eignet sich der Stil „Schwebender Text“ besser
 - **Zugriff im lokalen Netzwerk erlauben**: Geräte im selben Netzwerk können sich über einen Link mit Zugriffsschlüssel verbinden
 - **Zugriffslink**
 - **Ersatzlink (IP-Adresse)**
 - **Zugriffsschlüssel zurücksetzen**: Bereits geteilte Links funktionieren dann nicht mehr
 - **Port**: Aktualisiere danach die URL in OBS
-- **Stil der OBS-Ausgabe**
-
-### Liedtext-Anzeige › Schwebender Text › Stil der OBS-Ausgabe
-
-- **Design**
-- **Meine Designs**
-- **Schrift**
-- **Stärke**
-- **Größe Umschrift**
-- **Größe Übersetzung**
-- **Größe nächste Zeile**
-- **Karaoke-Effekt**
-- **Textfarbe**
-- **Textkontur**
-- **Konturfarbe**
-- **Konturstärke**
-- **Farbe ungesungen**
-- **Hintergrundfarbe**
-- **Milchglas-Hintergrund**
-- **Glasdichte**
-- **Überlauf**: Umbrechen (Standard): Lange Zeilen brechen um und das Fenster wird höher Scrollen: Jede Zeile bleibt einzeilig und der Überhang scrollt seitlich – im Takt des Gesangs, wenn die Zeile Wort-Timing hat
-- **Zeilenwechsel**: Beim Zeilenwechsel rückt die nächste Zeile nach oben. Ist dies aus, wechseln die Zeilen sofort
-- **Abstand Umschrift**
-- **Abstand Übersetzung**
-- **Abstand nächste Zeile**
-- **Breite**
 
 ### Liedtext-Anzeige › Notch
 
@@ -1268,6 +1239,7 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 320. Gib einen N
 
 - **Übersetzung**
 - **Umschrift**
+- **Umschrift größer**: Wenn Originaltext und Umschrift angezeigt werden, erscheint die Umschrift in voller Größe und der Originaltext kleiner darunter
 
 ### Liedtext-Anzeige › Liedtextfenster › Hintergrund
 
@@ -1346,6 +1318,14 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 320. Gib einen N
 - **Einstellungsdatei**: Enthält Zugangsdaten im Klartext. Exportiert Einstellungen und Liedtext-Bibliothek als zwei Dateien; der Import ersetzt alle Einstellungen
 - **Alle Einstellungen löschen**: Löscht nur die Einstellungen auf diesem Mac; Backups und exportierte Dateien bleiben erhalten. Kann nicht widerrufen werden
 
+### Allgemein › Diagnose & Daten
+
+- **Diagnose exportieren**: Protokolle, Absturzberichte und App-Status in einer Datei, ohne Accountdaten. Titelnamen und lokale Pfade bleiben enthalten – prüfe sie vor dem Veröffentlichen
+- **Aktivitätsprotokoll**: Das Rohprotokoll der Liedtext-Engine, zur eigenen Fehlersuche
+- **Datenordner**: Reiner Text. Accountdaten, Erscheinungsbild und Kurzbefehle sind nicht enthalten; für eine vollständige Migration nutze „Backup & Migration“
+- **Anonyme Nutzungsdaten senden**: Hilft, Cantilena zu verbessern: Version, System, genutzte Funktionen und Absturzberichte. Nie Titel oder Accounts
+- **Cache**: Cover und Abfragen, die erneut geladen werden können
+
 ### Labor
 
 - **Automatisch in Songdateien schreiben**: Schreibt beim Abspielen eines lokalen Titels den festgelegten Liedtext in die Datei
@@ -1358,32 +1338,8 @@ Alle Einstellungen des Einstellungsfensters nach Ort: insgesamt 320. Gib einen N
 ### Softwareupdate › Update-Einstellungen
 
 - **Automatisch prüfen**: Sucht einmal täglich nach einer neuen Version
-- **Automatisch laden und installieren**: Lädt im Hintergrund und installiert beim Beenden von Lyrimuse
+- **Automatisch laden und installieren**: Lädt im Hintergrund und installiert beim Beenden von Cantilena
 - **Beta-Updates**: Vorabversionen, möglicherweise instabil
-
-### Über › Updates & Hilfe
-
-- **Problem melden**: Öffnet ein neues GitHub-Issue mit deiner Version, macOS und Player bereits ausgefüllt
-- **Hilfe erhalten**: Frag in der Q&A-Kategorie der GitHub Discussions
-- **Funktionsliste**: Alle Funktionen, wo sie in den Einstellungen zu finden sind, und ihr Standardzustand
-
-### Über
-
-- **Website**
-- **Discord-Community**: Tausche dich mit anderen aus, stelle Fragen oder schlage Funktionen vor
-- **Telegram-Gruppe**: Tausche dich mit anderen aus, stelle Fragen oder schlage Funktionen vor
-- **QQ-Gruppe**: Tausche dich mit anderen aus, stelle Fragen oder schlage Funktionen vor
-- **Urheberrechtshinweis**
-- **Lizenzen von Drittanbietern**: Open-Source-Komponenten und Wörterbücher
-- **Open-Source-Lizenz**: GPL-3.0
-
-### Über › Diagnose & Daten
-
-- **Diagnose exportieren**: Protokolle, Absturzberichte und App-Status in einer Datei, ohne Accountdaten. Titelnamen und lokale Pfade bleiben enthalten – prüfe sie vor dem Veröffentlichen
-- **Aktivitätsprotokoll**: Das Rohprotokoll der Liedtext-Engine, zur eigenen Fehlersuche
-- **Datenordner**: Reiner Text. Accountdaten, Erscheinungsbild und Kurzbefehle sind nicht enthalten; für eine vollständige Migration nutze „Backup & Migration“
-- **Anonyme Nutzungsdaten senden**: Hilft, Lyrimuse zu verbessern: Version, System, genutzte Funktionen und Absturzberichte. Nie Titel oder Accounts
-- **Cache**: Cover und Abfragen, die erneut geladen werden können
 
 ### Labor › ListenBrainz
 

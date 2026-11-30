@@ -5,14 +5,14 @@ import Foundation
 /// 说明正文只维护在仓库 README 的「许可与版权说明」一节(中英日韩各一份),App 里不抄第二份:这段话改的
 /// 频率(加一个歌词源、换一个机翻后端、多一处对外请求)远高于 App 发版,抄进 xcstrings 就是第二份
 /// 要同步的真源。这里只做"按界面语言挑哪份 README、拼哪个锚点"这一个纯判断;打开动作在 App 侧
-/// `LegalNotices`,两处入口(设置「关于」页、引导欢迎页)都走它。
+/// `LegalNotices`,几处入口(「帮助」菜单 —— 主菜单和菜单栏右键菜单各一份、引导欢迎页)都走它。
 public enum LegalNoticeLinks {
     public static let repo = "https://github.com/Yudaotor/lyrimuse"
 
     /// 随包分发的 THIRD_PARTY_LICENSES 在 GitHub 上的同一份;包里那份打不开时的兜底。
     public static let thirdPartyLicensesOnGitHub = URL(string: repo + "/blob/main/THIRD_PARTY_LICENSES")!
 
-    /// 仓库根的 LICENSE(GPL-3.0 全文)。关于页「开源许可证」那一行开它。
+    /// 仓库根的 LICENSE(GPL-3.0 全文)。「帮助」菜单的「开源许可证」开它。
     public static let licenseOnGitHub = URL(string: repo + "/blob/main/LICENSE")!
 
     /// `language` 是 `L10n.current` 的取值("en" / "zh-hans" / "zh-hant" / "ja" / "ko" / "es" / "fr" / "de" / "it" / "pt-br" / "vi" / "ru" / "uk" / "th" / "tr" / "hi")。中文两档开同一份中文

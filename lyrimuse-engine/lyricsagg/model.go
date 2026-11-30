@@ -7,7 +7,12 @@ package lyricsagg
 
 // PipelineVersion 是这套聚合规则的版本号,写进 TTML 的出处(lm:provenance pipeline=)。
 // 规则改了就 +1,存量 TTML 按它判断要不要离线重合成。
-const PipelineVersion = 1
+//
+// 2 = 2026-11-30 加了逐音节层(docs/research/lyrics-rewrite/21-syllable-layer.md):判哪份候选是逐音节来源,把它的词内切分
+// 并进逐字层。3 = 同一天:括号写的背景人声(行内的、单独成行的)拆出来挂成背景人声(bgparen.go,06 章 §11);译文行数对不上的
+// 按逗号拆 / 补空行、译文逗号换成空格(translation.go,06 章 §12),两样都还没装到用户机器上,跟着 3 一起发。引擎按条目上记的
+// 版本号,在播到时重新合成落后的条目(needsLyricsReaggregate),不扫库;2、3 同一版发的话老条目只重新合成一次。
+const PipelineVersion = 3
 
 // Syllable 是一个计时单元:可能是一个字、一个音节或一个词,粒度跟来源走。时间是整曲绝对毫秒,End 不含。
 type Syllable struct {
@@ -105,7 +110,11 @@ type OutLine struct {
 	Pieces []Piece   `json:"pieces"`
 	BG     *OutVocal `json:"bg,omitempty"`
 	// SylSource 是这一行逐字时间的来源;逐行歌词为空。
-	SylSource      string  `json:"syl_source,omitempty"`
+	SylSource string `json:"syl_source,omitempty"`
+	// SubwordSource 是这一行逐音节(词内再切开的那一级)取自哪个来源:跟 SylSource 同一家(它本身是逐音节来源),或者名次
+	// 靠后、把词内切分并进来的那一家;并过音频的行是 "audio"。只在有字母文字多字母词的行上记;为空就是这一行只到词级。
+	// 见 21-syllable-layer.md §4.3。
+	SubwordSource  string  `json:"subword_source,omitempty"`
 	Translation    string  `json:"translation,omitempty"`
 	Translit       string  `json:"translit,omitempty"`
 	TranslitPieces []Piece `json:"translit_pieces,omitempty"`
@@ -158,6 +167,8 @@ type CandidateProv struct {
 	Slope     float64 `json:"slope,omitempty"`
 	Lines     int     `json:"lines"`
 	Syllables bool    `json:"syllables,omitempty"`
+	// Subword:这份候选整首判成逐音节来源(词被切成音节,21-syllable-layer.md §3.2)。可选键,老版本 App 不认识就跳过。
+	Subword bool `json:"subword,omitempty"`
 }
 
 // Provenance 是整份结果的出处。

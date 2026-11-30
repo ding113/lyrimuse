@@ -60,6 +60,14 @@ struct StagePlayerPaneState: Equatable {
     var progress = Progress()
     /// 拖进度条按下那一拍是哪一首:松手时换了歌就不跳。
     var trackKey = ""
+    /// 背景的平均色调(HSB,0…1;`WindowBackgroundLayers` 的 tint*,烘焙背景的平均色)。次级元素按它染色(16 审计第 42 条);
+    /// nil = 还没烘出来,次级元素退回半透明白。
+    struct Tint: Equatable {
+        var hue: Double
+        var saturation: Double
+        var brightness: Double
+    }
+    var backgroundTint: Tint?
 
     var showsVolumeRow: Bool { volume != nil || volumeHint != nil }
 }
@@ -73,18 +81,14 @@ enum StagePlayerPaneControl: Hashable, CaseIterable {
 
 /// 左栏的整棵图层树,铺满窗口内容区(y 向下,跟 `LyricsWindowPlayerLayout` 同一套坐标)。只管画和命中,不接事件。
 ///
-/// 文字和控件的颜色照旧窗口的口径:歌名、播放三键、已播段是白(三键 0.72 / 0.85,旧窗口对拍 AM 的值);歌手行、时间、轨道、
-/// 喇叭画在一层加亮合成(plusLighter)里,跟非当前歌词同一种合成方式,在动态背景上透出背景的色调(AM 的 vibrancy)。
+/// 文字和控件的颜色照旧窗口的口径:歌名、播放三键是白(三键 0.72 / 0.85,旧窗口对拍 AM 的值);歌手行、时间行、进度已播段
+/// 是背景色相的提亮、低饱和版(原版对 AM 歌词页逐通道反解的三档,`StagePlayerPaneColors`,16 审计第 42 条),进度轨道白 0.25,
+/// 音量那一排照原版音量胶囊。都按普通混合画(颜色本身已经带着背景的色调,不再叠加亮合成)。
 @MainActor
 final class StagePlayerPaneLayer: CALayer {
-    static let subtitleAlpha: CGFloat = 0.55
-    static let timeAlpha: CGFloat = 0.45
-    static let trackAlpha: CGFloat = 0.22
-    static let fillAlpha: CGFloat = 0.85
     static let skipOpacity: Float = 0.72
     static let playOpacity: Float = 0.85
     static let modeIdleOpacity: Float = 0.55
-    static let speakerAlpha: CGFloat = 0.5
     static let titleFont = NSFont.systemFont(ofSize: 17, weight: .semibold)
     static let subtitleFont = NSFont.systemFont(ofSize: 15.5)
     static let timeFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
@@ -96,6 +100,17 @@ final class StagePlayerPaneLayer: CALayer {
     private(set) var state = StagePlayerPaneState()
     private(set) var textScale: CGFloat = 2
     var reduceMotion = false
+    /// 歌名一行右边那两颗圆钮(星、「⋯」)画不画。OBS 的歌词窗口样式关掉:直播画面里点不了(15 章)。
+    var showsTitleButtons = true
+    /// 次级元素的颜色档(调参文件 `window.playerPane`;默认是原版反解的值)。
+    var colors = StagePlayerPaneColors()
+    /// 背景是封面做的动态背景:次级元素按背景色调染色;关着(纯色底)时退回半透明白(同原版只在封面背景上染色)。
+    var tintsWithBackground = true
+    /// 播放控制此刻露着没有(「闲置时隐藏」淡出时为 false,见 `setControlsVisible`)。歌名一行跟着它:露着时靠左带圆钮,
+    /// 藏着时圆钮跟着藏、字在封面下居中。
+    private(set) var controlsVisible = true
+    /// 歌名一行上一次排成居中没有(换排法时字缓动过去、圆钮淡出淡入)。
+    private var titleCentered: Bool?
     /// 指针停在哪颗上 / 按着哪颗(按下缩小、悬停提亮)。
     private(set) var hovered: StagePlayerPaneControl?
     private(set) var pressed: StagePlayerPaneControl?
@@ -163,9 +178,7 @@ final class StagePlayerPaneLayer: CALayer {
         coverHost.shadowOpacity = 0.45
         addSublayer(coverHost)
 
-        let plus = StageFilters.plusLighter()
-        titleVibrant.compositingFilter = plus
-        controlsVibrant.compositingFilter = plus
+        // 次级元素那两组(`titleVibrant`、`controlsVibrant`)普通混合:颜色本身按背景色调算好了(`vibrantColor`)。
         for group in [titleSolid, titleVibrant, controlsVibrant, controlsSolid] { addSublayer(group) }
         titleSolid.addSublayer(titleLayer)
         titleVibrant.addSublayer(subtitleLayer)
@@ -274,32 +287,76 @@ final class StagePlayerPaneLayer: CALayer {
         }
     }
 
-    /// 歌名一行(17pt 半粗,白)、歌手 · 专辑一行(15.5pt,加亮合成的淡白),两行各 22 高、叠 −3,装不下就滚(左端渐隐
-    /// 24、右端 32);右边 26 的圆钮:星(播放器有「喜欢」才有)、「⋯」,间隔 8,跟两行字竖直居中。字和圆钮之间至少 12 + 8。
-    private func placeTitle(_ s: StagePlayerPaneState, _ l: LyricsWindowPlayerLayout, scale: CGFloat) {
-        let row = l.titleRow
-        let d = Self.circleSide
-        let hasStar = s.favorited != nil
-        let buttons = hasStar ? d + Self.circleSpacing + d : d
-        let textWidth = max(40, row.width - buttons - LyricsWindowControlScale.titleRowGaps)
-        let animating = !reduceMotion
-        titleLayer.show(s.title, font: Self.titleFont, color: .white,
-                        frame: CGRect(x: row.minX, y: row.minY, width: textWidth, height: 22), scale: scale,
-                        leadingFade: 24, trailingFade: 32, animating: animating)
-        subtitleLayer.show(s.subtitle, font: Self.subtitleFont, color: NSColor(white: 1, alpha: Self.subtitleAlpha),
-                           frame: CGRect(x: row.minX, y: row.minY + 19, width: textWidth, height: 22), scale: scale,
-                           leadingFade: 24, trailingFade: 32, animating: animating)
-        let more = CGRect(x: row.maxX - d, y: (row.midY - d / 2).rounded(), width: d, height: d)
-        circle(moreCircle, moreGlyph, frame: more, symbol: "ellipsis", control: .more, scale: scale)
-        hits[.more] = more.insetBy(dx: -4, dy: -6)
-        favoriteCircle.isHidden = !hasStar
-        favoriteGlyph.isHidden = !hasStar
-        if let favorited = s.favorited {
-            let star = CGRect(x: more.minX - Self.circleSpacing - d, y: more.minY, width: d, height: d)
+    /// 歌名一行(17pt 半粗,白)、歌手 · 专辑一行(15.5pt,背景色调的副行那一档),两行各 22 高、叠 −3,装不下就滚(左端渐隐
+    /// 24、右端 32)。排法跟播放控制同进退(`LyricsWindowTitleLayout`):
+    /// - 控件露着:字靠左;右边 26 的圆钮:星(播放器有「喜欢」才有)、「⋯」,间隔 8,跟两行字竖直居中;字和圆钮之间至少 12 + 8。
+    /// - 控件关着、或者闲置隐藏着:两颗圆钮藏起来(不接点、读屏里没有),字在封面下居中。
+    /// `animated`:这一次换了排法时,字的位置缓动过去、圆钮淡出淡入,时长同闲置淡出 / 唤回(`LyricsWindowChromeIdle`)。
+    private func placeTitle(_ s: StagePlayerPaneState, _ l: LyricsWindowPlayerLayout, scale: CGFloat, animated: Bool = false) {
+        let t = l.title(controlsShown: l.options.showsControls && controlsVisible, showsButtons: showsTitleButtons,
+                        hasStar: s.favorited != nil)
+        let switching = titleCentered != nil && titleCentered != t.centered
+        titleCentered = t.centered
+        let animate = animated && switching && !reduceMotion
+        let duration = t.centered ? LyricsWindowChromeIdle.fadeOutSeconds : LyricsWindowChromeIdle.fadeInSeconds
+        let marquee = !reduceMotion
+        let lines: [(layer: WebLyricsMarqueeLayer, text: String, font: NSFont, color: NSColor)] = [
+            (titleLayer, s.title, Self.titleFont, NSColor.white),
+            (subtitleLayer, s.subtitle, Self.subtitleFont, Self.vibrantColor(colors.subtitle, tint: tint)),
+        ]
+        for (index, line) in lines.enumerated() {
+            let from = line.layer.presentation()?.position ?? line.layer.position
+            let lineFrame = t.lineFrame(textWidth: Self.textWidth(line.text, font: line.font), line: index)
+            line.layer.show(line.text, font: line.font, color: line.color, frame: lineFrame, scale: scale,
+                            leadingFade: 24, trailingFade: 32, animating: marquee)
+            if animate, from != line.layer.position {
+                let slide = CABasicAnimation(keyPath: "position")
+                slide.fromValue = NSValue(point: from)
+                slide.toValue = NSValue(point: line.layer.position)
+                slide.duration = duration
+                slide.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                line.layer.add(slide, forKey: "lyrimuse.title-slide")
+            } else if switching {
+                line.layer.removeAnimation(forKey: "lyrimuse.title-slide")
+            }
+        }
+        // 圆钮:藏着时框照样排好(淡出时停在原处),只是不接点。
+        hits[.more] = nil
+        hits[.favorite] = nil
+        moreCircle.isHidden = t.more == nil
+        moreGlyph.isHidden = t.more == nil
+        favoriteCircle.isHidden = t.star == nil
+        favoriteGlyph.isHidden = t.star == nil
+        if let more = t.more {
+            circle(moreCircle, moreGlyph, frame: more, symbol: "ellipsis", control: .more, scale: scale)
+            if t.buttonsShown { hits[.more] = more.insetBy(dx: -4, dy: -6) }
+        }
+        if let star = t.star, let favorited = s.favorited {
             circle(favoriteCircle, favoriteGlyph, frame: star, symbol: favorited ? "star.fill" : "star", control: .favorite,
                    scale: scale)
-            hits[.favorite] = star.insetBy(dx: -4, dy: -6)
+            if t.buttonsShown { hits[.favorite] = star.insetBy(dx: -4, dy: -6) }
         }
+        let target: Float = t.buttonsShown ? 1 : 0
+        for b in [moreCircle, moreGlyph, favoriteCircle, favoriteGlyph] {
+            let from = b.presentation()?.opacity ?? b.opacity
+            b.opacity = target
+            if animate, from != target {
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = from
+                fade.toValue = target
+                fade.duration = duration
+                fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                b.add(fade, forKey: "lyrimuse.title-buttons")
+            } else if switching {
+                b.removeAnimation(forKey: "lyrimuse.title-buttons")
+            }
+        }
+    }
+
+    /// 一行字画出来有多宽(同 `WebLyricsDraw.text` 的量法:向上取整、至少 1;空串 0)。
+    static func textWidth(_ text: String, font: NSFont) -> CGFloat {
+        guard !text.isEmpty else { return 0 }
+        return max(1, ceil(NSAttributedString(string: text, attributes: [.font: font]).size().width))
     }
 
     /// 圆钮:圆底白 0.16(悬停 0.26),字形 14pt 半粗、白 0.9;按下缩到 0.9。
@@ -327,13 +384,13 @@ final class StagePlayerPaneLayer: CALayer {
         }
         controlsSolid.isHidden = false
         controlsVibrant.isHidden = false
-        // 进度条:轨道加亮合成的淡白;已播段是满宽胶囊整条往左移出、外面按固定的满宽胶囊裁一次(圆头跟进度无关,
-        // `ProgressFillGeometry`),移出量交给 Core Animation 走(`syncProgress`)。
+        // 进度条:轨道白 0.25;已播段是背景色调的那一档(原版 0.92 档),满宽胶囊整条往左移出、外面按固定的满宽胶囊裁一次
+        // (圆头跟进度无关,`ProgressFillGeometry`),移出量交给 Core Animation 走(`syncProgress`)。
         barTrack.frame = bar
-        barTrack.backgroundColor = NSColor.white.withAlphaComponent(Self.trackAlpha).cgColor
+        barTrack.backgroundColor = NSColor.white.withAlphaComponent(CGFloat(colors.progressTrackAlpha)).cgColor
         barClip.frame = bar
         barFill.bounds = CGRect(x: 0, y: 0, width: bar.width, height: bar.height)
-        barFill.backgroundColor = NSColor.white.withAlphaComponent(Self.fillAlpha).cgColor
+        barFill.backgroundColor = Self.vibrantColor(colors.progressFill, tint: tint).cgColor
         hits[.progress] = bar.insetBy(dx: 0, dy: -9)
         elapsedLayer.frame = Self.timeFrame(in: CGRect(x: timeRow.minX, y: timeRow.minY, width: timeRow.width / 2,
                                                        height: timeRow.height))
@@ -395,9 +452,9 @@ final class StagePlayerPaneLayer: CALayer {
         for x in [volumeTrack, volumeClip, volumeLow, volumeHigh] { x.isHidden = false }
         let level = s.volume ?? s.volumeHintLevel ?? 0
         let lowName = level == 0 ? "speaker.slash.fill" : "speaker.fill"
-        let speakerColor = NSColor(white: 1, alpha: Self.speakerAlpha)
-        let low = WebLyricsDraw.symbol(lowName, size: 13, color: speakerColor, scale: scale)
-        let high = WebLyricsDraw.symbol("speaker.wave.3.fill", size: 13, color: speakerColor, scale: scale)
+        // 喇叭画成白,透明度放在图层上(原版音量胶囊的图标白 0.9;指针停在静音那颗上时提到 1)。
+        let low = WebLyricsDraw.symbol(lowName, size: 13, color: .white, scale: scale)
+        let high = WebLyricsDraw.symbol("speaker.wave.3.fill", size: 13, color: .white, scale: scale)
         let lowCell = CGRect(x: v.minX, y: v.minY, width: 22, height: v.height)
         let highCell = CGRect(x: v.maxX - 22, y: v.minY, width: 22, height: v.height)
         WebLyricsDraw.place(volumeLow, low, center: CGPoint(x: lowCell.minX + (low?.size.width ?? 0) / 2, y: lowCell.midY),
@@ -408,16 +465,17 @@ final class StagePlayerPaneLayer: CALayer {
                            height: 6)
         volumeTrackFrame = track
         volumeTrack.frame = track
-        volumeTrack.backgroundColor = NSColor.white.withAlphaComponent(Self.trackAlpha).cgColor
+        volumeTrack.backgroundColor = NSColor.white.withAlphaComponent(CGFloat(colors.volumeTrackAlpha)).cgColor
         volumeClip.frame = track
         volumeFill.bounds = CGRect(origin: .zero, size: track.size)
-        volumeFill.backgroundColor = NSColor.white.withAlphaComponent(Self.fillAlpha).cgColor
+        volumeFill.backgroundColor = NSColor.white.withAlphaComponent(CGFloat(colors.volumeFillAlpha)).cgColor
         showVolume(level)
         let dim: Float = s.volume == nil ? 0.4 : 1
         for x in [volumeTrack, volumeClip] { x.opacity = dim }
-        // 喇叭平时 0.75,指针停在左边那颗(静音)上时提亮到 1。
-        volumeHigh.opacity = dim * 0.75
-        volumeLow.opacity = s.volume != nil && hovered == .mute ? 1 : dim * 0.75
+        // 喇叭平时 `volumeIconAlpha`,指针停在左边那颗(静音)上时提亮到 1。
+        let speaker = Float(colors.volumeIconAlpha)
+        volumeHigh.opacity = dim * speaker
+        volumeLow.opacity = s.volume != nil && hovered == .mute ? 1 : dim * speaker
         if s.volume != nil {
             hits[.volume] = track.insetBy(dx: -4, dy: -8)
             hits[.mute] = lowCell.insetBy(dx: -4, dy: -2)
@@ -480,7 +538,7 @@ final class StagePlayerPaneLayer: CALayer {
     func setTimes(elapsedMs: Double, durationMs: Int) {
         let elapsed = durationMs > 0 ? Self.format(Int(elapsedMs)) : ""
         let total = durationMs > 0 ? Self.format(durationMs) : ""
-        let color = NSColor(white: 1, alpha: Self.timeAlpha)
+        let color = Self.vibrantColor(colors.time, tint: tint)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if elapsed != elapsedShown {
@@ -507,6 +565,22 @@ final class StagePlayerPaneLayer: CALayer {
     static func format(_ ms: Int) -> String {
         let seconds = max(0, ms / 1000)
         return "\(seconds / 60):" + String(format: "%02d", seconds % 60)
+    }
+
+    // MARK: 颜色
+
+    /// 此刻用来染色的背景色调:动态背景关着时不用。
+    private var tint: StagePlayerPaneState.Tint? { tintsWithBackground ? state.backgroundTint : nil }
+
+    /// 一档次级颜色(同原版 `amVibrantColor`):色相取背景,饱和度 = min(上限, 背景饱和 × 倍数),亮度按档位、要跟背景拉开时
+    /// 提亮(`AMVibrancy.brightness`)。背景色调还没有、或者背景几乎没有颜色(饱和 ≤ 0.01)时退回半透明白。
+    static func vibrantColor(_ tier: StageVibrancyTier, tint: StagePlayerPaneState.Tint?) -> NSColor {
+        guard let tint, tint.saturation > 0.01 else { return NSColor(white: 1, alpha: CGFloat(tier.fallbackAlpha)) }
+        let v = AMVibrancy.brightness(base: tier.brightness, backgroundBrightness: tint.brightness,
+                                      backgroundSaturation: tint.saturation,
+                                      minContrast: tier.minContrast >= 0 ? tier.minContrast : nil)
+        return NSColor(hue: CGFloat(tint.hue), saturation: CGFloat(min(tier.saturationCap, tint.saturation * tier.saturationScale)),
+                       brightness: CGFloat(v), alpha: 1)
     }
 
     // MARK: 命中、悬停、闲置
@@ -554,7 +628,7 @@ final class StagePlayerPaneLayer: CALayer {
         // `apply` 清了时间行的缓存;字没变,直接写回(不重排进度条的动画)。
         elapsedShown = ""
         durationShown = ""
-        let color = NSColor(white: 1, alpha: Self.timeAlpha)
+        let color = Self.vibrantColor(colors.time, tint: tint)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         elapsedLayer.string = NSAttributedString(string: elapsed, attributes: [.font: Self.timeFont, .foregroundColor: color])
@@ -564,8 +638,16 @@ final class StagePlayerPaneLayer: CALayer {
         durationShown = total
     }
 
-    /// 闲置淡出:进度条、时间、播放控制、音量那几排(封面、歌名一直在),时长同 `LyricsWindowChromeIdle`。
+    /// 闲置淡出:进度条、时间、播放控制、音量那几排,时长同 `LyricsWindowChromeIdle`。封面、歌名一直在;歌名一行跟着
+    /// 换排法:控件藏起来时星和「⋯」跟着淡出、字缓动到封面下居中,露出来时回到靠左带圆钮(`placeTitle`)。
     func setControlsVisible(_ visible: Bool, animated: Bool) {
+        controlsVisible = visible
+        if let layout {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            placeTitle(state, layout, scale: textScale, animated: animated)
+            CATransaction.commit()
+        }
         let target: Float = visible ? 1 : 0
         for group in [controlsSolid, controlsVibrant] {
             let from = group.presentation()?.opacity ?? group.opacity
@@ -593,6 +675,12 @@ final class StagePlayerPaneView: NSView {
     private let fadeLayer = CALayer()
     var options = LyricsWindowPaneOptions() {
         didSet { if options != oldValue { relayout(restack: true) } }
+    }
+    /// 次级元素的颜色档从哪儿取(窗口给:歌词舞台此刻的参数表 `playerPane`);每次重排前问一次,调参文件改了在下一次重排时生效。
+    var colorsProvider: (() -> StagePlayerPaneColors?)?
+    /// 背景是不是封面做的动态背景(窗口按设置给):不是时次级元素退回半透明白。
+    var tintsWithBackground = true {
+        didSet { if tintsWithBackground != oldValue { relayout(restack: false) } }
     }
     private(set) var state = StagePlayerPaneState()
     private(set) var shownLayout: LyricsWindowPlayerLayout?
@@ -696,6 +784,8 @@ final class StagePlayerPaneView: NSView {
             t.duration = 0.3
             paneLayer.add(t, forKey: "lyrimuse.pane-restack")
         }
+        if let colors = colorsProvider?() { paneLayer.colors = colors }
+        paneLayer.tintsWithBackground = tintsWithBackground
         paneLayer.apply(state, layout: l, scale: scale)
         CATransaction.commit()
         let first = shownLayout == nil
@@ -706,6 +796,7 @@ final class StagePlayerPaneView: NSView {
         }
         if scrubFraction == nil { syncProgress() } else { paneLayer.syncProgress(now: CACurrentMediaTime(), scrub: scrubFraction) }
         rebuildToolTips()
+        refreshAccessibilityElements()
         updateTicking()
     }
 
@@ -755,6 +846,8 @@ final class StagePlayerPaneView: NSView {
     func snapshotLayer(size: CGSize, scale: CGFloat) -> CALayer {
         let copy = StagePlayerPaneLayer()
         copy.reduceMotion = true
+        copy.colors = paneLayer.colors
+        copy.tintsWithBackground = paneLayer.tintsWithBackground
         copy.frame = CGRect(origin: .zero, size: size)
         copy.apply(state, layout: layout(for: size), scale: scale)
         copy.syncProgress(now: CACurrentMediaTime(), scrub: scrubFraction)
@@ -817,6 +910,9 @@ final class StagePlayerPaneView: NSView {
         guard hidden != controlsHidden else { return }
         controlsHidden = hidden
         paneLayer.setControlsVisible(!hidden, animated: animated)
+        // 星和「⋯」跟着藏 / 露:悬停说明和读屏元素按新的命中框重来。
+        rebuildToolTips()
+        refreshAccessibilityElements()
     }
 
     // MARK: 鼠标
@@ -842,11 +938,11 @@ final class StagePlayerPaneView: NSView {
         trackingArea = area
     }
 
-    /// 收着的那几排(闲置淡出)不接点:点在那里只唤出控件。
+    /// 收着的那几排(闲置淡出,连同歌名旁的星和「⋯」)不接点:点在那里只唤出控件。
     private func control(at p: CGPoint) -> StagePlayerPaneControl? {
         guard isPaneVisible else { return nil }
         let c = paneLayer.control(at: p, seekable: PlaybackCoordinator.shared.acceptsSeek)
-        if controlsHidden, let c, c != .favorite, c != .more { return nil }
+        if controlsHidden { return nil }
         if c == .volume, state.volume == nil { return nil }
         return c
     }
@@ -1015,37 +1111,55 @@ final class StagePlayerPaneView: NSView {
 
     // MARK: 读屏
 
+    /// 每颗控件的读屏元素,按控件留着复用。`NSAccessibilityElement` 没人持有,`accessibilityChildren` 一返回就被释放,
+    /// 读屏接着问它的属性时只拿到「无效元素」(kAXErrorInvalidUIElement,屏上验证撞过)。框、名字、值在每次被问子元素时、
+    /// 每次重排后更新。
+    private var controlElements: [StagePlayerPaneControl: StagePaneAccessibilityElement] = [:]
+
     override func accessibilityChildren() -> [Any]? {
         guard isPaneVisible else { return [] }
-        var out: [Any] = []
-        for c in StagePlayerPaneControl.allCases {
-            guard let rect = viewRect(of: c), let label = accessibilityLabel(for: c) else { continue }
-            if controlsHidden, c != .favorite, c != .more { continue }
-            let e = StagePaneAccessibilityElement()
+        return StagePlayerPaneControl.allCases.compactMap { updatedAccessibilityElement($0) }
+    }
+
+    /// 这颗控件此刻的读屏元素(留着的那一个,属性按此刻的状态和几何刷新);没画出来、被闲置隐藏时给 nil(元素照样留着)。
+    private func updatedAccessibilityElement(_ c: StagePlayerPaneControl) -> StagePaneAccessibilityElement? {
+        // 没画出来的、藏着的(闲置隐藏;播放控制关着时歌名旁的两颗圆钮)都不给:藏着的圆钮没有命中框。
+        guard let rect = viewRect(of: c), let label = accessibilityLabel(for: c) else { return nil }
+        if controlsHidden { return nil }
+        let e: StagePaneAccessibilityElement
+        if let kept = controlElements[c] {
+            e = kept
+        } else {
+            e = StagePaneAccessibilityElement()
             e.setAccessibilityParent(self)
-            e.setAccessibilityFrameInParentSpace(rect)
-            e.setAccessibilityLabel(label)
-            switch c {
-            case .progress:
-                let p = state.progress
-                e.setAccessibilityRole(.slider)
-                e.setAccessibilityValue(StagePlayerPaneLayer.format(Int(p.positionMs(at: CACurrentMediaTime())))
-                                        + " / " + StagePlayerPaneLayer.format(p.durationMs))
-                e.step = { [weak self] up in self?.stepProgress(up) }
-            case .volume:
-                e.setAccessibilityRole(.slider)
-                e.setAccessibilityValue("\(state.volume ?? state.volumeHintLevel ?? 0)%")
-                if state.volume != nil { e.step = { up in Self.stepVolume(up) } }
-            default:
-                e.setAccessibilityRole(.button)
-                if (c == .shuffle && state.shuffleActive) || (c == .repeatMode && state.repeatActive) {
-                    e.setAccessibilitySelected(true)
-                }
-                e.press = { [weak self] in self?.perform(c) }
-            }
-            out.append(e)
+            controlElements[c] = e
         }
-        return out
+        e.setAccessibilityFrameInParentSpace(rect)
+        e.setAccessibilityLabel(label)
+        e.press = nil
+        e.step = nil
+        switch c {
+        case .progress:
+            let p = state.progress
+            e.setAccessibilityRole(.slider)
+            e.setAccessibilityValue(StagePlayerPaneLayer.format(Int(p.positionMs(at: CACurrentMediaTime())))
+                                    + " / " + StagePlayerPaneLayer.format(p.durationMs))
+            e.step = { [weak self] up in self?.stepProgress(up) }
+        case .volume:
+            e.setAccessibilityRole(.slider)
+            e.setAccessibilityValue("\(state.volume ?? state.volumeHintLevel ?? 0)%")
+            if state.volume != nil { e.step = { up in Self.stepVolume(up) } }
+        default:
+            e.setAccessibilityRole(.button)
+            e.setAccessibilitySelected((c == .shuffle && state.shuffleActive) || (c == .repeatMode && state.repeatActive))
+            e.press = { [weak self] in self?.perform(c) }
+        }
+        return e
+    }
+
+    /// 重排后把留着的读屏元素跟上新的框和状态(读屏不一定马上再问一遍子元素)。
+    private func refreshAccessibilityElements() {
+        for c in Array(controlElements.keys) { _ = updatedAccessibilityElement(c) }
     }
 
     /// 读屏名(不带被拦下的说明;说明照旧在悬停里)。
@@ -1168,6 +1282,7 @@ final class StagePlayerFeed {
             p.$soundVolume.map { _ in () }.eraseToAnyPublisher(),
             p.$volumeHint.map { _ in () }.eraseToAnyPublisher(),
             p.$volumeHintLevel.map { _ in () }.eraseToAnyPublisher(),
+            p.$windowBackgroundLayers.map { _ in () }.eraseToAnyPublisher(),
         ]
         Publishers.MergeMany(changes)
             .sink { [weak self] in MainActor.assumeIsolated { self?.schedule() } }
@@ -1255,6 +1370,9 @@ final class StagePlayerFeed {
         s.volumeHintLevel = p.volumeHintLevel
         s.progress = makeProgress(p)
         s.trackKey = "\(p.artist)\u{1F}\(p.title)\u{1F}\(s.progress.durationMs)"
+        s.backgroundTint = p.windowBackgroundLayers.map {
+            StagePlayerPaneState.Tint(hue: $0.tintHue, saturation: $0.tintSaturation, brightness: $0.tintBrightness)
+        }
         return s
     }
 

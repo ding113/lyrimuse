@@ -164,7 +164,7 @@ final class PlaybackCoordinator: ObservableObject {
     // 而 body 重算在换歌词行、换歌、重锚进度时都会发生,远比"每首歌一次"频繁。解码收敛到这一层做一次、
     // 各处共用。
     //
-    // 放在这一层而不是 LocalPlaybackSource:跟 artworkAccentColor 同一个分层理由——
+    // 放在这一层而不是 LocalPlaybackSource:跟 notchAccentColor 同一个分层理由——
     // LyrimuseCore 那一层不引入 AppKit/SwiftUI,类型转换只能在这一层做。
     @Published private(set) var artworkImage: NSImage?
     /// 上面那张的高清替代,只在系统给的那份实在太小、或者压根不是封面的形状时才有值(否则 nil,消费方退回
@@ -222,15 +222,6 @@ final class PlaybackCoordinator: ObservableObject {
     /// 强调色仍旧按静态图算,不然同一张专辑会因为"动画播到哪一帧"而颜色抖动。
     @Published private(set) var motionCoverFile: URL?
     private var motionCoverTask: Task<Void, Never>?
-    // 从封面均值算出来的动态高亮色,**桌面悬浮歌词专用**(已经从 LocalPlaybackSource
-    // 转发的十六进制字符串转成 Color——LyrimuseCore 那一层不引入 SwiftUI,转换只能在
-    // 这一层做,见 LocalPlaybackSource.artworkAverageHex 的注释)。供"跟随封面"外观模式
-    // 用,见 displayForegroundColor。
-    //
-    // 这一侧的背景是壁纸/任意窗口,不能假定深浅,所以判据是"跟描边色够对比"而不是
-    // "够亮"(见 LocalPlaybackSource.accentAgainstStroke);描边关着时才退回"够亮"。
-    // 因此它依赖描边那两项设置——改描边颜色/开关会连带重算这个色,这是有意的。
-    @Published private(set) var artworkAccentColor: Color?
     // 同一份封面均值的"深色背景"变体:先过 HSB 亮度地板(brightenedAccent),再补一道
     // 感知亮度下限(见 LocalPlaybackSource.accentForDarkBackdrop 的注释:HSB 地板拦不住
     // 饱和冷色,纯蓝 luma 只有 0.07,贴在灵动岛的深色背景上区分度差)。只给灵动岛消费 ——
@@ -1105,8 +1096,7 @@ final class PlaybackCoordinator: ObservableObject {
         guard !started else { return }
         started = true
         let s = LocalPlaybackSource.shared
-        // 桌面悬浮歌词那份封面取色要跟着描边设置一起算(见下面 artworkAccentColor 那条
-        // 订阅),所以这里也要拿到 AppSettings。
+        // 灵动岛那份封面取色要跟着灵动岛的卡片风格一起算(见下面 notchAccentColor 那条订阅),所以这里也要拿到 AppSettings。
         let settings = AppSettings.shared
         s.start()
         // 这一组里的去抖都挂主队列、别挂 RunLoop.main:菜单栏菜单开着时主线程在事件跟踪模式里转,RunLoop.main 的计时器
@@ -1337,49 +1327,11 @@ final class PlaybackCoordinator: ObservableObject {
             Publishers.CombineLatest(s.$spotifyArtworkURL, s.$artworkData)
                 .debounce(for: .milliseconds(350), scheduler: DispatchQueue.main)
                 .sink { [weak self] url, _ in self?.refreshSpotifyOriginalCover(url) },
-            // 两个消费面各自从**同一份原始均值**派生自己那一版,处理都是纯数学,放在这一层
-            // 跟 hex→Color 的转换一起做,每首歌只算一次,不在两边的 body 里反复算。
-            // (十六进制字符串必须在这一层才转得成 Color——LocalPlaybackSource 所在的
-            // LyrimuseCore 不引入 SwiftUI,见该属性定义处的注释。)
+            // 封面均值的派生色放在这一层跟 hex→Color 的转换一起做,每首歌只算一次,不在 body 里反复算(十六进制字符串必须在这一层
+            // 才转得成 Color——LocalPlaybackSource 所在的 LyrimuseCore 不引入 SwiftUI)。优先吃高清替代的均值(highResHex ?? systemHex),
+            // 理由见 highResAverageHex 的注释:强调色要跟实际显示的那张图对上。原来还有一份给旧悬浮歌词「跟随封面」用的
+            // (`artworkAccentColor`,按描边色定对比),随旧 OBS 样式退役(15 章)。
             //
-            // 桌面悬浮歌词:背景未知,判据是"跟描边色够对比",所以要跟着描边设置一起算。
-            // 两条管线都优先吃高清替代的均值(highResHex ?? systemHex),理由见
-            // highResAverageHex 的注释:强调色要跟实际显示的那张图对上。
-            Publishers.CombineLatest4(
-                s.$artworkAverageHex,
-                $highResAverageHex,
-                settings.$textStrokeEnabled,
-                settings.$textStrokeColorHex
-            )
-            .map { systemHex, highResHex, strokeOn, strokeHex -> Color? in
-                guard let hex = highResHex ?? systemHex,
-                      let ns = NSColor(hexStringWithAlpha: hex) else { return nil }
-                // NSColor(hexStringWithAlpha:) 用 srgbRed 构造,分量可以直接读,
-                // 不需要再过一次 usingColorSpace。
-                let (r, g, b) = (ns.redComponent, ns.greenComponent, ns.blueComponent)
-                // 描边关着(或者淡到基本不存在)时字直接压在未知背景上,没有"跟谁对比"
-                // 可言 —— 退回保证够亮的那条规则。
-                // 0.5 这个门槛是取舍不是测量:半透明描边的实际观感取决于它背后是什么,
-                // 而那正是这一层不知道的东西。
-                guard strokeOn,
-                      let stroke = NSColor(hexStringWithAlpha: strokeHex),
-                      stroke.alphaComponent >= 0.5
-                else {
-                    let lifted = LocalPlaybackSource.brightenedAccent(r: r, g: g, b: b)
-                    return Color(.sRGB, red: lifted.r, green: lifted.g, blue: lifted.b)
-                }
-                let fitted = LocalPlaybackSource.accentAgainstStroke(
-                    r: r, g: g, b: b,
-                    strokeR: stroke.redComponent,
-                    strokeG: stroke.greenComponent,
-                    strokeB: stroke.blueComponent)
-                return Color(.sRGB, red: fitted.r, green: fitted.g, blue: fitted.b)
-            }
-            // 输出去重:四个输入里任何一个抖动(高清 hex 的 nil 重赋值是
-            // 常客)都会重发,而算出来的颜色多数时候没变——Color? 是 Equatable,挡在
-            // assign 前面,别让 coordinator 的全部观察面白挨一轮 objectWillChange。
-            .removeDuplicates()
-            .assign(to: \.artworkAccentColor, on: self),
             // 灵动岛:背景永远深色,判据是"够亮"——先过 HSB 亮度地板,再补一道感知亮度
             // 下限(饱和冷色 HSB 地板拦不住,见 accentForDarkBackdrop)。
             //
@@ -1411,7 +1363,9 @@ final class PlaybackCoordinator: ObservableObject {
                     }
                     return Color(.sRGB, red: lifted.r, green: lifted.g, blue: lifted.b)
                 }
-                .removeDuplicates() // 同 artworkAccentColor 那条的理由
+                // 输出去重:输入里任何一个抖动(高清 hex 的 nil 重赋值是常客)都会重发,算出来的颜色多数时候没变 ——
+                // Color? 是 Equatable,挡在 assign 前面,别让 coordinator 的全部观察面白挨一轮 objectWillChange。
+                .removeDuplicates()
                 .assign(to: \.notchAccentColor, on: self),
             s.$currentLyricsOffsetMs.assign(to: \.currentLyricsOffsetMs, on: self),
             s.$trackLyricsOffsetMs.assign(to: \.trackLyricsOffsetMs, on: self),
@@ -1882,19 +1836,6 @@ final class PlaybackCoordinator: ObservableObject {
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: tw, height: th))
         guard let out = ctx.makeImage() else { return nil }
         return NSImage(cgImage: out, size: NSSize(width: tw, height: th))
-    }
-
-    // 悬浮歌词实际显示用的前景色——"跟随封面"外观模式开着且这首歌已经算出动态高亮色
-    // 时用它,否则退回用户在"外观"设置里手选的固定色(没有封面数据、还没算出来、或者
-    // 干脆没开这个模式都算这一档)。只被 LyricsOverlayView 消费,灵动岛/歌词窗口有
-    // 各自独立的、故意不接入 ColorTheme 的前景色规则(见 SettingsView.swift"外观"分组
-    // 的 footer 注释),不应该跟着"跟随封面"变。
-    var displayForegroundColor: Color {
-        let settings = AppSettings.shared
-        if settings.followsCoverArt, let accent = artworkAccentColor {
-            return accent
-        }
-        return settings.foregroundColor
     }
 
     /// 播放/暂停 —— 各 UI 面(歌词窗/灵动岛/悬浮层热键/菜单栏面板/全局快捷键)都走这里,

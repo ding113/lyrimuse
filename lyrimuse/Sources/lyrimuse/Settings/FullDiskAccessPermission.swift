@@ -187,11 +187,11 @@ final class FullDiskAccessPermission: ObservableObject {
 
     func steps(denied: Bool) -> String {
         LocalCacheAccess.isRevoked(denied ? .denied : .unknown, everGranted: everGranted)
-            ? L10n.t("更新后原有授权已失效。请在系统设置中通过「−」移除 Lyrimuse，再通过「+」重新添加，然后点按「重启歌词引擎」")
-            : L10n.t("请在系统设置中开启 Lyrimuse，然后点按「重启歌词引擎」。若已开启但仍未生效，请通过「−」移除 Lyrimuse，再通过「+」重新添加")
+            ? L10n.t("更新后原有授权已失效。请在系统设置中通过「−」移除 Cantilena，再通过「+」重新添加，然后点按「重启歌词引擎」")
+            : L10n.t("请在系统设置中开启 Cantilena，然后点按「重启歌词引擎」。若已开启但仍未生效，请通过「−」移除 Cantilena，再通过「+」重新添加")
     }
 
-    var stillDeniedNote: String { L10n.t("重启后仍无法读取。请确认 Lyrimuse 已开启；若已开启，请通过「−」移除后再通过「+」重新添加") }
+    var stillDeniedNote: String { L10n.t("重启后仍无法读取。请确认 Cantilena 已开启；若已开启，请通过「−」移除后再通过「+」重新添加") }
 
     /// 「QQ 音乐和酷狗音乐」—— 说明文字里替哪几家要。拼接走 `L10n.list`(按界面语言,见
     /// `SettingsToggleSummary` 头注)。

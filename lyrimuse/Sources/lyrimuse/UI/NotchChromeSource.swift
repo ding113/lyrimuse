@@ -12,9 +12,6 @@ import os
 enum NotchMetrics {
     // 歌词行的高度不在这里:它是用户设置合成出来的(`NotchChromeSource.lyricRowHeight`),别再加一个固定常量 ——
     // 拿它去排版的地方会在用户调过「行高」之后跟卡片对不上。
-    /// 副行关着时主行往上提的量。行框竖直居中时字的上下留白差不到 1px,可整行阴影朝下
-    /// (下移 1、半径 2),看上去下面更窄;提 1pt 让字连同阴影落在歌词行正中。见 05 章决策 73。
-    static let singleLineOpticalLift: CGFloat = 1
     /// 收听里程碑报喜面板(`NotchMilestonePanel`)的高度:报喜时卡片 = 顶行 + 这一块。窗口高度也按它兜底。
     static let milestonePanelHeight: CGFloat = 76
     /// 报喜碎屑从卡片下沿往下落的距离;窗口在报喜卡片下面至少留出 `milestoneConfettiReach`(最远落点 + 最大一片的边长)。
@@ -29,16 +26,9 @@ enum NotchMetrics {
     // (iPhone 灵动岛式极简形态,歌名/播放键都收进 hover 展开卡),
     // 34 = 内容 + 两侧呼吸空间。用在 NotchWindowRoot.cardWidth 的收起分支。
     static let collapsedEarWidth: CGFloat = 34
-    // 以下同样是被泛型限制赶出来的固定尺寸(理由见类型注释)。
-    // minWordDurationMs/wordEdgeSoftenBand 已随 wordGradient 收编进 WordKaraokeGradient
-    // ——别在这里再留一份"看着在生效"的死常量,将来改 KaraokeFill 会静默失真。
+    // 以下同样是被泛型限制赶出来的固定尺寸(理由见类型注释)。歌词那一格的长句渐隐宽在歌词舞台的参数里
+    // (`StageNotchStyle.edgeFadeWidth`,10pt,跟这个间距同宽:把"硬切口紧贴封面"这 10pt 里的突变摊开)。
     static let artworkLyricSpacing: CGFloat = 10
-    /// 歌词行右端渐隐带的宽度。
-    ///
-    /// 跟 artworkLyricSpacing 同为 10pt 不是巧合:渐隐带的作用就是把"硬切口紧贴封面"
-    /// 这 10pt 间隙里的突变摊开成一段过渡。13pt 半粗体下约合 1.5 个拉丁字符,再宽会开始
-    /// 吃掉能读的内容。完整判据(为什么只在停在开头时给)见 MarqueeMath.trailingFadeWidth。
-    static let lyricEdgeFadeWidth: CGFloat = 10
     static let artworkCornerRadius: CGFloat = 5
     /// 两只耳朵朝刘海那一侧的内缩。
     ///
@@ -84,7 +74,8 @@ enum NotchMetrics {
 }
 
 extension View {
-    /// 灵动岛前景文字(歌名、歌词、占位 ♪ 与状态文字)统一的那层投影:卡片底色跟着封面变,浅色封面上白字靠它托住。
+    /// 灵动岛前景文字(歌名、歌手、广告那一格)统一的那层投影:卡片底色跟着封面变,浅色封面上白字靠它托住。歌词舞台里的字
+    /// 用同参数的贴字阴影(`StageSurfaceParameters.notchSurface`)。
     func notchTextShadow() -> some View {
         shadow(color: .black.opacity(0.45), radius: 2, y: 1)
     }

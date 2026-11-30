@@ -7,6 +7,7 @@ import QuartzCore
 //     LineLayer(整行:位置、缩放、不透明度、景深模糊)
 //     ├─ 延续过来的背景人声(上一行的,挂在主唱上方)
 //     ├─ 背景人声(主唱前)
+//     │  └─ 背景人声自己的读音、译文
 //     ├─ TextContainer:主唱,每个折行一个 RowLayer
 //     │  └─ RowLayer
 //     │     ├─ 弥散阴影两层(只有悬浮窗)
@@ -14,11 +15,15 @@ import QuartzCore
 //     │     └─ 文字(遮罩 = LineProgressGradientLayer:一条横向渐变,每帧按扫线改色标)
 //     │        └─ WordLayer(整词一张位图)/ GlyphLayer(逐字上浮、长音强调拆开的字)
 //     ├─ 背景人声(主唱后)
-//     ├─ 音译
+//     │  └─ 背景人声自己的读音、译文
+//     ├─ 音译(逐音节时是一段按音节填色的人声块,按词对齐在主唱下面)
 //     └─ 译文
 //
 // 每帧由场景按 (歌曲时间, dt) 求值后写属性,写之前关掉隐式动画;这里不装任何 CAAnimation。
 // 所有图层坐标都按左上为原点、y 向下(场景根图层 geometryFlipped)。
+//
+// 文字的颜色按状态取四档(`StageTextPalette`,主唱、背景人声各一份,18-am-parity-visuals.md):当前行已唱 / 当前行未唱 /
+// 已选中未开唱 / 非当前行;整行的景深(不透明度、模糊、缩放)由场景按 `StageSurfaceParameters.look(for:)` 写。
 
 /// 所有图层都不要隐式动画。
 private let stageNoActions: [String: CAAction] = [
@@ -49,9 +54,9 @@ func stageBitmapLayer(_ bitmap: StageRasterizer.Bitmap, scale: CGFloat, color: C
 
 /// 每帧画一行要用的东西。
 struct StageLineFrameInput {
-    /// 高亮时钟(已加 animationHeadstart)。
+    /// 高亮时钟(已加 animationHeadstart)。退选中后句末补满时是往前赶过的时间(`StageLineStyleState.sweepTime`)。
     var timeMs: Double
-    /// 选中程度 0…1(当前行 1),非当前行文字是统一的不选中透明度。
+    /// 选中程度 0…1(当前行、已选中未开唱 1),非当前行文字按 `deselectedTextAlpha` 那一档。
     var selection: Double
     /// 背景人声展开程度、延续的背景人声展开程度、译文显示程度。
     var backgroundExpansion: Double
@@ -61,6 +66,17 @@ struct StageLineFrameInput {
     var lineSyncedLit: Double?
     /// 抬升、强调要不要动(减弱动态效果时关)。
     var motionEnabled: Bool
+    /// 这一行此刻的状态(选中 / 已选中未开唱 / 非当前行,带符号的距离;`StageTimeline.frame`,17-am-parity-timing.md §0)。
+    /// nil = 场景没给,按 `selection` 画。
+    var state: StageLineState? = nil
+    /// 用户正在手动滚动(AM `deselectedScrollTextColor` 那一档)。
+    var userScrolling: Bool = false
+    /// 「已选中未开唱」的程度(1 = 那一档颜色,0 = 正在唱;`StageLineStyleState.upcoming`)。场景没给时 0:选中的行按当前行画
+    /// (还没开唱时扫线本来就全未唱)。
+    var upcoming: Double = 0
+    /// 读音、译文各自的显示程度(歌词窗口开关时的弹簧过渡),再乘 `secondaryVisibility`。
+    var translationVisibility: Double = 1
+    var transliterationVisibility: Double = 1
 }
 
 @MainActor
@@ -110,19 +126,30 @@ final class StageRowNode {
         gradient.actions = stageNoActions
         gradient.startPoint = CGPoint(x: 0, y: 0.5)
         gradient.endPoint = CGPoint(x: 1, y: 0.5)
-        // 遮罩要盖住抬升、放大、散开后的字形:四周放宽。
+        // 遮罩要盖住抬升、放大后的字形:四周放宽。
         gradient.frame = layer.bounds.insetBy(dx: -fontSize * 1.5, dy: -fontSize * 0.8)
         for piece in assets.pieces {
             let l = stageBitmapLayer(piece.bitmap, scale: scale, color: color)
             text.addSublayer(l)
             pieceLayers.append((l, piece.piece, piece.word, l.position))
         }
+        // 拆开的字形绕整词的中心(横向)、折行框高度的 `emphasisScaleAnchorY` 处(竖直)放大:原版的支点。整词里离中心远的字
+        // 放大时自然往外挪,不另加横向散开。支点可以落在字形图层外面。
+        var wordSpan: [Int: (lo: CGFloat, hi: CGFloat)] = [:]
+        for piece in rowPieces {
+            let span = wordSpan[piece.word] ?? (piece.x0, piece.x1)
+            wordSpan[piece.word] = (min(span.lo, piece.x0), max(span.hi, piece.x1))
+        }
+        let pivotY = row.height * CGFloat(params.motion.emphasisScaleAnchorY)
+        func pivot(_ frame: CGRect, word: Int) -> CGPoint {
+            let span = wordSpan[word] ?? (frame.minX, frame.maxX)
+            let centerX = (span.lo + span.hi) / 2
+            return CGPoint(x: (centerX - frame.minX) / max(1, frame.width), y: (pivotY - frame.minY) / max(1, frame.height))
+        }
         for glyph in assets.glyphs {
             let l = stageBitmapLayer(glyph.bitmap, scale: scale, color: color)
-            // 长音强调放大绕字的「底部往上 20%」(CSS transform-origin 50% 80%)。
             let frame = glyph.bitmap.frame
-            let pivotY = -frame.minY + row.height * 0.8
-            l.anchorPoint = CGPoint(x: 0.5, y: min(1, max(0, pivotY / frame.height)))
+            l.anchorPoint = pivot(frame, word: glyph.word)
             l.frame = frame
             text.addSublayer(l)
             var glowLayer: CALayer?
@@ -130,7 +157,7 @@ final class StageRowNode {
             if let glow = glyph.glow {
                 let g = stageBitmapLayer(glow, scale: scale, color: glowColor)
                 g.opacity = 0
-                g.anchorPoint = CGPoint(x: 0.5, y: min(1, max(0, (-glow.frame.minY + row.height * 0.8) / glow.frame.height)))
+                g.anchorPoint = pivot(glow.frame, word: glyph.word)
                 g.frame = glow.frame
                 glowContainer.addSublayer(g)
                 glowLayer = g
@@ -148,29 +175,27 @@ final class StageRowNode {
         }
     }
 
-    /// 写这一帧。`pieces` 是整块的词段,`words` 是整块的运动计划(按词号查)。
+    /// 写这一帧。`words` 是整块的运动计划(按词号查),`palette` 是这段文字(主唱或背景人声)的四档不透明度。
     func update(_ input: StageLineFrameInput, block: StageLineAssets.Block, words: [Int: StageWordMotion],
-                params: StageSurfaceParameters) {
+                params: StageSurfaceParameters, palette: StageTextPalette) {
         let layout = block.layout
         let fontSize = layout.fontSize
-        let deselected = params.deselectedTextAlpha
         let s = input.selection
         // 填色:有选中程度时挂渐变遮罩;完全不选中时摘掉遮罩、整行一个透明度(省一次离屏)。
         if s > 0.001 {
             let stops = StageSweep.rowStops(rowPieces, at: input.timeMs, fontSize: fontSize, uniform: input.lineSyncedLit)
-            let unsung = params.selectedUpcomingTextAlpha, sung = params.selectedTextAlpha
             let frame = gradient.frame
             var locations: [NSNumber] = []
             var alphas: [CGFloat] = []
             for stop in stops {
                 let x = (stop.x - frame.minX) / max(1, frame.width)
-                let a = unsung + (sung - unsung) * stop.lit
                 locations.append(NSNumber(value: Double(min(1, max(0, x)))))
-                alphas.append(CGFloat(deselected + s * (a - deselected)))
+                alphas.append(CGFloat(palette.alpha(lit: stop.lit, selection: s, upcoming: input.upcoming)))
             }
             if locations.isEmpty {
+                let a = CGFloat(palette.alpha(lit: 0, selection: s, upcoming: input.upcoming))
                 locations = [0, 1]
-                alphas = [CGFloat(deselected + s * (unsung - deselected)), CGFloat(deselected + s * (unsung - deselected))]
+                alphas = [a, a]
             }
             if !maskAttached {
                 text.mask = gradient
@@ -193,7 +218,7 @@ final class StageRowNode {
                 lastLocations = []
                 lastColors = []
             }
-            let o = Float(deselected)
+            let o = Float(min(1, max(0, palette.deselected)))
             if lastTextOpacity != o {
                 text.opacity = o
                 lastTextOpacity = o
@@ -217,13 +242,13 @@ final class StageRowNode {
             case .rise:
                 pose.dy = StageMotion.riseGlyph(at: input.timeMs, glyphStartMs: entry.glyph.startMs, fontSize: fontSize, motion)
             case .emphasis:
-                pose = StageMotion.emphasisGlyph(at: input.timeMs, glyphStartMs: entry.glyph.startMs, ordinal: entry.glyph.ordinal,
-                                                 word: word, fontSize: fontSize, motion)
-                // 停用后强调和辉光跟着选中程度收回(≤ 几百毫秒回到原状)。
-                let k = CGFloat(min(1, s))
+                pose = StageMotion.emphasisGlyph(at: input.timeMs, windowStartMs: entry.glyph.startMs,
+                                                 windowLengthMs: entry.glyph.lengthMs, word: word, fontSize: fontSize, motion)
+                // 停用后放大和辉光跟着选中程度收回(≤ 几百毫秒回到原状)。
+                let k = CGFloat(min(1, max(0, s)))
                 pose.dx *= k
                 pose.scale = 1 + (pose.scale - 1) * k
-                pose.glow *= s
+                pose.glow *= min(1, max(0, s))
             case .lift, .none:
                 break
             }
@@ -242,17 +267,20 @@ final class StageRowNode {
     }
 }
 
-/// 一段人声(主唱、背景人声、延续过来的背景人声)。
+/// 一段人声(主唱、背景人声、延续过来的背景人声、逐音节读音)。
 @MainActor
 final class StageBlockNode {
     let layer = stageLayer()
     let block: StageLineAssets.Block
     private(set) var rows: [StageRowNode] = []
     private let words: [Int: StageWordMotion]
+    /// 按背景人声那几档颜色画(背景人声、延续过来的背景人声、背景人声的逐音节读音)。
+    let isBackground: Bool
 
     init(_ block: StageLineAssets.Block, scale: CGFloat, color: CGColor, glowColor: CGColor, shadowColor: CGColor?,
-         params: StageSurfaceParameters) {
+         params: StageSurfaceParameters, isBackground: Bool = false) {
         self.block = block
+        self.isBackground = isBackground
         var map: [Int: StageWordMotion] = [:]
         for w in block.layout.words { map[w.word] = w }
         words = map
@@ -269,7 +297,8 @@ final class StageBlockNode {
     var height: CGFloat { block.layout.height }
 
     func update(_ input: StageLineFrameInput, params: StageSurfaceParameters) {
-        for row in rows { row.update(input, block: block, words: words, params: params) }
+        let palette = isBackground ? params.backgroundPalette : params.mainPalette
+        for row in rows { row.update(input, block: block, words: words, params: params, palette: palette) }
     }
 
     func setShadowScale(tight: Double, wide: Double) {
@@ -277,18 +306,28 @@ final class StageBlockNode {
     }
 }
 
-/// 一段纯文字(译文、音译)。
+/// 一段纯文字(译文、音译);逐音节读音时里面是一段按音节填色的人声块。
 @MainActor
 final class StageParagraphNode {
     let layer = stageLayer()
     let height: CGFloat
     private var shadows: [(layer: CALayer, base: Float, tight: Bool)] = []
+    /// 逐音节读音:按音节填色的那一段(颜色按它所属那段人声的几档走,整段不透明度再乘读音那一档)。
+    private(set) var timed: StageBlockNode?
 
     init(_ paragraph: StageLineAssets.Paragraph, scale: CGFloat, color: CGColor, shadowColor: CGColor?,
-         params: StageSurfaceParameters) {
+         params: StageSurfaceParameters, background: Bool = false) {
         height = paragraph.layout.height
         layer.bounds = CGRect(x: 0, y: 0, width: paragraph.layout.width, height: paragraph.layout.height)
         layer.anchorPoint = .zero
+        if let block = paragraph.timed {
+            let node = StageBlockNode(block, scale: scale, color: color, glowColor: color, shadowColor: shadowColor, params: params,
+                                      isBackground: background)
+            node.layer.position = .zero
+            layer.addSublayer(node.layer)
+            timed = node
+            return
+        }
         let style = params.overlay
         for (i, row) in paragraph.layout.rows.enumerated() {
             let rowLayer = stageLayer()
@@ -310,9 +349,16 @@ final class StageParagraphNode {
                     shadows.append((l, Float(style.shadowTightAlpha), true))
                 }
             }
-            if let bitmap = paragraph.rows[i] { rowLayer.addSublayer(stageBitmapLayer(bitmap, scale: scale, color: color)) }
+            if i < paragraph.rows.count, let bitmap = paragraph.rows[i] {
+                rowLayer.addSublayer(stageBitmapLayer(bitmap, scale: scale, color: color))
+            }
             layer.addSublayer(rowLayer)
         }
+    }
+
+    /// 逐音节读音按这一帧填色(静态文字什么都不做)。
+    func update(_ input: StageLineFrameInput, params: StageSurfaceParameters) {
+        timed?.update(input, params: params)
     }
 
     func setShadowScale(tight: Double, wide: Double) {
@@ -320,6 +366,7 @@ final class StageParagraphNode {
             let o = min(1, entry.base * Float(entry.tight ? tight : wide))
             if entry.layer.opacity != o { entry.layer.opacity = o }
         }
+        timed?.setShadowScale(tight: tight, wide: wide)
     }
 }
 
@@ -334,6 +381,9 @@ final class StageLineNode {
     let background: StageBlockNode?
     let transliteration: StageParagraphNode?
     let translation: StageParagraphNode?
+    /// 背景人声自己的读音、译文(挂在背景人声下面,跟它一起展开收起)。
+    let backgroundTransliteration: StageParagraphNode?
+    let backgroundTranslation: StageParagraphNode?
     /// 上一行延续过来的背景人声。
     private(set) var carry: StageBlockNode?
     private(set) var carryFrom: Int?
@@ -343,7 +393,7 @@ final class StageLineNode {
     private let shadowColor: CGColor?
     private var blurAttached = false
     private var lastBlur: CGFloat = -1
-    /// 当前整行高度(随背景人声展开变化)。
+    /// 当前整行高度(随背景人声展开、副行显隐变化)。
     private(set) var height: CGFloat = 0
 
     init(_ assets: StageLineAssets, color: CGColor, glowColor: CGColor, shadowColor: CGColor?, params: StageSurfaceParameters) {
@@ -356,7 +406,8 @@ final class StageLineNode {
         main = StageBlockNode(assets.main, scale: assets.scale, color: color, glowColor: glowColor, shadowColor: shadowColor,
                               params: params)
         background = assets.background.map {
-            StageBlockNode($0, scale: assets.scale, color: color, glowColor: glowColor, shadowColor: shadowColor, params: params)
+            StageBlockNode($0, scale: assets.scale, color: color, glowColor: glowColor, shadowColor: shadowColor, params: params,
+                           isBackground: true)
         }
         transliteration = assets.transliteration.map {
             StageParagraphNode($0, scale: assets.scale, color: color, shadowColor: shadowColor, params: params)
@@ -364,8 +415,16 @@ final class StageLineNode {
         translation = assets.translation.map {
             StageParagraphNode($0, scale: assets.scale, color: color, shadowColor: shadowColor, params: params)
         }
+        backgroundTransliteration = assets.backgroundTransliteration.map {
+            StageParagraphNode($0, scale: assets.scale, color: color, shadowColor: shadowColor, params: params, background: true)
+        }
+        backgroundTranslation = assets.backgroundTranslation.map {
+            StageParagraphNode($0, scale: assets.scale, color: color, shadowColor: shadowColor, params: params, background: true)
+        }
         layer.anchorPoint = CGPoint(x: assets.side == .end ? 1 : 0, y: 1)
         if let background { layer.addSublayer(background.layer) }
+        if let backgroundTransliteration { layer.addSublayer(backgroundTransliteration.layer) }
+        if let backgroundTranslation { layer.addSublayer(backgroundTranslation.layer) }
         layer.addSublayer(main.layer)
         if let transliteration { layer.addSublayer(transliteration.layer) }
         if let translation { layer.addSublayer(translation.layer) }
@@ -379,6 +438,8 @@ final class StageLineNode {
         carry?.setShadowScale(tight: tight, wide: wide)
         transliteration?.setShadowScale(tight: tight, wide: wide)
         translation?.setShadowScale(tight: tight, wide: wide)
+        backgroundTransliteration?.setShadowScale(tight: tight, wide: wide)
+        backgroundTranslation?.setShadowScale(tight: tight, wide: wide)
     }
 
     /// 挂上 / 摘掉上一行延续过来的背景人声。
@@ -388,12 +449,22 @@ final class StageLineNode {
         carry = nil
         carryFrom = line
         guard let block else { return }
-        let node = StageBlockNode(block, scale: scale, color: color, glowColor: glowColor, shadowColor: shadowColor, params: params)
+        let node = StageBlockNode(block, scale: scale, color: color, glowColor: glowColor, shadowColor: shadowColor, params: params,
+                                  isBackground: true)
         layer.insertSublayer(node.layer, at: 0)
         carry = node
     }
 
-    /// 只排版、不写别的:按展开程度算出各块的位置和整行高度。
+    private static func clamp(_ v: Double) -> CGFloat { CGFloat(min(1, max(0, v))) }
+
+    /// 静态副行(译文、整行读音)跟着这一行的字暗:非当前行的字压暗多少,副行也压多少,不比歌词本身亮(审计第 28 条)。
+    /// 歌词窗口的非当前行字本身不压(`deselectedTextAlpha` 1),这里是 1;悬浮窗、灵动岛的下一句会压。
+    static func secondaryLevel(selection: Double, params: StageSurfaceParameters) -> Double {
+        let d = min(1, max(0, params.deselectedTextAlpha))
+        return d + (1 - d) * min(1, max(0, selection))
+    }
+
+    /// 只排版、不写别的:按展开程度、副行显示程度算出各块的位置和整行高度(跟 `StageLineMetrics.height` 同一个算法)。
     @discardableResult
     func layoutBlocks(_ input: StageLineFrameInput, params: StageSurfaceParameters) -> CGFloat {
         let font = assets.fontSize
@@ -401,37 +472,64 @@ final class StageLineNode {
         let bgGap = CGFloat(params.backgroundVocalsTopSpacing) * font
         let offset = CGFloat(params.backgroundVocalsOffset)
         let bgScaleFrom = CGFloat(params.backgroundVocalsDeselectedScale)
-        /// 背景人声块:展开程度 e 决定占多高、透明度、从上 / 下方 6pt 处滑进来、0.96 → 1 放大。主唱上方的块间距在块后,
-        /// 下方的在块前。
-        func place(_ node: StageBlockNode, expansion raw: Double, above: Bool) {
-            let e = CGFloat(min(1, max(0, raw)))
+        let v = Self.clamp(input.secondaryVisibility)
+        let transliterationShown = v * Self.clamp(input.transliterationVisibility)
+        let translationShown = v * Self.clamp(input.translationVisibility)
+        let level = Self.secondaryLevel(selection: input.selection, params: params)
+        /// 摆一段副行:逐音节读音自己按扫线的几档画,不再乘这一行的暗度。
+        func show(_ node: StageParagraphNode, at position: CGPoint, alpha: Double, visibility k: CGFloat) {
+            node.layer.position = position
+            let o = Float(min(1, max(0, alpha * (node.timed == nil ? level : 1)))) * Float(k)
+            if node.layer.opacity != o { node.layer.opacity = o }
+            node.layer.isHidden = k < 0.001
+        }
+        /// 背景人声块(连同它自己的读音、译文):展开程度 e 决定占多高、透明度、从上 / 下方 6pt 处滑进来、0.96 → 1 放大。
+        /// 主唱上方的块间距在块后,下方的在块前。块的颜色由背景人声那几档给,整块只乘展开程度。
+        func place(_ node: StageBlockNode, expansion raw: Double, above: Bool,
+                   secondaries: [(node: StageParagraphNode?, visibility: CGFloat, alpha: Double)]) {
+            let e = Self.clamp(raw)
             if !above { y += bgGap * e }
             let shift = (above ? offset : -offset) * (1 - e)
             node.layer.position = CGPoint(x: 0, y: y + shift)
             let s = bgScaleFrom + (1 - bgScaleFrom) * e
             node.layer.transform = s == 1 ? CATransform3DIdentity : CATransform3DMakeScale(s, s, 1)
-            node.layer.opacity = Float(e * CGFloat(params.backgroundVocalsAlpha))
+            node.layer.opacity = Float(e)
             node.layer.isHidden = e < 0.001
             y += node.height * e
+            for item in secondaries {
+                guard let paragraph = item.node else { continue }
+                let k = e * item.visibility
+                y += bgGap * k
+                show(paragraph, at: CGPoint(x: 0, y: y + shift), alpha: item.alpha * params.backgroundVocalsSecondaryAlpha,
+                     visibility: k)
+                y += paragraph.height * k
+            }
             if above { y += bgGap * e }
         }
-        if let carry { place(carry, expansion: input.carryExpansion, above: true) }
-        if let background, assets.backgroundPlacement == .before { place(background, expansion: input.backgroundExpansion, above: true) }
+        let backgroundSecondaries: [(node: StageParagraphNode?, visibility: CGFloat, alpha: Double)] = [
+            (backgroundTransliteration, transliterationShown, params.transliterationAlpha),
+            (backgroundTranslation, translationShown, params.translationAlpha),
+        ]
+        if let carry { place(carry, expansion: input.carryExpansion, above: true, secondaries: []) }
+        if let background, assets.backgroundPlacement == .before {
+            place(background, expansion: input.backgroundExpansion, above: true, secondaries: backgroundSecondaries)
+        }
         main.layer.position = CGPoint(x: 0, y: y)
         y += main.height
         if let background, assets.backgroundPlacement == .after {
-            place(background, expansion: input.backgroundExpansion, above: false)
+            place(background, expansion: input.backgroundExpansion, above: false, secondaries: backgroundSecondaries)
         }
-        let v = CGFloat(min(1, max(0, input.secondaryVisibility)))
-        let gap = CGFloat(params.translationSpacing) * font * v
-        for paragraph in [transliteration, translation].compactMap({ $0 }) {
-            y += gap
-            paragraph.layer.position = CGPoint(x: 0, y: y)
-            paragraph.layer.isHidden = v < 0.001
-            y += paragraph.height * v
+        let gap = CGFloat(params.translationSpacing) * font
+        if let transliteration {
+            y += gap * transliterationShown
+            show(transliteration, at: CGPoint(x: 0, y: y), alpha: params.transliterationAlpha, visibility: transliterationShown)
+            y += transliteration.height * transliterationShown
         }
-        if let transliteration { transliteration.layer.opacity = Float(params.transliterationAlpha) * Float(v) }
-        if let translation { translation.layer.opacity = Float(params.translationAlpha) * Float(v) }
+        if let translation {
+            y += gap * translationShown
+            show(translation, at: CGPoint(x: 0, y: y), alpha: params.translationAlpha, visibility: translationShown)
+            y += (translation.height + CGFloat(params.translationBottomPadding) * font) * translationShown
+        }
         height = max(1, y)
         return height
     }
@@ -439,15 +537,17 @@ final class StageLineNode {
     /// 写这一帧的文字(填色、运动)。位置、缩放、透明度、模糊由 `place` 写。
     func update(_ input: StageLineFrameInput, params: StageSurfaceParameters) {
         main.update(input, params: params)
+        var sideInput = input
+        sideInput.lineSyncedLit = nil
+        if let transliteration, !transliteration.layer.isHidden { transliteration.update(sideInput, params: params) }
         if let background, input.backgroundExpansion > 0.001 {
-            var bgInput = input
-            bgInput.lineSyncedLit = nil
-            background.update(bgInput, params: params)
+            background.update(sideInput, params: params)
+            if let p = backgroundTransliteration, !p.layer.isHidden { p.update(sideInput, params: params) }
         }
         if let carry, input.carryExpansion > 0.001 {
-            var carryInput = input
-            carryInput.lineSyncedLit = nil
+            var carryInput = sideInput
             carryInput.selection = 1
+            carryInput.upcoming = 0
             carry.update(carryInput, params: params)
         }
     }

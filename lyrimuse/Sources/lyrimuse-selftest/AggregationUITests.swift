@@ -57,6 +57,32 @@ func runAggregationUITests() {
         let fractional = R.decode(["at": "2026-11-29T15:04:05.123Z"])?.generatedAt
         expectEqual(fractional != nil, true, "聚合记录: 带毫秒的时刻也解得出")
         expectEqual(R.decode(nil) == nil && R.decode("text") == nil, true, "聚合记录: 不是对象时为 nil")
+
+        // 逐音节层(docs/research/lyrics-rewrite/21-syllable-layer.md):条目里写 subword_timing,lyricsagg 写 subwordTiming,
+        // 都归到「逐音节时间」;逐字层的几个旧名字照旧是逐字,不会被认成逐音节。候选多一个可选的 subword 键。
+        let subRaw: [String: Any] = [
+            "pipeline": 2,
+            "features": [
+                ["name": "syllables", "source": "applemusic"],
+                ["name": "subword_timing", "source": "amll", "coverage": 0.6],
+                ["name": "subwordTiming", "source": "applemusic"],
+            ],
+            "candidates": [
+                ["source": "amll", "status": "aligned", "syllables": true, "subword": true],
+            ],
+        ]
+        let sub = R.decode(subRaw)
+        expectEqual(sub?.feature(.subwordTiming)?.source, "amll", "聚合记录: 逐音节那一项认得(同一种出现多次取第一条)")
+        expectEqual(sub?.feature(.subwordTiming)?.coverage, 0.6, "聚合记录: 逐音节的覆盖率")
+        expectEqual(sub?.feature(.syllableTiming)?.source, "applemusic", "聚合记录: 逐字那一项不受影响")
+        expectEqual(R.Kind(engineName: "subwordTiming"), R.Kind.subwordTiming, "聚合记录: lyricsagg 的写法认成逐音节")
+        expectEqual(R.Kind(engineName: "syllables"), R.Kind.syllableTiming, "聚合记录: 逐字层的旧名字不会被认成逐音节")
+        expectEqual(R.Kind(engineName: "syllable_timing"), R.Kind.syllableTiming, "聚合记录: snake_case 的逐字照旧是逐字")
+        expectEqual(sub?.candidates?.first?.subword, true, "聚合记录: 候选的 subword 键")
+        expectEqual(record?.candidates?.first { $0.source == "qq" }?.subword == nil, true, "聚合记录: 老记录没有 subword 键时为 nil")
+        let kinds = R.Kind.allCases
+        expectEqual(kinds.firstIndex(of: .subwordTiming), kinds.firstIndex(of: .syllableTiming).map { $0 + 1 },
+                    "聚合记录: 「逐音节时间」紧跟在「逐字时间」后面")
     }
 
     // ---- 歌词舞台换用聚合 TTML 的判据 ----

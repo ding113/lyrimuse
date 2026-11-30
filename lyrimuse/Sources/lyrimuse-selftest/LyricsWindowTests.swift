@@ -1038,7 +1038,11 @@ private func checkStageLyricsWindow() {
                 && sourceHas(host, "override var mouseDownCanMoveWindow: Bool { kind != .window }")
                 && sourceHas(host, "window?.performDrag(with: press)") && sourceHas(scene, "func lineIndex(at point: CGPoint) -> Int? {"),
                 true, "歌词窗口(契约): 点一句跳到那一句(减掉歌词偏移),拖着照样挪窗口")
-    expectEqual(sourceHas(scene, "if i == hovered {\nopacityTarget = 1\nblurTarget = 0\n}"), true,
+    // 悬停(AM `highlightLabelAlpha`,审计第 37 条):场景给悬停那一行整行 `highlightLabelAlpha`、不糊;窗口非当前行的字本身不压暗,
+    // 所以那一行全亮(18-am-parity-visuals.md)。
+    let hoveredLook = StageSurfaceParameters.window.look(for: StageLineState(role: .deselected, distance: 3), highlighted: true)
+    expectEqual(sourceHas(scene, "if isHovered {\nlook.opacity = params.highlightLabelAlpha\nlook.blurEm = 0\n}")
+                && hoveredLook.opacity == 1 && hoveredLook.blurEm == 0 && StageSurfaceParameters.window.deselectedTextAlpha == 1, true,
                 "歌词窗口(契约): 悬停那一行清晰、不透明")
     expectEqual(sourceHas(settingsView, "case .lyricsWindow:") && sourceHas(settingsView, "LyricsWindowSettingsSection()"), true,
                 "歌词窗口(契约): 设置页那一段是歌词舞台的设置")

@@ -1018,13 +1018,15 @@ func runSettingsInteractionTests() {
         let unregisterAt = importBody.range(of: "unregister(dest)")?.lowerBound
         expectEqual(copyAt != nil && unregisterAt != nil && copyAt! < unregisterAt!, true,
                     "导入字体(契约): 先复制到临时文件并校验,通过后才动旧的那份")
-        for field in ["fontFamilyName", "notchFontFamilyName", "menuBarLyricsFontFamily", "lyricsWindowFontFamily"] {
+        // 悬浮歌词那个字体(`fontFamilyName`)随旧 OBS 样式退役(15 章),新悬浮歌词跟系统字体;剩下三处照退。
+        expectEqual(store.contains("settings.fontFamilyName"), false, "删除字体(契约): 不再碰已退役的悬浮歌词字体")
+        for field in ["notchFontFamilyName", "menuBarLyricsFontFamily", "lyricsWindowFontFamily"] {
             expectEqual(store.contains("if settings.\(field) == font.familyName { settings.\(field) = \"\" }"), true,
                         "删除字体(契约): \(field) 仍指向删掉的族时退回系统字体")
         }
         let removeBody = sourceBody("func remove(_ font: ImportedFont)", in: store)
         let reimportAt = removeBody.range(of: "if self?.isImported(font.familyName) == true {")?.lowerBound
-        let resetAt = removeBody.range(of: "settings.fontFamilyName = \"\"")?.lowerBound
+        let resetAt = removeBody.range(of: "settings.notchFontFamilyName = \"\"")?.lowerBound
         expectEqual(reimportAt != nil && resetAt != nil && reimportAt! < resetAt!, true,
                     "删除字体(契约): 名单读回来之前又导入了同一族,不退那几处设置(04 章决策 110)")
         expectEqual(picker.contains("!customFonts.isImported($0) && customFonts.isAvailable($0)"), true,

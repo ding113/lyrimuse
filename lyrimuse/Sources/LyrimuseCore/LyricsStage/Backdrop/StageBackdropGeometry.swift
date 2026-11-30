@@ -219,7 +219,9 @@ public struct StageBackdropLayout: Equatable, Sendable {
     public static func make(viewSize: CGSize, backingScale: Double, parameters p: StageBackdropParameters) -> StageBackdropLayout {
         let w = max(1, Double(viewSize.width)), h = max(1, Double(viewSize.height))
         let scale = backingScale.isFinite ? max(0.5, backingScale) : 1
-        let sigma = p.blurSigmaPoints * (p.blurReferenceWidth > 0 ? w / p.blurReferenceWidth : 1)
+        // σ 按窗口宽窄分档(宽 120 / 窄 85 点,审计第 43 条),再按 `blurReferenceWidth` 折算。
+        let tiered = p.tieredBlurSigmaPoints(viewSize: CGSize(width: w, height: h))
+        let sigma = tiered * (p.blurReferenceWidth > 0 ? w / p.blurReferenceWidth : 1)
         let points = max(p.offscreenPointsPerTexel, sigma / maxSigmaTexels, 1 / scale,
                          max(w, h) / Double(maxOffscreenSide))
         let drawable = scale * p.drawableScale

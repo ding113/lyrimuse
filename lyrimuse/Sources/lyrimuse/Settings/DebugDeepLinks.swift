@@ -161,15 +161,6 @@ enum DebugDeepLinks {
                               height: max(height ?? window.frame.height, window.minSize.height))
             window.setFrame(NSRect(x: x, y: mainHeight - y - size.height, width: size.width, height: size.height), display: true)
             logger.notice("debug move window \(title, privacy: .public) to \(x, privacy: .public),\(y, privacy: .public) size=\(size.width, privacy: .public)x\(size.height, privacy: .public)")
-        case let .overlayLayout(width, lineChange, nextLine, overflow):
-            // OBS 输出样式(原悬浮歌词那一套)的几项,同设置页「OBS 输出样式 › 排版」。
-            if let width { AppSettings.shared.overlayWidth = OverlayStyleWidth.snapped(width) }
-            if let lineChange { AppSettings.shared.overlayLineChangeAnimation = lineChange }
-            if let nextLine {
-                AppSettings.shared.overlayNextLineScale = OverlayRowFontScale.clamped(nextLine, item: .nextLine)
-            }
-            if let overflow { AppSettings.shared.overlayLineOverflow = overflow }
-            logger.notice("debug overlay layout width=\(width.map { String($0) } ?? "nil", privacy: .public) lineChange=\(String(describing: lineChange), privacy: .public) nextLine=\(nextLine.map { String($0) } ?? "nil", privacy: .public) overflow=\(overflow?.rawValue ?? "nil", privacy: .public)")
         case let .stageOverlayMove(x, y, snap):
             FloatingLyricsController.shared.debugMove(to: CGPoint(x: x, y: y), snap: snap)
             logger.notice("debug stage overlay move x=\(x, privacy: .public) y=\(y, privacy: .public) snap=\(snap, privacy: .public)")
@@ -193,15 +184,6 @@ enum DebugDeepLinks {
             FloatingLyricsController.shared.backdrop.setDebugWindows(nil)
             FloatingLyricsController.shared.debugSetAdaptive(nil)
             logger.notice("debug overlay backdrop off")
-        case let .overlayText(color, stroke, strokeWidth):
-            // 同设置页「OBS 输出样式 › 颜色 › 文字颜色」那颗下拉(`OverlayColorSettingsRows.textColorSource`)。
-            if let color {
-                AppSettings.shared.overlayRainbow = color == "rainbow"
-                if color != "rainbow" { AppSettings.shared.followsCoverArt = color == "cover" }
-            }
-            if let stroke { AppSettings.shared.textStrokeEnabled = stroke }
-            if let strokeWidth { AppSettings.shared.textStrokeWidth = strokeWidth }
-            logger.notice("debug overlay text color=\(color ?? "nil", privacy: .public) stroke=\(stroke.map { String($0) } ?? "nil", privacy: .public) strokeWidth=\(strokeWidth?.rawValue ?? "nil", privacy: .public)")
         case let .notchStyle(style, expanded):
             if let style, let parsed = NotchCardStyle(rawValue: style) { AppSettings.shared.notchCardStyle = parsed }
             if let expanded {
@@ -401,7 +383,7 @@ enum DebugDeepLinks {
             let o = LyricsStageController.shared.setDebugPaneOverride(artwork: artwork, controls: controls, autoHide: autoHide)
             logger.notice("debug stage window pane artwork=\(o.showsArtwork, privacy: .public) controls=\(o.showsControls, privacy: .public) autoHide=\(o.autoHidesControls, privacy: .public)")
         case let .rainbow(overlay, notch, menuBar):
-            if let overlay { AppSettings.shared.overlayRainbow = overlay }
+            // `overlay` 没有对应的设置了(悬浮歌词的彩虹随旧 OBS 样式退役,15 章),只记日志。
             if let notch { AppSettings.shared.notchLyricsColor = notch ? .rainbow : .accent }
             if let menuBar { AppSettings.shared.menuBarLyricsRainbow = menuBar }
             logger.notice("debug rainbow overlay=\(String(describing: overlay), privacy: .public) notch=\(String(describing: notch), privacy: .public) menubar=\(String(describing: menuBar), privacy: .public)")
@@ -474,7 +456,6 @@ enum DebugDeepLinks {
     private static func setFontFamily(surface: String, family: String) {
         let s = AppSettings.shared
         switch surface {
-        case "overlay": s.fontFamilyName = family
         case "notch": s.notchFontFamilyName = family
         case "menubar": s.menuBarLyricsFontFamily = family
         case "window": s.lyricsWindowFontFamily = family
@@ -565,16 +546,18 @@ enum DebugDeepLinks {
             "backdropPulse": StageLyricsWindowController.shared.debugPulseState,
             // 悬浮歌词(歌词舞台):开关、锁定、位置、面板 frame、内容框、场景状态。碰 `.shared` 不会建窗口。
             "overlay": FloatingLyricsController.shared.debugState,
+            // OBS 输出(歌词舞台出帧,15 章):几个浏览器源连着、几个渲染器(样式、推法、尺寸、帧率、出了几帧、提前量)。
+            "obsStage": WebLyricsServer.obs.obsStage.debugState,
             "menuBarPanel": ["open": MenuBarStatusItem.shared.isPanelOpen,
                              "quick": MenuBarPanelDebugState.quickTarget.map { $0 as Any } ?? NSNull(),
                              "editing": MenuBarPanelDebugState.editing,
                              "layout": AppSettings.shared.menuBarPanelLayout.encoded()],
             "knockedOut": SourceKnockout.knockedOut,
-            // 导入字体(字体选单「已导入」区)、此刻能用的字体族(后台重读好之前是 null)、五处字体设置(空串 = 系统字体)。
+            // 导入字体(字体选单「已导入」区)、此刻能用的字体族(后台重读好之前是 null)、三处字体设置(空串 = 系统字体)。
             "fonts": [
                 "imported": CustomFontStore.shared.fonts.map { ["family": $0.familyName, "files": $0.fileNames] },
                 "available": CustomFontStore.shared.availableFamilies.map { $0.sorted() as Any } ?? NSNull(),
-                "settings": ["overlay": s.fontFamilyName, "notch": s.notchFontFamilyName, "menubar": s.menuBarLyricsFontFamily,
+                "settings": ["notch": s.notchFontFamilyName, "menubar": s.menuBarLyricsFontFamily,
                              "window": s.lyricsWindowFontFamily],
             ] as [String: Any],
             // `debug/hold-opens` 开着时点了没打开、只记下的外部链接,按点的先后。

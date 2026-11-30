@@ -129,6 +129,9 @@ func WriteTTML(d Doc) string {
 				fmt.Fprintf(&b, ` blocks="%d"`, c.Blocks)
 			}
 		}
+		if c.Subword {
+			b.WriteString(` subword="true"`) // 整首判成逐音节来源(21-syllable-layer.md §4.7)
+		}
 		b.WriteString("/>\n")
 	}
 	b.WriteString("</lm:provenance>\n</metadata>\n</head>\n")

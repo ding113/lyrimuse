@@ -10,8 +10,8 @@ import SwiftUI
 /// 记的都是**实测踩出来的**尺寸坑,复制一份就等于以后改尺寸要记得改三处。同"两个展示面
 /// 共用一份视图"的既有先例 `AutoHideSettingsRows.swift`。
 ///
-/// **刻意不用系统 `.pickerStyle(.segmented)`** —— 照 `OverlayAlignmentSegmentedControl`
-/// (悬浮歌词那个同名设置)的解法搬过来,那边为这件事修了三轮:macOS 把 SwiftUI 的 Picker
+/// **刻意不用系统 `.pickerStyle(.segmented)`** —— 照原先旧悬浮歌词那个同名设置的对齐控件搬过来
+/// (那一份随旧 OBS 样式退役,这里是现在唯一的一份),那边为这件事修了三轮:macOS 把 SwiftUI 的 Picker
 /// 桥接成 `NSSegmentedControl`,而它按**当前选中段的文字**自己重新量宽度,于是"选了哪个
 /// 选项、控件整体宽度就跟着变"。给子 `Text` 加 `.frame(minWidth:)` 不管用(AppKit 那层
 /// 不读 SwiftUI 子视图的 frame),给 Picker 整体加 `.frame(minWidth:)` 也不管用。完整排查
@@ -37,7 +37,7 @@ struct LyricsAlignmentSegmentedControl: View {
     /// 访问时的语言冻在里面(切语言之后这几个标签不跟着变)——同 OverlayAlignment 那边。
     static func label(for option: LyricsRestingAlignment) -> String {
         switch option {
-        // 跟悬浮歌词 `OverlayAlignmentSegmentedControl` 同一个词条「自动」。
+        // 「自动」用共用词条。
         case .automatic: return L10n.t("自动")
         case .leading: return L10n.t("左对齐")
         case .center: return L10n.t("居中")

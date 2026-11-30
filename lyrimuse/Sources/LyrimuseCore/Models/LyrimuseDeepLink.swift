@@ -235,8 +235,8 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
         /// 首启引导翻到这一步,跟翻页走同一条路(`debug/onboarding-step?step=welcome|players|browser|background|display|done`)。
         /// 引导窗口要先开着(`onboarding?background=1`)。
         case onboardingStep(OnboardingStep)
-        /// 悬浮歌词、灵动岛、菜单栏的彩虹开关,跟设置页走同一个设置(`debug/rainbow?overlay=0|1&notch=0|1&menubar=0|1`,
-        /// 至少带一个)。
+        /// 灵动岛、菜单栏的彩虹开关,跟设置页走同一个设置(`debug/rainbow?overlay=0|1&notch=0|1&menubar=0|1`,至少带一个)。
+        /// `overlay` 照样认(旧脚本还带它),App 侧不再有对应的设置:悬浮歌词的彩虹随旧 OBS 样式退役(15 章)。
         case rainbow(overlay: Bool?, notch: Bool?, menuBar: Bool? = nil)
         /// 悬浮歌词、灵动岛的「截屏时隐藏」,跟设置页走同两个设置(`debug/capture-hide?overlay=0|1&notch=0|1`,至少带一个)。
         case captureHide(overlay: Bool?, notch: Bool?)
@@ -303,13 +303,6 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
         /// 实验室「自动写入歌曲文件」和它的子开关「覆盖其他软件写入的歌词」,跟实验室页走同两个设置:
         /// `debug/labs-writeback?auto=0|1&overwrite=0|1`,至少带一个。
         case labsWriteback(auto: Bool?, overwrite: Bool?)
-        /// OBS 输出样式(原悬浮歌词那一套)的宽度(pt,按设置的区间夹取、量化)、「换句动画」、下一句字号占主句的比例(按设置的区间夹取)
-        /// 和长句处理,跟设置页「OBS 输出样式」走同四个设置:`debug/overlay-layout?width=1270&line-change=0|1&next-line=0.7&overflow=wrap|scroll`,
-        /// 至少带一个。
-        case overlayLayout(width: Double?, lineChange: Bool?, nextLine: Double? = nil, overflow: OverlayLineOverflow? = nil)
-        /// OBS 输出样式的「文字颜色」从哪来、「文字描边」开关和「描边粗细」,跟设置页「OBS 输出样式 › 颜色」走同几个设置:
-        /// `debug/overlay-text?color=cover|custom|rainbow&stroke=0|1&stroke-width=thin|standard|thick`,至少带一个。
-        case overlayText(color: String?, stroke: Bool? = nil, strokeWidth: OverlayTextStrokeWidth? = nil)
         /// 新悬浮歌词:把锚定那条边的中点挪到全局坐标 (x, y)(AppKit 坐标,y 向上;屏幕上半贴顶、下半贴底),像拖过去一样存进那块屏的位置,
         /// `snap=1` 时离中线近就吸过去。`debug/stage-overlay-move?x=735&y=180&snap=1`。悬浮歌词要在屏上。
         case stageOverlayMove(x: Double, y: Double, snap: Bool)
@@ -435,8 +428,9 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
         }
     }
 
-    /// `debug/font-family` 认的几处字体设置:悬浮歌词、灵动岛、菜单栏、歌词窗口完整尺寸、迷你尺寸。App 侧 `DebugDeepLinks.setFontFamily` 逐个对应,两处同步改。
-    public static let fontFamilySurfaces = ["overlay", "notch", "menubar", "window"]
+    /// `debug/font-family` 认的几处字体设置:灵动岛、菜单栏、歌词窗口。App 侧 `DebugDeepLinks.setFontFamily` 逐个对应,两处同步改。
+    /// 悬浮歌词那一处(旧 OBS 样式的字体)随旧 OBS 样式退役(15 章);新悬浮歌词用系统字体。
+    public static let fontFamilySurfaces = ["notch", "menubar", "window"]
 
     /// `debug/window-key` 除单个小写字母外认的键名。
     public static let windowKeyNames = ["up", "down", "left", "right", "return", "escape", "tab", "space"]
@@ -804,13 +798,6 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
                 value(name).flatMap(Double.init).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
             }
             self = .debug(.moveWindow(title: title, x: x, y: y, width: length("w"), height: length("h")))
-        case ("debug", "/overlay-layout"):
-            let width = value("width").flatMap(Double.init).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-            let lineChange = value("line-change").flatMap(Self.parseBool)
-            let nextLine = value("next-line").flatMap(Double.init).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-            let overflow = value("overflow").flatMap(OverlayLineOverflow.init(rawValue:))
-            guard width != nil || lineChange != nil || nextLine != nil || overflow != nil else { return nil }
-            self = .debug(.overlayLayout(width: width, lineChange: lineChange, nextLine: nextLine, overflow: overflow))
         case ("debug", "/stage-overlay-move"):
             guard let x = value("x").flatMap(Double.init), let y = value("y").flatMap(Double.init), x.isFinite, y.isFinite else { return nil }
             self = .debug(.stageOverlayMove(x: x, y: y, snap: value("snap").flatMap(Self.parseBool) ?? false))
@@ -857,15 +844,6 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
             guard pad.isFinite, (0...400).contains(pad) else { return nil }
             self = .debug(.stageCapture(name: name, windowIDs: ids, bundleIDs: bundles,
                                         wallpaper: value("wallpaper").flatMap(Self.parseBool) ?? false, pad: pad))
-        case ("debug", "/overlay-text"):
-            let color = value("color")?.lowercased()
-            if let color, !["cover", "custom", "rainbow"].contains(color) { return nil }
-            let stroke = value("stroke").flatMap(Self.parseBool)
-            let strokeWidthValue = value("stroke-width")
-            let strokeWidth = strokeWidthValue.flatMap { OverlayTextStrokeWidth(rawValue: $0.lowercased()) }
-            if strokeWidthValue != nil, strokeWidth == nil { return nil }
-            guard color != nil || stroke != nil || strokeWidth != nil else { return nil }
-            self = .debug(.overlayText(color: color, stroke: stroke, strokeWidth: strokeWidth))
         case ("debug", "/notch-style"):
             let style = value("style").flatMap { $0.isEmpty ? nil : $0 }
             let expanded = value("expanded").flatMap { $0.isEmpty ? nil : $0 }
@@ -1350,14 +1328,6 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
                                          URLQueryItem(name: "x", value: String(x)), URLQueryItem(name: "y", value: String(y))]
                     + [width.map { URLQueryItem(name: "w", value: String($0)) },
                        height.map { URLQueryItem(name: "h", value: String($0)) }].compactMap { $0 }
-            case let .overlayLayout(width, lineChange, nextLine, overflow):
-                components.path = "/overlay-layout"
-                var items: [URLQueryItem] = []
-                if let width { items.append(URLQueryItem(name: "width", value: String(width))) }
-                if let lineChange { items.append(URLQueryItem(name: "line-change", value: lineChange ? "1" : "0")) }
-                if let nextLine { items.append(URLQueryItem(name: "next-line", value: String(nextLine))) }
-                if let overflow { items.append(URLQueryItem(name: "overflow", value: overflow.rawValue)) }
-                components.queryItems = items
             case let .stageOverlayMove(x, y, snap):
                 components.path = "/stage-overlay-move"
                 components.queryItems = [URLQueryItem(name: "x", value: String(x)), URLQueryItem(name: "y", value: String(y))]
@@ -1382,13 +1352,6 @@ public enum LyrimuseDeepLink: Equatable, Sendable {
                 if !bundles.isEmpty { items.append(URLQueryItem(name: "apps", value: bundles.joined(separator: ","))) }
                 if wallpaper { items.append(URLQueryItem(name: "wallpaper", value: "1")) }
                 items.append(URLQueryItem(name: "pad", value: String(pad)))
-                components.queryItems = items
-            case let .overlayText(color, stroke, strokeWidth):
-                components.path = "/overlay-text"
-                var items: [URLQueryItem] = []
-                if let color { items.append(URLQueryItem(name: "color", value: color)) }
-                if let stroke { items.append(URLQueryItem(name: "stroke", value: stroke ? "1" : "0")) }
-                if let strokeWidth { items.append(URLQueryItem(name: "stroke-width", value: strokeWidth.rawValue)) }
                 components.queryItems = items
             case let .notchStyle(style, expanded):
                 components.path = "/notch-style"

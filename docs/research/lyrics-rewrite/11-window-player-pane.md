@@ -12,7 +12,7 @@
 
 - **左栏的内容**（自上而下）：
   - 专辑封面：高清替代优先，圆角 12、投影同旧封面卡，暂停时缩到 0.732；
-  - 歌名、歌手 · 专辑两行，装不下就滚；右边是星（播放器有「喜欢」才有）和「⋯」；
+  - 歌名、歌手 · 专辑两行，装不下就滚；右边是星（播放器有「喜欢」才有）和「⋯」；播放控制隐藏时（设置关掉，或者闲置淡出）这两颗跟着藏，两行字在封面下居中（2026-11-30 用户要求，见「进度」）；
   - 进度条（播放器接受跳转时能拖）和两行时间（已播、总长）；
   - 播放控制五键：随机 / 上一首 / 播放暂停 / 下一首 / 循环。随机、循环只在播放器支持时出现；被拦下时三键半透明，悬停给原因；
   - 音量：播放器能调音量时才有这一排（AM 那颗音量胶囊挪进了左栏，理由见 §8）。
@@ -80,6 +80,7 @@
 - **颜色**：
   - 歌名、主三键、已播段是白；
   - 歌手 · 专辑、时间、轨道、喇叭画在一层加亮合成（plusLighter）里，跟非当前歌词同一种合成方式，在动态背景上透出背景的色调。旧窗口用的是按烘焙背景算出来的 `amVibrantColor`，新窗口的背景是 Metal 实时画的，加亮合成直接跟着真实的背景走。
+  - **已改（2026-11-30）**：照审计第 42 条换回原版逐通道反解的染色（`amVibrantColor` 同一套），普通混合；轨道白 0.25，音量那一排照原版音量胶囊。见 `19-am-parity-content.md` 第 42 条。
 
 ### 3.2 交互
 
@@ -109,7 +110,8 @@
   - 窗口经 `StageHostView.columnRegionProvider` 把左栏那份几何交给歌词舞台，视口和范围一起换，只重排一次。
 - **过渡**（`StageListScene.beginRegionTransition`）：只在「整窗 ↔ 让位」翻转、屏上有字时做。
   - 旧版那几行挪进一层残影，新版按新栏重排。
-  - 两层各走一对弹簧（`position`、`transform.scale`，临界阻尼、响应 0.55s）：残影按两边的字号比缩放、平移到新栏的位置，0.3s 淡完；新版从旧位置、旧大小回来，0.42s 淡入。
+  - 两层各走一对弹簧（`position`、`transform.scale`，临界阻尼、响应 0.55s）：残影按两边的栏宽比缩放、平移到新栏的位置，0.3s 淡完；新版从旧位置、旧大小回来，0.42s 淡入。
+  - 缩放取栏宽比、不取字号比：两栏和整窗的字号系数不同（0.0564 / 0.05，还有 20–56 的上下限），按字号比缩时栏的右缘对不上，对唱贴右那一侧半途叠出重影（§9 逐帧图）。按栏宽比缩，栏的左右缘都正好落到位，两边字大小那点出入（1020 宽时约 13%）由交叉淡入盖住。
   - 缩放的基点是锚行（视口 35% 处）在栏里的对齐点（居左是栏左缘，居中是栏中线），所以当前那一句看起来是原地变小、滑过去。
   - 两层都按加亮合成叠在背景上，一个往下一个往上，中途不会整体变暗。
   - 减弱动态效果时不做过渡。
@@ -144,7 +146,7 @@
 `StagePaneIdleFade`（`LyricsStage/StagePaneIdleFade.swift`），判据是 Core 里旧窗口留下的 `LyricsWindowChromeIdle`：
 
 - 指针在窗里静止 3 秒、或者离开窗口，进度条、时间、播放控制、音量那几排淡出（0.4s），红绿灯一起淡；一动鼠标、滚一下、按一下就回来（0.15s）。
-- 封面和歌名一直在。
+- 封面和歌名一直在；歌名旁的星和「⋯」跟着淡出，两行字缓动到封面下居中，唤回时回到靠左（见「进度」里 2026-11-30 那一节）。
 - 不收的情形：刚打开先露 3 秒；指针停在某颗键上；「⋯」或右键菜单开着；按着鼠标；开着「旁白」。
 - 收着时点在那几排上只唤出控件，不算按到键。
 - 全屏时照样淡出左栏的控件，红绿灯归系统那条自动收起的菜单栏管，不动。
@@ -178,15 +180,111 @@
 
 ## 9. 验证
 
-（装机与截图结果见下。）
+以下是 2026-11-29 晚上的结果。之后改的几处还没编译过，见文末「进度」。
+
+### 9.1 自测和检查
+
+- 新组 `lyrics-window-pane` 67 条全过：
+  - Core 几何：AM 比例、自上而下的间距、竖直居中、封顶 460、矮窗口缩封面、96pt 以下不画；
+  - 断点：639 / 640；
+  - 开关组合；
+  - 让位与字号：1020 宽 24.5pt，640 宽落在 20pt 下限，字号倍数也乘到两栏那一档系数上；
+  - 接线契约，含「调试状态字典无重复键」。
+- `deep-links`（两条新调试深链）、`lyrics-window`、`settings-ui`、`telemetry` 全过。
+- 全量 71 组、22680 条：12 条失败都在同事当时正在改的部分（背景律动脉冲、音频对齐播放、他们新加的三行设置没登记搜索、Info.plist 的录音说明），跟本文无关。
+- `gen-feature-list.py --check` 通过；面板台账里本文三项已登记（`check-quick-controls.py` 的未登记清单里没有歌词窗口的项）。
+
+### 9.2 装机
+
+- 命令：`DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer LYRIMUSE_VERSION=1.15.0 ./build.sh`。不带 `DEVELOPER_DIR` 时 Release 构建缺 SwiftUIMacros，第一次装机就是这样失败的。
+- 装前装后都核对过：用户的歌词窗口关着，`np:lyricsWindowFrame` 没变。
+
+### 9.3 屏上（调试舞台窗）
+
+**怎么截**：
+
+- 窗口：`debug/stage-window` 放夹具 `duet-overlap.ttml`，停在第 9 秒，`invisible=1` 压在墙纸后面。
+- 左栏：放夹具时用设置页预览那份示例，进度跟着夹具的模拟时钟走，不接真实播放，截图里不会出现用户正在听的歌。
+- 开关：`debug/lyrics-window-pane`，只改这一扇调试窗，不动设置，用户的歌词窗口不跟着变。
+- 截图：`debug/snapshot`。背景离屏补画，左栏另建一份图层树画上去。ScreenCaptureKit 截真窗口被 TCC 拒，见 §10。
+
+**读数**（`debug/state` 里调试舞台窗的 `pane`、歌词舞台的 `column`）：
+
+| 窗口 | 左栏（左缘 / 宽） | 封面 | 歌词栏（左缘 / 宽） | 字号 |
+| --- | --- | --- | --- | --- |
+| 1020×680 | 113 / 285 | 285 | 525 / 434 | 24.48 |
+| 1400×860 | 155 / 391 | 391 | 721 / 595 | 33.56 |
+| 800×600 | 89 / 223 | 223 | 412 / 340 | 20（下限） |
+| 660×560 | 73 / 184 | 184 | 340 / 280 | 20 |
+| 620×560 | 不出 | — | 46.5 / 527（整窗） | 26.35 |
+| 1020×420 | 113 / 285 | 163（矮窗口缩小） | 525 / 434 | 24.48 |
+
+**几何**：
+
+- 1020×680 时整组 474 高、上缘 101，中心 338 = 680/2 − 2；比例 0.111 / 0.279 / 0.515 / 0.06 都对得上。
+- 字号 24.48pt，跟旧窗口对着 AM 量出来的 24.5pt 一致。
+
+**开关**：
+
+- 只开封面：封面加歌名，整组居中。
+- 只开播放控制：没有封面，整组居中。
+- 两项都关：回到整窗（栏宽 867、43.35pt）。
+- 只切其中一项时歌词栏不动：过渡计数不变。整窗 ↔ 让位每翻一次计一次，跨过 640pt 也一样。
+
+**闲置隐藏**：打开 3 秒后、指针在窗外 → 进度条、播放键、音量淡出，封面、歌名还在（`controlsHidden = true`）。
+
+**图**（都在 `/private/tmp/claude-501/-Users-ding-Github-lyrimuse/368424d2-e411-4492-9028-d223d51b07c6/scratchpad/pane/gallery/`）：
+
+- `P1s` / `P1b`：1020×680，暂停（封面缩到 0.732）/ 播放中；
+- `P2`、`P3`、`P4a`、`P4b`：1400、800、660、620 宽；
+- `P5`：1020×420；
+- `P6`–`P9`：只开封面、只开播放控制、两项都关、重新打开；
+- `P11`：闲置隐藏；
+- `transition/`：过渡逐帧（§9.4）。
+
+### 9.4 过渡逐帧
+
+用新加的命令行 `lyrimuse --lyrics-stage-render --surface pane-transition [--hide]` 画：不起 App，渲染器按切换后的给定时刻求动画。
+
+- **出现**：
+  - 120ms：旧的大字在淡出，新的一版边缩小边往右滑；
+  - 300ms：基本到位，左栏淡入；
+  - 1.2s：停稳，中途没有跳。
+- **收起**：按字号比缩放时，对唱贴右的几行在 0.2 秒前后叠出重影（`transition/pane-hide-0200ms.png`）。已改成按栏宽比（§4），还没编译验证。
+
+### 9.5 还没在屏上实测的
+
+- 真歌词窗口接真实播放状态：模拟播放、广告、暂停、停播后左栏 1.5 秒收起；
+- 拖进度条、拖音量、悬停说明、读屏、「⋯」弹菜单；
+- 设置页预览截图。
+
+这些排在文末「进度」的验证顺序里。
 
 ## 10. 已知问题
 
-（见验证之后补。）
+- **ScreenCaptureKit 被拒**：
+  - 装好的这一版截窗时 TCC 拒绝（`The user declined TCCs … preflight=false`），从 shell 跑 `screencapture -l` 也不行；
+  - 所以截图都是离屏补画的；
+  - 要看窗口服务器真合成的样子（加亮合成在真 Metal 背景上的颜色），需要用户在「录屏与系统录音」里给 Cantilena（重新）授权。
+- **装机后崩过几次**（2026-11-29 约 20:16–20:28）：
+  - 原因：调试状态 `paneDebugState` 的字典字面量里有重复键，调试舞台窗开着时请求 `debug/state` 就崩。正常使用走不到。
+  - 处理：已修好、重新装机；自测加了重复键契约；用户的 App 崩后当即重新打开，歌词窗口状态没变。
+- **过渡的残差**：
+  - 按栏宽比缩放后，离当前句远的几行在过渡中途上下会差一点（字号比 ≠ 栏宽比，1020 宽时约差 10% 的距离），两栏折行也可能不同；
+  - 这些都由交叉淡入盖住，而且远处的行本来就淡、带景深模糊；
+  - 改成逐行配对的「magic move」能消掉，但要在异步建素材的同时逐行补动画，留到以后。
+- **颜色没跟 AM 并排比过**：歌手行、时间、轨道用的是加亮合成（随背景）。这一轮没有 AM 的同窗口截图，透明度数值（0.55 / 0.45 / 0.22）还没对拍。（2026-11-30 已换成原版反解的那几档，见 `19-am-parity-content.md`；在亮色封面上逐通道实测还没做。）
+- **屏上验证回来的两处**（左栏读屏元素失效、左栏过渡第 0 帧）：2026-11-30 已改、未编译，见「进度」一节。
+- **停播时的那 1.5 秒**：歌名变空后左栏要等 1.5 秒才收起，右栏那一句「未在播放」是当时就写的，这一小段里两边会同时在。
+- **没做的**：
+  - 音频输出（AirPlay）键、置顶 / 全屏胶囊、点歌名看简介、动态封面（§8）；
+  - 窗口缩放时歌词每帧重排是原来就有的行为，没动。
 
-## 进度（暂停于 2026-11-29）
+## 进度（2026-11-30 更新：编译暂停期间只改代码和文档）
 
-### 已完成
+按要求暂停了编译、自测、装机、启动 App、调试深链、截图、离屏渲染，只做改代码、改文档。现在只剩验证。
+
+### 已完成（2026-11-29 编译、自测、装机、截图都过了的）
 
 - **Core**：
   - `LyricsStage/LyricsWindowPlayerLayout.swift`：`LyricsWindowPlayerLayout`、`StageColumnLayout`、`StageColumnRegion`、`LyricsWindowPaneOptions`；
@@ -196,52 +294,117 @@
   - 歌词舞台：`StageListScene`（范围 + 过渡）、`StageHostView`（范围提供者）、`StageStatusView`（让位）；
   - 窗口：`LyricsStageWindow`（左栏、闲置隐藏、截图；调试舞台窗放夹具时用示例左栏）、`StageLyricsWindowController`（订阅三项设置、右键菜单两项 +「设置…」、「⋯」弹菜单）；
   - 离屏与命令行：`StageOffscreen`（范围、左栏叠加、`renderPaneTransition`）、`LyricsStageCLI`（`--surface pane-transition`）；
-  - 设置相关：`LyricsWindowStagePreview`、`LyricsWindowSettings`（布局组三行、恢复默认）、`MenuBarPanelQuickSettings`（两项）、`SettingsSearch`（gate）；
-  - 调试深链：`LyrimuseDeepLink` / `DebugDeepLinks`（`debug/lyrics-window-pane` 只改调试舞台窗，`debug/window-capture`）。
-- **登记**：
-  - 三个设置键与遥测名单；设置搜索三条与 RowGate，`shared/settings-catalog.json` 重新导出；面板台账三条；
-  - 功能清单「歌词窗口」「播放控制与进度跳转」16 种语言改写、登记三项设置，`docs/feature-list*.md` 重新生成，`--check` 通过；
-  - 本地化新加 6 条（15 种语言）；
-  - README 16 种语言三处；09 文档 §7 那一条改指本文；本目录 README 索引加一行。
-- **自测**：
-  - 新组 `lyrics-window-pane`：几何、断点、开关组合、让位与字号、接线契约、调试状态无重复键，67 条全过；`deep-links` 新加的几条也过。
-  - 全量跑过一次：12 条失败都在同事正在改的部分（背景律动脉冲、音频对齐播放、他们新加的三行设置没登记搜索、Info.plist 的录音说明），跟本文无关。
-- **装机**：`1.15.0` 装了三次，最后一次 20:35 左右。
-- **截图**：调试舞台窗（夹具歌词 + 示例左栏，不接真实播放），`debug/snapshot` 离屏补画背景。全在 `/private/tmp/claude-501/-Users-ding-Github-lyrimuse/368424d2-e411-4492-9028-d223d51b07c6/scratchpad/pane/gallery/`：
-  - `P1s` / `P1b`：1020×680，暂停 / 播放中；
-  - `P2`、`P3`、`P4a`、`P4b`：1400×860、800×600、660、620（断点以下只剩歌词）；
-  - `P5`：1020×420，封面缩小；
-  - `P6`–`P9`：只开封面、只开播放控制、两项都关、重新打开；
-  - `P11`：闲置隐藏；
-  - `transition/`：命令行逐帧画的过渡（出现、收起）。
-  - 量出来的几何：1020 宽时左栏 113 / 285，歌词 525–959，字号 24.48pt；整组中心 338（= 680/2 − 2）。
+  - 设置相关：`LyricsWindowStagePreview`、`LyricsWindowSettings`、`MenuBarPanelQuickSettings`、`SettingsSearch`；
+  - 调试深链：`LyrimuseDeepLink` / `DebugDeepLinks`（`debug/lyrics-window-pane`、`debug/window-capture`）。
+- **登记**：设置键与遥测、设置搜索与 `settings-catalog.json`、面板台账、功能清单（16 种语言）与 `docs/feature-list*.md`、本地化 6 条、README 16 种语言、09 文档 §7、本目录 README 索引。
+- **结果**：自测、装机、屏上读数和图见 §9。
 
-### 进行中（停在这里）
+### 只改了代码、还没编译过的
 
-- 刚把过渡的缩放比从「字号比」改成「栏宽比」：`StageListScene.beginRegionTransition` 里 `let s = next.width / columnWidth`。
-  - 起因：收起时对唱贴右那一侧半途叠出重影。
-  - 这一处改完整了，没有半截的文件。
-- 改完之后的那次编译被叫停，**没验证**。上一次通过的编译在这次改动之前（含 `pane-transition` 命令行）。
-- 下一步原本是：重编、重画 `transition2/` 两组过渡帧，对照对唱贴右那几行。
-- 装着的版本不含：栏宽比、`pane-transition` 命令行、`addShowAnimations` 抽出来那一处。
+1. `lyrimuse/Sources/lyrimuse/LyricsStage/StageListScene.swift`，`beginRegionTransition`：
+   - 缩放比从 `nextFont / fontSize` 改成 `next.width / columnWidth`（§4）；
+   - guard 多了 `columnWidth > 0`，函数头注释跟着改。
+   - 已人工核对：两边都是 `CGFloat`，下游 `CATransform3DMakeScale`、`position(scale:)`、`Double(s)` 用法不变；`nextFont` 仍在 guard 里用到。
+2. `lyrimuse/Sources/lyrimuse-selftest/LyricsWindowPaneTests.swift`：新加一条源码契约，钉住「按栏宽比缩放」。
+   - 写法照抄同文件已编过的 `sourceHas` / `String.contains` / `expectEqual(Bool, Bool, String)`。
+3. 本文 §4、§9、§10 和这一节（纯文档）。
 
-### 待做
+装着的 1.15.0（2026-11-29 20:35 前后那次）还不含下面几处：
 
-1. 编译 → 跑 `lyrics-window-pane`、`lyrics-window` 两组 → 用命令行重画过渡帧（命令见 `LyricsStageCLI` 头注），看对唱两侧是否对齐。
-2. 拿 install 锁重新装机。装前装后记一次歌词窗口开没开、位置：现在是关着，`np:lyricsWindowFrame = {{388, 1131}, {984, 567}}`。
-3. 真窗口验真实数据流：
-   - 用户的歌词窗口关着时才做：`debug/checkpoint` → `cantilena://lyrics-window?invisible=1` → `debug/simulate`（合成歌名 + 夹具封面 + volume）；
-   - 看播放中、暂停、广告、`idle`（左栏 1.5 秒后收起）几种状态，进度和时间在走；
-   - 收尾 `simulate?off=1` → `debug/restore`，核对窗口状态没变。
-4. 设置页预览截图（`settings/appearance/lyrics-window?invisible=1` + `debug/snapshot`）。
-5. 补本文 §9 验证、§10 已知问题，回报。
+- 第 1 条；
+- `pane-transition` 命令行；
+- 抽出来的 `StagePlayerPaneView.addShowAnimations`。
+
+后两样编过、跑过，只是没装进去。
+
+### 屏上验证回来的两处（2026-11-30，已改，未编译）
+
+屏上验证的结论：6 种尺寸的几何逐项一致，开关组合、断点、闲置隐藏也都对。有两处要改：
+
+1. **左栏读屏元素全部失效**：
+   - 现象：10 个元素（星、⋯、进度、五键、音量）读任何属性都返回 `kAXErrorInvalidUIElement`（−25202）。复现脚本：`<scratchpad>/verify-r1/tools/ax_inspect.py`。
+   - 原因：`StagePlayerPaneView.accessibilityChildren()` 每次都现建 `StagePaneAccessibilityElement`，没人持有，一返回就被释放；读屏再拿它问属性，元素已经没了。歌词行那边（`StageHostView` 的 `lineElements`）按行留着，所以正常。
+   - 改法：元素按控件存进 `controlElements` 复用，第一次用到时才建。框、名字、值、选中、按下和增减的闭包，在每次被问子元素时（`updatedAccessibilityElement`）和每次重排后（`refreshAccessibilityElements`，挂在 `relayout` 末尾）刷新。闲置隐藏、没画出来的控件不返回，但元素留着。
+   - 恢复构建后：重跑 `ax_inspect.py`，每个元素都要读得出角色、名字、框；缩放窗口、开关播放控制、闲置隐藏前后，框要跟着变。
+2. **左栏过渡的第 0 帧不对**：
+   - 现象：离屏逐帧里，出现、收起两组的 0 ms 帧都是「新排法、没有残影」，60 ms 才开始真正的过渡（`<scratchpad>/verify-r1/cli/11-pane-show-early.png`、`11-pane-hide-early.png`）。真窗口上可能闪一帧。
+   - 原因：`beginRegionTransition` 里两组弹簧（位置、缩放）的 `beginTime` 留 0，提交时才定，而且没设填充。比提交早的那一刻画出来的是图层的终值：残影已经缩到新栏的位置，新排法的位置也已经到位。残影的淡出是向前填充的，所以残影还不透明，看着就是「新排法、没有残影」。
+     - 离屏的 0 ms 取在切换那一刻，早于提交（中间隔着同步建素材）。
+     - 窗口服务器取帧的时刻也可能比提交早一点。
+   - 改法：所有过渡动画从同一刻（`start`）起算，弹簧和淡入淡出全部向前填充（`fillMode = .backwards`）。开始之前画出来的那一帧就是起点：旧排法、残影不透明、新排法还没淡入。
+     - 新排法淡入的 0.06 s 延迟也改成从 `start` 算。原先从建动画那一刻算，弹簧却从提交算，两者差着重排的时间。
+   - 恢复构建后：重跑 `--surface pane-transition`（出现、收起各一组），0 ms 帧要跟 `before` 那张一样，60 ms 要是刚开始的过渡。
+     - 离屏逐帧的时间轴从此按切换那一刻算，原先按提交那一刻算，所以同一个毫秒数看到的过渡会比原来靠前一点。
+3. 自测（`lyrics-window-pane`）加了两条源码契约：读屏元素留着复用；过渡动画共用起点、向前填充。
+
+### 隐藏播放控制时歌名居中（2026-11-30，用户要求，已改，未编译）
+
+用户原话：「歌词窗口在隐藏控件的时候，把海报封面下面的两个按钮也隐藏，文字在封面下居中。」
+
+- **规则**：歌名一行跟播放控制同进退。
+  - 控件露着：字靠左，右边带星和「⋯」，同原来。
+  - 控件藏着（设置里「显示播放控制」关掉，或者「闲置时隐藏」临时淡出）：星和「⋯」藏起来，歌名、歌手两行在封面下居中。
+    - 字的中线对齐封面中线；最宽跟封面一样宽。
+    - 封面因为窗口矮缩小、贴左缘时，对齐的是封面中线，不是整个左栏的中线。
+    - 没有封面时对齐整个歌名行。
+  - 长歌名照旧滚（跑马灯），居中时在封面那么宽的一段里滚。
+- **平滑**：闲置淡出、唤回时，字的位置缓动过去（`position` 动画，easeInEaseOut），圆钮原地淡出、淡入。
+  - 时长同那几排控件：藏 0.4 s、露 0.15 s（`LyricsWindowChromeIdle`）。
+  - 装得下的字两种排法用同一个框宽，只横挪位置，不重画。
+  - 比靠左那一段宽的字换排法时框宽会变，会重画；跑马灯从头开始滚。
+  - 设置里开关「显示播放控制」时，整个左栏本来就重排（各排高度都变了），走原来那个 0.3 s 的交叉淡入，不单独滑。
+  - 「减弱动态效果」开着时直接换，不滑。
+- **点按和读屏**：
+  - 藏着的圆钮没有命中框，点不到；悬停说明跟着重来。
+  - 读屏子元素里没有它们，元素本身照旧留在 `controlElements` 里复用。
+  - 闲置隐藏时整块都不接点（原来星和「⋯」例外，现在也一样藏），点下去只唤出控件。
+- **功能不丢**：
+  - 「⋯」弹的是窗口那份菜单，跟右键菜单同一份（`menuNeedsUpdate`）。它藏起来以后，在歌词或左栏上右键还是同一份菜单。
+  - 星原来只在左栏上有。这次在右键菜单（也就是「⋯」那份）跟歌有关的那一段最前面加了「喜欢 / 取消喜欢」：只在播放器有「喜欢」、而且当前是一首歌时给，用的是已有词条。
+- **其他表面**：
+  - 设置页预览和离屏截图用的是同一棵图层树、同一份几何，跟着变。
+  - OBS 的歌词窗口样式本来就不画圆钮，控件藏着时同样居中。
+- **代码**：
+  - Core：`LyricsWindowTitleLayout`，以及 `LyricsWindowPlayerLayout.title(controlsShown:showsButtons:hasStar:)`，管靠左 / 居中两种排法、每行字的框、两颗圆钮的框。
+  - App：`StagePlayerPaneLayer.placeTitle(_:_:scale:animated:)` 按它摆，换排法时做动画；`setControlsVisible` 顺带重摆歌名一行。
+  - 视图：`setControlsHidden` 之后重建悬停说明、刷新读屏元素。
+  - 窗口控制器：右键菜单加「喜欢」。
+- **自测**：`lyrics-window-pane` 新加 `checkTitleRow()`，覆盖：
+  - 靠左时圆钮位置、字那一段的宽；
+  - 隐藏控件时圆钮不在、几种字宽的中线都等于封面中线；
+  - 长歌名占满封面宽；
+  - 闲置隐藏跟关掉一样、两种排法框宽相同；
+  - 封面缩小、没有封面、OBS 不画圆钮这几种情形。
+
+  另加两条源码契约：同进退的接线；右键菜单里的「喜欢」。
+- **恢复构建后**：
+  - 用调试舞台窗把「显示播放控制」关掉，截一张看居中、圆钮不在；
+  - 再开「闲置时隐藏」，看淡出、唤回时字是不是滑过去、圆钮是不是原地淡；
+  - `ax_inspect.py` 看藏着时星和「⋯」不在子元素里；
+  - 右键菜单里「喜欢」能用。
+
+### 恢复构建后的验证顺序
+
+1. **编译**：`cd lyrimuse && DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer swift build`。
+2. **自测**：`.build/debug/lyrimuse-selftest -f lyrics-window-pane`、`-f lyrics-window`、`-f deep-links`、`-f settings-search`，再跑一遍全量（`TZ=Asia/Shanghai`）。
+3. **设置目录**：如果同事动过目录，拿 catalogs 锁跑 `LYRIMUSE_WRITE_SETTINGS_CATALOG=1 .build/debug/lyrimuse-selftest -f settings-search` 重新导出，再跑 `python3 scripts/gen-feature-list.py --check` 和 `python3 scripts/check-quick-controls.py`。本文的三项此前已导出过，这一步只防别人改过之后不一致。
+4. **过渡逐帧**（不起 App）：
+
+   ```
+   .build/debug/lyrimuse --lyrics-stage-render --surface pane-transition [--hide]      --ttml Fixtures/lyrics-stage/duet-overlap.ttml --time 9 --size 1020x680 --scale 1      --artwork <合成封面> --out-dir <scratchpad>/pane/gallery/transition2
+   ```
+
+   收起那一组看对唱贴右的几行还有没有重影；出现那一组看当前句是不是原地缩小滑过去。
+5. **装机**：拿 install 锁跑 `DEVELOPER_DIR=… LYRIMUSE_VERSION=1.15.0 ./build.sh`。装前装后各记一次歌词窗口开没开、位置：现在是关着，`{{388, 1131}, {984, 567}}`。
+6. **屏上**：
+   - 先 `debug/checkpoint`；
+   - 调试舞台窗的尺寸、开关几组照 §9.3 再截一遍（工具在 `<scratchpad>/pane/tools/shots-stage.sh`）；
+   - 用户的歌词窗口关着时才验真窗口：`lyrics-window?invisible=1` 加 `debug/simulate`（合成歌名、合成封面、`volume=60`），看播放中、暂停、`ad=1`、`idle=1`（左栏 1.5 秒后收起）几种状态，时间字在走；
+   - 收尾 `simulate?off=1`、`debug/restore`，核对歌词窗口状态没变。
+7. **设置页预览截图**：设置窗口没开着时，用 `settings/appearance/lyrics-window?invisible=1` 加 `debug/snapshot`。
+8. **用户授权之后**：如果用户给 Cantilena 重新授权了屏幕录制，用 `debug/window-capture?window=lyrics-stage-window&name=…` 补几张窗口服务器真合成的图。
+9. **收尾**：补 §9 的结果、回报。
 
 ### 已知问题
 
-- **装机后崩过几次**（约 20:16–20:28）：`paneDebugState` 的字典字面量里有重复键 `volumeRow`。调试舞台窗开着时请求 `debug/state` 就崩，正常使用不会走到。
-  - 已改名（`showsVolumeRow`）并重新装机；
-  - 自测加了「调试状态字典无重复键」的契约；
-  - 用户的 App 崩后当即重新打开，歌词窗口状态没变。
-- **ScreenCaptureKit 被拒**：现在装的这一版截窗被 TCC 拒（`The user declined TCCs ... preflight=false`），从 shell 跑 `screencapture -l` 也不行。截图只能用离屏的 `debug/snapshot`。要看窗口服务器真合成的样子，需要用户在「录屏与系统录音」里给 Cantilena（重新）授权。
-- **过渡未完全验证**：按字号比缩放时，对唱贴右那几行在过渡中途约 0.2 秒有重影。已改成栏宽比，未验证。
-- **构建注意**：`build.sh` 也必须带 `DEVELOPER_DIR=/Applications/Xcode-beta.app/Contents/Developer`，不然 Release 构建缺 SwiftUIMacros（第一次装机就是这样失败的）。
+见 §10。

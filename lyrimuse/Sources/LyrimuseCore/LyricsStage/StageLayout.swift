@@ -97,8 +97,9 @@ public struct StageWordPiece: Sendable {
     public var rightToLeft: Bool = false
 }
 
-/// 词的运动方式(am-lyrics 引原生判断写的分流):含汉字或假名且 ≥2 字 → 逐字上浮;其他文字(含韩文)非背景人声、
-/// 时长 ≥1s、≤7 字 → 长音强调;其余整词抬升;RTL 连写文字不拆字,整词抬升。
+/// 词的运动方式。分流照 AM:含汉字或假名且 ≥2 字 → 逐字上浮(am-lyrics 引原生判断,韩文不算在内);其他文字(含韩文)
+/// 非背景人声、时长 ≥1s、2–7 个字母 → 长音强调(原版拟合的门槛,按字母数,标点不算);其余整词抬升;RTL 连写文字不拆字,
+/// 整词抬升。
 public enum StageMotionMode: String, Sendable {
     case none, lift, rise, emphasis
 }
@@ -108,10 +109,12 @@ public struct StageWordMotion: Sendable {
     public struct Glyph: Equatable, Sendable {
         public var row: Int
         public var index: Int
-        /// 这个字的运动起点(毫秒)。
+        /// 这个字的运动起点(毫秒)。长音强调时是这个字形窗口的起点。
         public var startMs: Double
-        /// 在词里是第几个字(横向散开用)。
+        /// 在词里是第几个字。
         public var ordinal: Int
+        /// 长音强调时这个字形窗口的长度(毫秒);别的方式不用。
+        public var lengthMs: Double = 0
     }
 
     public var word: Int
@@ -147,6 +150,13 @@ public struct StageParagraphLayout: @unchecked Sendable {
     public var width: CGFloat
     public var height: CGFloat
     public var fontSize: CGFloat
+
+    public init(rows: [StageRow], width: CGFloat, height: CGFloat, fontSize: CGFloat) {
+        self.rows = rows
+        self.width = width
+        self.height = height
+        self.fontSize = fontSize
+    }
 }
 
 public enum StageAlignment: String, Codable, Sendable {
@@ -166,21 +176,26 @@ public struct StageLayoutOptions: Sendable {
     public var preWipeMaxMs: Double = 240
     /// 预填不早于上一个词结束前这么多毫秒。
     public var preWipeHandoffLeadMs: Double = 100
-    /// 长音强调门槛。
+    /// 长音强调门槛(原版拟合):从开唱到唱完 ≥ 这么多毫秒,字母数(`CharacterSet.letters`,标点、数字不算)在范围里。
+    /// 原版另有的 lyra「最长单音节」门槛去掉了(它削弱了原版行为,16 审计第 19 条)。
     public var emphasisMinDurationMs: Double = 1000
-    public var emphasisMinGlyphs: Int = 2
-    public var emphasisMaxGlyphs: Int = 7
-    /// 再加 lyra 的门槛:最长的单个音节 ≥ max(这个, 本曲音节时长中位数 × `emphasisMedianFactor`),
-    /// 由几个短音节拼成的长词(constellation)不算长音。
-    public var emphasisMinLongestSyllableMs: Double = 650
-    public var emphasisMedianFactor: Double = 1.6
-    /// 本曲音节时长中位数(毫秒),由文档算好传进来;0 = 不用这条门槛。
-    public var songMedianSyllableMs: Double = 0
-    /// CJK 逐字上浮的错开:min(字时长 × 0.4, 50ms)。
+    public var emphasisMinLetters: Int = 2
+    public var emphasisMaxLetters: Int = 7
+    /// 长音强调的逐字形错开:一步 = 词长 × min(这个, `emphasisGlyphStaggerSpan` ÷ (字形数 − 1))。
+    public var emphasisGlyphStaggerMax: Double = 0.125
+    public var emphasisGlyphStaggerSpan: Double = 0.5
+    /// CJK 逐字上浮的错开:每个字在自己的填色起点之后再晚 min(字时长 × `riseDelayFraction`, `riseMaxDelayMs`) 起浮。
+    public var riseDelayFraction: Double = 0.4
     public var riseMaxDelayMs: Double = 50
     public var isBackground: Bool = false
     /// 逐行歌词:不做逐词运动。
     public var lineSynced: Bool = false
+    /// 不做任何逐词运动(读音、译文这类跟唱的副行)。
+    public var noMotion: Bool = false
+    /// 句末补满(原版 `KaraokeFill.tailClamped`,AM `lineFinishProgressAnimationDuration` 那一类):最后一个词的填色最晚在
+    /// 这一刻走完(= 下一句起点 − 140ms);压完不足 `lineFinishMinFillMs` 时按下限留够看得见的扫动。nil = 不压。
+    public var lineFinishByMs: Double?
+    public var lineFinishMinFillMs: Double = 120
 
     public init(alignment: StageAlignment = .start) {
         self.alignment = alignment
@@ -290,7 +305,7 @@ public enum StageLayoutEngine {
         }
         var pieces = wordPieces(rows, syllables: syllables, options: options)
         for i in pieces.indices { pieces[i].rightToLeft = rightToLeft }
-        let words = motionPlans(rows, syllables: syllables, options: options)
+        let words = motionPlans(rows, options: options)
         return StageVocalLayout(rows: rows, pieces: pieces, words: words, width: maxWidth, height: y, fontSize: style.fontSize,
                                 rightToLeft: rightToLeft)
     }
@@ -426,12 +441,39 @@ public enum StageLayoutEngine {
                 }
             }
         }
+        if let finishBy = options.lineFinishByMs { clampLineTail(&pieces, finishByMs: finishBy, minFillMs: options.lineFinishMinFillMs) }
         return pieces
+    }
+
+    /// 句末补满(原版 `KaraokeFill.tailClamped`):最后一个词的填色最晚在 `finishByMs` 走完。只按比例压这个词的音节段
+    /// (起点不动、别的词不动、换行时刻不动);压完不足 `minFillMs` 时按下限留够一段看得见的扫动,宁可不填满也不跳。
+    static func clampLineTail(_ pieces: inout [StageWordPiece], finishByMs: Double, minFillMs: Double) {
+        guard let lastWord = pieces.last?.word else { return }
+        let members = pieces.indices.filter { pieces[$0].word == lastWord }
+        guard let start = members.map({ pieces[$0].startMs }).min(), let end = members.map({ pieces[$0].endMs }).max() else { return }
+        let raw = end - start
+        let clamped = max(min(raw, finishByMs - start), max(1, minFillMs))
+        guard raw > 0, clamped < raw else { return }
+        let k = clamped / raw
+        func squeeze(_ t: Double) -> Double { t <= start ? t : start + (t - start) * k }
+        for i in members {
+            pieces[i].segments = pieces[i].segments.map {
+                StageSweepSegment(x0: $0.x0, x1: $0.x1, beginMs: squeeze($0.beginMs), endMs: squeeze($0.endMs))
+            }
+            pieces[i].startMs = squeeze(pieces[i].startMs)
+            pieces[i].epochMs = squeeze(pieces[i].epochMs)
+            pieces[i].endMs = squeeze(pieces[i].endMs)
+        }
+    }
+
+    /// 字母数(`CharacterSet.letters`):长音强调的门槛按它数,标点、数字、符号不算(原版 `LyricsWordEmphasis.isEligible`)。
+    static func letterCount(_ text: String) -> Int {
+        text.unicodeScalars.reduce(0) { CharacterSet.letters.contains($1) ? $0 + 1 : $0 }
     }
 
     // MARK: - 运动
 
-    private static func motionPlans(_ rows: [StageRow], syllables: [StageSyllable], options: StageLayoutOptions) -> [StageWordMotion] {
+    private static func motionPlans(_ rows: [StageRow], options: StageLayoutOptions) -> [StageWordMotion] {
         var byWord: [Int: [(row: Int, index: Int)]] = [:]
         var order: [Int] = []
         for (r, row) in rows.enumerated() {
@@ -449,33 +491,33 @@ public enum StageLayoutEngine {
             let end = glyphs.map(\.endMs).max() ?? start
             let duration = max(0.001, (end - start) / 1000)
             let n = glyphs.count
+            let letters = letterCount(text)
             var mode: StageMotionMode = .lift
-            if options.lineSynced {
+            if options.lineSynced || options.noMotion {
                 mode = .none
             } else if StageScript.containsRightToLeft(text) {
                 mode = .lift
             } else if StageScript.containsHanOrKana(text) {
                 mode = n > 1 ? .rise : .lift
             } else if !options.isBackground, end - start >= options.emphasisMinDurationMs,
-                      n >= options.emphasisMinGlyphs, n <= options.emphasisMaxGlyphs {
-                let syllableIDs = Set(glyphs.map(\.syllable)).filter { $0 >= 0 }
-                let longest = syllableIDs.map { Double(syllables[$0].durationMs) }.max() ?? 0
-                let gate = max(options.emphasisMinLongestSyllableMs,
-                               options.songMedianSyllableMs > 0 ? options.songMedianSyllableMs * options.emphasisMedianFactor : 0)
-                mode = longest >= gate ? .emphasis : .lift
+                      letters >= options.emphasisMinLetters, letters <= options.emphasisMaxLetters {
+                mode = .emphasis
             }
             var motionGlyphs: [StageWordMotion.Glyph] = []
             switch mode {
             case .rise:
                 for (k, m) in members.enumerated() {
                     let glyph = rows[m.row].graphemes[m.index]
-                    let delay = min((glyph.endMs - glyph.beginMs) * 0.4, options.riseMaxDelayMs)
-                    motionGlyphs.append(.init(row: m.row, index: m.index, startMs: glyph.beginMs + delay, ordinal: k))
+                    let delay = min((glyph.endMs - glyph.beginMs) * options.riseDelayFraction, options.riseMaxDelayMs)
+                    motionGlyphs.append(.init(row: m.row, index: m.index, startMs: glyph.beginMs + max(0, delay), ordinal: k))
                 }
             case .emphasis:
-                let stagger = min(duration / Double(n) * 0.35, 0.35) * 1000
                 for (k, m) in members.enumerated() {
-                    motionGlyphs.append(.init(row: m.row, index: m.index, startMs: start + Double(k + 1) * stagger, ordinal: k))
+                    let window = StageMotion.emphasisGlyphWindow(index: k, count: n, durationMs: end - start,
+                                                                 staggerMax: options.emphasisGlyphStaggerMax,
+                                                                 staggerSpan: options.emphasisGlyphStaggerSpan)
+                    motionGlyphs.append(.init(row: m.row, index: m.index, startMs: start + window.offsetMs, ordinal: k,
+                                              lengthMs: window.lengthMs))
                 }
             case .lift, .none:
                 break
@@ -612,11 +654,96 @@ public enum StageLayoutEngine {
         return StageParagraphLayout(rows: vocal.rows, width: maxWidth, height: vocal.height, fontSize: style.fontSize)
     }
 
-    /// 本曲音节时长中位数(毫秒),长音强调门槛用。只算主唱,逐行歌词不算。
-    public static func medianSyllableMs(_ document: StageDocument) -> Double {
-        let durations = document.lines.filter { !$0.lineSynced }.flatMap { $0.main.map(\.durationMs) }.filter { $0 > 0 }.sorted()
-        guard !durations.isEmpty else { return 0 }
-        let mid = durations.count / 2
-        return durations.count % 2 == 1 ? Double(durations[mid]) : Double(durations[mid - 1] + durations[mid]) / 2
+    // MARK: - 逐音节读音
+
+    /// 逐音节、按词对齐、跟唱的读音(16 审计第 29 条)。AM 取证有 `transliterationMinWordSpacing`、
+    /// `transliterationLineHeightAdjustment`:读音是按词排在原文下面的。
+    ///
+    /// 做法:读音按词界(`spaceAfter`)分成词,每个词找它开唱那一刻原文唱到的字(时间上包住读音词起点的那个字;没有就取起点
+    /// 最近的),左边对齐到那个字的左边、放在那个字所在折行对应的读音行里;同一行里后一个词至少离前一个词 `minWordSpacingEm`
+    /// (读音字号的 em),往右推。每个读音词自成一条折行(`StageRow`),填色、计时照常按音节走,不做逐词运动。
+    /// 对不齐的情况退回普通排法(均衡折行,照样逐音节填色):`wordAligned` 关着、原文或读音从右往左、某个词推到栏外放不下。
+    public static func layoutTransliteration(_ syllables: [StageSyllable], style: StageTypesetStyle, under main: StageVocalLayout,
+                                             maxWidth: CGFloat, alignment: StageAlignment, wordAligned: Bool,
+                                             minWordSpacingEm: CGFloat, lineHeightAdjustmentEm: CGFloat) -> StageVocalLayout {
+        var options = StageLayoutOptions(alignment: alignment)
+        options.noMotion = true
+        let plain = layoutVocal(syllables, style: style, maxWidth: maxWidth, options: options)
+        guard wordAligned, !main.rightToLeft, !plain.rightToLeft, !main.rows.isEmpty, !plain.rows.isEmpty else { return plain }
+        // 原文每个字(不含空白):在哪一折行、在块里的左边、填色时间。
+        var anchors: [(row: Int, x: CGFloat, begin: Double, end: Double)] = []
+        for (r, row) in main.rows.enumerated() {
+            for g in row.graphemes where !g.isSpace { anchors.append((r, row.x + g.x0, g.beginMs, g.endMs)) }
+        }
+        guard !anchors.isEmpty else { return plain }
+        var words: [[StageSyllable]] = []
+        var current: [StageSyllable] = []
+        for s in syllables where !s.text.isEmpty {
+            current.append(s)
+            if s.spaceAfter {
+                words.append(current)
+                current = []
+            }
+        }
+        if !current.isEmpty { words.append(current) }
+        var wordOptions = StageLayoutOptions(alignment: .start)
+        wordOptions.noMotion = true
+        let spacing = max(0, minWordSpacingEm) * style.fontSize
+        var placed: [(layout: StageVocalLayout, row: Int, x: CGFloat)] = []
+        var lastRow = -1
+        var rowRight: CGFloat = 0
+        for word in words {
+            var single = word
+            single[single.count - 1].spaceAfter = false
+            let layout = layoutVocal(single, style: style, maxWidth: .greatestFiniteMagnitude, options: wordOptions)
+            guard layout.rows.count == 1, let first = layout.rows.first else { return plain }
+            let begin = Double(word.map(\.beginMs).min() ?? 0)
+            guard let anchor = anchors.first(where: { $0.begin <= begin && begin < $0.end })
+                ?? anchors.min(by: { abs($0.begin - begin) < abs($1.begin - begin) }) else { return plain }
+            var row = anchor.row
+            var x = anchor.x
+            if row < lastRow { row = lastRow }
+            if row == lastRow { x = max(x, rowRight + spacing) }
+            let width = first.width
+            if x + width > maxWidth + 0.5 {
+                x = maxWidth - width
+                if x < -0.5 || (row == lastRow && x < rowRight + spacing - 0.5) { return plain }
+                x = max(0, x)
+            }
+            placed.append((layout, row, x))
+            lastRow = row
+            rowRight = x + width
+        }
+        guard !placed.isEmpty else { return plain }
+        let usedRows = Array(Set(placed.map(\.row))).sorted()
+        let rowHeight = placed.map { $0.layout.rows[0].height }.max() ?? 0
+        let gap = max(0, style.rowGapEm + lineHeightAdjustmentEm) * style.fontSize
+        var rows: [StageRow] = []
+        var pieces: [StageWordPiece] = []
+        var motion: [StageWordMotion] = []
+        var wordBase = 0
+        for item in placed {
+            let slot = usedRows.firstIndex(of: item.row) ?? 0
+            var row = item.layout.rows[0]
+            let localCount = (row.graphemes.map(\.word).max() ?? -1) + 1
+            row.x = item.x
+            row.y = CGFloat(slot) * (rowHeight + gap)
+            for g in row.graphemes.indices where row.graphemes[g].word >= 0 { row.graphemes[g].word += wordBase }
+            let rowIndex = rows.count
+            rows.append(row)
+            for var piece in item.layout.pieces {
+                piece.row = rowIndex
+                piece.word += wordBase
+                pieces.append(piece)
+            }
+            for var plan in item.layout.words {
+                plan.word += wordBase
+                plan.glyphs = []
+                motion.append(plan)
+            }
+            wordBase += max(1, localCount)
+        }
+        let height = CGFloat(usedRows.count - 1) * (rowHeight + gap) + rowHeight
+        return StageVocalLayout(rows: rows, pieces: pieces, words: motion, width: maxWidth, height: height, fontSize: style.fontSize)
     }
 }

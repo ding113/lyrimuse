@@ -79,8 +79,8 @@ final class AccessibilityPermission: ObservableObject {
 
     var steps: String {
         everGranted
-            ? String(format: L10n.t("授权已失效。请在「系统设置 › 隐私与安全性 › %@」中移除旧条目，重新添加当前运行的 Lyrimuse.app，然后重启 Lyrimuse"), settingsPaneTitle)
-            : String(format: L10n.t("在「系统设置 › 隐私与安全性 › %@」中开启 Lyrimuse。若列表中没有，请通过「+」添加当前运行的 Lyrimuse.app；若已开启但仍无效，请移除旧条目并重新添加，然后重启 Lyrimuse"), settingsPaneTitle)
+            ? String(format: L10n.t("授权已失效。请在「系统设置 › 隐私与安全性 › %@」中移除旧条目，重新添加当前运行的 Cantilena.app，然后重启 Cantilena"), settingsPaneTitle)
+            : String(format: L10n.t("在「系统设置 › 隐私与安全性 › %@」中开启 Cantilena。若列表中没有，请通过「+」添加当前运行的 Cantilena.app；若已开启但仍无效，请移除旧条目并重新添加，然后重启 Cantilena"), settingsPaneTitle)
     }
     var iconName: String { trusted ? "checkmark.circle.fill" : "xmark.circle.fill" }
     var iconColor: Color { trusted ? .green : .orange }
@@ -113,47 +113,47 @@ struct AccessibilityPermissionGuide: View {
         var lines: [String] = []
         let progress = players.filter { $0.accessibilityUse == .calibratesProgress }
         if !progress.isEmpty {
-            lines.append(String(format: L10n.t("%@ 不向系统报告播放进度。授权后，Lyrimuse 将读取其界面上的播放时间进行校准，并在你点按随机或循环按钮时代为操作对应按钮。未授权时仍可使用，但自动连播时进度可能偏差 1～2 秒，且不提供随机和循环按钮"),
+            lines.append(String(format: L10n.t("%@ 不向系统报告播放进度。授权后，Cantilena 将读取其界面上的播放时间进行校准，并在你点按随机或循环按钮时代为操作对应按钮。未授权时仍可使用，但自动连播时进度可能偏差 1～2 秒，且不提供随机和循环按钮"),
                                 model.playerNames(progress)))
         }
         let playMode = players.filter { $0.accessibilityUse == .switchesPlayMode }
         if !playMode.isEmpty {
-            lines.append(String(format: L10n.t("%@ 未提供脚本接口。授权后，Lyrimuse 将读取并操作其菜单，以控制随机、循环与喜欢；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可使用，但不提供这些按钮，失去焦点时也无法控制播放。失去焦点时暂不支持跳转进度"),
+            lines.append(String(format: L10n.t("%@ 未提供脚本接口。授权后，Cantilena 将读取并操作其菜单，以控制随机、循环与喜欢；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可使用，但不提供这些按钮，失去焦点时也无法控制播放。失去焦点时暂不支持跳转进度"),
                                 model.playerNames(playMode)))
         }
         let playback = players.filter { $0.accessibilityUse == .controlsPlayback }
         if !playback.isEmpty {
-            lines.append(String(format: L10n.t("授权后，Lyrimuse 将读取并操作%@的界面，以显示和切换喜欢状态；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可显示歌词，但不提供喜欢按钮，失去焦点时也无法控制播放，且暂不支持跳转进度"),
+            lines.append(String(format: L10n.t("授权后，Cantilena 将读取并操作%@的界面，以显示和切换喜欢状态；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可显示歌词，但不提供喜欢按钮，失去焦点时也无法控制播放，且暂不支持跳转进度"),
                                 model.playerNames(playback)))
         }
         let transport = players.filter { $0.accessibilityUse == .controlsTransport }
         if !transport.isEmpty {
-            lines.append(String(format: L10n.t("授权后，系统媒体焦点被其他 App 占用时，Lyrimuse 可通过%@的菜单暂停、恢复和切换上一首或下一首。未授权时仍可显示歌词，但失去焦点时无法控制播放"),
+            lines.append(String(format: L10n.t("授权后，系统媒体焦点被其他 App 占用时，Cantilena 可通过%@的菜单暂停、恢复和切换上一首或下一首。未授权时仍可显示歌词，但失去焦点时无法控制播放"),
                                 model.playerNames(transport)))
         }
         let modeOnly = players.filter { $0.accessibilityUse == .pressesPlayMode }
         if !modeOnly.isEmpty {
-            lines.append(String(format: L10n.t("授权后，Lyrimuse 将读取%@的随机和循环状态，并在你点按这两个按钮时代为操作其菜单中的对应项，也可读取和调节其音量；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可显示歌词，但不提供随机、循环按钮和音量调节，失去焦点时也无法控制播放"),
+            lines.append(String(format: L10n.t("授权后，Cantilena 将读取%@的随机和循环状态，并在你点按这两个按钮时代为操作其菜单中的对应项，也可读取和调节其音量；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可显示歌词，但不提供随机、循环按钮和音量调节，失去焦点时也无法控制播放"),
                                 model.playerNames(modeOnly)))
         }
         let refines = players.filter { $0.accessibilityUse == .refinesProgress }
         if !refines.isEmpty {
-            lines.append(String(format: L10n.t("%@ 报告的播放进度只精确到秒。授权后，Lyrimuse 将读取其界面上的进度条校准位置、读取播放列表以预先解析即将播放的歌曲，操作其菜单以控制循环，并读取和调节其音量；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可使用，但拖动进度后歌词可能差半秒左右，不提供循环按钮和音量调节，失去焦点时也无法控制播放"),
+            lines.append(String(format: L10n.t("%@ 报告的播放进度只精确到秒。授权后，Cantilena 将读取其界面上的进度条校准位置、读取播放列表以预先解析即将播放的歌曲，操作其菜单以控制循环，并读取和调节其音量；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可使用，但拖动进度后歌词可能差半秒左右，不提供循环按钮和音量调节，失去焦点时也无法控制播放"),
                                 model.playerNames(refines)))
         }
         let calibrated = players.filter { $0.accessibilityUse == .calibratesAndPressesPlayMode }
         if !calibrated.isEmpty {
-            lines.append(String(format: L10n.t("授权后，Lyrimuse 将读取%@的进度条校准播放位置，读取其随机和循环状态，并在你点按这两个按钮时代为操作其菜单中的对应项，也可读取和调节其音量，放网络电台时读取其播放列表核对歌手；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可显示歌词，但开播后歌词可能差零点几秒，不提供随机、循环按钮和音量调节，失去焦点时也无法控制播放"),
+            lines.append(String(format: L10n.t("授权后，Cantilena 将读取%@的进度条校准播放位置，读取其随机和循环状态，并在你点按这两个按钮时代为操作其菜单中的对应项，也可读取和调节其音量，放网络电台时读取其播放列表核对歌手；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可显示歌词，但开播后歌词可能差零点几秒，不提供随机、循环按钮和音量调节，失去焦点时也无法控制播放"),
                                 model.playerNames(calibrated)))
         }
         let windowControls = players.filter { $0.accessibilityUse == .adjustsModeAndVolume }
         if !windowControls.isEmpty {
-            lines.append(String(format: L10n.t("授权后，Lyrimuse 将读取%@窗口上的随机和循环状态，并在你点按这两个按钮时代为按下对应按钮，也可读取和调节其音量。未授权时仍可显示歌词和控制播放，但不提供随机、循环按钮和音量调节"),
+            lines.append(String(format: L10n.t("授权后，Cantilena 将读取%@窗口上的随机和循环状态，并在你点按这两个按钮时代为按下对应按钮，也可读取和调节其音量。未授权时仍可显示歌词和控制播放，但不提供随机、循环按钮和音量调节"),
                                 model.playerNames(windowControls)))
         }
         let modeKey = players.filter { $0.accessibilityUse == .switchesModeAndTransport }
         if !modeKey.isEmpty {
-            lines.append(String(format: L10n.t("授权后，Lyrimuse 将读取%@窗口上的播放模式，并在你点按随机或循环按钮时代为按下其模式按钮，点按喜欢时代为操作其收藏菜单；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可显示歌词，但不提供随机、循环与喜欢按钮，失去焦点时也无法控制播放"),
+            lines.append(String(format: L10n.t("授权后，Cantilena 将读取%@窗口上的播放模式，并在你点按随机或循环按钮时代为按下其模式按钮，点按喜欢时代为操作其收藏菜单；系统媒体焦点被其他 App 占用时，也可暂停、恢复和切换上一首或下一首。未授权时仍可显示歌词，但不提供随机、循环与喜欢按钮，失去焦点时也无法控制播放"),
                                 model.playerNames(modeKey)))
         }
         return lines.joined(separator: "\n")

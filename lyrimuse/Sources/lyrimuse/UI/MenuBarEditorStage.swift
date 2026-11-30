@@ -757,8 +757,8 @@ struct MenuBarAlignmentRow: View {
     var body: some View {
         SettingsRow(
             icon: "text.alignleft",
-            // 用「对齐方式」而不是「对齐模式」:悬浮歌词那个同名设置就叫「对齐方式」
-            // (OverlayStyleSettingsRows),统一措辞正是为了"和软件其他地方对齐"。
+            // 用「对齐方式」而不是「对齐模式」:灵动岛、歌词窗口那个同名设置就叫「对齐方式」,
+            // 统一措辞正是为了"和软件其他地方对齐"。
             // 顺带复用已有词条(含 Left/Center/Right 三个选项名)。
             title: L10n.t("对齐方式"),
             help: L10n.t("仅作用于能完整显示的句子")
@@ -918,9 +918,9 @@ struct MenuBarFontSizeRow: View {
 /// 「粗细」行:菜单栏歌词的字重。字体族 / 字号继续跟系统菜单栏 —— 06 章「字体跟随
 /// 系统」那条决策只放开了粗细这一维(行高不变、中文不变宽,数据见 MenuBarMarqueeRenderer.font)。
 ///
-/// 控件跟悬浮歌词那行(OverlayStyleSettingsRows「粗细」)完全一致:同一个六档枚举、同一套显示名、
-/// 同样用下拉而不是分段 —— 六个中文标签分段放不下,而且两处形态一致比"菜单栏这边手搭分段"
-/// 重要。标题复用「粗细」词条(不叫「字重」,理由见那边的注释)。`.fixedSize()` 同样不能省
+/// 控件跟灵动岛「字体」里那行「粗细」一致:同一个六档枚举、同一套显示名、
+/// 同样用下拉而不是分段 —— 六个中文标签分段放不下,而且几处形态一致比"菜单栏这边手搭分段"
+/// 重要。标题复用「粗细」词条(不叫「字重」)。`.fixedSize()` 同样不能省
 /// (已知坑第 15 条:SettingsRow 的 HStack 均分剩余宽度,下拉会被压到截掉最长选项)。
 struct MenuBarFontWeightRow: View {
     @ObservedObject private var settings = AppSettings.shared
@@ -991,9 +991,8 @@ struct MenuBarColorRows: View {
             // 整条歌词的颜色(叫「未唱颜色」会莫名其妙——什么都不会被"唱到"),开着时
             // 它只管未唱到那半截。
             //
-            // 两个都是既有说法:关态复用「文字颜色」(跟悬浮歌词那行同一个键,
-            // OverlayStyleSettingsRows),开态用下面那行的对称说法。 正因为共用,
-            // **别去改「文字颜色」那个键的值** —— 那会连带把悬浮歌词那一行也改掉。
+            // 两个都是既有说法:关态复用「文字颜色」(跟触控栏那行同一个键),开态用下面那行的
+            // 对称说法。正因为共用,**别去改「文字颜色」那个键的值** —— 那会连带把触控栏那一行也改掉。
             title: settings.menuBarLyricsKaraoke
                 ? L10n.t("未唱颜色") : L10n.t("文字颜色"),
             help: L10n.t("未演唱部分的文字颜色。默认跟随系统：自动适配浅色 / 深色菜单栏，打开菜单时自动反白")

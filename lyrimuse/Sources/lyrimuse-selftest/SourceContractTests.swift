@@ -1268,15 +1268,23 @@ func runSourceContractTests() {
             // 继续显示「搜索歌词中…」——元数据在口白期间还停在上一首,拦不住就是这个后果。
             // 四个面,不是三个(对拍报的就是漏掉的那一个:歌词窗口的**空状态**
             // 那一格,跟它的元数据行是两条独立分支)。菜单栏面板走的是共用判定链 LyricsLineDisplay。
-            for (rel, face) in [("lyrimuse/Sources/lyrimuse/UI/NotchLyricsView.swift", "灵动岛"),
-                                ("lyrimuse/Sources/lyrimuse/LyricsStage/FloatingLyricsSource.swift", "桌面悬浮歌词"),
+            for (rel, face) in [("lyrimuse/Sources/lyrimuse/LyricsStage/FloatingLyricsSource.swift", "桌面悬浮歌词"),
                                 ("lyrimuse/Sources/lyrimuse/MenuBar/MenuBarPanel.swift", "菜单栏面板")] {
-                if let face_text = rel.hasSuffix("/NotchLyricsView.swift")
-                    ? notchCardSourceIfReadable({ text("lyrimuse/Sources/lyrimuse/UI/" + $0) }) : text(rel) {
+                if let face_text = text(rel) {
                     expectEqual(face_text.contains("L10n.t(\"口白\")"), true, "电台: \(face)要显示「口白」")
                 } else {
                     expectEqual(true, false, "电台: 读不到 \(rel)(路径挪了?)")
                 }
+            }
+            // 灵动岛(14 章):歌词画在歌词舞台里,读的就是悬浮歌词那个数据源,「口白」那一句从那里来(上面钉着);多行歌词
+            // 只排带时间的歌词,口白、广告期间让给那一行,不然列表接着滚上一首的词、「口白」也看不到。
+            if let notchStage = text("lyrimuse/Sources/lyrimuse/LyricsStage/NotchStageLyrics.swift"),
+               let notchPlayback = text("lyrimuse/Sources/lyrimuse/UI/NotchPlayback.swift") {
+                expectEqual(sourceHas(notchStage, "NotchStageSource(inner: FloatingLyricsSource(live: live),")
+                                && sourceHas(notchPlayback, "Publishers.CombineLatest3(p.$allLines.map { !$0.isEmpty }.removeDuplicates(), p.$isCurrentTrackAdBreak, p.$isRadioTalkBreak)\n.map { $0 && !$1 && !$2 }"),
+                            true, "电台: 灵动岛要显示「口白」(走悬浮歌词那个数据源;多行歌词在口白期间让给那一行)")
+            } else {
+                expectEqual(true, false, "电台: 读不到 LyricsStage/NotchStageLyrics.swift 或 UI/NotchPlayback.swift(路径挪了?)")
             }
             // 歌词窗口(歌词舞台):空状态那一句走 Core 的判定(口白排在搜索中之前,lyrics-window 组有行为测试),
             // 口白、广告期间文档换成空的 —— 这时 allLines 还是上一首的,不挡住的话整段列表接着滚上一首的词。
@@ -1309,21 +1317,10 @@ func runSourceContractTests() {
             } else {
                 expectEqual(true, false, "电台: 读不到 lyrimuse-engine/enrich.go(路径挪了?)")
             }
-            // 「歌词引擎未运行」:灵动岛、悬浮歌词各有一份内联的判定链(菜单栏面板、歌词窗口、网页歌词走 Core 的两条,行为测试钉着)。
+            // 「歌词引擎未运行」:各面都走 Core 的共用判定链(`LyricsLineDisplay.resolve`,顺序在 Core 里由行为测试钉着);
+            // 悬浮歌词、灵动岛走歌词舞台的同一个数据源(`FloatingLyricsSource`),菜单栏面板、歌词窗口、网页歌词各自把引擎状态喂进去。
             // 排错了不报错,只会在引擎不在时照旧一直「搜索歌词中…」,或者把缓存里已有的「暂无歌词」压掉。见 15 章决策 115。
             do {
-                func ordered(_ src: String, _ snippets: [String]) -> Bool {
-                    let collapsed = src.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-                    let spots = snippets.map { collapsed.range(of: $0.split(whereSeparator: \.isWhitespace).joined(separator: " "))?.lowerBound }
-                    guard spots.allSatisfy({ $0 != nil }) else { return false }
-                    let found = spots.compactMap { $0 }
-                    return zip(found, found.dropFirst()).allSatisfy { $0 < $1 }
-                }
-                let chain = ["} else if playback.currentTrackHasNoLyrics {",
-                             "} else if playback.engineNotRunning && playback.isPlayingNow && !playback.hasLyricsContent {",
-                             "L10n.t(\"歌词引擎未运行\")",
-                             "} else if playback.engineNetworkDown && !playback.hasLyricsContent {",
-                             "} else if playback.isPlayingNow && !playback.hasLyricsContent {"]
                 // 悬浮歌词(歌词舞台)走 Core 那条共用判定链(`LyricsLineDisplay.resolve`,顺序在 Core 里钉着),只负责把结论换成字。
                 if let overlay = text("lyrimuse/Sources/lyrimuse/LyricsStage/FloatingLyricsSource.swift") {
                     expectEqual(overlay.contains("LyricsLineDisplay.resolve(")
@@ -1332,11 +1329,13 @@ func runSourceContractTests() {
                 } else {
                     expectEqual(true, false, "引擎未运行: 读不到 LyricsStage/FloatingLyricsSource.swift(路径挪了?)")
                 }
-                if let notch = notchCardSourceIfReadable({ text("lyrimuse/Sources/lyrimuse/UI/" + $0) }) {
-                    expectEqual(ordered(notch, chain), true,
-                                "引擎未运行: 灵动岛那一档排在「暂无歌词」后、「网络连接失败」和「搜索歌词中…」前")
+                if let notch = notchCardSourceIfReadable({ text("lyrimuse/Sources/lyrimuse/UI/" + $0) }),
+                   let notchStage = text("lyrimuse/Sources/lyrimuse/LyricsStage/NotchStageLyrics.swift") {
+                    expectEqual(sourceHas(notchStage, "NotchStageSource(inner: FloatingLyricsSource(live: live),")
+                                    && !notch.contains("playback.engineNotRunning") && !notch.contains("playback.currentTrackHasNoLyrics"), true,
+                                "引擎未运行: 灵动岛的状态句来自歌词舞台那个数据源(同悬浮歌词),卡片里不再有一份内联判定链(14 章)")
                 } else {
-                    expectEqual(true, false, "引擎未运行: 读不到灵动岛卡片源码(路径挪了?)")
+                    expectEqual(true, false, "引擎未运行: 读不到灵动岛卡片源码或 LyricsStage/NotchStageLyrics.swift(路径挪了?)")
                 }
                 expectEqual(text("lyrimuse/Sources/lyrimuse/LyricsStage/StageLyricsWindowController.swift")?
                                 .contains("engineNotRunning: c.engineNotRunning") == true, true,
@@ -1623,9 +1622,9 @@ func runSourceContractTests() {
 func runSourceContractSurfaceTests() {
     // ---- 灵动岛「字体」组的接线----
     //
-    // 三个字体设置只影响渲染,漏接任何一处都不报错,只表现成"改了字体、某处没跟着变"。要吃字体的五处歌词
-    // 文字(主行 / 副行 / 展开态「下一句」预览 / 广告态那一格的「广告中」与倒计时)和一处随字号走的主行高度,
-    // 都从 `NotchPlayback` 读派生值,视图里不再给歌词文字写 `.system(size: 13, weight: .semibold)` 这类硬编码。
+    // 三个字体设置只影响渲染,漏接任何一处都不报错,只表现成"改了字体、某处没跟着变"。歌词本身(主句、副行、下一句、
+    // 多行歌词)由歌词舞台按这三项排(`NotchStageLyrics.style` → `NotchLyricsStyle`,改了当场重排);广告态那一格的
+    // 「广告中」与倒计时从 `NotchPlayback` 读派生值,视图里不给它们写 `.system(size: 13, weight: .semibold)` 这类硬编码。
     // 形态同下面「对齐方式」那条源码扫描守卫(剔掉注释行再数,盲区也相同)。
     do {
         let appSources = URL(fileURLWithPath: #filePath)
@@ -1640,18 +1639,21 @@ func runSourceContractSurfaceTests() {
             // 广告态那一格(`adStatusColumn`)也要跟字体走 —— 但它跟字体设置是两条并行推进的改动,
             // 按"这一格在不在"决定要不要数它,别让两边谁先入库都把对方的闸打红。
             let hasAdRow = code.contains("adCountdown")
-            expectEqual(count("playback.mainFont)") >= (hasAdRow ? 2 : 1), true,
-                        "灵动岛字体: 主行(以及广告态「广告中」)要读 playback.mainFont(现 \(count("playback.mainFont)")) 处)")
-            expectEqual(count("playback.secondaryFont)") >= 2, true,
-                        "灵动岛字体: 副行与展开态「下一句」预览都要读 playback.secondaryFont(现 \(count("playback.secondaryFont)")) 处)")
+            if hasAdRow {
+                expectEqual(count("playback.mainFont)") >= 1, true,
+                            "灵动岛字体: 广告态「广告中」要读 playback.mainFont(现 \(count("playback.mainFont)")) 处;歌词本身在舞台里排)")
+            }
             if hasAdRow {
                 expectEqual(count("playback.mainDetailFont)") >= 1, true, "灵动岛字体: 广告态倒计时读 playback.mainDetailFont")
             }
-            expectEqual(count("playback.mainLineHeight") >= 1, true,
-                        "灵动岛字体: 副行开着时主行那一格的高度要随字号走(playback.mainLineHeight)")
-            for needle in ["s.$notchMainFont", "s.$notchMainDetailFont", "s.$notchSecondaryFont", "s.$notchFontSize"] {
+            for needle in ["s.$notchMainFont", "s.$notchMainDetailFont"] {
                 expectEqual(code.contains(needle), true, "灵动岛字体: NotchPlayback 要镜像 \(needle)")
             }
+            let stage = (try? String(contentsOfFile: appSources.appendingPathComponent("LyricsStage/NotchStageLyrics.swift").path,
+                                     encoding: .utf8)) ?? ""
+            expectEqual(sourceHas(stage, "NotchLyricsStyle(fontFamily: s.notchFontFamilyName, fontWeight: s.notchFontWeight.rawValue, fontSize: s.notchFontSize,")
+                        && ["s.$notchFontFamilyName", "s.$notchFontWeight", "s.$notchFontSize"].allSatisfy { stage.contains($0) }, true,
+                        "灵动岛字体: 歌词舞台按字体、粗细、字号排,三项变了都推给在屏上的舞台")
         } else {
             expectEqual(true, false, "灵动岛字体: 读不到 UI/NotchLyricsView.swift(路径挪了?)")
         }
@@ -1675,26 +1677,20 @@ func runSourceContractSurfaceTests() {
             try? String(contentsOfFile: appSources.appendingPathComponent(rel).path, encoding: .utf8)
         }
 
-        // ① 灵动岛的**三处**歌词文本都要吃这个设置:收起态主歌词行(MarqueeText 的
-        //    restingAlignment)、副行、展开态「下一句」预览(那两行自己的 .frame(alignment:))。
-        //    只接一处的表现正是"选了居中之后主行居中、预览还贴左",看起来就是没做完。
-        //    加「自动」后三处各读一个**解析过声部**的值(`NotchPlayback.mainLyricAlignment` /
-        //    `secondaryLyricAlignment` / `nextLineAlignment`),不许再直接读 `lyricsAlignment.swiftUIAlignment`
-        //    ——直接读的话「自动」会退化成左对齐、且不报错。
-        if let notch = notchCardSourceIfReadable({ read("UI/" + $0) }) {
+        // ① 灵动岛的歌词都在歌词舞台里,对齐一处接:`NotchStageLyrics.style` 把设置落成舞台的对齐,「自动」= 居左 + 数据源
+        //    留着演唱者(对唱分左右),别的三档数据源去掉演唱者。视图里不许再直接读 `lyricsAlignment.swiftUIAlignment`
+        //    ——那是旧行视图的读法,「自动」会退化成左对齐、且不报错。
+        if let notch = notchCardSourceIfReadable({ read("UI/" + $0) }), let stage = read("LyricsStage/NotchStageLyrics.swift") {
             let code = notch.split(separator: "\n", omittingEmptySubsequences: false)
                 .map(String.init).filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
-            expectEqual(code.components(separatedBy: "playback.lyricsAlignment.swiftUIAlignment").count - 1, 0,
-                        "灵动岛对齐: 视图里不许直接读 lyricsAlignment.swiftUIAlignment(「自动」会静默退化成左对齐)")
-            for accessor in ["playback.mainLyricAlignment", "playback.secondaryLyricAlignment", "playback.nextLineAlignment"] {
-                expectEqual(code.contains(accessor), true, "灵动岛对齐: \(accessor) 要有消费点(主行 / 副行 / 展开态「下一句」各一处)")
-            }
-            expectEqual(code.contains("resolved(duetSide: displayLine?.side)"), true, "灵动岛对齐: 主行按当前句声部解析「自动」")
-            expectEqual(code.contains("resolved(duetSide: nextLineSide)"), true, "灵动岛对齐: 展开态「下一句」按下一句声部解析「自动」")
-            expectEqual(code.contains("expandedNextLine(next: lyrics.nextSide, afterCompact: lyrics.compactNextSide)"), true,
-                        "灵动岛对齐: NotchPlayback 要镜像下一句的声部(按主行显示的那句取)")
+            expectEqual(code.components(separatedBy: "lyricsAlignment.swiftUIAlignment").count - 1, 0,
+                        "灵动岛对齐: 卡片视图里不许直接读 lyricsAlignment.swiftUIAlignment(歌词在舞台里排)")
+            expectEqual(sourceHas(stage, "alignment: stageAlignment(s.notchLyricsAlignment)")
+                        && sourceHas(stage, "case .automatic, .leading: return .start")
+                        && stage.components(separatedBy: "duet: s.notchLyricsAlignment == .automatic").count - 1 == 2, true,
+                        "灵动岛对齐: 舞台按设置对齐,「自动」对唱分左右;数据源建出来时、设置变了时都按它决定留不留演唱者")
         } else {
-            expectEqual(true, false, "灵动岛对齐: 读不到 UI/NotchLyricsView.swift(路径挪了?)")
+            expectEqual(true, false, "灵动岛对齐: 读不到 UI/NotchLyricsView.swift 或 LyricsStage/NotchStageLyrics.swift(路径挪了?)")
         }
 
         // ② 编辑台的「重置 ▾」要恢复这一项。漏了的表现是"点了重置,对齐没回到左对齐"——
@@ -1707,9 +1703,9 @@ func runSourceContractSurfaceTests() {
             expectEqual(true, false, "灵动岛对齐: 读不到 UI/NotchEditorStage.swift(路径挪了?)")
         }
 
-        // ③ 手搓的分段控件**只允许存在两份**:`LyricsAlignmentSegmentedControl`(菜单栏 +
-        //    灵动岛共用,3 选项)和 `OverlayAlignmentSegmentedControl`(悬浮歌词那个 4 选项的
-        //    对唱覆盖,语义不同、刻意分开)。给灵动岛加这一项时**没有**复制第三份,
+        // ③ 手搓的对齐分段控件**只允许存在一份**:`LyricsAlignmentSegmentedControl`(菜单栏 +
+        //    灵动岛共用,3 选项)。原来还有悬浮歌词那个 4 选项的 `OverlayAlignmentSegmentedControl`,随旧悬浮歌词的
+        //    样式设置(`OverlayStyleSettingsRows.swift`)一起退役了。给灵动岛加这一项时**没有**复制一份,
         //    而是把菜单栏那份改名搬去 UI/LyricsAlignmentSegmentedControl.swift —— 这两个控件
         //    的头注里记着"不用系统 segmented picker"和 `.fixedSize()` 两条实测踩出来的尺寸坑,
         //    再多一份就等于下次改尺寸要记得改三处。
@@ -1727,8 +1723,8 @@ func runSourceContractSurfaceTests() {
             }
         }
         expectEqual(controlDefs.sorted(),
-                    ["UI/LyricsAlignmentSegmentedControl.swift", "UI/OverlayStyleSettingsRows.swift"],
-                    "灵动岛对齐: 手搓对齐分段控件只该有这两份(多出来的是复制的第三份,见上面注释)")
+                    ["UI/LyricsAlignmentSegmentedControl.swift"],
+                    "灵动岛对齐: 手搓对齐分段控件只该有这一份(多出来的是复制的,见上面注释)")
 
         // ④ 「自动」只有灵动岛提供:共用的枚举多了 `.automatic`,两个宿主必须**显式**传
         //    选项列表 —— 控件和面板里再出现 `allCases` 就会把「自动」漏给菜单栏(那一格没有声部可跟,
@@ -1774,12 +1770,9 @@ func runSourceContractSurfaceTests() {
         }
         if let notch = notchCardSourceIfReadable({ read("UI/" + $0) }) {
             expectEqual(notch.components(separatedBy: "playback.compactLine").count - 1, 0,
-                        "副行: NotchLyricsView 不许再直接读 playback.compactLine,主行读合成后的 displayLine")
-            expectEqual(notch.contains("secondary.displayedLine(compactLine: compact, currentLine: current)"), true,
-                        "副行: displayLine 的取句规则走 Core 的 LyricSecondaryLine.displayedLine(副行开着取 currentLine、关着取 compactLine)")
-            expectEqual(notch.contains("playback.displayLine?.words"), true, "副行: 逐字填色按 displayLine 走")
-            expectEqual(notch.contains("alignment: playback.secondaryLyricAlignment"), true,
-                        "副行: 副行那一行也要接「对齐方式」(读解析过声部的 secondaryLyricAlignment)")
+                        "副行: NotchLyricsView 不许直接读 playback.compactLine(取句、副行都在歌词舞台里,14 章)")
+            expectEqual(notch.contains("playback.displayLine") || notch.contains("playback.secondaryLyricAlignment"), false,
+                        "副行: 旧行视图的取句、副行对齐那一套退役,歌词舞台按同一组设置排(`NotchStageLyrics.style`)")
         } else {
             expectEqual(true, false, "副行: 读不到 UI/NotchLyricsView.swift(路径挪了?)")
         }
@@ -1873,8 +1866,8 @@ func runSourceContractSurfaceTests() {
                         "菜单栏双排: 「字体」浮层与抽屉「字体」组调同一份 MenuBarFontRows(两处装配)")
         }
         if let notch = notchCardSourceIfReadable({ read("UI/" + $0) }) {
-            expectEqual(notch.contains("secondary.secondaryText(currentLine: current, nextLineText: next)"), true,
-                        "菜单栏双排: 灵动岛副行取值走 Core 共享规则,不再自己 switch")
+            expectEqual(notch.contains("secondaryText(currentLine:"), false,
+                        "菜单栏双排: 灵动岛的副行画在歌词舞台里(14 章),卡片视图不再自己取副行文字")
         }
     }
 
@@ -1888,30 +1881,18 @@ func runSourceContractSurfaceTests() {
             .deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("lyrimuse")
         func read(_ rel: String) -> String { (try? String(contentsOfFile: appSources.appendingPathComponent(rel).path, encoding: .utf8)) ?? "" }
-        let notchPlayback = read("UI/NotchPlayback.swift")
-        expectEqual(sourceHas(notchPlayback,
-                              "let shown = p.shownSecondaryLinePublisher(setting: s.$notchSecondaryLine, fallback: s.$notchSecondaryFallback)")
-                        && sourceHas(notchPlayback, "s.$notchLyricsKaraoke, shown)")
-                        && sourceHas(notchPlayback, "Publishers.CombineLatest3(shownCurrentLine, p.$notchLyrics.map(\\.nextText), shown)")
-                        && sourceHas(notchPlayback, "secondary.expandedPreviewText(next: lyrics.nextText, afterCompact: lyrics.compactNextText)")
-                        && sourceHas(notchPlayback, "Publishers.CombineLatest(p.$notchLyrics, shown)")
-                        && notchPlayback.components(separatedBy: "s.$notchSecondaryLine").count - 1 == 2, true,
-                    "副行回退: 灵动岛主行取句、副行文字、展开区预览都认这首实际用的那一档(设置本身只喂 shown 和快捷操作)")
-        let notchCard = notchCardSourceIfReadable({ rel in Optional(read("UI/" + rel)) }) ?? ""
-        expectEqual(notchCard.contains("if playback.shownSecondaryLine.showsSecondaryRow {")
-                        && notchCard.contains("playback.shownSecondaryLine.gapDotsWindow(")
-                        && notchCard.contains("translation: playback.shownSecondaryLine == .translation")
-                        && notchCard.contains("switch playback.shownSecondaryLine {")
-                        && !notchCard.contains("playback.secondaryLine.showsSecondaryRow"), true,
-                    "副行回退: 灵动岛排一行还是两行、副行透明度和排字、三点窗口按这首实际用的那一档")
+        let notchStage = read("LyricsStage/NotchStageLyrics.swift"), notchStyle = read("../LyrimuseCore/LyricsStage/StageNotchStyle.swift")
+        expectEqual(sourceHas(notchStage, "fallback: s.notchSecondaryFallback, expandedPreview: s.notchExpandedShowsNextLine,")
+                        && sourceHas(notchStyle, "public func resolvedSecondary(for document: StageDocument) -> LyricSecondaryLine {")
+                        && sourceHas(read("LyricsStage/StageNotchScene.swift"), "secondary = params.notch.resolvedSecondary(for: document)"), true,
+                    "副行回退: 灵动岛的副行在歌词舞台里按这首的文档落成实际那一档(同 `LyricSecondaryLine.resolved` 的口径)")
         expectEqual(read("UI/NotchLyricsWindowController.swift").contains("$notchSecondaryFallback"), false,
                     "副行回退: 灵动岛歌词行高度和展开区高度只按设置,卡片不随歌变")
         let budgets = read("UI/LineLayoutBudgets.swift")
-        expectEqual(sourceHas(budgets, "let notchKind = p.shownSecondaryLinePublisher(setting: s.$notchSecondaryLine, fallback: s.$notchSecondaryFallback)")
-                        && sourceHas(budgets, "s.$notchSecondaryNSFont, notchKind)")
+        expectEqual(!budgets.contains("notchKind") && !budgets.contains("$notchSecondaryNSFont")
                         && sourceHas(budgets, "let menuBarKind = p.shownSecondaryLinePublisher(setting: menuBarLayout, fallback: s.$menuBarSecondaryFallback)")
                         && sourceHas(budgets, ".combineLatest(menuBarKind)"), true,
-                    "副行回退: 灵动岛、菜单栏断句预算按这首实际用的那一档报")
+                    "副行回退: 菜单栏断句预算按这首实际用的那一档报;灵动岛不再按宽度断句(14 章)")
         let item = read("MenuBar/MenuBarStatusItem.swift")
         expectEqual(sourceHas(sourceBody("private var shownSecondaryLine: LyricSecondaryLine", in: item),
                               "PlaybackCoordinator.shared.shownSecondaryLine(settings.menuBarLayoutSecondaryLine,\nfallback: settings.menuBarSecondaryFallback)")
@@ -2068,13 +2049,12 @@ func runSourceContractSurfaceTests() {
                         "面板旋钮: 别把 FontFamilyPicker 搬进面板(同上,它也是 .popover)")
             // ⑨ 盘点补的四处(06 章决策 100):绑的跟设置页是同一个属性、同一套写法,别另写一份。
             let settingsView = read("SettingsView.swift") ?? ""
-            let styleRows = read("UI/OverlayStyleSettingsRows.swift") ?? ""
-            // 配色主题只管 OBS 输出了(新悬浮歌词是白字 + 弥散暗晕,不吃主题),在设置页「OBS 输出样式」里换,面板那格不再放。
+            // 配色主题原先只管旧 OBS 输出,随旧 OBS 样式退役(15 章):面板那格不放,设置页也没有了(新悬浮歌词是白字 + 弥散暗晕)。
             let floatingSettings = read("UI/FloatingLyricsSettings.swift") ?? ""
             expectEqual(!panel.contains("PanelThemeMenu")
-                        && styleRows.contains("theme.applyKeepingUnsaved(to: settings)")
-                        && floatingSettings.contains("OverlayThemeSettingsRows("), true,
-                        "面板旋钮: 悬浮歌词那格不放「主题」(主题只管 OBS 输出,设置页「OBS 输出样式」里换)")
+                        && read("UI/OverlayStyleSettingsRows.swift") == nil
+                        && !floatingSettings.contains("OverlayThemeSettingsRows("), true,
+                        "面板旋钮: 悬浮歌词那格不放「主题」;配色主题随旧 OBS 样式退役,设置页也不再有")
             let panelCode = panel.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
             expectEqual(panelCode.contains("Toggle(isOn: Binding(") || panelCode.contains("Image(nsImage:"), false,
                         "面板旋钮: 面板下拉条目只用纯文字 Picker,Menu 里的 Toggle 条目 / NSImage 图标实测让整份菜单画不出来(04 章决策 21)")
@@ -2234,7 +2214,7 @@ func runSourceContractSurfaceTests() {
                         "全局快捷键: 菜单栏回声按此刻的槽宽画、不重建状态项,提示期间 refresh 早退")
         }
         // 字号范围只有一份:设置页浮层和菜单栏面板两根滑杆都读它。
-        for (rel, range) in [("UI/OverlayStyleSettingsRows.swift", "AppSettings.overlayFontSizeRange"),
+        for (rel, range) in [("UI/FloatingLyricsSettings.swift", "FloatingLyricsStyle.fontSizeRange"),
                              ("MenuBar/MenuBarPanelQuickSettings.swift", "FloatingLyricsStyle.fontSizeRange")] {
             guard let src = read(rel) else { expectEqual(true, false, "字号范围: 读不到 \(rel)"); continue }
             expectEqual(src.contains(range), true, "字号范围: \(rel) 读共享常量")
@@ -2257,8 +2237,12 @@ func runSourceContractSurfaceTests() {
                         && overlay.contains("showTransliteration: s.overlayShowRomanization")
                         && !overlay.contains("$showRomanization") && !overlay.contains("$showTranslation"), true,
                     "内容开关: 悬浮歌词(歌词舞台)订阅它自己那份读音 / 译文")
-        expectEqual(read("UI/LineLayoutBudgets.swift").contains("s.$overlayShowTranslation, s.$overlayShowRomanization"), true,
-                    "内容开关: 悬浮歌词的断句预算按它自己那份算行")
+        // 悬浮歌词(歌词舞台)自己折行、缩小,不再按宽度断句,那份预算随旧 OBS 样式退役(15 章);留一条反向契约,
+        // 别让它按歌词窗口那份开关(`s.$showTranslation`)悄悄接回来。
+        let budgets = read("UI/LineLayoutBudgets.swift")
+        expectEqual(!budgets.contains("reportOverlay") && !budgets.contains("$overlayShowTranslation")
+                        && !budgets.contains("s.$showTranslation"), true,
+                    "内容开关: 悬浮歌词的断句预算按它自己那份算行(这份预算已退役,15 章)")
         let window = read("LyricsStage/StageLyricsWindowController.swift")
         expectEqual(window.contains("s.$showRomanization") && window.contains("s.$showTranslation")
                         && window.contains("showTranslation: s.showTranslation, showTransliteration: s.showRomanization,")
@@ -2840,10 +2824,10 @@ func runSourceContractSurfaceTests() {
         let playerRequest = FeedbackLinks.playerRequestURL(appVersion: env.appVersion)
         expectEqual(query(playerRequest), ["template": "3-player.yml", "version": "1.9.0 (Apple Silicon)"],
                     "反馈链接: 播放器请求直接打开那张表单,带上版本")
-        let mail = FeedbackLinks.emailURL(subject: "Lyrimuse 反馈", environment: env)
+        let mail = FeedbackLinks.emailURL(subject: "Cantilena 反馈", environment: env)
         expectEqual(mail.absoluteString.hasPrefix("mailto:yudaotor@qq.com?"), true, "反馈链接: 邮件写给反馈邮箱")
-        expectEqual(query(mail)["subject"], "Lyrimuse 反馈", "反馈链接: 邮件主题原样带上")
-        expectEqual(query(mail)["body"]?.hasSuffix("Lyrimuse 1.9.0 (Apple Silicon) · macOS 27.0.1 · QQ 音乐"), true,
+        expectEqual(query(mail)["subject"], "Cantilena 反馈", "反馈链接: 邮件主题原样带上")
+        expectEqual(query(mail)["body"]?.hasSuffix("\(LyrimuseIdentity.displayName) 1.9.0 (Apple Silicon) · macOS 27.0.1 · QQ 音乐"), true,
                     "反馈链接: 邮件正文末尾带版本、系统、播放器")
         expectEqual(FeedbackLinks.helpURL.absoluteString, "https://github.com/Yudaotor/lyrimuse/discussions/categories/q-a",
                     "反馈链接: 使用求助进讨论区问答分类")
@@ -2896,13 +2880,14 @@ func runSourceContractSurfaceTests() {
         let appDir = packageDir.appendingPathComponent("Sources/lyrimuse")
         func read(_ rel: String) -> String { (try? String(contentsOf: appDir.appendingPathComponent(rel), encoding: .utf8)) ?? "" }
         let settingsSrc = read("SettingsView.swift")
-        expectEqual(sourceBytes(settingsSrc, contain: "FeedbackReporter.openNewIssue()")
-                    && sourceBytes(settingsSrc, contain: "FeedbackReporter.openEmail()")
-                    && sourceBytes(read("MenuBar/AppMainMenu.swift"), contain: "static func reportIssue() { FeedbackReporter.openNewIssue() }")
+        let menuActionsSrc = read("MenuBar/AppMainMenu.swift")
+        expectEqual(sourceBytes(menuActionsSrc, contain: "static func reportIssue() { FeedbackReporter.openNewIssue() }")
+                    && sourceBytes(menuActionsSrc, contain: "static func emailFeedback() { FeedbackReporter.openEmail() }")
                     && sourceBytes(read("MenuBar/MenuBarStatusMenu.swift"), contain: "AppMenuActions.reportIssue()")
+                    && sourceBytes(read("MenuBar/MenuBarStatusMenu.swift"), contain: "AppMenuActions.emailFeedback()")
                     && sourceBytes(read("LyricsManager/LyricsSearchSheet.swift"), contain: "FeedbackReporter.openLyricsIssue(")
                     && sourceBytes(read("Settings/PlayerPicker.swift"), contain: "FeedbackLinks.playerRequestURL(appVersion: FeedbackReporter.appVersion())"),
-                    true, "反馈链接: 「关于」页、菜单栏右键菜单、歌词搜索面板、选播放器弹层都走 FeedbackReporter")
+                    true, "反馈链接: 「帮助」菜单(主菜单、菜单栏右键菜单)、歌词搜索面板、选播放器弹层都走 FeedbackReporter")
         // App 主菜单(显示 Dock 图标时)跟状态栏菜单对齐:「关于」翻到设置关于页、帮助换成反馈问题 / 重新运行引导,系统插的
         // 「发送反馈给 Apple」按 action 移掉,引导和搜索小窗不进「窗口」菜单。这几样退回去都不会编译报错。
         let mainMenuSrc = read("MenuBar/AppMainMenu.swift")
@@ -2911,7 +2896,7 @@ func runSourceContractSurfaceTests() {
             appScenes.components(separatedBy: "id: \"\(id)\")").dropFirst().first?.components(separatedBy: "\n        Window(").first ?? ""
         }
         expectEqual(sourceBytes(mainMenuSrc, contain: "CommandGroup(replacing: .appInfo)")
-                    && sourceBytes(mainMenuSrc, contain: "Button(L10n.t(\"关于 Lyrimuse\")) { AppMenuActions.openAbout() }")
+                    && sourceBytes(mainMenuSrc, contain: "Button(L10n.t(\"关于 Cantilena\")) { AppMenuActions.openAbout() }")
                     && sourceBytes(mainMenuSrc, contain: "CommandGroup(replacing: .help)")
                     && sourceBytes(mainMenuSrc, contain: "Button(L10n.t(\"反馈问题…\")) { AppMenuActions.reportIssue() }")
                     && sourceBytes(appScenes, contain: ".commands { AppMainMenuCommands() }")
@@ -2931,8 +2916,14 @@ func runSourceContractSurfaceTests() {
         expectEqual(sourceBytes(settingsSrc, contain: "lyrimuse/issues\")!")
                     || sourceBytes(settingsSrc, contain: "discussions/categories/ideas"), false,
                     "反馈链接: 设置页不再自己拼 issue 列表 / 想法分类的链接")
-        expectEqual(sourceBytes(settingsSrc, contain: "FeedbackReporter.copyEmailAddress()"), true,
-                    "反馈链接: 邮件图标按右键可拷贝地址")
+        let reporterSrc = read("Settings/FeedbackReporter.swift")
+        expectEqual(sourceBytes(reporterSrc, contain: "NSWorkspace.shared.open(FeedbackLinks.helpURL)")
+                    && sourceBytes(reporterSrc, contain: "NSWorkspace.shared.open(FeedbackLinks.featureListURL(language: L10n.current))")
+                    && sourceBytes(menuActionsSrc, contain: "Button(L10n.t(\"使用求助\")) { AppMenuActions.openHelpForum() }")
+                    && sourceBytes(menuActionsSrc, contain: "Button(L10n.t(\"功能清单\")) { AppMenuActions.openFeatureList() }")
+                    && sourceBytes(read("MenuBar/MenuBarStatusMenu.swift"), contain: "AppMenuActions.openHelpForum()")
+                    && sourceBytes(read("MenuBar/MenuBarStatusMenu.swift"), contain: "AppMenuActions.openFeatureList()"), true,
+                    "反馈链接: 使用求助、功能清单在「帮助」菜单(原在设置「关于」页),走 FeedbackReporter")
         let sheetSrc = read("LyricsManager/LyricsSearchSheet.swift")
         expectEqual(sourceBytes(sheetSrc, contain: "source: reportedCurrentSource,")
                     && sourceBytes(sheetSrc, contain: "let source = effectiveCurrentSource"), true,
@@ -3008,8 +2999,9 @@ func runSourceContractSurfaceTests() {
 
     // ---- 使用与版权说明 / 第三方许可----
     //
-    // 说明正文只在 README 维护(中英各一节),App 里两处入口(设置「关于」页两行、引导欢迎页一句)都只是
-    // 链接;THIRD_PARTY_LICENSES 随包分发,「第三方许可」那一行打开的是包里那份。钉四件事:
+    // 说明正文只在 README 维护(中英各一节),App 里的入口(「帮助」菜单 —— 主菜单和菜单栏右键菜单各三项、引导欢迎页一句)
+    // 都只是链接;THIRD_PARTY_LICENSES 随包分发,「第三方许可」打开的是包里那份。GPLv3 §5(d) 要有交互界面的程序留一处
+    // 看得到版权和许可证的入口:关于页只剩图标、名字和版本号以后就是这几项。钉四件事:
     // ① 链接按语言指对文件和锚点;② README 里那两个标题还在 —— 改标题 = GitHub 锚点变 = 链接静默失效
     // (页面照常打开,只是不跳到那一节,肉眼看不出);③ 两处入口都走 LegalNotices,不准各自拼 URL;
     // ④ build.sh 还在把 THIRD_PARTY_LICENSES 拷进包、CI 还在跑声明覆盖检查。
@@ -3089,16 +3081,23 @@ func runSourceContractSurfaceTests() {
             }
         }
         let appSources = packageDir.appendingPathComponent("Sources/lyrimuse")
-        if let settings = read(appSources.appendingPathComponent("SettingsView.swift")) {
-            let code = codeLines(settings)
-            expectEqual(code.contains { $0.contains("LegalNotices.openUsageNotice()") }, true,
-                        "版权说明: 关于页要有「使用与版权说明」入口且走 LegalNotices")
-            expectEqual(code.contains { $0.contains("LegalNotices.openThirdPartyLicenses()") }, true,
-                        "版权说明: 关于页要有「第三方许可」入口且走 LegalNotices")
-            expectEqual(code.contains { $0.contains("README.zh-CN.md") || $0.contains("license-and-copyright") }, false,
-                        "版权说明: 设置页不准自己拼 README 链接,走 LegalNoticeLinks")
+        if let mainMenu = read(appSources.appendingPathComponent("MenuBar/AppMainMenu.swift")),
+           let statusMenu = read(appSources.appendingPathComponent("MenuBar/MenuBarStatusMenu.swift")) {
+            let code = codeLines(mainMenu)
+            expectEqual(["static func openUsageNotice() { LegalNotices.openUsageNotice() }",
+                         "static func openThirdPartyLicenses() { LegalNotices.openThirdPartyLicenses() }",
+                         "static func openLicense() { LegalNotices.openLicense() }",
+                         "Button(L10n.t(\"版权说明\")) { AppMenuActions.openUsageNotice() }",
+                         "Button(L10n.t(\"第三方许可\")) { AppMenuActions.openThirdPartyLicenses() }",
+                         "Button(L10n.t(\"开源许可证\")) { AppMenuActions.openLicense() }"].allSatisfy { line in code.contains { $0.contains(line) } },
+                        true, "版权说明: 主菜单「帮助」有版权说明、第三方许可、开源许可证三项,都走 LegalNotices")
+            expectEqual(["AppMenuActions.openUsageNotice()", "AppMenuActions.openThirdPartyLicenses()", "AppMenuActions.openLicense()"]
+                            .allSatisfy { line in codeLines(statusMenu).contains { $0.contains(line) } }, true,
+                        "版权说明: 菜单栏右键菜单的「帮助」也有这三项")
+            expectEqual((code + codeLines(statusMenu)).contains { $0.contains("README.zh-CN.md") || $0.contains("license-and-copyright") }, false,
+                        "版权说明: 菜单不准自己拼 README 链接,走 LegalNoticeLinks")
         } else {
-            expectEqual(true, false, "版权说明: 读不到 SettingsView.swift(路径挪了?)")
+            expectEqual(true, false, "版权说明: 读不到 AppMainMenu.swift / MenuBarStatusMenu.swift(路径挪了?)")
         }
         if let onboarding = read(appSources.appendingPathComponent("OnboardingView.swift")) {
             let code = codeLines(onboarding)
@@ -3326,21 +3325,19 @@ func runSourceContractSettingsTests() {
         }
     }
 
-    // ---- 悬浮歌词默认字重闸 ----
+    // ---- 悬浮歌词默认字重闸(已退役) ----
     //
-    // `PlayerIdentityTests` 里「当前默认档」那组断言硬编码了 `.semibold`,因为 selftest 只依赖
-    // LyrimuseCore(见 Package.swift),读不到 App 层的 `AppSettings.defaultOverlayFontWeight`。
-    // 硬编码就会漂:哪天有人改了那个常量、这边没跟上,那组断言就从"钉住默认档"退化成"钉住
-    // 一个没人在用的档位",而且**照样全绿**。这条闸直接扫源码里那一行,把两处绑在一起。
+    // 原来钉的是 `AppSettings.defaultOverlayFontWeight` 跟 `PlayerIdentityTests` 里「当前默认档」那组断言同一档。
+    // 那个字重设置只给旧 OBS 版式用,随旧 OBS 样式退役(15 章),新悬浮歌词的字重在歌词舞台参数里;
+    // 「当前默认档」那组现在只钉 Core 的字重阶梯(灵动岛、菜单栏还在用)。这里改成钉「旧设置删干净」。
     do {
         let path = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("lyrimuse/Settings/AppSettings.swift").path
         if let text = try? String(contentsOfFile: path, encoding: .utf8) {
-            let m = text.firstMatch(of: #/static let defaultOverlayFontWeight: OverlayFontWeight = \.(\w+)/#)
-            expectEqual(m.map { String($0.1) }, "semibold",
-                        "悬浮歌词默认字重闸: AppSettings.defaultOverlayFontWeight 必须跟 PlayerIdentityTests 里「当前默认档」那组断言用的档位一致(改了常量就同步改那组断言)")
+            expectEqual(text.contains("defaultOverlayFontWeight") || text.contains("var overlayFontWeight"), false,
+                        "悬浮歌词默认字重闸: 旧 OBS 版式的字重设置(defaultOverlayFontWeight / overlayFontWeight)删干净(15 章)")
         } else {
             expectEqual(true, false, "悬浮歌词默认字重闸: 读不到 AppSettings.swift(文件挪了?)")
         }
@@ -5083,75 +5080,16 @@ func runSourceContractIdentityTests() {
                 .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
                 .joined(separator: "\n")
         }
-        let theme = stripComments(code("Settings/ColorTheme.swift"))
-        expectEqual(theme.contains("public var karaokeUnsungColorHex: String"), true, "主题: 未唱色是主题的字段")
-        expectEqual(sourceHas(theme, "decodeIfPresent(String.self, forKey: .karaokeUnsungColorHex)\n            ?? AppSettings.dimmedForegroundHex(foregroundColorHex)"), true,
-                    "主题: 老 JSON 没有未唱色时按文字色淡化补上,不让整个数组解码失败")
-        expectEqual(theme.contains("settings.karaokeUnsungColorHex = karaokeUnsungColorHex"), true, "主题: 套用时一并写未唱色")
-        expectEqual(theme.contains("settings.followsCoverArt = followsCoverArt"), true, "主题: 套用时按主题写文字色的跟随封面")
-        expectEqual(theme.contains("settings.karaokeUnsungFollowsCoverArt = karaokeUnsungFollowsCoverArt"), true,
-                    "主题: 套用时按主题写未唱色的跟随封面")
-        expectEqual(theme.contains("&& (followsCoverArt || foregroundColorHex == other.foregroundColorHex)"), true,
-                    "主题: 跟随封面时不比较那个看不见的备用色")
-        expectEqual(theme.contains("&& (karaokeUnsungFollowsCoverArt || karaokeUnsungColorHex == other.karaokeUnsungColorHex)"), true, "主题: 判断当前是哪套时比较未唱色")
-        expectEqual(theme.contains("settings.overlayBackgroundGlass = backgroundGlass"), true, "主题: 套用时一并写毛玻璃开关")
-        expectEqual(theme.contains("&& backgroundGlass == other.backgroundGlass"), true, "主题: 判断当前是哪套时比较毛玻璃")
-        expectEqual(theme.contains("backgroundGlass = try c.decodeIfPresent(Bool.self, forKey: .backgroundGlass) ?? false"), true,
-                    "主题: 老 JSON 没有毛玻璃字段时按关着算")
-        expectEqual(theme.contains("public static var defaultTheme: ColorTheme { initialDefault }"), true,
-                    "主题: 默认配色是内置预设里的一套,全新安装时预览卡里有一张是选中的")
-        expectEqual(sourceHas(theme, "public static var builtInPresets: [ColorTheme] { [\n        initialDefault,"), true,
-                    "主题: 「默认」排第一")
-        expectEqual(theme.contains("static var legacyBuiltInPresets: [ColorTheme]"), true,
-                    "主题: 上一轮六套内置主题的原始色值留着给升级迁移用")
+        // 悬浮歌词的配色主题(内置 / 自存主题、色条、预览卡、未唱色、毛玻璃浓淡)只给旧 OBS 版式用,随旧 OBS 样式
+        // 退役(15 章):新悬浮歌词是白字 + 弥散暗晕,OBS 输出由歌词舞台画,都不吃主题。这里钉「删干净」。
+        expectEqual(["Settings/ColorTheme.swift", "Settings/ColorThemeSwatch.swift", "UI/OverlayThemeGallery.swift",
+                     "UI/OverlayStyleSettingsRows.swift", "UI/OverlayGlassIntensity.swift"].filter {
+                        FileManager.default.fileExists(atPath: appDir.appendingPathComponent($0).path)
+                     }, [], "主题退役: 主题、色条、预览卡、旧 OBS 样式设置行、毛玻璃浓淡的文件删干净")
         let appSettings = stripComments(code("Settings/AppSettings.swift"))
-        expectEqual(appSettings.contains("migrateLegacyBuiltInTheme(hadPriorLaunch: storedKaraokeUnsungColorHex != nil)"), true,
-                    "主题: 升级时把正在用的旧内置主题存进「我的配色主题」,全新安装不跑")
-        expectEqual(theme.contains("karaokeUnsungFollowsCoverArt: AppSettings.defaultKaraokeUnsungFollowsCoverArt"), true,
-                    "主题: 「默认」的未唱跟随封面跟全新安装的默认值是同一个常量")
-        expectEqual(appSettings.contains("?? (defaults.string(forKey: Keys.karaokeUnsungColorHex) == nil ? Self.defaultKaraokeUnsungFollowsCoverArt : false)"), true,
-                    "主题: 未唱跟随封面的新默认只给全新安装,升级用户没存过这个键时沿用旧缺省")
-        expectEqual(theme.contains("followsCoverArt: AppSettings.defaultFollowsCoverArt"), true,
-                    "主题: 「默认」的跟随封面跟全新安装的默认值是同一个常量")
-
-        let swatch = code("Settings/ColorThemeSwatch.swift")
-        expectEqual(swatch.contains("NSImage(size: size, flipped: false)"), true, "主题色条: 用 drawingHandler 画,动态色按绘制时外观解析")
-        expectEqual(swatch.contains("NSColor.separatorColor"), true, "主题色条: 外框与段间用 separatorColor,深浅菜单都看得见")
-        expectEqual(swatch.contains("if strokeEnabled {"), true, "主题色条: 描边开关决定最后一段是颜色还是斜线(经典白字 vs 白字描边靠它区分)")
-        expectEqual(swatch.contains("private static let bandCount = 4"), true, "主题色条: 四段(已唱 / 未唱 / 背景 / 描边)")
-
-        let rows = stripComments(code("UI/OverlayStyleSettingsRows.swift"))
-        expectEqual(rows.contains("ThemePreviewCard(theme: theme, isCurrent: theme.hasSameColors(as: current))"), true,
-                    "主题: 内置与自存主题都画成预览卡,选中判据是配色全等")
-        expectEqual(rows.contains("Menu(Self.currentThemeLabel)"), false, "主题: 不再是下拉")
-        expectEqual(rows.contains("let isUnsaved = !UnsavedColorThemeSnapshot.isKnown(current, settings: settings)"), true,
-                    "主题: 当前配色跟哪套都对不上时才出「自定义」卡")
-        let themeSrc = stripComments(code("Settings/ColorTheme.swift"))
-        expectEqual(themeSrc.contains("(ColorTheme.builtInPresets + settings.customColorThemes).contains { $0.hasSameColors(as: theme) }"), true,
-                    "主题: 「对得上某一套」的判据仍是内置 + 自存主题配色全等")
-        // 套用主题前把手调没存的配色留一份(可恢复),三个入口都得走它,漏一个就又会丢配色。
-        expectEqual(rows.components(separatedBy: "theme.applyKeepingUnsaved(to: settings)").count - 1, 2,
-                    "主题: 设置页两处套用都先留存手调配色")
-        expectEqual(rows.contains("theme.apply(to: settings)"), false,
-                    "主题: 没有绕过留存直接套用的入口")
-        expectEqual(rows.contains("theme: ColorTheme.current(settings, name: L10n.t(\"自定义\")), isCurrent: true,"), true,
-                    "主题: 「自定义」卡用当前配色画、描选中框")
-        expectEqual(rows.contains("Toggle(isOn: Binding("), false,
-                    "主题: SwiftUI Menu 里的 Toggle 条目实测会让整份菜单画不出来(决策 21)")
-        expectEqual(rows.contains("guard !settings.followsCoverArt"), false,
-                    "配色主题: 当前是哪套不许被「跟随封面」短路")
-        expectEqual(rows.contains(".alert("), false, "主题: 命名 / 改名 / 删除确认都是内联,宿主之一是 transient 的 NSPopover")
-        expectEqual(sourceHas(rows, "Spacer(minLength: 12)\n                editorControls"), true,
-                    "主题: 命名 / 改名 / 删除确认摆在「我的配色主题」标题行右侧,不另起一行(浮层高度封顶,多一行就得滚动)")
-        let gallery = stripComments(code("UI/OverlayThemeGallery.swift"))
-        expectEqual(gallery.contains(".lyricsTextStroke("), true, "主题预览卡: 描边跟悬浮窗同一个实现")
-        expectEqual(gallery.contains("theme.karaokeUnsungColorHex"), true, "主题预览卡: 示例歌词后半截用未唱色")
-        expectEqual(gallery.contains("if theme.backgroundGlass { shape.fill(theme.glassIntensity.material) }"), true,
-                    "主题预览卡: 毛玻璃主题按主题的浓淡画出材质")
-        expectEqual(theme.contains("if backgroundGlass { settings.overlayGlassIntensity = glassIntensity }"), true,
-                    "主题: 浓淡只在主题开着毛玻璃时套用,不开毛玻璃的主题不改用户自己选的浓淡")
-        expectEqual(theme.contains("&& (!backgroundGlass || glassIntensity == other.glassIntensity)"), true,
-                    "主题: 浓淡只在毛玻璃开着时参与判等")
+        expectEqual(["customColorThemes", "migrateLegacyBuiltInTheme", "karaokeUnsungColorHex", "overlayBackgroundGlass",
+                     "overlayGlassIntensity", "defaultFollowsCoverArt", "defaultKaraokeUnsungFollowsCoverArt"].filter { appSettings.contains($0) },
+                    [], "主题退役: AppSettings 不再读写主题、未唱色、毛玻璃这些键(旧值由废弃键清单清掉)")
 
         // 菜单里那一行「− 数值 + ↺」(MenuStepperRowView):旧悬浮歌词的 ⚙ 菜单退役后,菜单栏右键菜单还在用。
         let quickCode = stripComments(code("MenuBar/MenuStepperRowView.swift"))
@@ -5223,25 +5161,6 @@ func runSourceContractIdentityTests() {
                         && notchStage.contains("if settings.notchFollowsActiveScreen != follows {")
                         && notchStage.contains("settings.notchFollowsActiveScreen = AppSettings.defaultNotchFollowsActiveScreen"), true,
                     "灵动岛跟随当前窗口: 「显示在」下拉多一档,跟自动 / 全部屏幕 / 指定屏互斥,恢复默认关掉")
-    }
-
-    // ---- 关于页页头的漂浮符号走 Core Animation----
-    //
-    // 原来是 TimelineView(.animation) 30fps 按 sin(t) 算偏移,页面开着就每秒 30 次重排整个设置窗口,
-    // 暂停播放时 App 仍占约 11% CPU(14 章决策 43)。
-    do {
-        let appDir = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("lyrimuse")
-        let raw = (try? String(contentsOfFile: appDir.appendingPathComponent("Settings/AboutHeroBackdrop.swift").path, encoding: .utf8)) ?? ""
-        let code = raw.split(separator: "\n", omittingEmptySubsequences: false)
-            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
-            .joined(separator: "\n")
-        expectEqual(code.isEmpty, false, "关于页页头: 读得到 AboutHeroBackdrop.swift")
-        expectEqual(code.contains("TimelineView("), false, "关于页页头: 不许用 TimelineView 逐帧驱动漂浮")
-        expectEqual(code.contains("LayerFloating("), true, "关于页页头: 漂浮交给 Core Animation(LayerFloating)")
-        expectEqual(code.contains("animating: !reduceMotion && windowVisible"), true,
-                    "关于页页头: 减弱动态效果或窗口看不见时摘掉动画")
     }
 
     // ---- 诊断导出的崩溃报告段----

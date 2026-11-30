@@ -217,7 +217,7 @@ struct LyricsLibraryStatsPanel: View {
                 } else if counts.total == 0 {
                     // 空库不是错误,是新装的常态 —— 说清楚下一步会发生什么,别摆一排 0、也别画一条空比例条。
                     SettingsRawRow(insetToText: true, icon: "music.note.list") {
-                        Text(L10n.t("尚未缓存任何歌词。播放歌曲后，Lyrimuse 会自动搜索并保存歌词"))
+                        Text(L10n.t("尚未缓存任何歌词。播放歌曲后，Cantilena 会自动搜索并保存歌词"))
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)

@@ -509,11 +509,15 @@ func checkAudioAlignMemory() {
         let url = tmp.appendingPathComponent("offsets.json")
         let store = AlignOffsetStore(url: url, synchronous: true)
         let track = AlignOffsetStore.trackID(entryKey: "artist|title|album", identityKey: "t|a|b")
-        let lyricsA = AlignOffsetMemory.lyricsVersion(ttmlSHA256: sha, lines: [])
-        let lyricsB = AlignOffsetMemory.lyricsVersion(ttmlSHA256: String(repeating: "cd", count: 32), lines: [])
-        expectEqual(AlignOffsetMemory.lyricsVersion(ttmlSHA256: nil, lines: [(1000, "合成")]) !=
-                    AlignOffsetMemory.lyricsVersion(ttmlSHA256: nil, lines: [(1200, "合成")]), true,
-                    "音频对齐 偏移记录: 没有 TTML 时歌词版本按各行起点和正文的指纹,时间改了就不一样")
+        let lyricsA = AlignOffsetMemory.lyricsVersion(ttmlSHA256: sha, lineStartsMs: [3000, 7000])
+        let lyricsB = AlignOffsetMemory.lyricsVersion(ttmlSHA256: String(repeating: "cd", count: 32), lineStartsMs: [3000, 7000])
+        expectEqual(lyricsA != lyricsB, true, "音频对齐 偏移记录: 聚合过的条目按 TTML 的 sha256 认歌词版本(引擎改写了 TTML 就是新的一版)")
+        expectEqual(AlignOffsetMemory.lyricsVersion(ttmlSHA256: nil, lineStartsMs: [1000, 5000]) !=
+                    AlignOffsetMemory.lyricsVersion(ttmlSHA256: nil, lineStartsMs: [1200, 5000]), true,
+                    "音频对齐 偏移记录: 只有 LRC / YRC 行时按行时间签名认歌词版本,哪一行起点变了就是新的一版")
+        expectEqual(AlignOffsetMemory.lyricsVersion(ttmlSHA256: "", lineStartsMs: [1000, 5000]),
+                    AlignOffsetMemory.timingVersion([1000, 5000]),
+                    "音频对齐 偏移记录: 行时间签名只看各行起点(只改了字、译文的同一版照样认得)")
         // 第一次:此刻歌词偏移(全局 + 播放器 + 单曲)= +200 ms,实时估出会话修正 +320 ms → 文本比声音晚 520 ms。
         let measured = AlignOffsetMemory.textOffset(correctionMs: 320, priorOffsetMs: 200)
         expectEqual(measured, 520, "音频对齐 偏移记录: 存跟用户偏移无关的「文本 − 音频」= 会话修正 + 当时的歌词偏移")

@@ -14,7 +14,7 @@ private let logger = Logger(subsystem: "io.github.ding113.cantilena", category: 
 /// **进程级**的(`.process` scope)——不写进系统 Font Book,不用管理员权限,卸载 App 也不会
 /// 在用户系统里留下孤儿字体;代价是每次启动都要重新注册一遍(`registerAll()`),这一步必须
 /// 赶在 `AppSettings.shared` 第一次被访问**之前**——`AppSettings.init()` 末尾会用当前的
-/// `fontFamilyName` 算一遍 `mainFont` 等派生字体(`recomputeFonts()`),这时如果自定义字体
+/// `notchFontFamilyName` 算一遍灵动岛的派生字体(`recomputeNotchFonts()`),这时如果自定义字体
 /// 还没注册,`NSFontManager` 找不到那个族名,会静默落回系统字体,直到下一次设置变动才会
 /// 纠正过来。调用点在 `AppDelegate.applicationDidFinishLaunching` 最前面。
 ///
@@ -148,9 +148,8 @@ final class CustomFontStore: ObservableObject {
                 return
             }
             let settings = AppSettings.shared
-            let reset = [settings.fontFamilyName, settings.notchFontFamilyName, settings.menuBarLyricsFontFamily,
+            let reset = [settings.notchFontFamilyName, settings.menuBarLyricsFontFamily,
                          settings.lyricsWindowFontFamily].filter { $0 == font.familyName }.count
-            if settings.fontFamilyName == font.familyName { settings.fontFamilyName = "" }
             if settings.notchFontFamilyName == font.familyName { settings.notchFontFamilyName = "" }
             if settings.menuBarLyricsFontFamily == font.familyName { settings.menuBarLyricsFontFamily = "" }
             if settings.lyricsWindowFontFamily == font.familyName { settings.lyricsWindowFontFamily = "" }

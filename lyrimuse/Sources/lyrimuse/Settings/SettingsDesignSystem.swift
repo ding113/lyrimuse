@@ -497,16 +497,12 @@ private struct SettingsPageColumnLayout: Layout {
 struct SettingsPage<Content: View>: View {
     let title: String
     var subtitle: String?
-    // 只有"关于"页用得到:标题上方再压一张大图(App 图标)。做成可选参数而不是让"关于"页
-    // 自己另搭一套页面容器,是为了让它跟其余几页共用同一份背景色/边距/滚动行为。
-    var heroImage: NSImage?
-    var heroSize: CGFloat = 88
-    /// 要不要画页内那块大标题(标题 + 副标题 + 可选 hero 图)。
+    /// 要不要画页内那块大标题(标题 + 副标题)。
     ///
     /// 加:窗口标题栏本来就写着「设置 – 歌词显示」,
     /// 页内再来一遍 22pt 大标题是同一句话说两遍;而「歌词显示」那一页顶着一块接近真实尺寸的
-    /// 编辑台,纵向每一分都金贵。做成开关而不是直接删掉 header —— 别的页(尤其「关于」那页要
-    /// 压 App 图标)仍然靠它,而且这是页面容器的通用能力,不该为一页写死。
+    /// 编辑台,纵向每一分都金贵。做成开关而不是直接删掉 header —— 别的页仍然靠它,
+    /// 而且这是页面容器的通用能力,不该为一页写死。
     var showsHeader: Bool = true
     @ViewBuilder let content: () -> Content
 
@@ -543,12 +539,6 @@ struct SettingsPage<Content: View>: View {
     @ViewBuilder
     private var header: some View {
         VStack(spacing: 6) {
-            if let heroImage {
-                Image(nsImage: heroImage)
-                    .resizable()
-                    .frame(width: heroSize, height: heroSize)
-                    .padding(.bottom, 2)
-            }
             Text(title)
                 .font(.system(size: 22, weight: .bold))
                 .multilineTextAlignment(.center)
@@ -598,8 +588,8 @@ struct SettingsPageWithStickyHeader<Header: View, Page: View>: View {
 // 跟 SettingsPage 完全同一套背景/边距/卡片列宽度/滚动,但页头由调用方自己给。
 //
 // "账号"那几页需要它:它们的页头是一个彩色图标徽标,而 Last.fm 那一个徽标是位图
-// (见 accountIconBadge —— 它不是 SF Symbol,没法用 SettingsPage 的 title/subtitle/
-// heroImage 三件套表达)。与其把 SettingsPage 的参数扩成一堆互斥的可选项,不如另开一个
+// (见 accountIconBadge —— 它不是 SF Symbol,没法用 SettingsPage 的 title/subtitle
+// 表达)。与其把 SettingsPage 的参数扩成一堆互斥的可选项,不如另开一个
 // 只换页头、其余全部共用的容器。
 struct SettingsPageCustomHeader<Header: View, Content: View>: View {
     @ViewBuilder let header: () -> Header
@@ -1337,7 +1327,7 @@ extension SettingsRow where Trailing == EmptyView {
 
 // MARK: - 整行可点的入口行
 
-/// 整行可点的一行(关于页「更新与帮助」、软件更新页「本版更新内容」):行尾「›」= 在设置里翻页,「↗」= 在设置外打开,
+/// 整行可点的一行(软件更新页「本版更新内容」):行尾「›」= 在设置里翻页,「↗」= 在设置外打开,
 /// 悬停时整行淡灰。
 ///
 /// 整行用 `onTapGesture` 而不是包一个 Button:`accessory` 里还可能有自己的按钮(反馈问题那颗邮件图标),
@@ -1550,8 +1540,7 @@ struct SettingsRawRow<Content: View>: View {
 /// ScrollView 在收到"高度不限"的提议时按内容自身高度返回,所以内容少的时候浮层仍然
 /// 贴着内容、不会恒定撑满 460。
 ///
-/// (从 OverlayStyleSettingsRows.swift 里那个 `private struct
-///  OverlayStylePopoverShell` 提到这里并去掉 Overlay 前缀 —— 灵动岛那一段的编辑台
+/// (原先是旧悬浮歌词设置行里的私有浮层外壳,提到这里并去掉 Overlay 前缀 —— 灵动岛那一段的编辑台
 ///  也有两个浮层,再复制一份外壳就意味着同一个窗口里两种浮层的宽度上限/高度上限/
 ///  标题排版会各自漂。这是设置页的通用外壳,不是悬浮歌词专属。)
 struct SettingsPopoverShell<Content: View>: View {
@@ -2018,7 +2007,7 @@ struct SteppedSlider: View {
         // 一动才落到栅格 —— 跟原生带步长时的行为一致,不在渲染时偷偷改用户的设置。
         //
         // set 里只做量化,**不加相等守卫**:守卫是各调用点自己的事(它们的 set 里有各自的
-        // 副作用要防 —— 比如 fontSize 的 didSet 会 recomputeFonts 一写五发)。这里再加一层
+        // 副作用要防 —— 比如灵动岛字号的 didSet 会重算一整套字体)。这里再加一层
         // 会读一次 wrappedValue,而有的调用点的 get 是现算的(灵动岛读数走
         // `effectiveWidth`),多读一次不等价。
         Slider(value: Binding(

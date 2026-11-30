@@ -137,6 +137,72 @@ func runFloatingLyricsChecks() {
                     "悬浮歌词设置: 调参文件能改下一句和最多折行")
     }
 
+    // ---- 译文、读音、下一句的大小:相对主句字号的比例(08 章 §10) ----
+    do {
+        let base = StageParameterSet().overlay
+        expectEqual([FloatingLyricsStyle.defaultTranslationScale, FloatingLyricsStyle.defaultTransliterationScale,
+                     FloatingLyricsStyle.defaultNextLineScale],
+                    [base.translationFontScale, base.transliterationFontScale, base.overlay.nextLineScale],
+                    "悬浮歌词字号: 译文、读音、下一句的默认比例就是参数表原来写死的值(0.62 / 0.58 / 0.7)")
+        let defaults = FloatingLyricsStyle().applied(to: base)
+        expectEqual([defaults.translationFontScale, defaults.transliterationFontScale, defaults.overlay.nextLineScale,
+                     defaults.overlay.capacityEm],
+                    [base.translationFontScale, base.transliterationFontScale, base.overlay.nextLineScale, base.overlay.capacityEm],
+                    "悬浮歌词字号: 默认设置叠上去,三个比例和面板容量逐位不变(老用户看到的字和面板高度不变)")
+        var style = FloatingLyricsStyle()
+        style.translationScale = 0.8
+        style.transliterationScale = 0.5
+        style.nextLineScale = 0.9
+        let p = style.applied(to: base)
+        expectEqual([p.translationFontScale, p.transliterationFontScale, p.overlay.nextLineScale], [0.8, 0.5, 0.9],
+                    "悬浮歌词字号: 三个比例照设置叠上去(译文、读音的字号按它们定,预览行按下一句的比例缩放)")
+        let grown = base.overlay.capacityEm * (1 + 0.8 + 0.5 + 0.9) / (1 + 0.62 + 0.58 + 0.7)
+        expectEqual(abs(p.overlay.capacityEm - grown) < 1e-9, true, "悬浮歌词字号: 调大了面板按「主句 + 译文 + 读音 + 下一句」的总高照比例加高")
+        var small = FloatingLyricsStyle()
+        small.translationScale = 0.4
+        small.transliterationScale = 0.4
+        small.nextLineScale = 0.4
+        expectEqual(small.applied(to: base).overlay.capacityEm, base.overlay.capacityEm, "悬浮歌词字号: 调小了面板不跟着变矮(只增不减)")
+        var wild = FloatingLyricsStyle()
+        wild.translationScale = 5
+        wild.transliterationScale = .nan
+        wild.nextLineScale = 0.1
+        let w = wild.applied(to: base)
+        expectEqual([w.translationFontScale, w.transliterationFontScale, w.overlay.nextLineScale],
+                    [1, FloatingLyricsStyle.defaultTransliterationScale, 0.4], "悬浮歌词字号: 夹进 40%…100%,不是有限数时用默认值")
+        expectEqual([FloatingLyricsStyle.defaultTranslationScale, FloatingLyricsStyle.defaultTransliterationScale,
+                     FloatingLyricsStyle.defaultNextLineScale].map { FloatingLyricsStyle.secondaryScale(percent: $0 * 100) == $0 },
+                    [true, true, true], "悬浮歌词字号: 默认比例在滑杆 2% 的格子上,读出来再存回去逐位相等(碰一下滑杆不会改掉默认值)")
+        expectEqual(FloatingLyricsStyle.secondaryScale(percent: 73.1), 0.74, "悬浮歌词字号: 滑杆值吸到最近的 2%")
+
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        func src(_ rel: String) -> String {
+            (try? String(contentsOf: sources.appendingPathComponent(rel), encoding: .utf8)) ?? ""
+        }
+        let setParameters = sourceBody("func setParameters(_ p: StageSurfaceParameters) {", in: src("lyrimuse/LyricsStage/StageOverlayScene.swift"))
+        expectEqual([sourceHas(setParameters, "liveOnly.overlay.nextLineScale = params.overlay.nextLineScale"),
+                     sourceHas(setParameters, "liveOnly.overlay.capacityEm = params.overlay.capacityEm"),
+                     setParameters.contains("liveOnly.translationFontScale"), setParameters.contains("liveOnly.transliterationFontScale")],
+                    [true, true, false, false],
+                    "悬浮歌词字号: 下一句比例、面板容量每帧现读不重建;译文、读音要重新栅格化,跟字号一样重建(设置页滑杆节流提交)")
+        let controller = src("lyrimuse/LyricsStage/FloatingLyricsController.swift")
+        expectEqual(["settings.$floatingLyricsTranslationScale", "settings.$floatingLyricsTransliterationScale",
+                     "settings.$floatingLyricsNextLineScale", "translationScale: s.floatingLyricsTranslationScale",
+                     "transliterationScale: s.floatingLyricsTransliterationScale", "nextLineScale: s.floatingLyricsNextLineScale"]
+                        .allSatisfy { sourceHas(controller, $0) }, true,
+                    "悬浮歌词字号: 三项设置接进样式,改了当场换参数(真悬浮歌词和设置页预览读同一份)")
+        let appSettings = src("lyrimuse/Settings/AppSettings.swift")
+        let config = src("lyrimuse/Settings/ConfigPortability.swift")
+        expectEqual([["?? FloatingLyricsStyle.defaultTranslationScale", "?? FloatingLyricsStyle.defaultTransliterationScale",
+                      "?? FloatingLyricsStyle.defaultNextLineScale"].allSatisfy { sourceHas(appSettings, $0) },
+                     ["floatingLyricsTranslationScale", "floatingLyricsTransliterationScale", "floatingLyricsNextLineScale"]
+                        .contains { config.contains($0) }],
+                    [true, false], "悬浮歌词字号: AppSettings 的兜底值就是 Core 的默认比例;三个键随配置导出(np: 前缀,不在机器专属名单里)")
+        expectEqual(sourceHas(src("lyrimuse/LyricsStage/FloatingLyricsPreview.swift"),
+                              "(\"v1\", L10n.t(\"这里是一句歌词示例\"), nil, L10n.t(\"这里是读音示例\"))"), true,
+                    "设置页预览: 第三句带读音、不带译文,默认「无译文时」也露出下一句,三种大小在预览里都看得到")
+    }
+
     // ---- 接线契约 ----
     do {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

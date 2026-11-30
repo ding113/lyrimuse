@@ -139,7 +139,7 @@ public enum NotificationPlatform: String, CaseIterable, Identifiable, Codable {
         case .ntfy:
             return L10n.t("在手机或电脑上安装 ntfy，订阅一个他人难以猜到的主题名，然后将主题地址（如 https://ntfy.sh/你的主题）填入此处。使用自建服务器时填写其地址")
         case .webhook:
-            return L10n.t("Lyrimuse 将向此地址 POST 一段 JSON，包含 app、event（如 weekly_digest）、title、body、sent_at，适用于对接 Home Assistant、n8n 或自建服务")
+            return L10n.t("Cantilena 将向此地址 POST 一段 JSON，包含 app、event（如 weekly_digest）、title、body、sent_at，适用于对接 Home Assistant、n8n 或自建服务")
         }
     }
 

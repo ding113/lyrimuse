@@ -154,25 +154,6 @@ public enum LyricsWindowDepth {
     }
 }
 
-/// 列表歌词按「卡拉OK效果」开关取哪份行(灵动岛展开时的多行歌词用;原先也给旧歌词窗口用)。
-public enum MiniLyricsSelection {
-    /// 「卡拉OK效果」关着时每行压成整行(去掉逐字和逐词读音,背景人声留着),id、时间、译文、读音不变;开着原样返回
-    /// (见 07 章决策 116)。
-    public static func lines(_ lines: [LyricsWindowLine], karaoke: Bool) -> [LyricsWindowLine] {
-        karaoke ? lines : lines.map { LyricsWindowLine(id: $0.id, timeMs: $0.timeMs, line: lineLevelKeepingBackground($0.line)) }
-    }
-
-    /// 压成整行,但背景人声留着:歌词窗口完整尺寸照样显示它,整行形态下整句静态画(07 章决策 163)。
-    /// `lineLevel` 本身不带背景人声,别的展示面不画它。
-    public static func lineLevelKeepingBackground(_ line: SyncedLyricLine) -> SyncedLyricLine {
-        let flat = line.lineLevel
-        guard let background = line.backgroundWords, flat.backgroundWords == nil else { return flat }
-        return SyncedLyricLine(romanization: flat.romanization, translation: flat.translation, mainText: flat.mainText,
-                               words: nil, wordGroups: nil, side: flat.side, plainText: flat.plainText,
-                               backgroundWords: background, backgroundRomanization: line.backgroundRomanization)
-    }
-}
-
 /// Apple Music 式 vibrancy 的亮度档:次级文字用背景色相的亮化低饱和版,亮度按元素档位给,
 /// 再保证跟背景的亮度差。
 public enum AMVibrancy {

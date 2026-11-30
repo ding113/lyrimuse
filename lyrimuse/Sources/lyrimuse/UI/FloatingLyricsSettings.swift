@@ -8,8 +8,7 @@ import SwiftUI
 // 总开关和快捷键 → 文字 → 排版 → 内容 → 位置 → 自动隐藏 → OBS。每一项改了当场生效(控制器订阅 AppSettings、叠到参数表上,
 // `FloatingLyricsStyle.applied(to:)`),预览读的是同一份参数。
 //
-// 只放新引擎真正认的项。旧悬浮歌词那一大套样式(主题、字体、颜色、描边、背景卡片……)现在只给 OBS 输出用,收在「OBS」组的
-// 「OBS 输出样式」里(同一套 `OverlayStyleSettingsRows`)。
+// 只放新引擎真正认的项。OBS 输出也是这条管线画的(15 章):悬浮歌词样式跟这一页的设置走,没有单独的「OBS 输出样式」。
 
 /// 几项设置的选项文字(设置页、菜单栏面板共用)。
 enum FloatingLyricsLabels {
@@ -57,10 +56,9 @@ struct FloatingLyricsSettingsSection: View {
     @State private var spacingThrottle = SliderCommitThrottle()
     @State private var widthThrottle = SliderCommitThrottle()
     @State private var unsungThrottle = SliderCommitThrottle()
-    @State private var obsWidthThrottle = SliderCommitThrottle()
-    @State private var showsObsStyle = false
-    /// 设置搜索命中「OBS 输出样式」里的行时的"该展开了"信号(Settings/SettingsSearch.swift)。
-    @Environment(\.settingsSearchPendingDrawer) private var pendingSearchDrawer
+    @State private var translationScaleThrottle = SliderCommitThrottle()
+    @State private var transliterationScaleThrottle = SliderCommitThrottle()
+    @State private var nextLineScaleThrottle = SliderCommitThrottle()
 
     private var backdrop: FloatingLyricsPreviewBackdrop { FloatingLyricsPreviewBackdrop(rawValue: backdropRaw) ?? .photo }
 
@@ -92,26 +90,17 @@ struct FloatingLyricsSettingsSection: View {
                         Toggle("", isOn: $settings.overlayHideInFullScreen)
                     }
                 }
-                SettingsGroupCard(title: L10n.t("OBS")) { obsRows }
+                SettingsGroupCard(title: L10n.t("OBS")) { OverlayObsSettingsRows() }
             }
             .background { LastfmGlassGlow() }
         }
         .onAppear {
-            expandForSearchIfNeeded()
             screenRecording.refresh()
         }
-        .onChange(of: pendingSearchDrawer) { _, _ in expandForSearchIfNeeded() }
         // 用户可能切去系统设置开了屏幕录制,切回来重读。
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             screenRecording.refresh()
         }
-    }
-
-    /// 搜到「OBS 输出样式」里的行时展开它(那一块默认折叠,不展开的话高亮的行不在屏上)。
-    private func expandForSearchIfNeeded() {
-        guard pendingSearchDrawer == .overlay else { return }
-        if !showsObsStyle { withAnimation(.settingsCardReveal) { showsObsStyle = true } }
-        SettingsSearchRouter.shared.consumeDrawer(.overlay)
     }
 
     // MARK: - 预览
@@ -145,6 +134,42 @@ struct FloatingLyricsSettingsSection: View {
                 range: FloatingLyricsStyle.fontSizeRange, step: 1,
                 editing: { fontThrottle.editingChanged($0, commit: commitFontSize) },
                 readout: { String(format: L10n.t("%@pt"), "\(Int($0))") }, widest: StableReadout.points(64))
+        }
+        // 译文、读音、下一句的大小:相对主句字号的百分比,旁边是按此刻主句字号折算出的点数。对应的那一项关着时这一行不在
+        // (设置搜索按 `SettingsSearchCatalog.rowGates` 落到「译文」「读音」「下一句」那一行)。说明写成字面量:功能清单
+        // (scripts/gen-feature-list.py)只认调用点上的 `help:` 字面量。
+        if settings.overlayShowTranslation {
+            CardDivider()
+            SettingsRow(icon: "character.book.closed", title: L10n.t("译文字号"), help: L10n.t("占「字号」的百分比，后面是折算出的大小；调「字号」时跟着一起变")) {
+                sliderControl(value: Binding(
+                    get: { translationScaleThrottle.value(or: settings.floatingLyricsTranslationScale * 100) },
+                    set: { translationScaleThrottle.update($0, commit: commitTranslationScale) }),
+                    range: secondaryScalePercentRange, step: FloatingLyricsStyle.secondaryScalePercentStep,
+                    editing: { translationScaleThrottle.editingChanged($0, commit: commitTranslationScale) },
+                    readout: secondarySizeReadout, widest: secondarySizeWidest)
+            }
+        }
+        if settings.overlayShowRomanization {
+            CardDivider()
+            SettingsRow(icon: "character.phonetic", title: L10n.t("读音字号"), help: L10n.t("占「字号」的百分比，后面是折算出的大小；调「字号」时跟着一起变")) {
+                sliderControl(value: Binding(
+                    get: { transliterationScaleThrottle.value(or: settings.floatingLyricsTransliterationScale * 100) },
+                    set: { transliterationScaleThrottle.update($0, commit: commitTransliterationScale) }),
+                    range: secondaryScalePercentRange, step: FloatingLyricsStyle.secondaryScalePercentStep,
+                    editing: { transliterationScaleThrottle.editingChanged($0, commit: commitTransliterationScale) },
+                    readout: secondarySizeReadout, widest: secondarySizeWidest)
+            }
+        }
+        if settings.floatingLyricsNextLine != .off {
+            CardDivider()
+            SettingsRow(icon: "text.line.last.and.arrowtriangle.forward", title: L10n.t("下一句字号"), help: L10n.t("占「字号」的百分比，后面是折算出的大小；调「字号」时跟着一起变")) {
+                sliderControl(value: Binding(
+                    get: { nextLineScaleThrottle.value(or: settings.floatingLyricsNextLineScale * 100) },
+                    set: { nextLineScaleThrottle.update($0, commit: commitNextLineScale) }),
+                    range: secondaryScalePercentRange, step: FloatingLyricsStyle.secondaryScalePercentStep,
+                    editing: { nextLineScaleThrottle.editingChanged($0, commit: commitNextLineScale) },
+                    readout: secondarySizeReadout, widest: secondarySizeWidest)
+            }
         }
         CardDivider()
         SettingsRow(icon: "arrow.up.and.down.text.horizontal", title: L10n.t("行距")) {
@@ -291,65 +316,6 @@ struct FloatingLyricsSettingsSection: View {
         }
     }
 
-    // MARK: - OBS
-
-    /// OBS 输出(浏览器源)那一组照旧;它的样式是原来悬浮歌词那一套,收在下面「OBS 输出样式」里(默认折叠)。
-    @ViewBuilder private var obsRows: some View {
-        OverlayObsSettingsRows()
-        CardDivider()
-        Button {
-            withAnimation(.settingsCardReveal) { showsObsStyle.toggle() }
-        } label: {
-            HStack(spacing: SettingsRowMetrics.iconTextSpacing) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(showsObsStyle ? 90 : 0))
-                    .frame(width: SettingsRowMetrics.iconWidth, alignment: .center)
-                Text(L10n.t("OBS 输出样式"))
-                    .font(.system(size: 13))
-                Spacer(minLength: 12)
-                if !showsObsStyle {
-                    AllSettingsGroupNames([L10n.t("主题"), L10n.t("字体"), L10n.t("颜色"), L10n.t("内容"), L10n.t("排版")])
-                }
-            }
-            .padding(.horizontal, SettingsRowMetrics.horizontalPadding)
-            .padding(.vertical, SettingsRowMetrics.verticalPadding)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.glassRow)
-        .accessibilityValue(showsObsStyle ? L10n.t("已展开") : L10n.t("已折叠"))
-        if showsObsStyle {
-            SettingsRowGroupStack {
-                SettingsRowGroup(title: L10n.t("主题")) { OverlayThemeSettingsRows() }
-                SettingsRowGroup(title: L10n.t("字体")) { OverlayTypeSettingsRows() }
-                SettingsRowGroup(title: L10n.t("颜色")) { OverlayColorSettingsRows() }
-                SettingsRowGroup(title: L10n.t("内容")) { OverlayContentSettingsRows() }
-                SettingsRowGroup(title: L10n.t("排版")) {
-                    OverlayLayoutSettingsRows()
-                    CardDivider()
-                    obsWidthRow
-                }
-            }
-        }
-    }
-
-    private var obsWidthRow: some View {
-        SettingsRow(icon: "arrow.left.and.right", title: L10n.t("宽度")) {
-            HStack(spacing: 8) {
-                SteppedSlider(value: Binding(
-                    get: { obsWidthThrottle.value(or: settings.overlayWidth) },
-                    set: { obsWidthThrottle.update($0, commit: commitObsWidth) }
-                ), in: OverlayStyleWidth.range, step: 10,
-                   onEditingChanged: { obsWidthThrottle.editingChanged($0, commit: commitObsWidth) })
-                .frame(width: 150)
-                StableReadout(text: String(format: L10n.t("%@pt"), "\(Int(obsWidthThrottle.value(or: settings.overlayWidth)))"),
-                              widest: StableReadout.points(OverlayStyleWidth.range.upperBound), font: nil, minWidth: 46)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
     // MARK: - 滑杆
 
     private func sliderControl(value: Binding<Double>, range: ClosedRange<Double>, step: Double,
@@ -377,10 +343,37 @@ struct FloatingLyricsSettingsSection: View {
         if fraction != settings.floatingLyricsMaxWidth { settings.floatingLyricsMaxWidth = fraction }
     }
 
-    /// OBS 输出宽度:同旧编辑台那根,吸到 `OverlayStyleWidth` 的步长再写。
-    private func commitObsWidth(_ v: Double) {
-        let snapped = OverlayStyleWidth.snapped(v)
-        if snapped != settings.overlayWidth { settings.overlayWidth = snapped }
+    // MARK: - 译文、读音、下一句的大小
+
+    /// 滑杆按百分比走(40…100),一格 2%(`FloatingLyricsStyle.secondaryScalePercentStep`)。
+    private var secondaryScalePercentRange: ClosedRange<Double> {
+        (FloatingLyricsStyle.secondaryScaleRange.lowerBound * 100)...(FloatingLyricsStyle.secondaryScaleRange.upperBound * 100)
+    }
+
+    /// 读数「62% · 19pt」:点数按此刻的主句字号折算。
+    private func secondarySizeReadout(_ percent: Double) -> String {
+        let points = Int((settings.floatingLyricsFontSize * percent / 100).rounded())
+        return "\(Int(percent.rounded()))% · " + String(format: L10n.t("%@pt"), "\(points)")
+    }
+
+    private var secondarySizeWidest: String {
+        "100% · " + String(format: L10n.t("%@pt"), "64")
+    }
+
+    // 吸到 2% 一格再换成比例(`FloatingLyricsStyle.secondaryScale(percent:)`),值没变就不写。
+    private func commitTranslationScale(_ v: Double) {
+        let scale = FloatingLyricsStyle.secondaryScale(percent: v)
+        if scale != settings.floatingLyricsTranslationScale { settings.floatingLyricsTranslationScale = scale }
+    }
+
+    private func commitTransliterationScale(_ v: Double) {
+        let scale = FloatingLyricsStyle.secondaryScale(percent: v)
+        if scale != settings.floatingLyricsTransliterationScale { settings.floatingLyricsTransliterationScale = scale }
+    }
+
+    private func commitNextLineScale(_ v: Double) {
+        let scale = FloatingLyricsStyle.secondaryScale(percent: v)
+        if scale != settings.floatingLyricsNextLineScale { settings.floatingLyricsNextLineScale = scale }
     }
 
     private func commitUnsung(_ v: Double) {

@@ -80,7 +80,7 @@ public enum LyricShareCard {
         let base = [title, artist].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             .joined(separator: " - ")
         let cleaned = String(base.map { "/:\\".contains($0) ? " " : $0 })
-        return (cleaned.isEmpty ? "Lyrimuse" : cleaned) + ".png"
+        return (cleaned.isEmpty ? LyrimuseIdentity.displayName : cleaned) + ".png"
     }
 
     private static func trimmed(_ s: String?) -> String? {

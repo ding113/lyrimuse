@@ -152,8 +152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ClosedWindowContent.installDeferredReleaseTriggers()
         // 必须是这个函数里第一个碰 AppSettings 的事之前:CustomFontStore.shared 的 init
         // 会把用户导入的字体注册进 Core Text(进程级,每次启动都要重新注册一遍)。下面一行
-        // 就会第一次访问 AppSettings.shared,而它的 init() 末尾会用 fontFamilyName 算一遍
-        // mainFont(recomputeFonts()) —— 这时如果自定义字体还没注册,NSFontManager 找不到
+        // 就会第一次访问 AppSettings.shared,而它的 init() 末尾会用 notchFontFamilyName 算一遍
+        // 灵动岛的派生字体(recomputeNotchFonts()) —— 这时如果自定义字体还没注册,NSFontManager 找不到
         // 那个族名,会静默落回系统字体,直到下一次设置变动才纠正过来。见 CustomFontStore 头注。
         _ = CustomFontStore.shared
         // 「开机启动」默认是开的(见 AppSettings.init),但那处赋值不触发 didSet,系统层面
@@ -567,7 +567,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return Date() < until
     }
 
-    // Cmd+Q / 菜单"退出 Lyrimuse"的正常退出路径。账号设置里的文本字段(Token/API Key 等)是防抖自动保存的,
+    // Cmd+Q / 菜单"退出 Cantilena"的正常退出路径。账号设置里的文本字段(Token/API Key 等)是防抖自动保存的,
     // 用户刚打完字就立刻 Cmd+Q 的话,防抖计时器根本没机会触发,那次编辑会随着进程退出彻底丢失;SwiftUI 的
     // .onDisappear 也不保证在进程被终止时对每个视图都执行一遍。所以真正退出前先同步检查 ConfigStore 是否还有
     // 没保存的改动(isDirty)、遥测记账有没有没落盘的(攒着延后写的布局上限次数,14 章决策 209):都没有就直接放行,

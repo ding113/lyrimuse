@@ -154,6 +154,65 @@ func runBackdropPulseTests() {
         expectEqual(abs(s - 10.1) < 1e-9, true, "脉冲时间线: 帧号按采样率折到秒(锚点 + 帧数差 / 采样率)")
         let now = BassPulseHostClock.now
         expectEqual(abs(BassPulseHostClock.seconds(mach_absolute_time()) - now) < 0.5, true, "脉冲时间线: 主机时间折秒跟现在对得上")
+        expectEqual(BassPulseTimeline.defaultCapacity, 960, "脉冲时间线: 默认存 8 秒(调试状态的 recent 看最近 8 秒)")
+    }
+
+    // ---- 调试状态的 recent(`BassPulseRecentSummary`,只用于显示):按此刻过期、同一拍里冒两下只算一下、不齐不给拍速 ----
+    do {
+        typealias R = BassPulseRecentSummary
+        /// 每 1/120 秒一份响应,从 100 秒起。
+        func synth(_ seconds: Double, _ response: (Double) -> Double) -> [BassPulseTimeline.Entry] {
+            (0..<Int((seconds * 120).rounded())).map { i in
+                let t = Double(i) / 120
+                return BassPulseTimeline.Entry(time: 100 + t, response: response(t))
+            }
+        }
+        /// 起音那一下:从 height 线性落到 0,用 60 毫秒。
+        func bump(_ t: Double, at onset: Double, height: Double) -> Double {
+            let d = t - onset
+            return d >= 0 && d < 0.06 ? height * (1 - d / 0.06) : 0
+        }
+        // 120 BPM 的底鼓,每拍后 0.19 秒贝斯又冒一下:旧的读法数成两下,读出 313 BPM 那种数。
+        let doubled = synth(8) { t in
+            let beat = (t / 0.5).rounded(.down) * 0.5
+            return max(bump(t, at: beat, height: 1), bump(t, at: beat + 0.19, height: 0.7))
+        }
+        let a = R.make(doubled)
+        expectEqual([a.entries, a.peaks], [960, 16], "recent: 同一拍里底鼓、贝斯各冒一下只算一下(8 秒 16 拍)")
+        expectEqual(a.pulsesPerMinute.map { abs($0 - 120) < 0.5 } ?? false, true,
+                    "recent: 拍速读 120,不是 313(读到 \(a.pulsesPerMinute.map { String(format: "%.1f", $0) } ?? "nil"))")
+        expectEqual(a.medianInterval.map { abs($0 - 0.5) < 0.01 } ?? false, true, "recent: 间隔中位数 0.5 秒")
+        // 每四拍漏一拍(那一下没到阈值):漏拍那一下是两倍间隔,占少数,拍速照样读 120。
+        let missing = synth(8) { t in
+            let index = (t / 0.5).rounded(.down)
+            return bump(t, at: index * 0.5, height: Int(index) % 4 == 3 ? 0.4 : 1)
+        }
+        let b = R.make(missing)
+        expectEqual(b.peaks, 12, "recent: 漏掉的那几拍不算")
+        expectEqual(b.pulsesPerMinute.map { abs($0 - 120) < 0.5 } ?? false, true, "recent: 漏了几拍拍速还是 120")
+        // 间隔乱的不给拍速。
+        let onsets = [0.0, 0.35, 1.25, 1.85, 3.05, 3.5, 5.0, 5.7, 6.75]
+        let irregular = synth(8) { t in onsets.map { bump(t, at: $0, height: 1) }.max() ?? 0 }
+        let c = R.make(irregular)
+        expectEqual(c.peaks, onsets.count, "recent: 乱的那串每一下都数到")
+        expectEqual(c.pulsesPerMinute == nil && c.steadyShare < R.minimumSteadyShare, true, "recent: 间隔不齐不给拍速")
+        let short = R.make(synth(1.6) { t in bump(t, at: (t / 0.5).rounded(.down) * 0.5, height: 1) })
+        expectEqual(short.pulsesPerMinute == nil, true, "recent: 间隔不够 \(R.minimumIntervals) 个不给拍速")
+        let empty = R.make([])
+        expectEqual([empty.entries, empty.peaks], [0, 0], "recent: 没有响应时全空")
+        expectEqual(empty.medianInterval == nil && empty.pulsesPerMinute == nil && empty.steadyShare == 0 && empty.mean == 0
+                    && empty.max == 0, true, "recent: 没有响应时没有间隔、拍速和响应")
+        // 按此刻过期:声音停了(时间线不再进新的),8 秒之后就空了。
+        let timeline = BassPulseTimeline()
+        timeline.append(doubled)
+        // 时间线里是 100 ..< 108 秒;窗口取 (now − 8, now]。
+        let live = R.make(timeline: timeline, now: 107.995)
+        expectEqual([live.entries, live.peaks], [960, 16], "recent: 窗口按此刻截,刚停时还是最近 8 秒")
+        let fading = R.make(timeline: timeline, now: 111.995)
+        expectEqual([fading.entries, fading.peaks], [480, 8], "recent: 停了 4 秒只剩后一半")
+        let gone = R.make(timeline: timeline, now: 108 + R.window + 0.01)
+        expectEqual([gone.entries, gone.peaks], [0, 0], "recent: 停了 8 秒以后空了,不再挂着停之前的数")
+        expectEqual(gone.pulsesPerMinute == nil && gone.max == 0, true, "recent: 空了就没有拍速、没有响应")
     }
 
     // ---- 画面那一侧:跟帧率无关、平滑回落 ----
@@ -392,6 +451,8 @@ func runBackdropPulseTests() {
                      sourceHas(sourceBody("func snapshot() -> CGImage?", in: view), "updatePulse(at: now)")],
                     [true, true, true, true, true, true],
                     "随音乐律动(契约): 有脉冲时 60 fps、暂停后把回落画完、按显示时刻 − 输出延迟取结果、截图带上此刻的脉冲")
+        expectEqual(sourceHas(view, "BassPulseRecentSummary.make(timeline: meter.pulseTimeline, now: CACurrentMediaTime())"), true,
+                    "随音乐律动(契约): 调试状态的 recent 按此刻截,声音停了会过期")
         expectEqual([sourceHas(controller, "followsMusic: s.lyricsWindowBackgroundFollowsMusic"),
                      sourceHas(controller, "s.$lyricsWindowBackgroundFollowsMusic.map { _ in () }.eraseToAnyPublisher(),"),
                      sourceHas(controller, "window.backdrop.pulseMode = style.pulses && isLyricsWindow && RealAudioMeter.isSupported ? .liveAudio : .off"),
@@ -661,8 +722,14 @@ private func backdropPulseGPUChecks() {
         }
         let art = StageBackdropArtwork(side: side, rgba: rgba)
         let size = CGSize(width: 400, height: 260)
+        // 只看脉冲:模糊之后的网格扭曲(20-am-parity-backdrop.md §44)关掉、取整张模糊面,屏上的中心 / 四周就是放大的
+        // 中心 / 四周,不被扭曲和宽窗口的 80% 裁切挪开。
+        var unwarped = p
+        unwarped.meshWarpStrength = 0
+        unwarped.meshWarpLandscapeTextureScale = 1
+        unwarped.meshWarpPortraitTextureScale = 1
         func frame(_ pulse: Double) -> StageBackdropSnapshot.Image? {
-            guard let scene = try? StageBackdropScene(encoder: encoder, parameters: p) else { return nil }
+            guard let scene = try? StageBackdropScene(encoder: encoder, parameters: unwarped) else { return nil }
             scene.setArtwork(art, at: 0, animated: false)
             return try? StageBackdropSnapshot.render(scene: scene, viewSize: size, backingScale: 1, time: 12, now: 0, schemeMix: 1,
                                                      pulseScale: pulse)

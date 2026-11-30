@@ -17,8 +17,16 @@ enum AppMenuActions {
         AppActions.shared.onboardingRestartRequests.send()
     }
 
-    /// 跟设置「关于」页的「反馈问题」同一个入口,见 FeedbackReporter。
+    /// 「帮助」菜单那几项,主菜单和状态栏菜单共用(原在设置「关于」页,关于页精简时挪来,见 07 章)。反馈都走 FeedbackReporter。
     static func reportIssue() { FeedbackReporter.openNewIssue() }
+    static func emailFeedback() { FeedbackReporter.openEmail() }
+    static func openHelpForum() { FeedbackReporter.openHelpForum() }
+    static func openFeatureList() { FeedbackReporter.openFeatureList() }
+    /// 版权说明、第三方许可、开源许可证。GPLv3 §5(d):有交互界面的程序要留一处看得到版权和许可证的入口;关于页只剩图标、名字和
+    /// 版本号以后,这三项放在「帮助」菜单(怎么打开见 LegalNotices)。
+    static func openUsageNotice() { LegalNotices.openUsageNotice() }
+    static func openThirdPartyLicenses() { LegalNotices.openThirdPartyLicenses() }
+    static func openLicense() { LegalNotices.openLicense() }
 
     /// .accessory 策略下 Sparkle 弹出的检查更新界面得先手动激活 App,不然点了没反应(没有活跃窗口打底)。
     static func checkForUpdates() {
@@ -37,8 +45,8 @@ enum AppMenuActions {
     }
 }
 
-/// App 主菜单:「关于 Lyrimuse」翻到设置的关于页,下面跟着「检查更新…」(查到新版本时换成那一句);「帮助」只留
-/// 反馈问题、重新运行引导,跟状态栏菜单的「帮助」一样。
+/// App 主菜单:「关于 Cantilena」翻到设置的关于页,下面跟着「检查更新…」(查到新版本时换成那一句);「帮助」是反馈问题、
+/// 邮件反馈、使用求助、功能清单,版权说明、第三方许可、开源许可证,重新运行引导,跟状态栏菜单的「帮助」一样。
 /// 「窗口」菜单里打开歌词窗口用自己这一项(走 `openLyricsWindow`):歌词窗口是 AppKit 窗口(`StageLyricsWindowController`),
 /// 不是 SwiftUI 场景,不会被自动列进去。
 struct AppMainMenuCommands: Commands {
@@ -46,7 +54,7 @@ struct AppMainMenuCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
-            Button(L10n.t("关于 Lyrimuse")) { AppMenuActions.openAbout() }
+            Button(L10n.t("关于 Cantilena")) { AppMenuActions.openAbout() }
             if let update = updater.availableUpdate {
                 Button(AppMenuActions.updateTitle(update)) { AppMenuActions.openSoftwareUpdate() }
             } else {
@@ -58,6 +66,14 @@ struct AppMainMenuCommands: Commands {
         }
         CommandGroup(replacing: .help) {
             Button(L10n.t("反馈问题…")) { AppMenuActions.reportIssue() }
+            Button(L10n.t("邮件反馈")) { AppMenuActions.emailFeedback() }
+            Button(L10n.t("使用求助")) { AppMenuActions.openHelpForum() }
+            Button(L10n.t("功能清单")) { AppMenuActions.openFeatureList() }
+            Divider()
+            Button(L10n.t("版权说明")) { AppMenuActions.openUsageNotice() }
+            Button(L10n.t("第三方许可")) { AppMenuActions.openThirdPartyLicenses() }
+            Button(L10n.t("开源许可证")) { AppMenuActions.openLicense() }
+            Divider()
             Button(L10n.t("重新运行引导…")) { AppMenuActions.rerunOnboarding() }
         }
     }

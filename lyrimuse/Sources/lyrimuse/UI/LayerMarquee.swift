@@ -4,7 +4,7 @@ import QuartzCore
 import SwiftUI
 
 /// 图层版跑马灯:内容放进一个独立的 `NSHostingView`;滚动和两端渐隐各是一条 `CAKeyframeAnimation`,装好之后由渲染服务播,
-/// 主线程不参与(同 `LayerFloating`)。节奏、右端渐隐、「装得下就不动」、装得下时靠哪边、滚一遍停住都同 `MarqueeText`,
+/// 主线程不参与(同 `LayerLoop`)。节奏、右端渐隐、「装得下就不动」、装得下时靠哪边、滚一遍停住都同 `MarqueeText`,
 /// 左端渐隐随滚动长出来(07 章决策 114);周期见 `MarqueeCycle`。别换回 `MarqueeText`:进程里有 SwiftUI `ScrollView` 时,SwiftUI 的
 /// 逐帧动画每帧要完整渲染两次(07 章决策 99)。
 ///

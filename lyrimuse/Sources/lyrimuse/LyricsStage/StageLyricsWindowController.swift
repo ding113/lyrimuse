@@ -377,7 +377,7 @@ final class StageLyricsWindowController: NSObject, NSWindowDelegate, NSMenuDeleg
                           alignment: s.lyricsWindowLyricsAlignment == .center ? .center : .start,
                           fontFamily: s.lyricsWindowFontFamily, fontWeight: s.lyricsWindowFontWeight,
                           showTranslation: s.showTranslation, showTransliteration: s.showRomanization,
-                          depthBlur: s.lyricsWindowDepthBlur)
+                          depthBlur: s.lyricsWindowDepthBlur, prefersTransliteration: s.lyricsWindowPrefersTransliteration)
     }
 
     /// 左栏「播放器」那三项设置(`LyricsWindowPaneOptions`)。
@@ -404,6 +404,7 @@ final class StageLyricsWindowController: NSObject, NSWindowDelegate, NSMenuDeleg
             s.$showTranslation.map { _ in () }.eraseToAnyPublisher(),
             s.$showRomanization.map { _ in () }.eraseToAnyPublisher(),
             s.$lyricsWindowDepthBlur.map { _ in () }.eraseToAnyPublisher(),
+            s.$lyricsWindowPrefersTransliteration.map { _ in () }.eraseToAnyPublisher(),
             s.$lyricsWindowDynamicBackground.map { _ in () }.eraseToAnyPublisher(),
             s.$lyricsWindowBackgroundBrightness.map { _ in () }.eraseToAnyPublisher(),
             s.$lyricsWindowBackgroundFollowsMusic.map { _ in () }.eraseToAnyPublisher(),
@@ -460,6 +461,12 @@ final class StageLyricsWindowController: NSObject, NSWindowDelegate, NSMenuDeleg
         let isLyricsWindow = window.identifier?.rawValue == Self.identifier
         window.backdrop.pulseMode = style.pulses && isLyricsWindow && RealAudioMeter.isSupported ? .liveAudio : .off
         window.backdrop.pulseOverride = Self.acceptsDebugPulse(window, isLyricsWindow: isLyricsWindow) ? debugPulseOverride : nil
+        // 换歌时的起始转角(审计第 46 条):照原版,封面到货时按正在放的「歌手|歌名」定;放 TTML 夹具的调试舞台窗不跟真歌。
+        window.backdrop.trackSeedKeyProvider = { [weak window] in
+            guard window?.host.source is StageLiveSource else { return nil }
+            let s = LocalPlaybackSource.shared
+            return StageBackdropPhase.seedKey(artist: s.artist, title: s.title)
+        }
     }
 
     /// `debug/backdrop-pulse`:往测试窗的背景注入合成节拍(或当作开关开着读真实音频),nil = 交还给设置。窗口后开的也套上。
@@ -515,6 +522,10 @@ final class StageLyricsWindowController: NSObject, NSWindowDelegate, NSMenuDeleg
         let document = window?.host.source?.document ?? .empty
         let onSong = Self.currentSongActionable
         if onSong {
+            // 「喜欢」:左栏的星在播放控制隐藏时跟着藏(用户 2026-11-30),右键和「⋯」里留一份;播放器没有「喜欢」时不给。
+            if let favorited = p.isFavorited {
+                menu.addItem(item(L10n.t(favorited ? "取消喜欢" : "喜欢")) { PlaybackCoordinator.shared.toggleFavorited() })
+            }
             if LyricsMoreMenuModel.isAppleMusicPlayer {
                 let (title, artist, album) = (p.title, p.artist, p.album)
                 menu.addItem(item(L10n.t("前往专辑")) {

@@ -2,7 +2,7 @@
 
 悬浮歌词的弥散阴影原来是固定强度（`08-overlay-polish.md` §5、§9）：按最难的纯白底定的，暗底上多余，白底上刚够。这一篇把它接上实时取样：用 ScreenCaptureKit 读悬浮歌词背后那一小块屏幕，缩成几十 × 十几格的亮度网格，在内存里算读数，按读数定阴影倍数，带滞回和缓动地画上去。
 
-记的是：取样器怎么取、读数和策略、平滑、设置和登记、调试入口、可读性台标定的数和真机测试。标定用的图和原始数字在本机 scratchpad 的 `adaptive/`（不入库）。
+记的是：取样器怎么取、读数和策略、平滑、设置和登记、调试入口、可读性台标定的数和真机测试。脚本和标定数字在 `adaptive-shadow/`（入库，只有文字；标定时的图在本机 scratchpad，已随 scratchpad 清空，要看就用那里的脚本重出）。
 
 ## 1. 结论速览
 
@@ -17,9 +17,9 @@
 - **策略**：亮度 x = max(亮部, 平均)^(1/2.2) 查一条折线得基础倍数；暗底满是细碎亮点（终端、树叶缝里的天）时按纹理兜底；花底再给大范围那层多一点。
   - 纯黑 0.25×、50% 灰 0.71×、纯白 1.15×（标准那一档）。
 - **平滑**：变强马上、变弱要连着 0.9s 都说可以才降；差不到 0.05 的不理；临界阻尼弹簧缓过去（变强约 0.4s、变弱约 0.8s）。换句时读数区多半不变，不会跟着句子一闪一闪。
-- **可读性台**（26 种背景 × 9 个时刻，必读字 p10 边缘对比度最低值，§5）：
+- **可读性台**（25 种背景 × 9 个时刻，必读字 p10 边缘对比度最低值，§5）：
   - 标准：全过，最低 3.32（高频纹理），纯白 3.52 → **4.42**，50% 灰 5.56 → 4.20（阴影轻了，照样过）。
-  - 柔和：全过，最低 3.11；固定强度时纯白、白底文档、浅色界面、左白右黑、90% 灰五种不过（最低 2.37）。
+  - 柔和：全过，最低 3.11；固定强度时纯白、白底文档、浅色界面、高频纹理、左白右黑、90% 灰六种不过（最低 2.37）。
   - 加强：全过，最低 4.49。
   - 网格按面积平均和逐点取样两种缩法都跑了，都过。
 - **设置页预览**跟着变：预览背景切深色 / 浅色 / 照片时，阴影照真机那条路算、缓过去（预览读的是它自己画的背景，不读屏幕、不要权限）。
@@ -128,7 +128,7 @@
 
 ### 3.3 怎么标定的
 
-1. **两层一起乘 s 扫一遍**：s = 0.3…1.33，`--backgrounds all`（标准 6 种 + 标定用 20 种），9 个有必读字的时刻。按每种背景 p10 最低值，插出「过 3.0 / 过 3.3 要多少」（节选）：
+1. **两层一起乘 s 扫一遍**：s = 0.3…1.33，`--backgrounds all`（标准 6 种 + 标定用 19 种），9 个有必读字的时刻。按每种背景 p10 最低值，插出「过 3.0 / 过 3.3 要多少」（节选）：
 
    | 背景 | 读数 x | 过 3.0 | 过 3.3 |
    | --- | --- | --- | --- |
@@ -195,13 +195,13 @@ lyrimuse --lyrics-stage-render --surface bench --ttml <夹具> --time <秒> --ou
 ```
 
 - `--adaptive`：背景按取样器的样子缩成网格，场景照真机那条路算读数、定倍数，直接落位后再画。每行多打 `shadow=贴字,大范围` 和读数。
-- `--backgrounds calibration`：标定用的 20 种，都是程序画的、固定种子，「字」是随机小方块，没有任何真实内容：
+- `--backgrounds calibration`：标定用的 19 种，都是程序画的、固定种子，「字」是随机小方块，没有任何真实内容：
   - 12 级灰阶；
   - 深色代码编辑器、终端、白底文档、浅色界面；
   - 照片样的色块、树叶缝里的天；
   - 左白右黑。
 - `--policy`：换一份策略参数调参，键同 `AdaptivePolicy` 的属性名。
-- 扫参和汇总脚本在 scratchpad `adaptive/tools/`（`sweep.sh`、`summarize.py`、`summarize_adaptive.py`）。
+- 扫参和汇总脚本在 `adaptive-shadow/scripts/`（`sweep.sh`、`summarize.py`、`summarize_adaptive.py`、`stack.py`），数字在 `adaptive-shadow/results/`。
 
 ### 5.2 标准 6 种背景（9 个时刻里必读字 p10 的最低值；倍数是乘完「阴影」那一档的贴字 / 大范围那层）
 
@@ -229,7 +229,9 @@ lyrimuse --lyrics-stage-render --surface bench --ttml <夹具> --time <秒> --ou
 | 左白右黑 | 5.87 | 0.27–1.15 / 0.27–1.28 | 4.80 |
 | 90% 灰 | 4.51 | 1.08 | 4.03 |
 
-三档 × 两种缩法 × 26 种背景 × 9 个时刻全过。最低：柔和 3.11（90% 灰），标准 3.32（高频纹理），加强 4.49（终端）。对照图在 scratchpad `adaptive/sheets/`：每张从上到下是固定·标准、自适应·标准、固定·柔和、自适应·柔和。
+三档 × 两种缩法 × 25 种背景 × 9 个时刻全过，逐格的数在 `adaptive-shadow/results/final-bench.tsv`。最低：柔和 3.11（90% 灰），标准 3.32（高频纹理），加强 4.49（终端）。
+
+对照图（每张从上到下：固定·标准、自适应·标准、固定·柔和、自适应·柔和）当时拼在本机 scratchpad，已随 scratchpad 清空；要看就用 `sweep.sh` 跑出图、`stack.py` 重拼。
 
 ### 5.4 顺手发现
 
@@ -262,6 +264,7 @@ lyrimuse --lyrics-stage-render --surface bench --ttml <夹具> --time <秒> --ou
 | 遥测「改过的设置」 | `floatingLyricsAdaptiveShadow` |
 | ConfigPortability | 开关随配置导出（它不会自己请求授权，带去新机器只是那边也开着）；`np:screenRecordingEverGranted`、`np:screenRecordingRequested` 是这台机器的，不导出 |
 | README | 16 种语言的隐私段各加一句：开着这项、给了屏幕录制权限时读什么、像素只在内存里 |
+| 面板台账 | `quick-controls-ledger.json` 里两行都登记为「不加」（11-30 补登） |
 
 AppSettings 的默认值写成字面量 `?? true`：功能清单的生成脚本按字面量核默认值。selftest 核它和 Core 的 `FloatingLyricsStyle.defaultAdaptiveShadow` 一致。
 
@@ -302,18 +305,22 @@ AppSettings 的默认值写成字面量 `?? true`：功能清单的生成脚本�
 
 ### 8.2 真机
 
-（装机后补，见 §8.3。）
+还没跑（见文末「进度」）。跑完把 `results.tsv` 整理成一张表补在这里：每种背景开 / 关两行，p10、贴字 / 大范围倍数、读数（平均、亮部、纹理）；再记一笔正常取样那一下（`normal.txt`：在不在跑、帧数、帧间隔、读数）。
 
-### 8.3 自己复跑的步骤
+### 8.3 真机测试的步骤
 
-需要屏幕录制权限。自己开的背景窗和调试悬浮歌词都压在桌面以下，用户屏上看不见，不挪、不挡用户的窗口：
+脚本都在 `adaptive-shadow/scripts/`，说明见那里的 README。要已经装好、正在跑的 Cantilena，屏幕录制权限已给。
 
-1. 用 scratchpad `adaptive/tools/adaptive-onscreen.sh <输出目录> duet-overlap:3.5 long-notes-latin:4.0 cjk-mixed:12.0`。
-   - `debug/stage-overlay?…&invisible=1` 把悬浮歌词压到桌面以下（`WindowActivation.invisibleLevel`）。
-   - `adaptive/tools/bgwin2` 在它后面再低一层开背景窗（`BGWIN_LEVEL=桌面 − 3`）：纯黑、深色网页、深色代码、视频帧、两张照片、大理石、纹理、白网页、纯白。
-2. 每种背景先 `debug/overlay-backdrop?windows=<背景窗号>` 让真取样只读它，再 `adaptive=1`、`adaptive=0` 各等 3.2s，`debug/stage-capture` 截一张。输出 `results.tsv`（p10、倍数、读数）和 PNG。
-3. 收尾 `debug/overlay-backdrop?off=1`、`debug/stage-close`。悬浮歌词回到原来的开关、位置和数据源。
-4. 真实桌面（不限窗口）只看 `debug/state` 里 `running`、`frames`、读数在走，不截图。
+1. **装机**（需要的话）：拿 install 锁。装之前 `prefs.sh snapshot <仓库外的文件>` 记一份悬浮歌词的状态，装完再记一份，`prefs.sh compare` 比对：开关、各屏位置、家屏、锁定、几项自动隐藏、「阴影」那一档、「随背景自动调整」都要一致。
+2. **核对装着的是不是新代码**：`debug/state` 里有 `overlay.adaptiveShadow`；柔和档下喂 `debug/overlay-backdrop?mean=0.2&bright=0.9&texture=0.4`，`scene.effective` 贴字那层约 0.94 是定稿代码（底线封顶后），1.3 是封顶之前的。看完 `debug/overlay-backdrop?off=1`。
+3. **跑** `onscreen.sh <输出目录> duet-overlap:3.5 long-notes-latin:4.0 cjk-mixed:12.0`，脚本自己做下面这些：
+   - 编 `bgwin`，用 `make-backgrounds.py` 生成背景网页；
+   - `debug/stage-overlay?…&invisible=1` 把悬浮歌词压到桌面以下（`WindowActivation.invisibleLevel` = 桌面层 − 2），读它的 frame；
+   - `bgwin` 在它后面再低一层（桌面层 − 3）开背景窗，四周各多 40pt：纯黑、深色网页、深色代码、视频帧、系统自带的照片（`Sonoma.heic`，`.thumbnails` 里的 `The Beach`、`Tree`，在就用）、纹理、白网页、纯白。用户屏上什么都看不见，不挪、不挡用户的窗口，不放声音、不碰播放器；
+   - 每个时刻 × 每种背景：`debug/overlay-backdrop?windows=<背景窗号>` 让真取样只读这一扇，`adaptive=1`、`adaptive=0` 各等 3.2s，`debug/stage-capture` 截一张（只合成悬浮歌词和这扇背景窗）；
+   - 撤掉只读哪几扇窗，让取样器按正常那条路读 3 秒，只把 `debug/state` 里的取样状态和读数存进 `state-normal.json` / `normal.txt`，不截图；
+   - 不管从哪一步退出，都 `debug/overlay-backdrop?off=1`、`debug/stage-close`，关掉背景窗。悬浮歌词回到原来的开关、位置和数据源。
+4. **看结果**：`results.tsv` 里开着自适应的那几行 p10 都要 ≥ 3.0；关着的那几行就是固定强度（这台机器选的是柔和，白底上本来就不到 3.0）。倍数应当跟 `results/final-bench.tsv` 同种背景的量级一致：暗底 0.2 左右，白底 0.9 左右（柔和）。真机读数离「按面积平均」还是「逐点」更近，回答 §9 那条「缩放滤波没有文档」。
 
 ## 9. 已知问题
 
@@ -326,46 +333,78 @@ AppSettings 的默认值写成字面量 `?? true`：功能清单的生成脚本�
 - **下一句预览**没按 3.0 要求（同 08 章），自适应只在必读字上标定；白底上预览跟着阴影一起变强，比固定时好读。
 - **深色字**：「很亮很平时换深色字」没做，建议接口留着、悬浮歌词不启用。
 
-## 进度（暂停于 2026-11-29）
+## 进度（2026-11-30）
 
 **已完成**
 
-- 代码：
+- 代码（11-29 写完，之后没有功能改动）：
   - Core：`StageOverlayBackdrop.swift`（网格、读数、读数区、平滑、启停、节奏）、`StageReadability`（读数字段、标定好的策略、柔和底线）、`Local/ScreenRecordingAuthorization.swift`、`StageOverlaySettings`（`adaptiveShadow`）。
   - App：`FloatingLyricsBackdropSampler.swift`（SCStream 取样器）、`Settings/ScreenRecordingPermission.swift`、控制器接线、场景接入、面板接口、预览跟着变、设置行和说明、权限卡一行、调试深链 `debug/overlay-backdrop`、`stage-capture` 的 json 带倍数、可读性台的 `--adaptive` / `--backgrounds` / `--policy`。
 - 登记：
   - AppSettings、遥测、ConfigPortability、PermissionGrantMemory；
   - 设置搜索目录和 `settings-catalog.json`；
   - 功能清单新条目，`docs/feature-list*.md` 已重新生成，`--check` 过；
-  - 10 条文案 × 15 种语言；16 种语言的 README 隐私段；本目录 README 索引；08 章两处指过来。
-- 验证：
+  - 10 条文案 × 15 种语言；16 种语言的 README 隐私段；本目录 README 索引；08 章指过来。
+- 验证（11-29）：
   - selftest 新组 overlay-adaptive-shadow 81 条全过。
   - 全量（`TZ=Asia/Shanghai`）22714 条，4 条红，都在同事进行中的「随音乐律动」（backdrop-pulse）和 `NSAudioCaptureUsageDescription` 上。
-  - 可读性台：26 种背景 × 3 档 × 两种缩法全过 3.0。最低：柔和 3.11，标准 3.32，加强 4.49。
+  - 可读性台：25 种背景 × 3 档 × 两种缩法全过 3.0。最低：柔和 3.11，标准 3.32，加强 4.49。
+- 11-30（不编译、不跑测试，只改文字）：
+  - 本机 scratchpad 夜里被清空，测试脚本、标定的图和数字、上一轮留下的背景网页都没了。按会话里的原文重建成 `adaptive-shadow/`（入库，只有文字）：
+    - `scripts/`：真机测试、背景窗、背景网页生成、装机前后核对、可读性台批量跑和汇总、拼对照图；
+    - `results/`：两层一起乘 s 的扫描表、定稿策略的逐格结果。
+    - 背景改成脚本现生成的（lorem ipsum、随机拼的通用代码、CSS 渐变的视频帧、CSS 纹理），照片用系统自带的桌面图片。
+    - 脚本只做过语法检查（`bash -n`、Python 解析），没跑过。
+  - 不靠编译器，逐行读了一遍自己的代码：Core 两个文件、取样器、场景接入、控制器、授权、设置。没找到逻辑问题。
+  - 修了三处过时的注释：`StageOverlayBackdrop.swift` 里的组名，取样器和自测文件里两处「截屏时隐藏」的旧说法。只改了注释。
+  - 文档：背景数从「26 / 20」改成实际的 25 / 19；scratchpad 路径换成 `adaptive-shadow/`；§8.2、§8.3 按新脚本重写。
+  - 面板台账（`shared/quick-controls-ledger.json`）补登「随背景自动调整」「屏幕录制权限」两行，都是「不加」。之前漏了，`check-quick-controls.py` 会报没登记。
+- 11-30 另一项：**悬浮歌词译文、读音、下一句字号**。用户原话「悬浮歌词，需要支持单独控制翻译、读音和下一句的字号」。写在 08 章 §10，那边有设计、叠法、登记和验证清单。代码、登记、自测、文档都写完了，没编译、没跑：
+  - 设置「文字」组三行，占「字号」的百分比，40–100%，一格 2%，默认 62% / 58% / 70%（就是原来写死的比例）。译文、读音关着，或下一句「不显示」时，那一行不在页面上；搜索落到「内容」组对应那一行。
+  - 叠在 `FloatingLyricsStyle.applied(to:)`，OBS 那边复用也读这一层。面板容量只增不减。下一句的比例和面板容量是每帧现读项，换句动画跟着新比例走；译文、读音照字号的做法重建，滑杆节流提交。
+  - 预览示例第三句改成带读音、不带译文，三种大小在预览里都看得到。`debug/state` 的场景多 `textScales`、`lineScales`。
+  - 登记：设置搜索（三条 + 三条门）、功能清单（归到 `floating-lyrics`，说明 16 种语言各补一句）、面板台账、遥测、文案 4 条 × 15 种语言。ConfigPortability 不用另登记（`np:` 键默认随配置导出）。
+  - 自测：`FloatingLyricsTests` 新一段（默认不变、叠法、只增不减、夹范围、2% 格子往返、接线契约）；`SettingsSearchTests` 的「字号」抽查改成五个面之后再接这三行，加三条门和显隐同步。
 
 **进行中**
 
-- 真机测试（§8.2）还没开始：一直在等 install 锁，同事从 20:02 拿着。我的排队进程已经停掉，没拿到锁，手上没有锁。
-- 测试用的东西都准备好了，背景窗一扇都没开过：
-  - 脚本 scratchpad `adaptive/tools/adaptive-onscreen.sh`；
-  - 能压到桌面以下的背景窗 `adaptive/tools/bgwin2`。
-- 没有改了一半的文件。
-- 最近一次编译（`swift build`，约 20:20）通过；之后只改了两处注释（`StageParameters.swift`、`FloatingLyricsSettings.swift`），没再编。
-- 同事 20:37 装的包是从同一棵工作树编的，在我最后一处功能改动（约 20:13，柔和底线封顶）之后，多半已经带着全部代码。还没核对。
+- 没有。没有改了一半的文件。
+- 最近一次编译（`swift build`，11-29 约 20:20）通过。之后改过、还没编过的（按协调要求留给统一编译）：
+  - 只改注释：`StageParameters.swift`（一处）；`StageOverlayBackdrop.swift`、`FloatingLyricsBackdropSampler.swift`、`OverlayBackdropTests.swift`（各一处）。
+  - 字号这一项（功能改动）：
+    - Core：`StageOverlaySettings.swift`、`SettingsSearchCatalog.swift`；
+    - App：`AppSettings.swift`、`AppSettings+Telemetry.swift`、`FloatingLyricsController.swift`（样式接线、订阅）、`StageOverlayScene.swift`（`setParameters` 两行现读项、`debugState` 两项）、`FloatingLyricsSettings.swift`、`FloatingLyricsPreview.swift`、`SettingsSearch.swift`；
+    - 自测：`FloatingLyricsTests.swift`、`SettingsSearchTests.swift`；
+    - 数据：`Localizable.xcstrings` 和各语言 `.strings`（生成器加的 4 键）、`shared/feature-list.json`、`shared/quick-controls-ledger.json`；
+    - 脚本：`adaptive-shadow/scripts/prefs.sh` 多核对四个键（字号和这三项）。
+- 没有编译器兜底，逐处读过。编译时最可能出声的三处：
+  - `FloatingLyricsSettings` 里 `readout: secondarySizeReadout`，把实例方法当非逃逸闭包传；
+  - `FloatingLyricsPreview` 示例数组的元组带两个可选字段，`nil` 靠数组的类型标注推断；
+  - `StageOverlayScene.debugState` 里 `Dictionary(uniqueKeysWithValues:)` 从 `states` 拼字典。
 
-**待做**
+**待做**（都是验证，等通知再做；编译和自测由协调统一跑）
 
-1. 拿 install 锁，先核对装着的包是不是最新的代码：
-   - `debug/state` 里 `overlay.adaptiveShadow` 在；
-   - 柔和档下喂 `debug/overlay-backdrop?mean=0.2&bright=0.9&texture=0.4`：`scene.effective` 贴字那层约 0.94 是新代码，1.3 是旧的。
-   - 不是最新的才 `LYRIMUSE_VERSION=1.15.0 ./build.sh` 重装。
-2. 核对悬浮歌词跟装机前一样：scratchpad `adaptive/overlay-prefs-before.txt` 里开关、两块屏的位置、家屏、「截屏时隐藏」、阴影「柔和」。
-3. 跑 `adaptive-onscreen.sh <输出目录> duet-overlap:3.5 long-notes-latin:4.0 cjk-mixed:12.0`：10 种自己的背景 × 开 / 关，补 §8.2 的表（p10、倍数、读数）。
-4. 不限窗口时只看 `debug/state`（`running`、`frames`、读数在走），不截图。
-5. 补设置页那两行的截图。
+1. 统一编译、跑自测：这两项看 overlay-adaptive-shadow（81 条）、overlay（含字号那一段）、settings-search、deep-links、telemetry、contracts-* 几组。
+2. 重新生成 `shared/settings-catalog.json`（要 selftest 二进制，`LYRIMUSE_WRITE_SETTINGS_CATALOG=1 .build/debug/lyrimuse-selftest -f settings-search`），再跑：
+   - `python3 scripts/gen-feature-list.py`，然后 `--check`（`docs/feature-list*.md` 跟着重新生成）；
+   - `python3 scripts/check-quick-controls.py`。
+   重新生成目录之前，这两个检查会报字号那三行不在目录里。
+3. 真机测试，按 §8.3：
+   - 拿 install 锁；
+   - 装机前后用 `prefs.sh` 核对悬浮歌词的状态；
+   - 核对装着的是不是定稿代码；
+   - 跑 `onscreen.sh`，结果补进 §8.2。
+4. 字号这一项的验证，按 08 章 §10.8：离屏把三项拉到两头看排版和换句；设置页那几步会改用户的设置，只在用户在场时做；`debug/state` 核对比例。
+5. 设置页「随背景自动调整」那两行、「权限与服务」那一行、「文字」组新加的三行截个图（可选）。
+6. 用户确认两处偏离（§2.5「截屏时隐藏」开着照样调整，§3.4 柔和有底线）。要改回字面的话：
+   - 前者是 `StageBackdropSampling.Conditions` 加回一个条件；
+   - 后者是 `adaptiveShadow(for:preset:)` 里去掉 `preset < 1` 那一段。
+   - 两处都有 selftest 钉着，要一起改。
 
 **已知问题**
 
 - 见 §9。
-- 真机那条路（ScreenCaptureKit 的缩放滤波、「截屏时隐藏」开着时不排除悬浮窗、压在桌面以下的窗口能不能被取样和截到）还没在这台机器上实测过。
-- 设置搜索、本地化契约里另有几条红，是同事新加的行和文案，不是这一项的。
+- 真机那条路还没在这台机器上实测过：ScreenCaptureKit 的缩放滤波；「截屏时隐藏」开着时不排除悬浮窗；压在桌面以下的窗口能不能被取样和截到。
+- scratchpad 清空以后，08 章 §7 提到的 `tools/onscreen.sh`、`bgwin`、`backgrounds/` 也没了。悬浮歌词的真机测试改用 `adaptive-shadow/scripts/`。
+- scratchpad 里的锁目录（`locks/`）也跟着清空过：锁协议的 `mkdir $L/<名字>` 要先有 `$L`。11-30 02:47 已经有人补建了空的 `$L`。
+- 新来的同事要改共用的舞台文件（`StageHostView`、`StageParameters`），给灵动岛复用这条管线。这一项用到 `StageOverlayStyle.shadowStrength`、`adaptiveShadow` 和 `StageOverlayScene` 的几处接口；他改完以后统一编译时留意。

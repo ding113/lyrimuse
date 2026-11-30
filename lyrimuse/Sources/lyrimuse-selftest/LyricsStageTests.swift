@@ -128,7 +128,7 @@ func runLyricsStageTests() {
 
     // ---- 夹具 ----
     for name in ["duet-overlap.ttml", "background-carry.ttml", "long-notes-latin.ttml", "cjk-mixed.ttml", "line-only.ttml",
-                 "amll-inline.ttml"] {
+                 "amll-inline.ttml", "background-tail.ttml"] {
         let text = stageFixture(name)
         expectEqual(text.isEmpty, false, "舞台夹具: 读得到 \(name)")
         expectEqual((stageParse(text)?.lines.count ?? 0) > 0, true, "舞台夹具: \(name) 解析出行")
@@ -175,7 +175,7 @@ func runLyricsStageTests() {
     expectEqual(StageDuet.backgroundDisplaySyllables([syl("(oh"), syl("yeah")]).map(\.text), ["(oh", "yeah"],
                 "舞台背景人声: 只有开括号不去")
 
-    // ---- 时间线:高亮结束 ----
+    // ---- 时间线:选中区间(17-am-parity-timing.md §1) ----
     func line(_ i: Int, _ b: Int, _ e: Int, words: [(String, Int, Int)]? = nil, bg: [(String, Int, Int)] = [],
               agent: String? = nil) -> StageLine {
         let main = (words ?? [("w\(i)", b, e)]).enumerated().map { k, w in
@@ -185,68 +185,113 @@ func runLyricsStageTests() {
         return StageLine(index: i, key: "L\(i + 1)", beginMs: b, endMs: e, agentID: agent, main: main, background: background)
     }
     let seq = StageTimeline(document: StageDocument(lines: [line(0, 1000, 3000), line(1, 4000, 6000), line(2, 14000, 16000)]))
-    expectEqual(seq.highlightEndMs, [4000, 6000, 16200], "舞台时间线: 间隔 <7s 保持到下一行;≥7s 到行尾;最后一行 +200ms")
+    expectEqual(seq.selectStartMs, [1000, 3000, 13200],
+                "舞台时间线: 唱完即滚(上一句唱完和下一句行首取早);间奏后下一句行首前 0.8s 进选中")
+    expectEqual(seq.selectEndMs, [3000, 7200, Int.max], "舞台时间线: 唱完就退;后面是间奏时等点出现(唱完后 1.2s);最后一行一直选中")
+    expectEqual(seq.frame(at: 2999).focus == .line(0) && seq.frame(at: 3000).focus == .line(1), true,
+                "舞台时间线: 上一句唱完那一刻锚换到下一句(不再等 350–500ms 的提前量)")
+    expectEqual(seq.frame(at: 3500).state(1), StageLineState(role: .selectedUpcoming, distance: 0, isFocus: true),
+                "舞台时间线: 滚到锚位、还没开唱的是已选中未开唱")
+    expectEqual(seq.frame(at: 3500).state(0), StageLineState(role: .deselected, distance: -1),
+                "舞台时间线: 唱完的上一句立刻退成上方第 1 行")
+    expectEqual(seq.frame(at: 4000).state(1).role, .selected, "舞台时间线: 行首到了才算正在唱")
+    expectEqual(seq.frame(at: 3500).state(2).distance, 1, "舞台时间线: 下方还没唱到的行距离为正")
+    let opening = seq.frame(at: 0)
+    expectEqual(opening.focus == .line(0) && opening.isOpening && opening.selected.isEmpty && opening.state(0).distance == 1, true,
+                "舞台时间线: 第一句还没被选中时是开场(第一句放在 firstLineStartingPosition,算下方第 1 行)")
     let sameStart = StageTimeline(document: StageDocument(lines: [line(0, 1000, 3000), line(1, 1000, 3500), line(2, 5000, 6000)]))
-    expectEqual(sameStart.highlightEndMs[0], 3200, "舞台时间线: 下一行同时开始,本行到行尾 +200ms,不延长")
-    expectEqual(sameStart.activeLines(at: 2000), [0, 1], "舞台时间线: 同时开始的两行同时高亮")
+    expectEqual(sameStart.selectEndMs[0], 3000, "舞台时间线: 同时开始的两行各自唱完各自退")
+    expectEqual(sameStart.activeLines(at: 2000), [0, 1], "舞台时间线: 同时开始的两行同时在唱")
+    expectEqual(sameStart.frame(at: 2000).focus, .line(1), "舞台时间线: 同时开始的几行一起进,锚在后一行(不先滚到前一行再滚)")
     let overlap = StageTimeline(document: StageDocument(lines: [line(0, 1000, 5000), line(1, 4000, 7000)]))
-    expectEqual(overlap.highlightEndMs[0], 5000, "舞台时间线: 跟下一行重叠时到行尾")
+    expectEqual([overlap.selectStartMs[1], overlap.selectEndMs[0]], [4000, 5000], "舞台时间线: 跟下一行重叠时,下一行行首进、本行唱完退")
     let bgTail = StageTimeline(document: StageDocument(lines: [
         line(0, 1000, 3000, bg: [("(la", 2500, 3000), ("la)", 3000, 6000)]), line(1, 4000, 7000),
     ]))
-    expectEqual(bgTail.highlightEndMs[0], 4000, "舞台时间线: 背景人声尾巴晚于下一行起点时,截在 max(主唱尾, 下一行起点)")
+    expectEqual(bgTail.selectEndMs[0], 6000, "舞台时间线: 背景人声没唱完这一行就不算唱完(默认不挪到下一行)")
+    expectEqual(bgTail.frame(at: 5000).focus, .line(0), "舞台时间线: 背景人声越过下一句开头时锚留在这一行,唱完才滚")
     let nested = StageTimeline(document: StageDocument(lines: [line(0, 10000, 30000), line(1, 12000, 13000), line(2, 19000, 21000)]))
-    expectEqual(nested.highlightEndMs[1], 13200, "舞台时间线: 被长行包住的短行唱完就熄,不陪着亮到下一行")
-    expectEqual(nested.activeLines(at: 15000), [0], "舞台时间线: 短行熄了,长行还亮")
+    expectEqual(nested.selectEndMs[1], 13000, "舞台时间线: 被长行包住的短行唱完就退,不陪着亮到下一行")
+    expectEqual(nested.activeLines(at: 15000), [0], "舞台时间线: 短行退了,长行还在唱")
+    expectEqual(nested.frame(at: 15000).state(2).role, .selectedUpcoming, "舞台时间线: 短行唱完下一句就进选中")
     var capped = StageTimelineConfig()
     capped.maxSelectedLines = 1
     expectEqual(StageTimeline(document: sameStart.document, config: capped).activeLines(at: 2000), [1],
                 "舞台时间线: maxSelectedLines 设了上限时只留最晚开始的")
+    expectEqual(StageTimelineConfig().maxSelectedLines, 4, "舞台时间线: 同时选中最多 4 行(原版当前行 + 往前三行)")
 
-    // ---- 时间线:锚、滚动组、真重叠 ----
+    // ---- 时间线:锚、真重叠、不合并 ----
     let callResponse = StageTimeline(document: StageDocument(lines: [
         line(0, 1000, 6000, words: [("a", 1000, 2000), ("b", 2000, 3000), ("c", 4500, 5000), ("d", 5000, 6000)]),
         line(1, 3000, 4000), line(2, 7000, 9000),
     ]))
     expectEqual(callResponse.substantialOverlap[0], true, "舞台时间线: 下一行开始后本行还有 2 个词,是真重叠")
-    expectEqual(callResponse.focus(at: 3500, scrollTime: 3900), .line(0), "舞台时间线: 呼应时锚留在还在唱的前一行")
-    expectEqual(callResponse.focus(at: 6400, scrollTime: 6900), .line(0), "舞台时间线: 都唱完了、下一行还没到时留在最后熄灭的行,不退回唱完的短行")
-    expectEqual(callResponse.focus(at: 6600, scrollTime: 7100), .line(2), "舞台时间线: 下一行到了(按预测时刻)锚往后走")
+    expectEqual(callResponse.frame(at: 3500).focus, .line(0), "舞台时间线: 呼应时锚留在还在唱、真重叠的前一行")
+    expectEqual(callResponse.frame(at: 5900).focus, .line(0), "舞台时间线: 后面那句已经选中,前一行没唱完锚也不走")
+    expectEqual(callResponse.frame(at: 6000).focus, .line(2), "舞台时间线: 前一行唱完,锚直接给已经选中的下一句")
+    expectEqual(callResponse.frame(at: 6400).state(2).role, .selectedUpcoming, "舞台时间线: 下一句已选中、还没开唱")
     let tailNoise = StageTimeline(document: StageDocument(lines: [
         line(0, 1000, 3100, words: [("a", 1000, 2000), ("b", 2000, 3100)]), line(1, 3000, 5000),
     ]))
     expectEqual(tailNoise.substantialOverlap[0], false, "舞台时间线: 只拖一个尾音不算真重叠")
-    expectEqual(tailNoise.focus(at: 3050, scrollTime: 3400), .line(1), "舞台时间线: 尾音噪声不留锚")
-    let grouped = StageTimeline(document: StageDocument(lines: [line(0, 1000, 3000), line(1, 1300, 3000), line(2, 5000, 6000)]))
-    expectEqual(grouped.scrollGroupLeader, [0, 0, 2], "舞台时间线: 0.54s 内开始的行并进同一次滚动")
-    expectEqual(grouped.focus(at: 1500, scrollTime: 1900), .line(0), "舞台时间线: 被并进的行到点不再单独触发滚动")
-    expectEqual(grouped.focusRange(focus: .line(0), active: [0, 1]), 0...1, "舞台时间线: 滚动组和高亮行都在景深 0 的区间里")
-    expectEqual(seq.focus(at: 0, scrollTime: 350), .line(0), "舞台时间线: 一行都没开始时锚在第一行")
-    expectEqual(seq.lookAheadMs(at: 1500), 500, "舞台时间线: 提前量 clamp(下一行起点 − 本行终点, 350, 500)")
-    expectEqual(overlap.lookAheadMs(at: 4500), 350, "舞台时间线: 重叠时提前量取下限")
+    expectEqual(tailNoise.frame(at: 3050).focus, .line(1), "舞台时间线: 尾音噪声不留锚")
+    let nearStarts = StageTimeline(document: StageDocument(lines: [line(0, 1000, 3000), line(1, 1300, 3000), line(2, 5000, 6000)]))
+    expectEqual([nearStarts.frame(at: 1200).focus, nearStarts.frame(at: 1500).focus], [.line(0), .line(1)],
+                "舞台时间线: 起点相差 0.3s 的两句各自滚(不合并成一次,审计第 6 条)")
+    expectEqual(nearStarts.frame(at: 1500).lines.map(\.distance), [0, 0, 1], "舞台时间线: 同时选中的两行距离都是 0")
     let bgEarly = StageTimeline(document: StageDocument(lines: [
         line(0, 1000, 3000), line(1, 3500, 6000, words: [("x", 4500, 6000)], bg: [("(pre)", 3500, 4300)]),
     ]))
-    expectEqual(bgEarly.focus(at: 3700, scrollTime: 4000), .line(0), "舞台时间线: 提前唱的背景人声不让下一行抢先拿锚")
-    expectEqual(bgEarly.activeLines(at: 3700), [1], "舞台时间线: 背景人声开唱时这一行已经高亮(行窗口含背景人声)")
+    expectEqual(bgEarly.frame(at: 3200).focus, .line(1), "舞台时间线: 上一句唱完就滚到下一句")
+    expectEqual(bgEarly.frame(at: 3700).state(1).role, .selected, "舞台时间线: 背景人声开唱时这一行已经在唱(行窗口含背景人声)")
+    expectEqual(bgEarly.backgroundExpanded(line: 1, in: bgEarly.frame(at: 3200)), true, "舞台时间线: 已选中未开唱时背景人声已展开")
+    let back = seq.frame(at: 3000)
+    expectEqual(seq.frame(at: 2950, previous: back).focus == .line(1) && seq.frame(at: 2950, previous: back).timeMs == 3000, true,
+                "舞台时间线: 连续播放时时钟小幅回调,状态不往回走")
+    expectEqual(seq.frame(at: 2950, previous: back, jumped: true).focus, .line(0), "舞台时间线: 跳转时照实回去")
+    expectEqual(seq.lookAheadMs(at: 1500), 0, "舞台时间线: 旧的滚动提前量接口恒为 0(换行时机在选中区间里)")
+    let lineDoc = StageTimeline(document: StageDocument(timing: .line, lines: [line(0, 1000, 2500), line(1, 4000, 5000)]))
+    expectEqual([lineDoc.selectStartMs[1], lineDoc.selectEndMs[0]], [4000, 4000],
+                "舞台时间线: 整首逐行时下一句行首才滚、才亮,上一句亮到那时(审计第 5 条)")
 
     // ---- 时间线:间奏 ----
     let gaps = StageTimeline(document: StageDocument(lines: [
-        line(0, 8000, 10000, bg: [("(o)", 9000, 11000)]), line(1, 18000, 19000), line(2, 25900, 27000),
+        line(0, 8000, 10000, bg: [("(o)", 9000, 11000)]), line(1, 18000, 19000), line(2, 24900, 26000),
     ]))
-    expectEqual(gaps.interludes.map(\.afterLine), [-1, 0], "舞台时间线: 前奏 ≥7s 出点;6.9s 的间隔不出点")
-    expectEqual(gaps.interludes.first?.visibleStartMs, 0, "舞台时间线: 前奏不等")
-    expectEqual(gaps.interludes.last.map { [$0.startMs, $0.visibleStartMs, $0.endMs] }, [11000, 11500, 18000],
-                "舞台时间线: 间奏从含背景人声尾巴的最晚结束算,出现前等 500ms")
-    expectEqual(gaps.focus(at: 14000, scrollTime: 14400), .interlude(1), "舞台时间线: 间奏点占锚")
-    expectEqual(gaps.focus(at: 17600, scrollTime: 17950), .line(1), "舞台时间线: 间奏点开始收起时锚交给下一行")
+    expectEqual(gaps.interludes.map(\.afterLine), [-1, 0], "舞台时间线: 前奏 ≥5s 出点;5.9s 的间隔不出点(≥6s 才出)")
+    expectEqual(gaps.interludes.first.map { [$0.visibleStartMs, $0.handoffMs] }, [0, 7200], "舞台时间线: 前奏不等,第一句前 0.8s 交出锚")
+    expectEqual(gaps.interludes.last.map { [$0.startMs, $0.visibleStartMs, $0.handoffMs, $0.endMs] }, [11000, 12200, 17200, 18000],
+                "舞台时间线: 间奏从含背景人声尾巴的最晚结束算,唱完 1.2s 后出点,下一句前 0.8s 收起")
+    expectEqual(gaps.frame(at: 3000).focus == .interlude(0) && gaps.frame(at: 3000).isOpening, true, "舞台时间线: 前奏点占锚,还是开场")
+    expectEqual(gaps.frame(at: 7200).state(0), StageLineState(role: .selectedUpcoming, distance: 0, isFocus: true),
+                "舞台时间线: 前奏点收起时第一句进选中(已选中未开唱)")
+    expectEqual(gaps.frame(at: 12000).state(0).role, .selected, "舞台时间线: 唱完后点出现前,上一句还是选中的")
+    expectEqual(gaps.frame(at: 14000).focus, .interlude(1), "舞台时间线: 间奏点占锚")
+    expectEqual(gaps.frame(at: 14000).lines.map(\.distance), [-1, 1, 2], "舞台时间线: 间奏点那一格算 0,前一行 −1、后一行 +1")
+    expectEqual([gaps.frame(at: 17199).focus, gaps.frame(at: 17200).focus], [.interlude(1), .line(1)],
+                "舞台时间线: 下一句前 0.8s 锚交给下一句")
+    expectEqual(gaps.frame(at: 17500).state(1).role, .selectedUpcoming, "舞台时间线: 开唱时只染色、不再滚动")
+    expectEqual([gaps.interludeHoldsRow(1, at: 14000), gaps.interludeHoldsRow(1, at: 17200)], [true, false],
+                "舞台时间线: 间奏点那一排从出现到交出锚占位")
     let chain = StageTimeline(document: StageDocument(lines: [line(0, 1000, 20000), line(1, 2000, 3000), line(2, 22000, 23000)]))
     expectEqual(chain.interludes.isEmpty, true, "舞台时间线: 长行包住短行时不提前出间奏(按全部已开始行的最晚结束算)")
+    let plain = StageTimeline(document: StageDocument(timing: .line, lines: [
+        StageLine(index: 0, key: "L1", beginMs: 1000, endMs: 20000, lineSynced: true, main: [StageSyllable(text: "a", beginMs: 1000, endMs: 20000)]),
+        StageLine(index: 1, key: "L2", beginMs: 20000, endMs: 22000, lineSynced: true, main: [StageSyllable(text: "b", beginMs: 20000, endMs: 22000)]),
+    ]))
+    expectEqual(plain.interludes.last.map { [$0.afterLine, $0.visibleStartMs, $0.handoffMs] }, [0, 7333, 19200],
+                "舞台时间线: 逐行不知道唱到几点时,行首隔 ≥15s 才出点,假定唱了三分之一(最多 8s)")
 
     // ---- 背景人声延续 ----
     if let carryDoc = stageParse(stageFixture("background-carry.ttml")) {
-        let t = StageTimeline(document: carryDoc)
-        expectEqual(t.carries[2] != nil, true, "舞台背景人声: 比主唱多唱 ≥800ms 的延续到下一行")
+        let keeps = StageTimeline(document: carryDoc)
+        expectEqual(keeps.carries.allSatisfy { $0 == nil }, true, "舞台背景人声: 默认不挪到下一行(原行留到背景人声唱完,17 文档第四轮)")
+        expectEqual(keeps.frame(at: 11_000).focus == .line(2) && keeps.backgroundExpanded(line: 2, in: keeps.frame(at: 11_000)), true,
+                    "舞台背景人声: 下一句开始后背景人声还在唱,锚留在原行、背景人声照样展开")
+        var carryConfig = StageTimelineConfig()
+        carryConfig.carriesBackgroundToNextLine = true
+        let t = StageTimeline(document: carryDoc, config: carryConfig)
+        expectEqual(t.carries[2] != nil, true, "舞台背景人声: 打开延续时,比主唱多唱 ≥800ms 的延续到下一行")
         expectEqual(t.carries[0] == nil, true, "舞台背景人声: 尾巴不够长不延续")
         if let carry = t.carries[2] {
             expectEqual(t.isCarryActive(carry, t: 11_000, scrollTime: 11_400), true, "舞台背景人声: 下一行开始后延续中")
@@ -257,6 +302,63 @@ func runLyricsStageTests() {
         expectEqual(StageDuet.backgroundPlacement(carryDoc.lines[1]), .before, "舞台背景人声: 背景人声先开唱放主唱上面")
         expectEqual(StageDuet.backgroundDisplaySyllables(carryDoc.lines[4].background).map(\.text), ["(ooh)", "yeah", "(ooh)"],
                     "舞台背景人声: 夹具里的 (ooh) yeah (ooh) 不去括号")
+    }
+
+    // ---- 背景人声没唱完,这一行就不算唱完(17 文档第四轮) ----
+    // 每 10ms 走一帧(带上一帧,同真正播放):背景人声唱完之前这一行一直是「正在唱」、背景人声一直展开;唱完那一刻退成上方第 1 行、
+    // 背景人声收起。锚:不重叠时背景人声唱完才滚;背景人声越过下一句开头 ≥100ms(真重叠)时锚留在这一行、唱完才滚;只越过 50ms
+    // (时间噪声)时下一句开唱就滚,这一行照样亮到背景人声唱完。
+    if let tailDoc = stageParse(stageFixture("background-tail.ttml")) {
+        let tails = StageTimeline(document: tailDoc)
+        expectEqual(tailDoc.lines.count == 14 && tails.interludes.isEmpty && tails.carries.allSatisfy { $0 == nil }, true,
+                    "舞台背景人声尾巴: 夹具 14 行,没有间奏、默认不挪背景人声")
+        struct TailCase {
+            let line: Int
+            let next: Int
+            let label: String
+            /// 下一句一开唱锚就给它(背景人声只越过一点点)。
+            let anchorLeavesAtNextBegin: Bool
+        }
+        let cases = [
+            TailCase(line: 0, next: 1, label: "晚 200ms、不重叠", anchorLeavesAtNextBegin: false),
+            TailCase(line: 2, next: 3, label: "晚 600ms、不重叠", anchorLeavesAtNextBegin: false),
+            TailCase(line: 4, next: 5, label: "晚 1.5s、不重叠", anchorLeavesAtNextBegin: false),
+            TailCase(line: 6, next: 7, label: "晚 200ms、越过下一句开头 150ms", anchorLeavesAtNextBegin: false),
+            TailCase(line: 8, next: 9, label: "晚 600ms、越过下一句开头 400ms", anchorLeavesAtNextBegin: false),
+            TailCase(line: 10, next: 11, label: "晚 1.5s、越过下一句开头 1.2s(原来挪到下一行的那种)", anchorLeavesAtNextBegin: false),
+            TailCase(line: 12, next: 13, label: "晚 200ms、只越过下一句开头 50ms", anchorLeavesAtNextBegin: true),
+        ]
+        expectEqual(cases.map { (tailDoc.lines[$0.line].backgroundEndMs ?? 0) - tailDoc.lines[$0.line].mainEndMs },
+                    [200, 600, 1500, 200, 600, 1500, 200], "舞台背景人声尾巴: 背景人声比主唱晚结束 200ms / 600ms / 1.5s")
+        for c in cases {
+            let mainEnd = Double(tailDoc.lines[c.line].mainEndMs)
+            let bgEnd = Double(tailDoc.lines[c.line].backgroundEndMs ?? tailDoc.lines[c.line].mainEndMs)
+            let nextBegin = Double(tailDoc.lines[c.next].beginMs)
+            var previous: StageFrame?
+            var stateOK = true, expandOK = true, anchorOK = true, bothSelectedOK = true
+            var t = mainEnd - 200
+            while t <= bgEnd + 300 {
+                let f = tails.frame(at: t, previous: previous)
+                previous = f
+                let singing = t < bgEnd
+                let st = f.state(c.line)
+                let stateRight = singing ? (st.role == .selected && st.distance == 0) : (st.role == .deselected && st.distance == -1)
+                if !stateRight { stateOK = false }
+                if tails.backgroundExpanded(line: c.line, in: f) != singing { expandOK = false }
+                let anchorOnLine = c.anchorLeavesAtNextBegin ? t < nextBegin : singing
+                let expected: StageFocus = anchorOnLine ? .line(c.line) : .line(c.next)
+                if f.focus != expected { anchorOK = false }
+                // 下一句在背景人声唱完前开唱:两行同时选中(背景人声那一行不被提前退掉)。
+                if singing, t >= nextBegin, !(f.selected.contains(c.line) && f.selected.contains(c.next)) { bothSelectedOK = false }
+                t += 10
+            }
+            expectEqual([stateOK, expandOK, anchorOK, bothSelectedOK], [true, true, true, true],
+                        "舞台背景人声尾巴(\(c.label)): 每一帧这一行唱到背景人声唱完、背景人声一直展开、锚对、重叠时两行都选中")
+            expectEqual(tails.isSinging(line: c.line, at: bgEnd - 1) && !tails.isSinging(line: c.line, at: bgEnd), true,
+                        "舞台背景人声尾巴(\(c.label)): 「还在唱」算到背景人声唱完(悬浮歌词的主位按它留)")
+        }
+        expectEqual(tails.protectedLine(at: 31_500), 10,
+                    "舞台背景人声尾巴: 主唱唱完、背景人声还要唱很久的那一行,顶部不许滚出视口(lyra 那条算背景人声)")
     }
 
     // ---- 弹簧 ----
@@ -305,11 +407,47 @@ func runLyricsStageTests() {
     expectEqual(tick.jumped, false, "舞台时钟: 20ms 的偏差走平滑")
     expectEqual(tick.timeMs > 10_016 && tick.timeMs < 10_036, true, "舞台时钟: 低通慢慢追上(\(tick.timeMs))")
     tick = clock.advance(sampleMs: 10_400, rate: 1, playing: true, dtMs: 16)
-    expectEqual(tick.jumped, true, "舞台时钟: 往前多走超过 150ms 算跳转")
-    tick = clock.advance(sampleMs: 10_300, rate: 1, playing: true, dtMs: 16)
-    expectEqual(tick.jumped, true, "舞台时钟: 往回退超过容差算跳转")
-    tick = clock.advance(sampleMs: 10_316, rate: 2, playing: true, dtMs: 16)
+    expectEqual(tick.jumped, false, "舞台时钟: 0.5s 以内的偏差只平滑、不硬跳(AM 忽略 0.5s 以内的修正)")
+    tick = clock.advance(sampleMs: 10_700, rate: 1, playing: true, dtMs: 16)
+    expectEqual(tick.jumped, true, "舞台时钟: 差到 0.5s 就跳")
+    tick = clock.advance(sampleMs: 10_716, rate: 2, playing: true, dtMs: 16)
     expectEqual(tick.jumped, true, "舞台时钟: 换速率重新起锚")
+    var frozen = StageClock()
+    _ = frozen.advance(sampleMs: 50_000, rate: 1, playing: true, dtMs: 16)
+    frozen.tap(toMs: 20_000)
+    var ft = frozen.advance(sampleMs: 50_016, rate: 1, playing: true, dtMs: 16)
+    expectEqual(ft.jumped && ft.timeMs == 20_000, true, "舞台时钟: 点了一句当场落到那一句行首,报一次硬跳")
+    ft = frozen.advance(sampleMs: 50_032, rate: 1, playing: true, dtMs: 16)
+    expectEqual(!ft.jumped && ft.timeMs == 20_016, true, "舞台时钟: 点按后不采纳播放器给的时间,自己往前走")
+    var jumpedAt: Int?
+    for i in 3...80 {
+        ft = frozen.advance(sampleMs: 50_000 + Double(i) * 16, rate: 1, playing: true, dtMs: 16)
+        if ft.jumped, jumpedAt == nil { jumpedAt = i }
+    }
+    expectEqual(jumpedAt.map { $0 * 16 >= 1000 && $0 * 16 <= 1100 }, true,
+                "舞台时钟: 冻结 lineTapProgressFreezeDuration(1s)过后还差得远就跳过去(AM「Forcing an update」)")
+
+    // ---- 滚动(加法弹簧)与参数默认值 ----
+    var scroll = StageScrollSpring(0)
+    scroll.move(to: 100, delay: 0.1, spring: .lineChange)
+    expectEqual(scroll.value, 0, "舞台滚动: 换目标那一刻画的位置不变")
+    scroll.step(dt: 0.05)
+    expectEqual(scroll.value, 0, "舞台滚动: 起步延迟期间停在原处(逐行错开)")
+    scroll.move(to: 200, delay: 0, spring: .lineChange)
+    scroll.step(dt: 0.06)
+    expectEqual(scroll.value > 0 && scroll.value < 200 && scroll.kicks.count == 2, true, "舞台滚动: 连续换目标时几笔叠着各自走")
+    for _ in 0..<200 { scroll.step(dt: 0.016) }
+    expectEqual(scroll.isSettled && scroll.value == 200, true, "舞台滚动: 最后落到目标、几笔都收掉")
+    expectEqual(approx(StageSpringParameters.lineChange.omega0, 2 * Double.pi / 0.62, 1e-9)
+                && approx(StageSpringParameters.lineChange.dampingRatio, 0.84, 1e-9), true,
+                "舞台弹簧: 换行用原版拟合的 response 0.62s、阻尼比 0.84")
+    let timingDefaults = StageSurfaceParameters.window
+    expectEqual(timingDefaults.lineChangeSpringTimingParametersValues, .lineChange, "舞台参数: 换行弹簧默认取原版拟合值")
+    expectEqual([timingDefaults.selectedLinePosition, timingDefaults.firstLineStartingPosition, timingDefaults.userScrollResumeMs,
+                 timingDefaults.lineSyncedFadeMs, timingDefaults.lineStaggerMs, timingDefaults.lineStaggerMaxMs], [0.37, 0.52, 5000, 0, 50, 400],
+                "舞台参数: 锚 0.37、开场 0.52、手动滚动停 5s 回、逐行歌词行首当场亮、错开每 3 个字号 50ms 最多 400ms")
+    expectEqual(timingDefaults.showsVerticalScrollIndicator && !StageSurfaceParameters.overlaySurface.showsVerticalScrollIndicator, true,
+                "舞台参数: 窗口画滚动条,悬浮歌词不画")
     var corrected = StageClock()
     _ = corrected.advance(sampleMs: 0, rate: 1, playing: true, dtMs: 16)
     corrected.applyExternalCorrection(offsetMs: -400, confidence: 1)
@@ -366,12 +504,17 @@ func runLyricsStageTests() {
     bgOptions.isBackground = true
     expectEqual(StageLayoutEngine.layoutVocal([StageSyllable(text: "night", beginMs: 0, endMs: 3800)], style: style, maxWidth: 2000,
                                               options: bgOptions).words.first?.mode, .lift, "舞台排版: 背景人声不做长音强调")
-    var gated = StageLayoutOptions()
-    gated.songMedianSyllableMs = 400
     let constellation = StageLayoutEngine.layoutVocal(["con", "stel", "la", "tion"].enumerated().map { i, s in
         StageSyllable(text: s, beginMs: i * 400, endMs: i * 400 + 400)
-    }, style: style, maxWidth: 2000, options: gated)
-    expectEqual(constellation.words.first?.mode, .lift, "舞台排版: 几个短音节拼成的长词不算长音(最长单音节门槛)")
+    }, style: style, maxWidth: 2000, options: StageLayoutOptions())
+    expectEqual(constellation.words.first?.mode, .lift, "舞台排版: 超过 7 个字母的词不做长音强调(原版门槛)")
+    let baby = StageLayoutEngine.layoutVocal([StageSyllable(text: "ba", beginMs: 0, endMs: 600),
+                                              StageSyllable(text: "by", beginMs: 600, endMs: 1200)],
+                                             style: style, maxWidth: 2000, options: StageLayoutOptions())
+    expectEqual(baby.words.first?.mode, .emphasis, "舞台排版: 几个短音节拼成的 ≥1s 词照样强调(去掉了 lyra 的最长单音节门槛)")
+    let shout = StageLayoutEngine.layoutVocal([StageSyllable(text: "yeah!!!!", beginMs: 0, endMs: 1500)], style: style,
+                                              maxWidth: 2000, options: StageLayoutOptions())
+    expectEqual(shout.words.first?.mode, .emphasis, "舞台排版: 强调门槛按字母数,标点不算(yeah!!!! 是 4 个字母)")
     let hangul = StageLayoutEngine.layoutVocal([StageSyllable(text: "영원히", beginMs: 0, endMs: 2800)], style: style, maxWidth: 2000,
                                                options: StageLayoutOptions())
     expectEqual(hangul.words.first?.mode, .emphasis, "舞台排版: 韩文按拉丁走长音强调,不逐字上浮")
@@ -426,14 +569,17 @@ func runLyricsStageTests() {
     if let word = held.words.first, word.mode == .emphasis {
         var peakScale: CGFloat = 1, peakGlow = 0.0
         for t in stride(from: 0.0, through: 12_000, by: 20) {
-            let pose = StageMotion.emphasisGlyph(at: t, glyphStartMs: word.glyphs[0].startMs, ordinal: 0, word: word,
+            let pose = StageMotion.emphasisGlyph(at: t, windowStartMs: word.glyphs[0].startMs,
+                                                 windowLengthMs: word.glyphs[0].lengthMs, word: word,
                                                  fontSize: 40, motion)
             peakScale = max(peakScale, pose.scale)
             peakGlow = max(peakGlow, pose.glow)
         }
-        expectEqual(peakScale > 1.05 && peakScale <= 1.1 + 1e-9, true, "舞台运动: 长音放大峰值不超过 1 + emphasizingScaleRange(\(peakScale))")
-        expectEqual(peakGlow > 0.3 && peakGlow <= 0.45 + 1e-9, true, "舞台运动: 辉光峰值 ≤ glowRange(\(peakGlow))")
-        let after = StageMotion.emphasisGlyph(at: 40_000, glyphStartMs: word.glyphs[0].startMs, ordinal: 0, word: word,
+        // 3.8s 的词:峰值 = min(7%, 2% + 1.1% × 3.8) = 6.18%(原版拟合);辉光峰值 0.55。
+        expectEqual(peakScale > 1.055 && peakScale <= 1.0618 + 1e-6, true, "舞台运动: 长音放大峰值照原版 min(7%, 2% + 1.1%×秒)(\(peakScale))")
+        expectEqual(peakGlow > 0.5 && peakGlow <= 0.55 + 1e-9, true, "舞台运动: 辉光峰值 ≤ glowRange 0.55(\(peakGlow))")
+        let after = StageMotion.emphasisGlyph(at: 40_000, windowStartMs: word.glyphs[0].startMs,
+                                              windowLengthMs: word.glyphs[0].lengthMs, word: word,
                                               fontSize: 40, motion)
         expectEqual(abs(after.scale - 1) < 0.002 && after.glow < 0.001, true, "舞台运动: 强调结束后回到原大小、辉光归零")
         expectEqual(word.glyphs.map(\.startMs) == word.glyphs.map(\.startMs).sorted(), true, "舞台运动: 字形依次错开")

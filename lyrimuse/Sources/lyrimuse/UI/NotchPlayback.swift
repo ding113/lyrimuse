@@ -15,7 +15,7 @@ import os
 /// anchor 例外地**入订阅**(跟悬浮窗不同):灵动岛的 progressSection 要在 body 里判断
 /// 「有没有锚点」决定进度条走播放态还是暂停态分支,而 LocalPlaybackSource 只在首锚/换歌/
 /// seek/倍速变化时才重建锚点(稳定播放期间不赋值),它本身就是低频源,订阅无害。
-/// currentLyricsOffsetMs 仍由逐字填色的 TimelineView 闭包直读协调器,不入订阅。
+/// 歌词本身不经这里:歌词舞台(`NotchStageLyrics`)有自己的数据源和时钟。
 @MainActor
 final class NotchPlayback: ObservableObject {
     // ---- 来自 PlaybackCoordinator ----
@@ -34,55 +34,25 @@ final class NotchPlayback: ObservableObject {
     @Published private(set) var isPlayingNow = false
     /// 播放控制被拦下时的说明,没拦下是 nil(见 `PlaybackCoordinator.playbackControlsWithheldReason`)。
     @Published private(set) var controlsWithheldReason: String?
+    /// 此刻在唱的那一句(灵动岛那一面,`LocalPlaybackSource.notchLyrics`):音浪的重排、快捷操作「复制当前歌词」、读屏标签读它。
+    /// 歌词本身画在歌词舞台里(`NotchStageLyricsView`),不经这里。
     @Published private(set) var currentLine: SyncedLyricLine?
-    /// 歌词行**主行**画哪一句(是合成值,不再直接等于 PlaybackCoordinator 的
-    /// compactLine):
-    ///   - 副行关着(单行面):取 `compactLine` —— 唱完就切走、提前亮出下一句给跟唱用,规则见
-    ///     CompactLyricLead / 05 章决策 11;
-    ///   - 副行开着(不管显示的是下一句、译文还是罗马音):取 `currentLine` —— 跟悬浮歌词同一套语义,
-    ///     唱完停在填满的样子直到下一句开始。副行是「下一句」时尤其不能再提前切:那会变成两行同一句;
-    ///     选译文 / 罗马音时副行显示的是**当前句**的译文 / 罗马音,主行若提前切到下一句,两行就对不上号;
-    ///   - 「卡拉OK效果」关着时再压成整行(`lineLevel`),渲染分支不用改,自然落到 `.plain` 那一档。
-    /// `currentLine` 本身仍单独保留 —— 均衡器条子跟的是"此刻在唱哪个字",那是 currentLine 的语义,
-    /// 不能跟"屏幕上显示哪一句"混。
-    @Published private(set) var displayLine: SyncedLyricLine?
-    @Published private(set) var nextLineText: String?
-    /// 副行的文本(`AppSettings.notchSecondaryLine` 四选一):下一句 / 当前句译文 /
-    /// 当前句罗马音,取不到就是 nil(这一行留空、高度不变,不让卡片一首一首跳)。`.off` 恒为 nil。
-    /// 罗马音走 `SyncedLyricLine.romanization`,跟悬浮歌词同一来源(服务端 lyrics_roma 优先、
-    /// 客户端 Romanizer 兜底、`romanizationScripts` 语言门控都在引擎侧做完了),这里不再判一遍。
-    @Published private(set) var secondaryText: String?
-    /// 设置里选的副行(快捷操作「切换副行」报它)。 初值必须是
-    /// `AppSettings.defaultNotchSecondaryLine`,理由同下面 `lyricsAlignment` 那条。
+    /// 设置里选的副行(快捷操作「切换副行」报它)。初值必须是 `AppSettings.defaultNotchSecondaryLine`:这个 `@Published` 的初值
+    /// 和 `AppSettings.init()` 的 fallback 是同一件事,写两份就会在"订阅还没首次投递"的那一帧闪一下另一档。
     @Published private(set) var secondaryLine: LyricSecondaryLine = AppSettings.defaultNotchSecondaryLine
-    /// 副行这一首实际用哪一档(`PlaybackCoordinator.shownSecondaryLine`):整首没有译文 / 读音时按「无译文时 / 无读音时」
-    /// 换成下一句或不显示。视图据此决定歌词行走单行排法还是双行排法、副行的透明度和排字;行高仍按设置(见 05 章决策 148)。
-    @Published private(set) var shownSecondaryLine: LyricSecondaryLine = AppSettings.defaultNotchSecondaryLine
-    @Published private(set) var hasLyricsContent = false
-    @Published private(set) var isCurrentTrackInstrumental = false
-    @Published private(set) var currentTrackHasNoLyrics = false
-    /// 这首只有纯文本歌词(没有时间戳):「暂无歌词」那一格改说「仅有纯文本，无时间戳」,同悬浮歌词。
-    @Published private(set) var hasPlainLyrics = false
-    @Published private(set) var engineNetworkDown = false
-    @Published private(set) var engineNotRunning = false
+    /// 这首有带时间的歌词(不在广告、电台口白里):开着「多行歌词」时列表只排这种,否则那一格由展开那一行写状态句。
+    @Published private(set) var hasTimedLyrics = false
     @Published private(set) var isCurrentTrackAdBreak = false
     /// 电台口白:这一刻在放的不是歌,台里在说话。语义与 `isCurrentTrackAdBreak` 平行。
     @Published private(set) var isRadioTalkBreak = false
     @Published private(set) var radioStationName: String?
     @Published private(set) var radioStationImage: NSImage?
-    /// 前奏/间奏窗口(见 `LyricsGapWindow`):给 `LyricsGapDotsView` 用。
-    /// 跟悬浮歌词同一来源(`PlaybackCoordinator.rawGapWindow`),不设门槛 —— 灵动岛没有
-    /// "沿用上一行"这条退路,短前奏/短间奏也要画出来,不然就是兜底状态机漏判退回静态占位符。
-    @Published private(set) var rawGapWindow: LyricsGapWindow?
-    /// 单行面此刻是「唱完了、下一句还早」的占位(`SurfaceLyrics.compactPlaceholder`),`gapDotsWindow` 要用。
-    @Published private(set) var compactShowsPlaceholder = false
     /// 这条广告是插播里的第几条 / 一共几条(「广告中,还剩几个广告」
     /// 显示出来)。只有 YT Music 网页广告给得出;拿不到是 nil,那一段整个不画 —— 同
     /// 「时长未知不画倒计时」那条纪律,不编数字。语义见 `LocalPlaybackSource.currentAdSlot`。
     @Published private(set) var currentAdSlot: YouTubeMusicAdProbe.AdSlot? = nil
     /// 「广告中」那一行的倒计时从哪来,见 `LocalPlaybackSource.adCountdown`。
     @Published private(set) var adCountdown: AdCountdown = .track
-    @Published private(set) var currentLineFillSettled = true
     @Published private(set) var artworkImage: NSImage?
     @Published private(set) var highResArtworkImage: NSImage?
     // **这里刻意没有 `motionCoverFile`**(撤掉)。灵动岛这一面的封面只画静态图 ——
@@ -93,18 +63,13 @@ final class NotchPlayback: ObservableObject {
     @Published private(set) var backdropOverlayOpacity: Double = LocalPlaybackSource.notchCoverArtOverlayOpacity
     @Published private(set) var anchor: ProgressAnchor?
     @Published private(set) var pausedPositionMs: Int?
-    /// 图层版逐字 / 间奏三点按墙钟自己跑动画:暂停通知先到、锚点已冻住而 isPlayingNow 还没翻时也算停着,
-    /// 不然先按原速冲出去、等轮询报了暂停再跳回(同悬浮歌词、歌词窗口,07 章决策 167)。
-    var lyricsClockRunning: Bool { isPlayingNow && !(anchor?.isFrozen ?? false) }
-    /// 播放速率(锚点里的,读数异常时图层行自己按 1 算)。倍速播放时逐字填色、滚动、尾部渐隐都按它排。
-    var playbackRate: Double { anchor?.rate ?? 1 }
     @Published private(set) var currentDurationMs: Int?
     /// 灵动岛几乎所有前景元素的颜色:音浪、歌名、歌手、歌词(含逐字染色的调色板)、三个播放键、进度条、瞬态横幅,全卡 16 处
-    /// `accentOrWhite` 都是它。取到封面主色就用,否则白(用 notchAccentColor 而非 artworkAccentColor 的理由见
+    /// `accentOrWhite` 都是它。取到封面主色就用,否则白(见
     /// PlaybackCoordinator.notchAccentColor 注释)。两个输入在这里预组合成单个去重值,任何一个变了才发一次。
     ///
-    /// "要不要跟封面走"由 `notchCardStyle == .coverArt` 决定,不读桌面悬浮歌词那边的 `AppSettings.followsCoverArt`:那个开关的入口
-    /// 都挂在悬浮歌词上,只开灵动岛的用户够不到。灵动岛「风格」里的「跟随封面」就是这件事:选它 = 整张卡跟着封面走(背景是模糊
+    /// "要不要跟封面走"由 `notchCardStyle == .coverArt` 决定,是灵动岛自己的设置,不借别的展示面的开关
+    /// (那样只开灵动岛的用户够不到)。灵动岛「风格」里的「跟随封面」就是这件事:选它 = 整张卡跟着封面走(背景是模糊
     /// 封面、前景是封面主色),选另外三种风格 = 前景恒为白。取不到封面主色时 `notchAccentColor` 为 nil,自动落回白色,跟
     /// `.coverArt` 背景在没有封面时退回纯黑是同一种兜底。
     @Published private(set) var accent: Color = .white
@@ -130,58 +95,16 @@ final class NotchPlayback: ObservableObject {
     /// 卡片高度/宽度,理由同 `notchCardStyle`/`leftEar`/`rightEar`(那几个也只影响渲染)。
     @Published private(set) var lyricRowShowsArtwork: Bool = true
     @Published private(set) var lyricRowArtworkPosition: NotchLyricRowArtworkPosition = .right
-    /// 装得下的短句靠哪边。同上走这里现读:它只改跑马灯静止时的
-    /// 对齐锚点和展开态「下一句」那一行的 frame 对齐,不影响卡片任何一个尺寸。
-    /// 初值必须是 `AppSettings.defaultNotchLyricsAlignment`,不能另写一个字面量 ——
-    /// 这个 `@Published` 的初值和 `AppSettings.init()` 的 fallback 是同一件事,写两份就会
-    /// 在"订阅还没首次投递"的那一帧闪一下另一个方向。
-    @Published private(set) var lyricsAlignment: LyricsRestingAlignment =
-        AppSettings.defaultNotchLyricsAlignment
-    /// 歌词行的颜色:强调色、自定义色或流动彩虹(`AppSettings.notchLyricsColor`),同上走这里现读。
+    /// 歌词的颜色:强调色、自定义色或流动彩虹(`AppSettings.notchLyricsColor`),同上走这里现读,交给歌词舞台(`lyricInk`)。
     @Published private(set) var lyricsColor: NotchLyricsColor = AppSettings.defaultNotchLyricsColor
     /// 「自定义」那一档的颜色(`AppSettings.notchLyricsColorHex` 经 `NotchLyricsColor.customRGB(hex:)`),同上走这里现读。
     @Published private(set) var lyricsCustomColor: Color = .white
-    /// 同一个自定义色未唱部分的颜色(`NotchLyricsColor.customUnsungRGB`,打 `WordKaraokeGradient.dimOpacity` 的折、不暗于白字打同一个折)。
-    @Published private(set) var lyricsCustomUnsungColor = NSColor(white: WordKaraokeGradient.dimOpacity, alpha: 1)
     /// 音浪「跟随音乐跳动」(`AppSettings.notchEqualizerFollowsAudio`),同上走这里现读。
     @Published private(set) var equalizerFollowsAudio: Bool = AppSettings.defaultNotchEqualizerFollowsAudio
-    /// 灵动岛歌词的字体(设置页「字体」组):主行 / 主行同字号细一档(广告态倒计时)/ 副行与展开区
-    /// 「下一句」预览。同上走这里现读:只改字形,不改卡片任何一个尺寸(字号上限由 Core 倒推、保证两行仍塞进 44,
-    /// 见 `NotchLyricRowMetrics`)。初值直接读 `AppSettings.shared` 已算好的派生值,不另抄一份字面量。
+    /// 广告那一格的字体(设置页「字体」组的字体族、粗细、字号):「广告中」用主行那一份,第几条、倒计时同字号细一档。
+    /// 歌词本身由歌词舞台按同一组设置排(`NotchStageLyrics.style`)。初值直接读 `AppSettings.shared` 已算好的派生值。
     @Published private(set) var mainFont: Font = AppSettings.shared.notchMainFont
     @Published private(set) var mainDetailFont: Font = AppSettings.shared.notchMainDetailFont
-    @Published private(set) var secondaryFont: Font = AppSettings.shared.notchSecondaryFont
-    /// 主行字体的 AppKit 孪生,给有逐字时间轴的主行画图层长图用(`layerKaraokeLine`,见
-    /// `AppSettings.notchMainNSFont`)。
-    @Published private(set) var mainNSFont: NSFont = AppSettings.shared.notchMainNSFont
-
-    /// 副行开着时主行那一格给多高(`lyricTextColumn`):随字号走,公式只在 Core 一份。
-    @Published private(set) var mainLineHeight: CGFloat =
-        NotchLyricRowMetrics.mainLineHeight(fontSize: CGFloat(AppSettings.shared.notchFontSize))
-    /// 主行字号本身(已夹回 11…17)。`mainFont` 是 Font、取不出数值,而间奏「•••」的圆点要按字号
-    /// 等比给尺寸 —— 跟歌词窗口 / 悬浮歌词同一套 0.32 / 0.3 比例,见 `lyricContent` 里那处调用。
-    @Published private(set) var mainFontSize: CGFloat =
-        NotchLyricRowMetrics.clampedMainFontSize(CGFloat(AppSettings.shared.notchFontSize))
-    /// 下一句的对唱声部(「对齐方式 · 自动」用)。跟 `nextLineText` 一样直接镜像
-    /// `PlaybackCoordinator.nextLineSide` —— 悬浮歌词那边同一个来源、同一条"下一句不假定跟当前句
-    /// 同一边"的理由(见 `LyricsOverlayView.nextLineDuetSide`)。当前句的声部不另镜像,`displayLine.side`
-    /// 本来就在。
-    @Published private(set) var nextLineSide: LyricDuet.Side?
-
-    /// 「对齐方式」落到三个消费点上的**确定**方向(加「自动」后从直接读 `swiftUIAlignment`
-    /// 改过来的):非自动三档原样;「自动」按声部 —— 主行按 `displayLine.side`,展开态「下一句」按
-    /// `nextLineSide`,副行看它显示的是谁的内容(下一句跟下一句走,译文 / 罗马音是当前句的,跟主行走)。
-    /// 三个消费点**必须**读这三个值、不许再直接读 `playback.lyricsAlignment.swiftUIAlignment`(selftest 源码
-    /// 契约钉着):这个仓库为"同一个视觉属性漏改一条路径"付过代价,见 `LyricsRestingAlignment.swiftUIAlignment` 注释。
-    var mainLyricAlignment: Alignment {
-        lyricsAlignment.resolved(duetSide: displayLine?.side).swiftUIAlignment
-    }
-    var nextLineAlignment: Alignment {
-        lyricsAlignment.resolved(duetSide: nextLineSide).swiftUIAlignment
-    }
-    var secondaryLyricAlignment: Alignment {
-        shownSecondaryLine == .nextLine ? nextLineAlignment : mainLyricAlignment
-    }
 
     /// 「跳过广告」有没有对象:广告中,**且**这条广告是 YT Music 网页广告(探针强信号判定,
     /// 见 `YouTubeMusicAdSkipper.isYouTubeMusicAd`)。计算属性、不另发布:`isCurrentTrackAdBreak` 翻成 true
@@ -283,14 +206,6 @@ final class NotchPlayback: ObservableObject {
         if let gate { subs.append(gate.$isLive.sink { [live] in live.send($0) }) }
         let p = PlaybackCoordinator.shared
         let s = AppSettings.shared
-        // 主行 / 副行认的当前句:够格的间奏里当作没有(`LyricSecondaryLine.currentLine(_:inMarkedInterlude:)`)。
-        // 均衡器条子的 `currentLine` 不走这里。
-        let shownCurrentLine = p.$notchLyrics.map(\.line)
-            .combineLatest(p.$rawGapWindow.combineLatest(p.$lyricsGapMarkers)
-                .map { raw, markers in raw?.isMarked(in: markers) ?? false })
-            .map { LyricSecondaryLine.currentLine($0, inMarkedInterlude: $1) }
-        // 副行这首实际用的那一档:主行取句、副行文字、展开区「下一句」都认它。
-        let shown = p.shownSecondaryLinePublisher(setting: s.$notchSecondaryLine, fallback: s.$notchSecondaryFallback)
         subs += [
             p.$title.removeDuplicates().sink { [weak self] in self?.title = $0 },
             p.$displayTitle.removeDuplicates().sink { [weak self] in self?.displayTitle = $0 },
@@ -301,39 +216,15 @@ final class NotchPlayback: ObservableObject {
             p.$youtubeMusicAlbum.removeDuplicates().sink { [weak self] in self?.youtubeMusicAlbum = $0 },
             p.$isPlayingNow.removeDuplicates().sink { [weak self] in self?.isPlayingNow = $0 },
             p.$playbackControlsWithheldReason.removeDuplicates().sink { [weak self] in self?.controlsWithheldReason = $0 },
-            // 当前句、要显示的那一句、下一句都取灵动岛自己那一份(按这一面的宽度断句,见
-            // LocalPlaybackSource.notchLyrics),别混用逐行的 currentLine / compactLine / nextLine*。
+            // 当前句取灵动岛自己那一份(`LocalPlaybackSource.notchLyrics`)。歌词本身画在歌词舞台里,不经这里;这一句只给音浪
+            // 重排、「复制当前歌词」、读屏标签。
             p.$notchLyrics.map(\.line).gated(by: live, assign: \.currentLine, on: self),
-            // 主行画哪一句(见 displayLine 的注释):副行关着取 compactLine(唱完就切),副行开着取
-            // currentLine(跟悬浮歌词同一套语义)。「卡拉OK效果」关着时再把**要画的那一行**压成整行
-            // (`SyncedLyricLine.lineLevel`):歌词行的逐字填色按 `displayLine?.words` 走,
-            // 压成整行之后自然落到 `.plain` 那一档,渲染分支不用改。`currentLine` **不**压 —— 它只给
-            // 均衡器条子当"此刻在唱哪个字"的节拍,那是跟着人声动的律动、不是染色,关掉卡拉OK填色不该
-            // 让条子一起哑掉。
-            Publishers.CombineLatest4(p.$notchLyrics.map(\.compactLine), shownCurrentLine,
-                                      s.$notchLyricsKaraoke, shown)
-                .map { compact, current, karaoke, secondary -> SyncedLyricLine? in
-                    // 挑哪一句在 Core(`LyricSecondaryLine.displayedLine`),菜单栏读的是同一份。
-                    let line = secondary.displayedLine(compactLine: compact, currentLine: current)
-                    return karaoke ? line : line?.lineLevel
-                }
-                .gated(by: live, assign: \.displayLine, on: self),
-            // 副行文本:按四选一取下一句 / 当前句译文 / 当前句罗马音,空白算没有。
-            Publishers.CombineLatest3(shownCurrentLine, p.$notchLyrics.map(\.nextText), shown)
-                .map { current, next, secondary -> String? in
-                    // 取值规则在 Core(`LyricSecondaryLine.secondaryText`),菜单栏副行读的是同一份。
-                    secondary.secondaryText(currentLine: current, nextLineText: next)
-                }
-                .gated(by: live, assign: \.secondaryText, on: self),
             s.$notchSecondaryLine.removeDuplicates().sink { [weak self] in self?.secondaryLine = $0 },
-            shown.sink { [weak self] in self?.shownSecondaryLine = $0 },
-            // 展开区「下一句」预览:接主行显示的那一句往后数;副行这首显示的就是下一句时留空(`expandedPreviewText`)。
-            Publishers.CombineLatest(p.$notchLyrics, shown)
-                .map { lyrics, secondary in secondary.expandedPreviewText(next: lyrics.nextText, afterCompact: lyrics.compactNextText) }
-                .gated(by: live, assign: \.nextLineText, on: self),
-            Publishers.CombineLatest(p.$notchLyrics, shown)
-                .map { lyrics, secondary in secondary.expandedNextLine(next: lyrics.nextSide, afterCompact: lyrics.compactNextSide) }
-                .gated(by: live, assign: \.nextLineSide, on: self),
+            // 列表只排带时间的歌词(同歌词舞台数据源的判据:整首有行、不在广告和电台口白里)。
+            Publishers.CombineLatest3(p.$allLines.map { !$0.isEmpty }.removeDuplicates(), p.$isCurrentTrackAdBreak, p.$isRadioTalkBreak)
+                .map { $0 && !$1 && !$2 }
+                .removeDuplicates()
+                .sink { [weak self] in self?.hasTimedLyrics = $0 },
             Publishers.CombineLatest(p.$playbackMode, p.$playbackModeOptions)
                 .map { mode, options in options.contains(.shuffle) && options.canRepeat ? mode : nil }
                 .removeDuplicates()
@@ -343,13 +234,6 @@ final class NotchPlayback: ObservableObject {
             p.$playbackModeOptions.map { $0.contains(.repeatAll) }.removeDuplicates()
                 .sink { [weak self] in self?.playbackModeAllowsRepeatAll = $0 },
             p.$isFavorited.removeDuplicates().sink { [weak self] in self?.isFavorited = $0 },
-            p.$hasLyricsContent.removeDuplicates().sink { [weak self] in self?.hasLyricsContent = $0 },
-            p.$isCurrentTrackInstrumental.removeDuplicates().sink { [weak self] in self?.isCurrentTrackInstrumental = $0 },
-            p.$currentTrackHasNoLyrics.removeDuplicates().sink { [weak self] in self?.currentTrackHasNoLyrics = $0 },
-            p.$currentTrackPlainLyrics.map { !$0.isEmpty }.removeDuplicates()
-                .sink { [weak self] in self?.hasPlainLyrics = $0 },
-            p.$engineNetworkDown.removeDuplicates().sink { [weak self] in self?.engineNetworkDown = $0 },
-            p.$engineNotRunning.removeDuplicates().sink { [weak self] in self?.engineNotRunning = $0 },
             p.$isCurrentTrackAdBreak.removeDuplicates().sink { [weak self] in self?.isCurrentTrackAdBreak = $0 },
             YouTubeMusicAdSkipCenter.shared.$adSkipAvailable.removeDuplicates().sink { [weak self] in self?.adSkipAvailable = $0 },
             YouTubeMusicAdSkipCenter.shared.$skipInFlight.removeDuplicates().sink { [weak self] in self?.skipAdInFlight = $0 },
@@ -357,11 +241,8 @@ final class NotchPlayback: ObservableObject {
             p.$radioStationName.removeDuplicates().sink { [weak self] in self?.radioStationName = $0 },
             p.$radioStationImage.removeDuplicates(by: { $0 === $1 })
                 .sink { [weak self] in self?.radioStationImage = $0 },
-            p.$rawGapWindow.gated(by: live, assign: \.rawGapWindow, on: self),
-            p.$notchLyrics.map(\.compactPlaceholder).gated(by: live, assign: \.compactShowsPlaceholder, on: self),
             p.$currentAdSlot.removeDuplicates().sink { [weak self] in self?.currentAdSlot = $0 },
             p.$adCountdown.removeDuplicates().sink { [weak self] in self?.adCountdown = $0 },
-            p.$currentLineFillSettled.gated(by: live, assign: \.currentLineFillSettled, on: self),
             p.$artworkImage.removeDuplicates(by: { $0 === $1 })
                 .sink { [weak self] in self?.artworkImage = $0 },
             p.$highResArtworkImage.removeDuplicates(by: { $0 === $1 })
@@ -376,7 +257,7 @@ final class NotchPlayback: ObservableObject {
             p.$anchor.sink { [weak self] in self?.anchor = $0 },
             p.$pausedPositionMs.removeDuplicates().sink { [weak self] in self?.pausedPositionMs = $0 },
             p.$currentDurationMs.removeDuplicates().sink { [weak self] in self?.currentDurationMs = $0 },
-            // 第二个输入是灵动岛自己的 `notchCardStyle`,不是悬浮歌词那边的 `followsCoverArt`,理由见 accent 的注释。
+            // 第二个输入是灵动岛自己的 `notchCardStyle`,理由见 accent 的注释。
             Publishers.CombineLatest(p.$notchAccentColor, s.$notchCardStyle)
                 .map { accent, style in style == .coverArt ? (accent ?? .white) : .white }
                 .removeDuplicates()
@@ -395,29 +276,16 @@ final class NotchPlayback: ObservableObject {
                 .sink { [weak self] in self?.refreshVividAccent($0) },
             s.$notchLyricRowShowsArtwork.removeDuplicates().sink { [weak self] in self?.lyricRowShowsArtwork = $0 },
             s.$notchLyricRowArtworkPosition.removeDuplicates().sink { [weak self] in self?.lyricRowArtworkPosition = $0 },
-            s.$notchLyricsAlignment.removeDuplicates().sink { [weak self] in self?.lyricsAlignment = $0 },
             s.$notchLyricsColor.removeDuplicates().sink { [weak self] in self?.lyricsColor = $0 },
             s.$notchLyricsColorHex.removeDuplicates()
                 .sink { [weak self] hex in
                     let c = NotchLyricsColor.customRGB(hex: hex)
-                    let u = NotchLyricsColor.customUnsungRGB(hex: hex, opacity: WordKaraokeGradient.dimOpacity)
                     self?.lyricsCustomColor = Color(.sRGB, red: c.r, green: c.g, blue: c.b)
-                    self?.lyricsCustomUnsungColor = NSColor(srgbRed: u.r, green: u.g, blue: u.b, alpha: 1)
                 },
             s.$notchEqualizerFollowsAudio.removeDuplicates().sink { [weak self] in self?.equalizerFollowsAudio = $0 },
-            // 字体三件:派生 Font 不是 Equatable,不去重 —— 上游只在三个输入之一真变时才重算,本来就低频。
+            // 广告那一格的两份字体:派生 Font 不是 Equatable,不去重 —— 上游只在三个输入之一真变时才重算,本来就低频。
             s.$notchMainFont.sink { [weak self] in self?.mainFont = $0 },
             s.$notchMainDetailFont.sink { [weak self] in self?.mainDetailFont = $0 },
-            s.$notchSecondaryFont.sink { [weak self] in self?.secondaryFont = $0 },
-            s.$notchMainNSFont.sink { [weak self] in self?.mainNSFont = $0 },
-            s.$notchFontSize.removeDuplicates()
-                .map { NotchLyricRowMetrics.mainLineHeight(fontSize: CGFloat($0)) }
-                .removeDuplicates()
-                .sink { [weak self] in self?.mainLineHeight = $0 },
-            s.$notchFontSize.removeDuplicates()
-                .map { NotchLyricRowMetrics.clampedMainFontSize(CGFloat($0)) }
-                .removeDuplicates()
-                .sink { [weak self] in self?.mainFontSize = $0 },
             s.$notchExpandedShowsLyricsOffset.removeDuplicates().sink { [weak self] in self?.showsLyricsOffsetControls = $0 },
             p.$trackLyricsOffsetMs.removeDuplicates().sink { [weak self] in self?.trackLyricsOffsetMs = $0 },
             p.$currentLyricsOffsetMs.removeDuplicates().sink { [weak self] in self?.lyricsOffsetMs = $0 },

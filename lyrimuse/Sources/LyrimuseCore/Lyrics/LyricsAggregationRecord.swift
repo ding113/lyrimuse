@@ -32,15 +32,19 @@ public struct LyricsAggregationRecord: Codable, Equatable, Sendable {
         public var kind: Kind? { Kind(engineName: name) }
     }
 
-    /// 弹窗里「各部分取自」那几行,按展示顺序排。
+    /// 弹窗里「各部分取自」那几行,按展示顺序排。原始值只用来排序、不落盘,中间插一项不影响旧数据。
     public enum Kind: Int, CaseIterable, Sendable {
-        case text, lineTiming, syllableTiming, translation, transliteration, agents, backgroundVocals
+        case text, lineTiming, syllableTiming, subwordTiming, translation, transliteration, agents, backgroundVocals
 
         public init?(engineName: String) {
             switch engineName {
             case "text": self = .text
             case "lineTiming", "line_timing": self = .lineTiming
+            // 引擎的 syllableTiming 名字是历史原因,实际是词级(中日韩按字),这里叫「逐字时间」。
             case "syllableTiming", "syllable_timing", "syllables": self = .syllableTiming
+            // 逐音节:词内再切开的那一级(docs/research/lyrics-rewrite/21-syllable-layer.md)。引擎故意不用 syllable… 起名,
+            // 免得老版本把它当成逐字层。
+            case "subwordTiming", "subword_timing": self = .subwordTiming
             case "translation": self = .translation
             case "transliteration", "romanization": self = .transliteration
             case "agents", "speakers": self = .agents
@@ -60,15 +64,17 @@ public struct LyricsAggregationRecord: Codable, Equatable, Sendable {
         public var lineMatch: Double?
         public var lines: Int?
         public var syllables: Bool?
+        /// 这份候选整首判成逐音节来源(词被切成音节);老记录没有这个键时为 nil。
+        public var subword: Bool?
 
         enum CodingKeys: String, CodingKey {
-            case source, status, reason, lines, syllables
+            case source, status, reason, lines, syllables, subword
             case offsetMs = "offset_ms"
             case lineMatch = "line_match"
         }
 
         public init(source: String, status: String, reason: String? = nil, offsetMs: Int? = nil,
-                    lineMatch: Double? = nil, lines: Int? = nil, syllables: Bool? = nil) {
+                    lineMatch: Double? = nil, lines: Int? = nil, syllables: Bool? = nil, subword: Bool? = nil) {
             self.source = source
             self.status = status
             self.reason = reason
@@ -76,6 +82,7 @@ public struct LyricsAggregationRecord: Codable, Equatable, Sendable {
             self.lineMatch = lineMatch
             self.lines = lines
             self.syllables = syllables
+            self.subword = subword
         }
 
         public var isRejected: Bool { status == "rejected" }

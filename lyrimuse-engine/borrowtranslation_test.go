@@ -190,7 +190,8 @@ func TestBorrowedTranslationWired(t *testing.T) {
 	}
 }
 
-// 两边分行不同:这一份把一句拆成两行时译文挂在第一行;供体拆成两行时两行译文接起来。
+// 两边分行不同:这一份把一句拆成两行时按逗号拆给两行,没有逗号两行都挂整句(2026-11-30 用户定,06 章 §12);供体拆成两行时
+// 两行译文接起来。
 func TestBorrowedTranslationAcrossLineSplits(t *testing.T) {
 	own := "[00:17.59]朝の窓 開けて\n[00:20.51]見つけた小さな答えは\n[00:23.17]昼下がりの電車でどこかへ消えた\n[00:28.48]何度でも 忘れて覚え直したい\n" +
 		"[00:34.04]遠い海まで自転車で走り抜ける\n[00:40.68]笑い合ったりときどき黙ったりできるくらいの\n[00:48.90]ありふれた日々をくれ\n"
@@ -204,6 +205,9 @@ func TestBorrowedTranslationAcrossLineSplits(t *testing.T) {
 	}
 	want := "[00:17.59]打开清晨的窗 找到的小小答案\n[00:23.17]在午后的电车上不知消失到了哪里\n[00:28.48]想一次次忘掉再重新记起\n" +
 		"[00:34.04]骑着自行车奔向遥远的大海\n[00:40.68]能够相视而笑 偶尔也能沉默不语\n[00:48.90]给我平凡的日子"
+	// 这一份把第一句拆成了两行、那句译文没有逗号:第二行挂同一句。
+	first := strings.SplitN(want, "\n", 2)[0]
+	want = strings.Replace(want, first, first+"\n[00:20.51]"+strings.TrimPrefix(first, "[00:17.59]"), 1)
 	if got != want {
 		t.Fatalf("得到:\n%s\n想要:\n%s", got, want)
 	}
@@ -248,8 +252,41 @@ func TestBorrowedTranslationSplitCoverageAndTail(t *testing.T) {
 	if !ok {
 		t.Fatal("每句拆成两行时应整首配上")
 	}
-	if !strings.HasSuffix(got, formatLRCTime(34000)+"第3句") {
+	// 每句拆成了两行、译文没有逗号:两行都挂整句(06 章 §12),最后一句的后半行也有。
+	if !strings.Contains(got, formatLRCTime(34000)+"第3句\n") || !strings.HasSuffix(got, formatLRCTime(38000)+"第3句") {
 		t.Fatalf("最后一句也要配上,得到:\n%s", got)
+	}
+	// 译文里有逗号时按逗号拆给两行。
+	donorTr.Reset()
+	for i := 0; i < 4; i++ {
+		donorTr.WriteString(fmt.Sprintf("%s第%d句前半，第%d句后半\n", formatLRCTime(10100+i*8000), i, i))
+	}
+	got, ok = borrowedTranslation(own.String(), donor.String(), donorTr.String())
+	if !ok || !strings.Contains(got, formatLRCTime(10000)+"第0句前半\n"+formatLRCTime(14000)+"第0句后半") {
+		t.Fatalf("有逗号按逗号拆,得到:\n%s", got)
+	}
+}
+
+// 供体的译文行数比它的正文少(译文把两句写成了一行)时补空行;所有译文的逗号换成空格。
+func TestBorrowedTranslationFillsGapsAndNormalizesCommas(t *testing.T) {
+	var own, donorTr strings.Builder
+	for i := 0; i < 6; i++ {
+		own.WriteString(fmt.Sprintf("%s合成の歌詞%d\n", formatLRCTime(10000+i*4000), i))
+	}
+	for _, l := range []struct {
+		ms   int
+		text string
+	}{{10000, "第一句"}, {14000, "第二句，第三句"}, {22000, "第四句，还有"}, {26000, "第五句"}, {30000, "第六句"}} {
+		donorTr.WriteString(fmt.Sprintf("%s%s\n", formatLRCTime(l.ms), l.text))
+	}
+	got, ok := borrowedTranslation(own.String(), own.String(), donorTr.String())
+	if !ok {
+		t.Fatal("正文相同,应借到译文")
+	}
+	want := strings.Join([]string{formatLRCTime(10000) + "第一句", formatLRCTime(14000) + "第二句", formatLRCTime(18000) + "第三句",
+		formatLRCTime(22000) + "第四句 还有", formatLRCTime(26000) + "第五句", formatLRCTime(30000) + "第六句"}, "\n")
+	if got != want {
+		t.Fatalf("得到:\n%s\n想要:\n%s", got, want)
 	}
 }
 

@@ -136,6 +136,9 @@ enum ConfigPortability {
         "np:obsLyricsToken",
         "np:overlayStyle",
         "np:overlayPositionTop",
+        // 旧悬浮窗的宽度:只跟上面那个绝对坐标配对才有意义,新悬浮歌词迁移位置时读一次就删(FloatingLyricsController
+        // `migrateLegacyPositionIfNeeded`)。不登记成死键:死键启动时就删,会抢在那次迁移之前(07 章 §8.1)。
+        "np:overlayWidth",
         // 新悬浮歌词每块屏幕记住的位置(屏幕 UUID → 中点 / 锚边比例)、放在哪块屏、旧位置迁没迁、拖动提示出过没有:都是这台机器的。
         FloatingLyricsController.placementsKey,
         FloatingLyricsController.homeScreenKey,
@@ -217,9 +220,8 @@ enum ConfigPortability {
         // 「伪全屏」(App 自己的全屏按钮)又一个系统通知都不发,只能靠轮询兜。收益抵不过
         // 这些复杂度。留着这个键只会被导出到新机器再导回来。
         "np:hideWhenFullscreenApp",
-        // 全局「卡拉OK效果」拆成三个展示面各自的开关(np:overlayLyricsKaraoke /
-        // np:notchLyricsKaraoke / 既有的 np:menuBarLyricsKaraoke),旧键只在 AppSettings.init() 里
-        // 读一次做迁移(读在前、init 末尾才清)。
+        // 全局「卡拉OK效果」拆成各展示面自己的开关(np:notchLyricsKaraoke / 既有的 np:menuBarLyricsKaraoke;悬浮歌词那颗
+        // np:overlayLyricsKaraoke 随旧 OBS 样式退役,见下面),旧键只在 AppSettings.init() 里读一次做迁移(读在前、init 末尾才清)。
         "np:preferWordLevelKaraoke",
         // Discord「暂时隐藏」记下的上次时长,只给菜单栏「快速开关」里那一项用;那一项撤掉了。
         "np:discordHideMinutes",
@@ -309,11 +311,63 @@ enum ConfigPortability {
         "np:lyricsWindowControlScalePercent",
         "np:lyricsWindowTextColorMode",
         "np:lyricsWindowTextColorHex",
+        // OBS 输出改用歌词舞台出帧(15 章):悬浮歌词样式跟悬浮歌词的设置走、歌词窗口样式跟歌词窗口的设置走,原来那套「OBS 输出样式」
+        // (旧悬浮歌词的版式:主题与自存主题、字体字号字重、文字色与未唱色及其跟随封面、彩虹、描边、背景卡与毛玻璃、卡拉OK、
+        // 下一句、对齐、长句处理、换句动画、读音 / 译文 / 下一句的间距和大小、宽度)和歌名卡整套退役,这些键没人读了。
+        // `np:overlayWidth` 不在这里:新悬浮歌词第一次启动迁旧位置时还读它(FloatingLyricsController)。
+        "np:obsSongCard",
+        "np:overlayLyricsKaraoke",
+        "np:showNextLinePreview",
+        "np:overlayDuetAlignmentOverride",
+        "np:overlayLineOverflow",
+        "np:overlayLineChangeAnimation",
+        "np:overlayRomanizationSpacing",
+        "np:overlayTranslationSpacing",
+        "np:overlayNextLineSpacing",
+        "np:overlayRomanizationScale",
+        "np:overlayTranslationScale",
+        "np:overlayNextLineScale",
+        "np:textStrokeEnabled",
+        "np:textStrokeColorHex",
+        "np:textStrokeWidth",
+        "np:karaokeUnsungFollowsCoverArt",
+        "np:karaokeUnsungColorHex",
+        "np:fontFamilyName",
+        "np:fontSize",
+        "np:overlayFontWeight",
+        "np:foregroundColorHex",
+        "np:backgroundColorHex",
+        "np:overlayRainbow",
+        "np:overlayBackgroundGlass",
+        "np:overlayGlassIntensity",
+        "np:followsCoverArt",
+        "np:customColorThemesJSON",
+        "np:legacyBuiltInThemesMigrated",
+        // 旧悬浮歌词「颜色主题」没保存的草稿(ColorTheme 整个删了,没人再读)。
+        "np:unsavedColorThemeSnapshotJSON",
+        // 关于页的 GitHub star 数缓存(GitHubStarsService 随关于页精简删了)。不带 np: 前缀,本来就不导出,这里只为启动时删掉。
+        "githubStarCount",
+        "githubStarCountFetchedAt",
     ]
 
     /// 导出/导入都要跳过的键 = 机器专属的 + 已经死掉的。
     private static let excludedDefaultsKeys: Set<String> =
         machineLocalDefaultsKeys.union(obsoleteDefaultsKeys)
+
+    /// 不带导出前缀(`np:`、`KeyboardShortcuts_`)、因此本来就不导出的键,逐个写明为什么不该跟着备份走。
+    /// 自测按 Core `DefaultsKeyAudit` 核:`AppSettings.Keys` 和各处 @AppStorage 字面量里不带前缀的键必须列在这里
+    /// (或机器本地、死键名单里),免得一个本该跟着人走的设置因为忘了加前缀悄悄留在旧机器上(07 章 §8.1)。
+    static let unprefixedDefaultsKeys: Set<String> = [
+        // 设置窗口上次停在哪一页、哪一段:界面状态,不是偏好。
+        "settings:lastTab",
+        "settings:lyricsSection",
+        "settings:appearanceSection",
+        "settings:playerSection",
+        // 悬浮歌词设置页预览垫的是深色、浅色还是照片:界面状态。
+        "settings:floatingLyricsPreviewBackdrop",
+        // 测试版更新挑中的 appcast 地址:按 Release 列表算出来的缓存,开关本身是机器本地的。
+        "betaFeedURL",
+    ]
 
     /// 把死键从本机 UserDefaults 里删掉。启动时调一次,幂等。
     ///
@@ -352,7 +406,8 @@ enum ConfigPortability {
     /// 版本迁移(格式一直是向后兼容的:未知字段本来就会被忽略,缺失字段各有默认值),而是
     /// 为了让"从新版本的机器导过来、有些设置没跟过来"这类问题在日志里留下痕迹,而不是
     /// 让人对着一份看不出差别的 JSON 猜。真要 break 格式那天,钩子在这儿。
-    static let exportFormatVersion = 1
+    /// 版本 2 起多一段 `appleMusic`(Apple Music 登录,07 章 §8.1);格式和迁移见 Core `ConfigBundleMigration`。
+    static let exportFormatVersion = ConfigBundleMigration.currentVersion
 
     /// 该跟着这个人走的那批 App 偏好 —— 也就是"全部 np:/KeyboardShortcuts_ 键,减去机器
     /// 专属的和已经死掉的"。
@@ -435,6 +490,15 @@ enum ConfigPortability {
             logger.notice("buildExportData: no features.json found/parseable at \(featuresURL.path, privacy: .public)")
         }
 
+        // Apple Music 登录(版本 2 起,07 章 §8.1):令牌在钥匙串、店面和时间在令牌文件。钥匙串读不出时只认得到文件里旧版本
+        // 留的令牌,跟上面一样算「不含账号凭证」;没连 Apple Music 就不写这一段。令牌不进日志。
+        let appleMusicVault = CredentialVaultStore.shared.load()
+        if appleMusicVault == nil { lastExportOmittedCredentials = true }
+        if let section = AppleMusicBackup.section(
+            tokenFile: FileIO.read(LyrimusePaths.configFile(AppleMusicTokenFile.tokenFileName)),
+            vaultToken: appleMusicVault?[CredentialVault.mediaUserTokenKey] as? String) {
+            bundle[AppleMusicBackup.sectionKey] = section
+        }
         bundle["appSettings"] = exportableAppSettings()
 
         return SafeSerialization.jsonData(bundle, options: [.prettyPrinted, .sortedKeys])
@@ -465,11 +529,11 @@ enum ConfigPortability {
     static func importData(_ data: Data) async -> Bool {
         // 这一次导入里哪几份没写成(见 lastImportFailures)。
         lastImportFailures = []
-        guard let bundle = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard let rawBundle = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             logger.error("importData: top-level JSON parse failed — not a valid export file")
             return false
         }
-        guard ImportPolicy.isConfigBundle(bundle) else {
+        guard ImportPolicy.isConfigBundle(rawBundle) else {
             logger.error("importData: no config / features / appSettings section — not a Lyrimuse export file")
             return false
         }
@@ -477,7 +541,9 @@ enum ConfigPortability {
         // 见 exportFormatVersion 的注释:只记录、不拒绝。格式向后兼容,更高版本的包里多出来
         // 的字段这一版认不出、会被忽略,但已知字段照样能用 —— 直接拒掉反而让"新机器导给
         // 旧机器"这条真实路径彻底走不通。
-        let bundleVersion = bundle["version"] as? Int ?? 0
+        let bundleVersion = ConfigBundleMigration.version(of: rawBundle)
+        // 旧版本的包先迁到当前格式(07 章 §8.1);下面只认迁移之后的。
+        let bundle = ConfigBundleMigration.migrate(rawBundle)
         if bundleVersion > exportFormatVersion {
             logger.warning("importData: bundle format v\(bundleVersion) is newer than this build's v\(exportFormatVersion) — fields this version doesn't know will be ignored")
         } else if bundleVersion == 0 {
@@ -560,6 +626,22 @@ enum ConfigPortability {
             AppSettingsMirror.write()
         } else {
             logger.notice("importData: import bundle has no 'appSettings' section")
+        }
+
+        // Apple Music 登录(版本 2 起才有这一段,07 章 §8.1)。没有这一段、这一段坏了、令牌过期,都不碰本机现有的登录;
+        // 能写回时先写保险箱、再写令牌文件,失败就还原(AppleMusicConnection.restoreLogin)。令牌不进日志。
+        switch AppleMusicBackup.decide(bundle[AppleMusicBackup.sectionKey], now: Date()) {
+        case .absent:
+            break
+        case .invalid:
+            logger.error("importData: the Apple Music section is malformed, keeping this Mac's Apple Music login")
+            lastImportFailures.append(L10n.t("Apple Music 登录"))
+        case .expired:
+            logger.notice("importData: the Apple Music login in the bundle has expired, keeping this Mac's Apple Music login")
+            lastImportFailures.append(L10n.t("Apple Music 登录"))
+        case .restore(let login):
+            let restored = await MainActor.run { AppleMusicConnection.restoreLogin(login) }
+            if !restored { lastImportFailures.append(L10n.t("Apple Music 登录")) }
         }
 
         // 不重启引擎:config.json / features.json 它都按 mtime 自己热重读(lyrics_dir 也在运行中切换),

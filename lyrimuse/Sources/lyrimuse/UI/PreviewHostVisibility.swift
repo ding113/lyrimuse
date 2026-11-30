@@ -14,7 +14,7 @@ private struct PreviewHostVisibleKey: EnvironmentKey {
 
 extension EnvironmentValues {
     /// 设置窗口此刻看不看得见。两类读者:嵌在设置页里的预览(看不见就停表),以及设置页各处的定时
-    /// 刷新(`settingsPolling`、「关于」页背景动画、歌词库 / 账号页的轮询,看不见就停)。默认 true ——
+    /// 刷新(`settingsPolling`、歌词库 / 账号页的轮询,看不见就停)。默认 true ——
     /// 真窗口里的同一份视图读到的永远是 true,停不停表照旧由它们自己的可见性信号管。
     var previewHostVisible: Bool {
         get { self[PreviewHostVisibleKey.self] }

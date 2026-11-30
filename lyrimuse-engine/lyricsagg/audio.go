@@ -104,6 +104,8 @@ type textTiming struct {
 	source string
 	family string
 	pieces []Piece
+	// subword:这个来源整首判成了逐音节来源(IsSubwordCandidate)。只在合成第 8b 步用,存下来的 TextTimings 里没有。
+	subword bool
 }
 
 // charStarts 把一行的计时段摊成"每个归一字的开始时间"(一段覆盖几个字时,在段内按字数线性插值),

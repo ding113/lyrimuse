@@ -14,7 +14,7 @@
         "歌词",
         "来源"
       ],
-      "subtitle" : "正文、逐句时间、逐字时间、翻译和读音，各取排名最靠前且与其他来源一致的那一份，对齐到同一时间轴后合成",
+      "subtitle" : "正文、逐句时间、逐字时间、翻译和读音，各取排名最靠前且与其他来源一致的那一份，对齐到同一时间轴后合成。翻译另按网易云音乐、QQ 音乐、Apple Music 的顺序优先，其余照下面的名次",
       "title" : "同时查询全部来源，按固定顺序聚合"
     },
     {
@@ -455,6 +455,33 @@
         "悬浮歌词",
         "文字"
       ],
+      "title" : "译文字号"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "文字"
+      ],
+      "title" : "读音字号"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "文字"
+      ],
+      "title" : "下一句字号"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "文字"
+      ],
       "title" : "行距"
     },
     {
@@ -644,8 +671,26 @@
         "悬浮歌词",
         "OBS"
       ],
-      "subtitle" : "作为浏览器源叠加到直播画面，宽高设为 OBS 画布尺寸",
+      "subtitle" : "在 OBS 中添加浏览器源，填入下面的地址；画面跟 App 里的悬浮歌词、歌词窗口一样",
       "title" : "OBS 输出"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "OBS"
+      ],
+      "title" : "悬浮歌词样式"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "OBS"
+      ],
+      "title" : "歌词窗口样式"
     },
     {
       "dest" : "tab:appearance",
@@ -663,8 +708,34 @@
         "悬浮歌词",
         "OBS"
       ],
-      "subtitle" : "左上角显示歌名、歌手和封面",
-      "title" : "歌名卡"
+      "title" : "尺寸"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "OBS"
+      ],
+      "title" : "帧率"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "OBS"
+      ],
+      "title" : "显示封面和歌名"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "悬浮歌词",
+        "OBS"
+      ],
+      "title" : "透明背景"
     },
     {
       "dest" : "tab:appearance",
@@ -713,213 +784,6 @@
       ],
       "subtitle" : "更改后需同步修改 OBS 中的地址",
       "title" : "端口"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS"
-      ],
-      "title" : "OBS 输出样式"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "主题"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "我的主题"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "字体"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "粗细"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "读音大小"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "译文大小"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "下一句大小"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "卡拉OK效果"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "文字颜色"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "文字描边"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "描边颜色"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "描边粗细"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "未唱颜色"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "背景颜色"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "毛玻璃背景"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "玻璃浓淡"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "长句处理"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "换句动画"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "读音间距"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "译文间距"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "下一句间距"
-    },
-    {
-      "dest" : "tab:appearance",
-      "path" : [
-        "歌词显示",
-        "悬浮歌词",
-        "OBS 输出样式"
-      ],
-      "title" : "宽度"
     },
     {
       "dest" : "tab:appearance",
@@ -1013,7 +877,7 @@
         "灵动岛",
         "左耳"
       ],
-      "subtitle" : "按播放器正在播放的声音跳动，需允许 Lyrimuse 录制系统音频；只读取音量，不保存声音",
+      "subtitle" : "按播放器正在播放的声音跳动，需允许 Cantilena 录制系统音频；只读取音量，不保存声音",
       "title" : "跟随音乐跳动"
     },
     {
@@ -1839,6 +1703,16 @@
       "path" : [
         "歌词显示",
         "歌词窗口",
+        "内容"
+      ],
+      "subtitle" : "原文和读音同时显示时，读音按正文大小显示，原文缩小放在它下面",
+      "title" : "放大读音"
+    },
+    {
+      "dest" : "tab:appearance",
+      "path" : [
+        "歌词显示",
+        "歌词窗口",
         "背景"
       ],
       "subtitle" : "以专辑封面生成缓慢流动的背景；关闭后为深色纯色背景",
@@ -2276,6 +2150,51 @@
       "title" : "清除全部设置"
     },
     {
+      "dest" : "tab:general",
+      "path" : [
+        "通用",
+        "诊断与数据"
+      ],
+      "subtitle" : "打包日志、崩溃记录与运行状态，已移除账号凭证；含曲目名与本机路径，公开前请检查",
+      "title" : "导出诊断"
+    },
+    {
+      "dest" : "tab:general",
+      "path" : [
+        "通用",
+        "诊断与数据"
+      ],
+      "subtitle" : "歌词引擎的原始日志，供自行排查",
+      "title" : "运行日志"
+    },
+    {
+      "dest" : "tab:general",
+      "path" : [
+        "通用",
+        "诊断与数据"
+      ],
+      "subtitle" : "纯文本格式，不含账号凭证、外观与快捷键；完整迁移请使用「备份与迁移」",
+      "title" : "数据文件夹"
+    },
+    {
+      "dest" : "tab:general",
+      "path" : [
+        "通用",
+        "诊断与数据"
+      ],
+      "subtitle" : "用于改进 Cantilena：版本、系统、用了哪些功能和崩溃报告，不含歌名和账号",
+      "title" : "发送匿名使用数据"
+    },
+    {
+      "dest" : "tab:general",
+      "path" : [
+        "通用",
+        "诊断与数据"
+      ],
+      "subtitle" : "可重新获取的封面与查询结果",
+      "title" : "缓存"
+    },
+    {
       "dest" : "labs",
       "path" : [
         "实验室"
@@ -2313,7 +2232,7 @@
         "软件更新",
         "更新设置"
       ],
-      "subtitle" : "在后台下载，退出 Lyrimuse 时安装",
+      "subtitle" : "在后台下载，退出 Cantilena 时安装",
       "title" : "自动下载并安装"
     },
     {
@@ -2324,132 +2243,6 @@
       ],
       "subtitle" : "预发布版本，可能不稳定",
       "title" : "测试版更新"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于",
-        "更新与帮助"
-      ],
-      "subtitle" : "在 GitHub 新建 issue，自动附带版本、系统与播放器信息",
-      "title" : "反馈问题"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于",
-        "更新与帮助"
-      ],
-      "subtitle" : "在 GitHub 讨论区的问答分类中提问",
-      "title" : "使用求助"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于",
-        "更新与帮助"
-      ],
-      "subtitle" : "全部功能、所在位置及默认状态",
-      "title" : "功能清单"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于"
-      ],
-      "title" : "官网"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于"
-      ],
-      "subtitle" : "与其他用户交流，也可在此提问或提出建议",
-      "title" : "Discord 社区"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于"
-      ],
-      "subtitle" : "与其他用户交流，也可在此提问或提出建议",
-      "title" : "Telegram 群组"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于"
-      ],
-      "subtitle" : "与其他用户交流，也可在此提问或提出建议",
-      "title" : "QQ 群"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于"
-      ],
-      "title" : "版权说明"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于"
-      ],
-      "subtitle" : "开源组件与词典",
-      "title" : "第三方许可"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于"
-      ],
-      "subtitle" : "GPL-3.0",
-      "title" : "开源许可证"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于",
-        "诊断与数据"
-      ],
-      "subtitle" : "打包日志、崩溃记录与运行状态，已移除账号凭证；含曲目名与本机路径，公开前请检查",
-      "title" : "导出诊断"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于",
-        "诊断与数据"
-      ],
-      "subtitle" : "歌词引擎的原始日志，供自行排查",
-      "title" : "运行日志"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于",
-        "诊断与数据"
-      ],
-      "subtitle" : "纯文本格式，不含账号凭证、外观与快捷键；完整迁移请使用「备份与迁移」",
-      "title" : "数据文件夹"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于",
-        "诊断与数据"
-      ],
-      "subtitle" : "用于改进 Lyrimuse：版本、系统、用了哪些功能和崩溃报告，不含歌名和账号",
-      "title" : "发送匿名使用数据"
-    },
-    {
-      "dest" : "tab:about",
-      "path" : [
-        "关于",
-        "诊断与数据"
-      ],
-      "subtitle" : "可重新获取的封面与查询结果",
-      "title" : "缓存"
     },
     {
       "dest" : "account:listenBrainz",

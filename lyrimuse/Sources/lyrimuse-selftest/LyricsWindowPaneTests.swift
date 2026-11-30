@@ -4,7 +4,8 @@ import LyrimuseCore
 
 // 歌词窗口左栏「播放器」(封面、歌名、进度条、播放控制、音量):Core 的几何(`LyricsWindowPlayerLayout`)、歌词栏让位
 // (`StageColumnLayout`)、设置开关组合与断点;App 侧接线的源码契约(左栏图层树、进度条交给 Core Animation、窄订阅、
-// 右键菜单、设置、预览、截图)。由 main.swift 的注册表按组调用。
+// 右键菜单、设置、预览、截图)。另有 19 号文档那几条 AM 对齐(末尾署名、「自动生成」声明、整页上下边、左栏次级颜色、
+// 每行一个读屏元素)。由 main.swift 的注册表按组调用。
 
 private func r1(_ x: CGFloat) -> Double { (Double(x) * 10).rounded() / 10 }
 /// 比例保留三位小数。
@@ -13,9 +14,11 @@ private func ratio(_ x: CGFloat, _ w: CGFloat) -> Double { (Double(x / w) * 1000
 @MainActor
 func runLyricsWindowPaneTests() {
     checkPaneGeometry()
+    checkTitleRow()
     checkPaneOptions()
     checkColumnRegion()
     checkPaneContracts()
+    checkAMParityContent()
 }
 
 @MainActor
@@ -77,6 +80,70 @@ private func checkPaneGeometry() {
                 "左栏几何: 封面缩到 96pt 以下就不画,只留歌名和播放控制")
 }
 
+/// 歌名一行跟播放控制同进退(用户 2026-11-30):控件露着时靠左带星和「⋯」,关着或闲置隐藏时两颗圆钮藏、字在封面下居中。
+@MainActor
+private func checkTitleRow() {
+    print("\n== 歌词窗口左栏:歌名一行 ==")
+    let size = CGSize(width: 1020, height: 680)
+    let shown = LyricsWindowPlayerLayout(size: size, options: LyricsWindowPaneOptions(), showsVolume: true)
+    let off = LyricsWindowPlayerLayout(size: size, options: LyricsWindowPaneOptions(showsControls: false), showsVolume: true)
+    guard let cover = off.cover, let shownCover = shown.cover else {
+        expectEqual(true, false, "歌名一行: 两种设置下都有封面")
+        return
+    }
+    // 控件露着:靠左,右边两颗圆钮(星在「⋯」左边,间隔 8),字那一段让开圆钮和 12 + 8 的间隔。
+    let left = shown.title(controlsShown: true, hasStar: true)
+    let row = shown.titleRow
+    expectEqual([left.centered, left.buttonsShown], [false, true], "歌名一行: 控件露着时靠左、带圆钮")
+    expectEqual(left.more.map { $0.maxX == row.maxX && $0.width == 26 } ?? false, true, "歌名一行: 「⋯」贴歌名行右缘,26pt")
+    expectEqual(left.star.flatMap { star in left.more.map { star.maxX + 8 == $0.minX } } ?? false, true,
+                "歌名一行: 星在「⋯」左边,隔 8")
+    let leftFrame = left.lineFrame(textWidth: 100, line: 0)
+    expectEqual([leftFrame.minX, leftFrame.width], [row.minX, row.width - 26 - 8 - 26 - 20],
+                "歌名一行: 靠左时字从歌名行左缘起,让开两颗圆钮和间隔")
+    expectEqual(left.lineFrame(textWidth: 100, line: 1).minY - leftFrame.minY, 19, "歌名一行: 第二行往下 19(两行叠 −3)")
+    expectEqual(shown.title(controlsShown: true, hasStar: false).star == nil, true, "歌名一行: 播放器没有「喜欢」时不画星")
+
+    // 播放控制关着:两颗圆钮不在,两行字的中线都对齐封面中线。
+    let centered = off.title(controlsShown: off.options.showsControls, hasStar: true)
+    expectEqual([centered.centered, centered.buttonsShown], [true, false], "歌名一行: 播放控制关着时居中、圆钮不在")
+    for (width, line) in [(CGFloat(100), 0), (CGFloat(60), 1), (CGFloat(181), 0)] {
+        let f = centered.lineFrame(textWidth: width, line: line)
+        expectEqual(abs(f.minX + width / 2 - cover.midX) <= 0.5, true,
+                    "歌名一行: 隐藏控件时字(宽 \(Int(width)))的中线 = 封面中线")
+    }
+    let long = centered.lineFrame(textWidth: 2000, line: 0)
+    expectEqual([long.minX, long.width], [cover.minX, cover.width], "歌名一行: 长歌名居中时占满封面那么宽,照旧在里面滚")
+    let mid = centered.lineFrame(textWidth: cover.width - 10, line: 0)
+    expectEqual(abs(mid.midX - cover.midX) <= 0.5 && mid.width == cover.width - 10, true,
+                "歌名一行: 比靠左那一段宽、封面宽装得下的字,居中时框跟字一样宽")
+
+    // 闲置隐藏(设置开着、此刻淡出):同样居中不带圆钮;装得下的字两种排法框宽一样,只挪位置(缓动过去,不重画)。
+    let idle = shown.title(controlsShown: false, hasStar: true)
+    expectEqual([idle.centered, idle.buttonsShown], [true, false], "歌名一行: 闲置隐藏时也居中、圆钮跟着藏")
+    let idleFrame = idle.lineFrame(textWidth: 100, line: 0)
+    expectEqual(idleFrame.width == leftFrame.width && idleFrame.minY == leftFrame.minY
+                && abs(idleFrame.minX + 50 - shownCover.midX) <= 0.5, true,
+                "歌名一行: 装得下的字两种排法框宽相同、只横挪到封面中线")
+    expectEqual(idle.more == left.more && idle.star == left.star, true, "歌名一行: 圆钮藏的时候框不动(原地淡出)")
+
+    // 封面缩小(贴左缘)时对齐封面中线,不对齐整个左栏;没有封面时对齐整个歌名行。
+    let short = LyricsWindowPlayerLayout(size: CGSize(width: 1020, height: 360), options: LyricsWindowPaneOptions(showsControls: false),
+                                         showsVolume: true)
+    expectEqual(short.cover.map { $0.width < short.paneWidth } ?? false, true, "歌名一行(前提): 窗口矮时封面比左栏窄")
+    if let small = short.cover {
+        let f = short.title(controlsShown: false, hasStar: false).lineFrame(textWidth: 80, line: 0)
+        expectEqual(abs(f.minX + 40 - small.midX) <= 0.5, true, "歌名一行: 封面缩小时字对齐封面中线(不是整个左栏的中线)")
+    }
+    let noCover = LyricsWindowPlayerLayout(size: size, options: LyricsWindowPaneOptions(showsArtwork: false), showsVolume: true)
+    expectEqual(noCover.title(controlsShown: false, hasStar: true).centeredSpan, noCover.titleRow,
+                "歌名一行: 没有封面时居中对齐整个歌名行")
+    // 这一处不画圆钮(OBS 样式):靠左时字占满整行。
+    let bare = shown.title(controlsShown: true, showsButtons: false, hasStar: true)
+    expectEqual(bare.more == nil && bare.star == nil && !bare.buttonsShown && bare.lineFrame(textWidth: 50, line: 0).width == row.width,
+                true, "歌名一行: 不画圆钮的地方靠左时字占满整行")
+}
+
 @MainActor
 private func checkPaneOptions() {
     print("\n== 歌词窗口左栏:开关组合 ==")
@@ -136,7 +203,7 @@ private func checkColumnRegion() {
     let narrowFont = w.fontSize(columnWidth: Double(
         LyricsWindowPlayerLayout(size: CGSize(width: 640, height: 600), options: .init(), showsVolume: true).lyricsRegion?.width ?? 0),
                                 inRegion: true)
-    expectEqual(narrowFont, w.minFontSize, "歌词栏: 640pt 宽时右栏的字号落在下限(20pt)")
+    expectEqual(narrowFont, w.minFontSize, "歌词栏: 640pt 宽时右栏的字号落在下限(22pt)")
     let scaled = LyricsWindowStyle(fontScalePercent: 120).applied(to: w)
     expectEqual((scaled.regionFontSizeWidthFactor * 1000).rounded() / 1000, (w.regionFontSizeWidthFactor * 1.2 * 1000).rounded() / 1000,
                 "歌词栏: 设置里的字号倍数也乘在两栏那一档系数上")
@@ -174,6 +241,13 @@ private func checkPaneContracts() {
                 && sourceHas(transition, "spring(\"transform.scale\"") && sourceHas(transition, "spring(\"position\"")
                 && sourceHas(transition, "fade(0, 1, duration: 0.42, delay: 0.06)") && sourceHas(transition, "fade(1, 0, duration: 0.3)"),
                 true, "左栏(契约): 过渡 = 旧排法挪进残影层淡出、新排法从旧位置旧大小弹回并淡入(加亮合成两版相加,不变暗)")
+    expectEqual(sourceHas(transition, "let s = next.width / columnWidth") && !transition.contains("let s = nextFont / fontSize"),
+                true, "左栏(契约): 过渡按两边的栏宽比缩放(不按字号比):栏的左右缘都落到位,对唱贴右那一侧半途不叠重影")
+    expectEqual(sourceHas(transition, "let start = CACurrentMediaTime()")
+                && sourceHas(transition, "a.duration = a.settlingDuration\na.beginTime = start\na.fillMode = .backwards")
+                && sourceHas(transition, "a.beginTime = start + delay\na.fillMode = .backwards")
+                && !transition.contains("CACurrentMediaTime() + delay : 0"), true,
+                "左栏(契约): 过渡的弹簧和淡入淡出从同一刻起算、向前填充:开始之前画出来的那一帧是起点(旧排法、残影在),不先闪新排法")
     expectEqual(sourceHas(host, "listScene.setViewport(bounds.size, scale: scale, region: region, animated: animated && window != nil)")
                 && sourceHas(window, "host.columnRegionProvider = { [weak self] size in self?.pane.layout(for: size).lyricsRegion }")
                 && sourceHas(window, "status.columnRegionProvider = host.columnRegionProvider"), true,
@@ -214,6 +288,25 @@ private func checkPaneContracts() {
     expectEqual(sourceHas(pane, "case .playPause:\n// 走协调器的乐观回声版:图标、封面缩放点了就动,不等轮询回读。\np.userTogglePlayPause()")
                 && sourceHas(pane, "let k: CGFloat = s.isPlaying ? 1 : 0.732"), true,
                 "左栏(契约): 播放键走乐观回声;暂停时封面缩到 0.732(同旧窗口 / AM)")
+    // 读屏元素要有人持有:现建现扔的 NSAccessibilityElement 一返回就被释放,读屏再问属性只拿到无效元素(屏上验证撞过)。
+    let paneChildren = sourceBody("override func accessibilityChildren() -> [Any]? {", in: pane)
+    expectEqual(sourceHas(pane, "private var controlElements: [StagePlayerPaneControl: StagePaneAccessibilityElement] = [:]")
+                && sourceHas(pane, "if let kept = controlElements[c] {\ne = kept\n} else {\ne = StagePaneAccessibilityElement()")
+                && !paneChildren.isEmpty && !paneChildren.contains("StagePaneAccessibilityElement()")
+                && sourceHas(pane, "rebuildToolTips()\nrefreshAccessibilityElements()"), true,
+                "左栏(契约): 读屏元素按控件留着复用,框和状态在被问子元素时、每次重排后更新")
+    let visibility = sourceBody("func setControlsVisible(_ visible: Bool, animated: Bool) {", in: pane)
+    let hide = sourceBody("func setControlsHidden(_ hidden: Bool, animated: Bool) {", in: pane)
+    expectEqual(sourceHas(pane, "let t = l.title(controlsShown: l.options.showsControls && controlsVisible, showsButtons: showsTitleButtons,")
+                && sourceHas(visibility, "placeTitle(state, layout, scale: textScale, animated: animated)")
+                && sourceHas(pane, "if t.buttonsShown { hits[.more] = more.insetBy(dx: -4, dy: -6) }")
+                && sourceHas(pane, "if t.buttonsShown { hits[.favorite] = star.insetBy(dx: -4, dy: -6) }")
+                && sourceHas(pane, "slide.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)")
+                && sourceHas(hide, "rebuildToolTips()") && sourceHas(hide, "refreshAccessibilityElements()")
+                && pane.components(separatedBy: "if controlsHidden { return nil }").count == 3, true,
+                "左栏(契约): 歌名一行跟播放控制同进退:藏起来时圆钮不接点、读屏里没有,字缓动到封面下居中")
+    expectEqual(sourceHas(controller, "menu.addItem(item(L10n.t(favorited ? \"取消喜欢\" : \"喜欢\")) { PlaybackCoordinator.shared.toggleFavorited() })"),
+                true, "左栏(契约): 星藏起来时「喜欢」在右键菜单里还有一份(「⋯」本来就是同一份菜单)")
     expectEqual(sourceHas(pane, "override func hitTest(_ point: NSPoint) -> NSView? {")
                 && sourceHas(pane, "window?.performDrag(with: event)") && sourceHas(pane, "if let onScroll { onScroll(event) }"), true,
                 "左栏(契约): 只在左栏那一块接鼠标,空白处照样拖窗口,滚轮交给歌词")
@@ -276,4 +369,103 @@ private func checkPaneContracts() {
         expectEqual(catalog.contains { $0.titleKey == title && $0.pathKeys == ["歌词显示", "歌词窗口", "布局"] }, true,
                     "左栏(契约): 设置搜索里有「布局 › \(title)」")
     }
+}
+
+/// 19 号文档(16 审计第 34、35、36、42 条和每行一个读屏元素):Core 的解析、参数默认值、调参文件覆盖;App 侧的源码契约。
+@MainActor
+private func checkAMParityContent() {
+    print("\n== 歌词窗口:AM 对齐(署名、自动生成声明、整页、左栏颜色、读屏) ==")
+    // ---- 35:「自动生成」标记(聚合 TTML 的 lm:auto、Apple TTML 的 automaticallyCreated)----
+    func ttml(translation: String, transliteration: String) -> String {
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <tt xmlns="http://www.w3.org/ns/ttml" xmlns:itunes="http://music.apple.com/lyric-ttml-internal" xmlns:lm="https://github.com/Yudaotor/lyrimuse/ns/ttml/1" itunes:timing="Line" xml:lang="en">
+          <head><metadata><iTunesMetadata xmlns="http://music.apple.com/lyric-ttml-internal">
+            <translations><translation type="subtitle" xml:lang="zh-Hans" \(translation)><text for="L1">甲</text></translation></translations>
+            <transliterations><transliteration xml:lang="en-Latn" \(transliteration)><text for="L1">a</text></transliteration></transliterations>
+          </iTunesMetadata></metadata></head>
+          <body dur="0:10.000"><div><p begin="0:01.000" end="0:03.000" itunes:key="L1">line one</p></div></body>
+        </tt>
+        """
+    }
+    func flags(_ text: String) -> [Bool]? {
+        guard let doc = try? StageTTMLParser.parse(text) else { return nil }
+        return [doc.translationAutomaticallyCreated, doc.transliterationAutomaticallyCreated]
+    }
+    expectEqual(flags(ttml(translation: "lm:auto=\"false\"", transliteration: "lm:auto=\"false\"")), [false, false],
+                "自动生成(35): lm:auto=false 两份都不是")
+    expectEqual(flags(ttml(translation: "lm:auto=\"true\"", transliteration: "")), [true, false],
+                "自动生成(35): 聚合 TTML 的 lm:auto=true 记在译文上")
+    expectEqual(flags(ttml(translation: "", transliteration: "automaticallyCreated=\"TRUE\"")), [false, true],
+                "自动生成(35): Apple TTML 的 automaticallyCreated(不分大小写)记在读音上")
+    expectEqual(StageDocument(lines: []).translationAutomaticallyCreated || StageDocument(lines: []).transliterationAutomaticallyCreated,
+                false, "自动生成(35): 不知道的(桥接来的文档)默认不是")
+
+    // ---- 34、36、42:参数默认值(AM 的名字)和调参文件覆盖 ----
+    let w = StageSurfaceParameters.window
+    expectEqual([w.staticTopContentInset, w.staticBottomContentInset], [0.1, 0.25],
+                "整页(36): staticTopContentInset / staticBottomContentInset 先用旧窗口那一档")
+    expectEqual([w.writtenByFontWeight, w.songwritersNamesFontWeight, w.songwritersTextAlignment], ["semibold", "regular", "auto"],
+                "署名(34): 标签中粗、名单常规两种字体,对齐默认跟歌词")
+    expectEqual(w.footerFollowsDepth, true, "署名(34): 末尾小字吃景深(同原版的署名行)")
+    let c = w.playerPane
+    func tier(_ t: StageVibrancyTier) -> [Double] { [t.saturationScale, t.saturationCap, t.brightness, t.minContrast, t.fallbackAlpha] }
+    expectEqual(tier(c.subtitle), [0.5, 0.45, 0.85, 0.25, 0.6], "左栏颜色(42): 歌手副行那一档(原版反解)")
+    expectEqual(tier(c.time), [0.62, 0.5, 0.68, 0.25, 0.6], "左栏颜色(42): 时间行那一档")
+    expectEqual(tier(c.progressFill), [0.5, 0.4, 0.92, -1, 0.85], "左栏颜色(42): 进度已播段那一档(控件,不做对比度保护)")
+    expectEqual([c.progressTrackAlpha, c.volumeTrackAlpha, c.volumeFillAlpha, c.volumeIconAlpha], [0.25, 0.2, 0.8, 0.9],
+                "左栏颜色(42): 进度轨道白 0.25,音量那一排照原版音量胶囊")
+    let override = #"{"window":{"staticBottomContentInset":0.3,"songwritersTextAlignment":"end","playerPane":{"time":{"brightness":0.7}}}}"#
+    let merged = StageParameterSet.merged(overrideJSON: Data(override.utf8))
+    expectEqual(merged.problems, [], "AM 参数: 调参文件读得进")
+    expectEqual([merged.set.window.staticBottomContentInset, merged.set.window.playerPane.time.brightness,
+                 merged.set.window.playerPane.time.saturationScale], [0.3, 0.7, 0.62],
+                "AM 参数: 调参文件能逐项覆盖(没写的那几项保持默认)")
+    expectEqual(merged.set.window.songwritersTextAlignment, "end", "AM 参数: 署名对齐能单独改")
+
+    // ---- App 侧接线(源码契约) ----
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    func source(_ path: String) -> String { (try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)) ?? "" }
+    let scene = source("lyrimuse/LyricsStage/StageListScene.swift")
+    let host = source("lyrimuse/LyricsStage/StageHostView.swift")
+    let pane = source("lyrimuse/LyricsStage/StagePlayerPane.swift")
+    let window = source("lyrimuse/LyricsStage/LyricsStageWindow.swift")
+    expectEqual([scene, host, pane, window].contains(where: \.isEmpty), false, "AM 对齐(契约): 读到源码")
+    expectEqual(sourceHas(scene, "let translation = params.showTranslation && document.hasTranslation && document.translationAutomaticallyCreated")
+                && sourceHas(scene, "case (true, true): return L10n.t(\"译文和读音为自动生成\")")
+                && sourceHas(scene, "case (true, false): return L10n.t(\"译文为自动生成\")")
+                && sourceHas(scene, "case (false, true): return L10n.t(\"读音为自动生成\")"), true,
+                "自动生成(35 契约): 屏上画着的译文 / 读音是机器生成的才在末尾写一句")
+    expectEqual(sourceHas(scene, "labelFont: Self.footerFont(labelSize, params.writtenByFontWeight)")
+                && sourceHas(scene, "textFont: Self.footerFont(size, params.songwritersNamesFontWeight)")
+                && sourceHas(scene, "alignment: songwritersAlignment, spacingAfter: size * 0.5)")
+                && sourceHas(scene, "switch params.songwritersTextAlignment.lowercased() {"), true,
+                "署名(34 契约): 标签、名单各用各的字体,对齐单独一项")
+    expectEqual(sourceHas(scene, "let footerDepth = params.depth(distance: footerDistance)")
+                && sourceHas(scene, "footerBlurTarget = footerDepth.blurEm * Double(footerFontSize)")
+                && sourceHas(scene, "if params.footerFollowsDepth, !scrolling {")
+                && sourceHas(scene, "&& footerOpacity.isSettled && footerBlur.isSettled"), true,
+                "署名(34 契约): 末尾小字按排在最后一句后面那一行算景深,手动滚动时不糊,停稳要等它")
+    expectEqual(scene.components(separatedBy: "keepFraction: 1 - params.staticBottomContentInset").count == 3
+                && sourceHas(scene, "top: Double(viewport.height) * params.staticTopContentInset,")
+                && !scene.contains("staticTopFraction"), true,
+                "整页(36 契约): 上边、下边都从参数来(手动滚动和每帧夹取两处)")
+    expectEqual(sourceHas(host, "setAccessibilityRole(.list)") && sourceHas(host, "e.setAccessibilityRole(.staticText)")
+                && sourceHas(host, "e.setAccessibilitySelected(line.current)")
+                && sourceHas(host, "e.press = { [weak self] i in self?.tapLine(i) }")
+                && sourceHas(host, "func tapLine(_ index: Int) {") && sourceHas(host, "onLineClick?(index)\n}")
+                && sourceHas(host, "guard !lineElements.isEmpty, NSWorkspace.shared.isVoiceOverEnabled else { return }")
+                && sourceHas(host, "NSAccessibility.post(element: self, notification: .selectedChildrenChanged)")
+                && sourceHas(scene, "current: !isStatic && active.contains(i), pressable: !isStatic))"), true,
+                "读屏(契约): 每行一个元素,正在唱的标选中、换行时告诉读屏(只在读屏开着时),按一下跳过去,整页不能按")
+    expectEqual(sourceHas(pane, "subtitleLayer.show(s.subtitle, font: Self.subtitleFont, color: Self.vibrantColor(colors.subtitle, tint: tint),")
+                && sourceHas(pane, "barFill.backgroundColor = Self.vibrantColor(colors.progressFill, tint: tint).cgColor")
+                && pane.components(separatedBy: "let color = Self.vibrantColor(colors.time, tint: tint)").count == 3
+                && sourceHas(pane, "guard let tint, tint.saturation > 0.01 else { return NSColor(white: 1, alpha: CGFloat(tier.fallbackAlpha)) }")
+                && !pane.contains("plusLighter"), true,
+                "左栏颜色(42 契约): 副行、时间、已播段按背景色调染色(普通混合),没有色调时退回半透明白")
+    expectEqual(sourceHas(pane, "p.$windowBackgroundLayers.map { _ in () }.eraseToAnyPublisher(),")
+                && sourceHas(window, "pane.colorsProvider = { [weak self] in self?.host.listScene?.params.playerPane }")
+                && sourceHas(window, "pane.tintsWithBackground = on"), true,
+                "左栏颜色(42 契约): 色调跟着背景烘焙走,颜色档来自调参文件,动态背景关着时不染色")
 }

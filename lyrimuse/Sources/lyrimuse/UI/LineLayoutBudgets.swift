@@ -3,18 +3,18 @@ import Combine
 import LyrimuseCore
 import SwiftUI
 
-/// 把单行展示面(悬浮歌词 / 灵动岛 / 菜单栏 / 触控栏)的宽度预算报给 LocalPlaybackSource(按宽度重新断句,见 08 章
-/// 决策 25):每个面上会出现的每一行(主行、译文、罗马音、下一句)各多宽、用什么字体量。悬浮歌词和菜单栏的宽度、字体都在
-/// 设置里,这里订阅了报;灵动岛歌词列的宽度跟刘海、耳朵模块、封面有关,由那个视图自己量了报(LineLayoutWidthReporter);
-/// 触控栏歌词那一格的宽由系统按功能栏此刻占多宽来分,由 TouchBarLyricsController 量了报(`setTouchBarWidth`)。
+/// 把单行展示面(菜单栏 / 触控栏)的宽度预算报给 LocalPlaybackSource(按宽度重新断句,见 08 章决策 25):每个面上会出现的
+/// 每一行(主行、译文、罗马音、下一句)各多宽、用什么字体量。菜单栏的宽度、字体都在设置里,这里订阅了报;触控栏歌词那一格的宽
+/// 由系统按功能栏此刻占多宽来分,由 TouchBarLyricsController 量了报(`setTouchBarWidth`)。灵动岛不报:它的歌词画在歌词舞台里,
+/// 一句就是一句,放不下先缩小、再跟唱横滚(14-notch-stage.md)。悬浮歌词也不报:新悬浮歌词(歌词舞台)自己折行、缩小;原来那份
+/// 预算只剩旧 OBS 页按它断句,随旧 OBS 样式退役(15 章)。
 ///
-/// 这里的宽度和量法必须跟各面判「装不装得下」的那一处一致:悬浮歌词 / 灵动岛的图层行按词相加再加描边预留
-/// (OverlayRowLayout),菜单栏按整串量(MenuBarMarqueeRenderer.presentation)。那边改了,这里同步改。
+/// 这里的宽度和量法必须跟各面判「装不装得下」的那一处一致:触控栏的图层行按词相加(OverlayRowLayout),菜单栏按整串量
+/// (MenuBarMarqueeRenderer.presentation)。那边改了,这里同步改。
 @MainActor
 final class LineLayoutBudgets {
     static let shared = LineLayoutBudgets()
     private var subs: [AnyCancellable] = []
-    private let notchWidth = CurrentValueSubject<CGFloat, Never>(0)
     private let touchBarWidth = CurrentValueSubject<CGFloat, Never>(0)
 
     /// 量出来的宽度再让出这么多,吸收 SwiftUI 排版取整。
@@ -27,7 +27,7 @@ final class LineLayoutBudgets {
         let s = AppSettings.shared
         let p = PlaybackCoordinator.shared
         // 闭包里只用参数,别回头读 AppSettings:@Published 在 willSet 时发布,那一刻存储属性还是旧值。
-        // 菜单栏、灵动岛、触控栏的副行都按这首实际用的那一档报(`PlaybackCoordinator.shownSecondaryLine`,各面本体同一条规则):
+        // 菜单栏、触控栏的副行都按这首实际用的那一档报(`PlaybackCoordinator.shownSecondaryLine`,各面本体同一条规则):
         // 整首没有译文 / 读音时换成下一句或只排主行,断句宽度跟画出来的字号、行数对得上。
         // 两种译文排法(只显示译文 / 同一行)都按单行字号断句,同 `AppSettings.menuBarLayoutSecondaryLine`。
         let menuBarLayout: AnyPublisher<LyricSecondaryLine, Never> =
@@ -39,30 +39,14 @@ final class LineLayoutBudgets {
                 }
                 .eraseToAnyPublisher()
         let menuBarKind = p.shownSecondaryLinePublisher(setting: menuBarLayout, fallback: s.$menuBarSecondaryFallback)
-        let notchKind = p.shownSecondaryLinePublisher(setting: s.$notchSecondaryLine, fallback: s.$notchSecondaryFallback)
         let touchBarKind = p.shownSecondaryLinePublisher(setting: s.$touchBarSecondaryLine, fallback: s.$touchBarSecondaryFallback)
         subs = [
-            Publishers.CombineLatest3(s.$overlayWidth, s.$overlayNSFonts,
-                                      s.$textStrokeEnabled.combineLatest(s.$textStrokeWidth)
-                                          .map { OverlayTextStrokeWidth.inset(enabled: $0, width: $1) }.removeDuplicates())
-                .combineLatest(Publishers.CombineLatest3(s.$overlayShowTranslation, s.$overlayShowRomanization,
-                                                         s.$showNextLinePreview))
-                .sink { a, b in
-                    let (width, fonts, strokeInset) = a
-                    let (translation, romanization, preview) = b
-                    Self.reportOverlay(width: CGFloat(width), fonts: fonts, strokeInset: strokeInset, translation: translation,
-                                       romanization: romanization, preview: preview)
-                },
             Publishers.CombineLatest4(s.$menuBarLyricsWidth, s.$menuBarLyricsFontFamily,
                                       s.$menuBarLyricsFontWeight, s.$menuBarLyricsFontSize)
                 .combineLatest(menuBarKind)
                 .sink { values, kind in
                     let (width, family, weight, size) = values
                     Self.reportMenuBar(width: width, family: family, weight: weight, size: size, secondary: kind)
-                },
-            Publishers.CombineLatest4(notchWidth.removeDuplicates(), s.$notchMainNSFont, s.$notchSecondaryNSFont, notchKind)
-                .sink { width, main, secondary, kind in
-                    Self.reportNotch(width: width, main: main, secondary: secondary, kind: kind)
                 },
             // 整首没有译文 / 读音、选了「只显示歌词」时主行按单行的字号断句。
             Publishers.CombineLatest3(touchBarWidth.removeDuplicates(), s.$touchBarLyricsFontSize, touchBarKind)
@@ -78,39 +62,12 @@ final class LineLayoutBudgets {
         touchBarWidth.send((width * 2).rounded() / 2)
     }
 
-    /// 灵动岛歌词列此刻的宽度(LineLayoutWidthReporter 报上来)。
-    func setNotchWidth(_ width: CGFloat) {
-        notchWidth.send((width * 2).rounded() / 2)
-    }
-
     /// `translation`:量的是译文行(排字语言按译文判,见 `LyricTypesetting`)。
     private static func measurer(_ font: NSFont, translation: Bool = false) -> (String) -> CGFloat {
         { OverlayNaturalWidth.width($0, font: font, translation: translation) }
     }
 
     private static func fontKey(_ font: NSFont) -> [AnyHashable] { [font.fontName, font.pointSize] }
-
-    /// 悬浮歌词:每一行的宽 = 窗宽 − 卡片两侧内边距 − 描边两侧预留,对唱行也一样。下一句换人唱时用主行字号
-    /// (nextLinePreviewFont),所以按主行和预览两种字号里宽的那个量。
-    private static func reportOverlay(width: CGFloat, fonts: OverlayNSFonts, strokeInset: CGFloat,
-                                      translation: Bool, romanization: Bool, preview: Bool) {
-        let rowWidth = width - OverlayMetrics.cardHorizontalPadding * 2 - strokeInset * 2 - safety
-        let main = measurer(fonts.main)
-        let previewMeasure = measurer(fonts.preview)
-        let key: [AnyHashable] = [LyricsSurface.overlay, (rowWidth * 2).rounded(), fontKey(fonts.main),
-                                  fontKey(fonts.preview), fontKey(fonts.translation), fontKey(fonts.romanization),
-                                  strokeInset, translation, romanization, preview]
-        report(.overlay, LineLayoutBudget(
-            key: key,
-            main: .init(maxWidth: rowWidth, measure: main),
-            preview: preview ? .init(maxWidth: rowWidth, measure: { max(main($0), previewMeasure($0)) }) : nil,
-            translation: translation ? .init(maxWidth: rowWidth, measure: measurer(fonts.translation, translation: true)) : nil,
-            romanization: romanization ? .init(maxWidth: rowWidth, measure: measurer(fonts.romanization)) : nil,
-            wordRomanization: romanization
-                ? .init(measure: measurer(fonts.romanization),
-                        sidePadding: OverlayRowLayout.romaSidePadding(strokeInset: strokeInset))
-                : nil))
-    }
 
     /// 菜单栏:一行的宽就是「最大宽度」(进度图标另占,不在里面);单排 / 双排主行字号不同,双排的副行用副行字号。
     /// 判据同 MenuBarMarqueeRenderer.presentation:整串宽超过窗宽半个点才滚。
@@ -135,22 +92,6 @@ final class LineLayoutBudgets {
             preview: secondary == .nextLine ? second : nil,
             translation: secondary == .translation ? secondTranslation : nil,
             romanization: secondary == .romanization ? second : nil))
-    }
-
-    /// 灵动岛:主行和副行都占歌词列的整宽。
-    private static func reportNotch(width: CGFloat, main: NSFont, secondary: NSFont, kind: LyricSecondaryLine) {
-        guard width > 0 else { return }
-        let rowWidth = width - safety
-        let second = LineLayoutBudget.Row(maxWidth: rowWidth, measure: measurer(secondary))
-        let secondTranslation = LineLayoutBudget.Row(maxWidth: rowWidth, measure: measurer(secondary, translation: true))
-        let key: [AnyHashable] = [LyricsSurface.notch, (rowWidth * 2).rounded(), fontKey(main),
-                                  fontKey(secondary), kind.rawValue]
-        report(.notch, LineLayoutBudget(
-            key: key,
-            main: .init(maxWidth: rowWidth, measure: measurer(main)),
-            preview: kind == .nextLine ? second : nil,
-            translation: kind == .translation ? secondTranslation : nil,
-            romanization: kind == .romanization ? second : nil))
     }
 
     /// 触控栏:主行和副行都占歌词那一格的整宽。那一格是悬浮歌词的图层行、没有描边,量法同悬浮歌词;字体听「字号」,
@@ -180,16 +121,5 @@ final class LineLayoutBudgets {
     private static func report(_ surface: LineBreakSurface, _ budget: LineLayoutBudget) {
         guard budget.main.maxWidth > 0 else { return }
         LocalPlaybackSource.shared.setLineLayoutBudget(budget, for: surface)
-    }
-}
-
-/// 挂在灵动岛歌词列的背景里:量到的宽度变了就报给按宽度断句。
-struct LineLayoutWidthReporter: View {
-    var body: some View {
-        GeometryReader { proxy in
-            Color.clear
-                .onAppear { LineLayoutBudgets.shared.setNotchWidth(proxy.size.width) }
-                .onChange(of: proxy.size.width) { _, width in LineLayoutBudgets.shared.setNotchWidth(width) }
-        }
     }
 }

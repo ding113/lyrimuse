@@ -88,10 +88,11 @@ public enum StageBackdropColor {
         return min(1, max(0, p.blackScrimAlpha * factor))
     }
 
-    /// 调色链到色表为止(不含抖动和 floor / ceiling)。输入是模糊、反预乘之后的颜色。
+    /// 调色链到色表为止(不含抖动和 floor / ceiling)。输入是模糊、反预乘之后的颜色。给了 `viewSize` 就按窗口宽窄取
+    /// 提饱和那一档(同 GPU,`tieredSaturation`);不给按宽窗口那一档(`saturation`)。
     public static func chain(_ input: SIMD3<Double>, parameters p: StageBackdropParameters, schemeMix: Double,
-                             grade: StageBackdropGradeTable?) -> SIMD3<Double> {
-        var c = saturated(input, by: p.saturation)
+                             grade: StageBackdropGradeTable?, viewSize: CGSize? = nil) -> SIMD3<Double> {
+        var c = saturated(input, by: viewSize.map { p.tieredSaturation(viewSize: $0) } ?? p.saturation)
         c *= 1 - effectiveBlackScrim(p, schemeMix: schemeMix)
         c = c * (1 - p.whiteScrimAlpha) + SIMD3(repeating: p.whiteScrimAlpha)
         c = simd_clamp(c, SIMD3(repeating: 0), SIMD3(repeating: 1))

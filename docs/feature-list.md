@@ -40,7 +40,6 @@ These features stay off after you install. Turn them on in Settings first (some 
 | [Touch Bar lyrics](#feature-touch-bar-lyrics) | Settings › Lyrics Display › Touch Bar › Touch Bar Lyrics |
 | [Touch Bar steps aside while typing](#feature-touch-bar-collapse-while-typing) | Settings › Lyrics Display › Touch Bar › Behavior › Collapse While Typing |
 | [Lyrics window background that pulses with the music](#feature-lyrics-window-music-pulse) | Settings › Lyrics Display › Lyrics Window › Background › Pulse with the Music |
-| [Line transition](#feature-line-transition) | Settings › Lyrics Display › Floating Lyrics › OBS Output Style › Line Transition |
 | [Lock position](#feature-lock-position) | Settings › Lyrics Display › Floating Lyrics › Position › Lock Position |
 | [Controls on hover](#feature-hover-controls) | Settings › Lyrics Display › Menu Bar › Behavior › Show Controls on Hover |
 | [Hidden from screenshots and screen sharing](#feature-hide-in-screenshots) | Settings › Lyrics Display › Floating Lyrics › Auto-Hide › Hide in Screenshots |
@@ -99,7 +98,7 @@ Connect your Apple Music account under Lyrics Sources to use Apple Music's own l
 
 ### Fixed-order aggregation
 
-Every source is queried at once. Results that don’t fit the song (length, version or text) are dropped, the rest are aligned to one timeline, and the text, line timing, word timing, translation and pronunciation each come from the highest-ranked source that agrees with the others: Apple Music, Musixmatch, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, then the rest.
+Every source is queried at once. Results that don’t fit the song (length, version or text) are dropped, the rest are aligned to one timeline, and the text, line timing, word timing, translation and pronunciation each come from the highest-ranked source that agrees with the others: Apple Music, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou Music, Musixmatch, then the rest. Translations have their own order: NetEase Cloud Music, QQ Music and Apple Music first, then the same ranking.
 
 - Settings: Lyrics › Source › All sources queried at once, merged in a fixed order
 
@@ -256,7 +255,7 @@ Shows all Chinese lyrics in Simplified or Traditional characters, whatever langu
 
 ### Split long lines, join short ones
 
-Floating lyrics, the notch, the menu bar and the Touch Bar split lines too long for their width and join lines that flash by too quickly, each by its own width. The lyrics window keeps one line per line. Two separate switches.
+Floating lyrics, the menu bar and the Touch Bar split lines too long for their width and join lines that flash by too quickly, each by its own width. The lyrics window keeps one line per line. Two separate switches.
 
 - Off by default
 - Settings: Lyrics › Timing & Breaks › Split Long Lines
@@ -304,7 +303,7 @@ With “Compute Full Word Timing” on, word-by-word timing is computed from the
 
 ### Desktop floating lyrics
 
-Lyrics floating above every window, always on top, lit up word by word, on a soft dark halo that keeps them readable over light, dark and photo backgrounds. They start centred near the bottom of the screen; press and drag to move them, and they snap to the centre line as you pass it. Each screen remembers its own position, or the lyrics can follow the screen of the window you are using. Long lines wrap first and then shrink as a whole, never cut off; in duets the two singers sit left and right or take different colours. Romanization, translation and the next line can show alongside, and the global shortcut ⇧⌘F shows or hides them at any time.
+Lyrics floating above every window, always on top, lit up word by word, on a soft dark halo that keeps them readable over light, dark and photo backgrounds. They start centred near the bottom of the screen; press and drag to move them, and they snap to the centre line as you pass it. Each screen remembers its own position, or the lyrics can follow the screen of the window you are using. Long lines wrap first and then shrink as a whole, never cut off; in duets the two singers sit left and right or take different colours. Romanization, translation and the next line can show alongside, each at its own size, and the global shortcut ⇧⌘F shows or hides them at any time.
 
 - On by default
 - Settings: Lyrics Display › Floating Lyrics › Floating Lyrics
@@ -315,6 +314,9 @@ Lyrics floating above every window, always on top, lit up word by word, on a sof
 - Settings: Lyrics Display › Floating Lyrics › Layout › Max Rows per Line
 - Settings: Lyrics Display › Floating Lyrics › Layout › Duets
 - Settings: Lyrics Display › Floating Lyrics › Text › Shadow
+- Settings: Lyrics Display › Floating Lyrics › Text › Translation Size
+- Settings: Lyrics Display › Floating Lyrics › Text › Romanization Size
+- Settings: Lyrics Display › Floating Lyrics › Text › Next Line Size
 - Settings: Lyrics Display › Floating Lyrics › Content › Next Line
 - Settings: Keyboard Shortcuts › Show/Hide Floating Lyrics
 
@@ -332,7 +334,7 @@ The floating lyrics’ shadow follows what’s behind them in real time: lighter
 
 ### Notch lyrics
 
-A Dynamic Island-style capsule beside the notch at the top of the screen; Macs without a notch and external displays get one too. Each side can show the title, artist, album, artwork, playback controls, or elapsed or remaining time, next to a moving audio wave. Hover to expand it for controls, a seekable progress bar, lyrics timing and quick buttons such as like and search lyrics. During ads it counts down the time left.
+A Dynamic Island-style capsule beside the notch at the top of the screen; Macs without a notch and external displays get one too. Lyrics use the same word-by-word highlight and line transitions as floating lyrics, with an optional second line for the next line, translation or romanization; lines too long to fit shrink first, then scroll along as they're sung. Each side can show the title, artist, album, artwork, playback controls, or elapsed or remaining time, next to a moving audio wave. Hover to expand it for controls, a seekable progress bar, lyrics timing and quick buttons such as like and search lyrics. During ads it counts down the time left.
 
 - Off by default
 - Settings: Lyrics Display › Notch › Notch Lyrics
@@ -388,6 +390,7 @@ Full-page lyrics modelled on Apple Music's lyrics view: the album artwork, title
 - Settings: Keyboard Shortcuts › Open Lyrics Window
 - Settings: Lyrics Display › Lyrics Window › Background › Dynamic Background
 - Settings: Lyrics Display › Lyrics Window › Layout › Depth Blur
+- Settings: Lyrics Display › Lyrics Window › Content › Larger Romanization
 - Settings: Lyrics Display › Lyrics Window › Layout › Alignment
 - Settings: Lyrics Display › Lyrics Window › Text › Font Size
 - Settings: Lyrics Display › Lyrics Window › Layout › Show Artwork
@@ -425,15 +428,11 @@ When nothing is playing, the menu bar panel and the expanded notch show the last
 
 ### Appearance
 
-Font (the system's, or your own .ttf / .otf), size, weight, text and background colours, outline and frosted glass. The OBS output comes with colour themes and can save your own; text colour can follow the album artwork, and the OBS output, the notch, the menu bar and the Touch Bar can also flow as a rainbow. Shortcuts can also make floating lyrics bigger or smaller on the fly.
+The lyrics window, the notch and the menu bar each have their own font (the system's, or your own .ttf / .otf), size and weight; text in the notch, the menu bar and the Touch Bar can follow the album artwork or flow as a rainbow. Shortcuts can also make floating lyrics bigger or smaller on the fly.
 
-- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Theme
-- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › My Themes
+- Settings: Lyrics Display › Lyrics Window › Text › Font
 - Settings: Lyrics Display › Notch › Lyric Row › Lyrics Color
 - Settings: Lyrics Display › Menu Bar › Color › Rainbow
-- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Font
-- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Frosted Glass Background
-- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Outline Width
 - Settings: Keyboard Shortcuts › Increase Floating Lyrics Font Size
 - Settings: Keyboard Shortcuts › Decrease Floating Lyrics Font Size
 
@@ -441,22 +440,12 @@ Font (the system's, or your own .ttf / .otf), size, weight, text and background 
 
 ### Word-by-word karaoke fill
 
-Each word lights up as it is sung. Floating lyrics and the lyrics window always light word by word; the OBS output, the notch, the menu bar and the Touch Bar each have their own switch, and off means the whole line lights at once.
+Each word lights up as it is sung. Floating lyrics, the lyrics window and the OBS output always light word by word; the notch, the menu bar and the Touch Bar each have their own switch, and off means the whole line lights at once.
 
 - On by default
-- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Karaoke Effect
 - Settings: Lyrics Display › Notch › Lyric Row › Karaoke Effect
 - Settings: Lyrics Display › Menu Bar › Color › Karaoke Effect
 - Settings: Lyrics Display › Touch Bar › Color › Karaoke Effect
-
-<a id="feature-line-transition"></a>
-
-### Line transition
-
-When the OBS output moves to the next line, the old line slides up and the new one follows, instead of swapping in place.
-
-- Off by default
-- Settings: Lyrics Display › Floating Lyrics › OBS Output Style › Line Transition
 
 <a id="feature-lock-position"></a>
 
@@ -616,13 +605,14 @@ The notch audio wave moves with the sound the player is actually playing, split 
 
 ### Web lyrics: a phone or tablet as a second screen, or an OBS browser source
 
-Lyrics in a web browser. Web Lyrics shows a full page with the artwork, song details and scrolling lyrics; OBS Output has a transparent background and fonts and colors of its own (set under OBS Output Style), plus a title card (title, artist and cover) in the top-left corner that can show always, on song changes, or not at all. Each has its own port and local network setting. Both are available only on this Mac until you turn on "Allow Local Network Access"; then devices on the same network can scan a QR code to connect, using a link with an access key. With "Allow Remote Control" on, the page can also control playback and jump to a line.
+Lyrics in a web browser. Web Lyrics shows a full page with the artwork, song details and scrolling lyrics. OBS Output gives one browser source address per style: a floating-lyrics style with a transparent background and a lyrics-window style with the moving background and the artwork on the left; both are drawn by the same lyrics engine as the app, follow the floating lyrics and lyrics window settings, and have their own size and frame rate. Each service has its own port and local network setting. Both are available only on this Mac until you turn on "Allow Local Network Access"; then devices on the same network can open them through a link with an access key (Web Lyrics also shows a QR code). With "Allow Remote Control" on, the web page can also control playback and jump to a line.
 
 - Off by default
 - Settings: Lyrics Display › Lyrics Window › Web Lyrics
 - Settings: Lyrics Display › Lyrics Window › Web Lyrics › Allow Local Network Access
 - Settings: Lyrics Display › Floating Lyrics › OBS › OBS Output
-- Settings: Lyrics Display › Floating Lyrics › OBS › Title Card
+- Settings: Lyrics Display › Floating Lyrics › OBS › Floating Lyrics Style
+- Settings: Lyrics Display › Floating Lyrics › OBS › Lyrics Window Style
 - Settings: Lyrics Display › Lyrics Window › Web Lyrics › Allow Remote Control
 
 <a id="section-players"></a>
@@ -927,8 +917,7 @@ Checks for new versions by itself; read the notes and install from the Software 
 
 Bundles logs, crash reports and app state into one file with credentials and your user name removed. Report an Issue opens a GitHub issue with your version, macOS and player filled in.
 
-- Settings: About › Diagnostics & Data › Export Diagnostics
-- Settings: About › Updates & Help › Report an Issue
+- Settings: General › Diagnostics & Data › Export Diagnostics
 
 <a id="feature-telemetry"></a>
 
@@ -936,18 +925,18 @@ Bundles logs, crash reports and app state into one file with credentials and you
 
 At most once a day, sends the version, macOS, which features are on and crash summaries to the author's own server, to decide what to fix first. Never song titles, artists, local paths or accounts. On by default; turn it off in Settings or on the welcome screen.
 
-- Settings: About › Diagnostics & Data › Share Anonymous Usage Data
+- Settings: General › Diagnostics & Data › Share Anonymous Usage Data
 
 <a id="section-all-settings"></a>
 
 ## Every setting
 
-Every setting in the Settings window, by where it lives: 320 in all. Type a name into the search field at the top of the Settings sidebar to jump straight to it.
+Every setting in the Settings window, by where it lives: 296 in all. Type a name into the search field at the top of the Settings sidebar to jump straight to it.
 
 ### Lyrics › Source
 
 - **Lyrics Sources**
-- **All sources queried at once, merged in a fixed order**: Text, line timing, word timing, translation and pronunciation each come from the highest-ranked source that agrees with the others, then are aligned to one timeline and combined
+- **All sources queried at once, merged in a fixed order**: Text, line timing, word timing, translation and pronunciation each come from the highest-ranked source that agrees with the others, then are aligned to one timeline and combined. Translations follow their own order: NetEase Cloud Music, QQ Music and Apple Music first, then the ranking below
 - **Prefer Lyrics from the Song File**: When playing a local file, use its same-name .lrc or embedded lyrics first
 - **Re-Pick After Algorithm Updates**: Re-evaluated in the background; may switch to a better version
 - **Share Lyrics Across Entries of a Song**: One copy for the same recording across players and album versions; edits sync too
@@ -1007,8 +996,8 @@ Every setting in the Settings window, by where it lives: 320 in all. Type a name
 - **Accessibility**
 - **System Audio Recording**
 - **Screen Recording**
-- **LX Music Open API**: Lyrimuse reads LX Music’s playback position and adjusts its volume through this API
-- **Pear Desktop API**: Lyrimuse reads the current song’s ID and type and the play queue from Pear Desktop through this API
+- **LX Music Open API**: Cantilena reads LX Music’s playback position and adjusts its volume through this API
+- **Pear Desktop API**: Cantilena reads the current song’s ID and type and the play queue from Pear Desktop through this API
 - **Lyrics Engine**: Reads playback state and fetches lyrics and artwork
 
 ### Player › Launch & Quit
@@ -1027,6 +1016,9 @@ Every setting in the Settings window, by where it lives: 320 in all. Type a name
 ### Lyrics Display › Floating Lyrics › Text
 
 - **Font Size**
+- **Translation Size**: Percentage of “Font Size”, followed by the resulting size. Changes along with “Font Size”
+- **Romanization Size**: Percentage of “Font Size”, followed by the resulting size. Changes along with “Font Size”
+- **Next Line Size**: Percentage of “Font Size”, followed by the resulting size. Changes along with “Font Size”
 - **Line Spacing**
 - **Unsung Opacity**: How bright the words not yet sung are during karaoke
 - **Shadow**: A soft dark halo sits under the text. It is almost invisible on black and keeps the text readable on white or busy backgrounds; choose Strong if it is still hard to read
@@ -1043,7 +1035,7 @@ Every setting in the Settings window, by where it lives: 320 in all. Type a name
 
 - **Romanization**
 - **Translation**
-- **Next Line**
+- **Next Line**: “Without Translation” hides the next line while the current line has a translation, so it doesn't stack up to four rows
 
 ### Lyrics Display › Floating Lyrics › Position
 
@@ -1062,40 +1054,19 @@ Every setting in the Settings window, by where it lives: 320 in all. Type a name
 
 ### Lyrics Display › Floating Lyrics › OBS
 
-- **OBS Output**: Overlay the lyrics on your stream as a browser source. Set its width and height to your OBS canvas size
+- **OBS Output**: Add a Browser Source in OBS with one of the addresses below; it looks just like floating lyrics or the lyrics window in the app
+- **Floating Lyrics Style**
+- **Lyrics Window Style**
 - **Browser Source URL**
-- **Title Card**: Shows the title, artist and artwork in the top-left corner
+- **Size**
+- **Frame Rate**: 30 fps is already smooth; 60 fps is smoother but doubles the load on both the app and OBS
+- **Show Artwork and Title**: Draws the album artwork, title and artist on the left, like the lyrics window's left pane; playback controls can't be clicked in a stream, so they are left out
+- **Transparent Background**: No background; the lyrics sit right on top of the stream. Lyrics window text has no shadow and is hard to read on bright scenes; for an overlay, the floating lyrics style works better
 - **Allow Local Network Access**: Devices on the same network can connect with a link that includes an access key
 - **Access Link**
 - **Fallback Link (IP Address)**
 - **Reset Access Key**: Links you’ve already shared will stop working
 - **Port**: After changing it, update the URL in OBS
-- **OBS Output Style**
-
-### Lyrics Display › Floating Lyrics › OBS Output Style
-
-- **Theme**
-- **My Themes**
-- **Font**
-- **Weight**
-- **Romanization Size**
-- **Translation Size**
-- **Next Line Size**
-- **Karaoke Effect**
-- **Text Color**
-- **Text Outline**
-- **Outline Color**
-- **Outline Width**
-- **Unsung Color**
-- **Background Color**
-- **Frosted Glass Background**
-- **Glass Density**
-- **Long Lines**: Wrap (default): long lines fold onto the next line and the window grows taller Scroll: every line stays one line tall and the overflow scrolls sideways — following the singing when the line has word-level timings
-- **Line Transition**: When the lyric changes, the next line moves up into place. When off, lines switch instantly
-- **Romanization Spacing**
-- **Translation Spacing**
-- **Next Line Spacing**
-- **Width**
 
 ### Lyrics Display › Notch
 
@@ -1268,6 +1239,7 @@ Every setting in the Settings window, by where it lives: 320 in all. Type a name
 
 - **Translation**
 - **Romanization**
+- **Larger Romanization**: When both the original lyrics and the romanization are shown, the romanization appears at full size and the original moves below it in smaller text
 
 ### Lyrics Display › Lyrics Window › Background
 
@@ -1346,6 +1318,14 @@ Every setting in the Settings window, by where it lives: 320 in all. Type a name
 - **Settings File**: Includes plain-text credentials. Exports settings and the lyrics library as two files; importing replaces all settings
 - **Erase All Settings**: Erases settings on this Mac only; backups and exported files are kept. Can’t be undone
 
+### General › Diagnostics & Data
+
+- **Export Diagnostics**: Logs, crash reports and app state in one file, with account credentials removed. Track names and local paths stay in, so review it before posting publicly
+- **Activity Log**: The lyrics engine’s raw log, for your own troubleshooting
+- **Data Folder**: Plain text. Account credentials, appearance and shortcuts aren’t included; to migrate everything, use Backup & Migration
+- **Share Anonymous Usage Data**: Helps improve Cantilena: version, system, features in use and crash reports. Never song titles or accounts
+- **Cache**: Artwork and lookups that can be fetched again
+
 ### Labs
 
 - **Write to Song Files Automatically**: When a local song plays, writes the settled lyrics into its file
@@ -1358,32 +1338,8 @@ Every setting in the Settings window, by where it lives: 320 in all. Type a name
 ### Software Update › Update Settings
 
 - **Check Automatically**: Checks for a new version once a day
-- **Download and Install Automatically**: Downloads in the background and installs when you quit Lyrimuse
+- **Download and Install Automatically**: Downloads in the background and installs when you quit Cantilena
 - **Beta Updates**: Pre-release builds; may be unstable
-
-### About › Updates & Help
-
-- **Report an Issue**: Opens a new GitHub issue with your version, macOS and player filled in
-- **Get Help**: Ask in the Q&A category of GitHub Discussions
-- **Feature List**: Every feature, where to find it in Settings, and its default state
-
-### About
-
-- **Website**
-- **Discord Community**: Chat with other users, ask questions or suggest features
-- **Telegram Group**: Chat with other users, ask questions or suggest features
-- **QQ Group**: Chat with other users, ask questions or suggest features
-- **Copyright Notice**
-- **Third-Party Licenses**: Open-source components and dictionaries
-- **Open-Source License**: GPL-3.0
-
-### About › Diagnostics & Data
-
-- **Export Diagnostics**: Logs, crash reports and app state in one file, with account credentials removed. Track names and local paths stay in, so review it before posting publicly
-- **Activity Log**: The lyrics engine’s raw log, for your own troubleshooting
-- **Data Folder**: Plain text. Account credentials, appearance and shortcuts aren’t included; to migrate everything, use Backup & Migration
-- **Share Anonymous Usage Data**: Helps improve Lyrimuse: version, system, features in use and crash reports. Never song titles or accounts
-- **Cache**: Artwork and lookups that can be fetched again
 
 ### Labs › ListenBrainz
 

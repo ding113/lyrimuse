@@ -1179,7 +1179,9 @@ func trackEnrichment(artist, title, album, bundleID string, durationSecs float64
 			// 预取、补空存下的没词条目正被能给纯音乐信号的播放器放着:它说没有人声就不等退避补一轮(见 playernovocals.go)。
 			enrichInflight[key] = true
 			go playerNoVocalsFill(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), key, bundleID, artist, title, album, durationSecs)
-		} else if needsLyricsRescore(e, pinned, features().LyricsAutoUpgrade) && !enrichInflight[key] {
+		} else if (needsLyricsRescore(e, pinned, features().LyricsAutoUpgrade) ||
+			needsLyricsReaggregate(e, pinned, features().LyricsAutoUpgrade, time.Now())) && !enrichInflight[key] {
+			// 后一条:按旧的来源名次或旧的合成规则(管线版本)聚合的条目播到时按现在的重新合成(只在播到时,见 needsLyricsReaggregate)。
 			enrichInflight[key] = true
 			go rescoreLyrics(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), key, artist, title, album, durationSecs)
 		} else if recheck.due() && !enrichInflight[key] {

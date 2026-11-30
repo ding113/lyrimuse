@@ -23,7 +23,7 @@ public final class AppleMusicConnection: ObservableObject {
 
     /// 跟引擎侧 applemusicUserTokenPath() 指的是同一个文件,两边都写死这个名字。文件只记店面和时间,
     /// 令牌本身在钥匙串的保险箱里(Core `CredentialVault`)。
-    private static let tokenURL = LyrimusePaths.configFile("lyrimuse-applemusic-token.json")
+    private static let tokenURL = LyrimusePaths.configFile(AppleMusicTokenFile.tokenFileName)
     /// 引擎对这份令牌的观察(问到的店面、被拒),只读;见 AppleMusicTokenFile.parse。
     private static let engineStatusURL = LyrimusePaths.configFile(AppleMusicTokenFile.engineStatusFileName)
 
@@ -66,6 +66,47 @@ public final class AppleMusicConnection: ObservableObject {
         tokenInfo = info
         isRejected = info.rejected
         state = .connected(savedAt: info.savedAt, storefront: info.storefront)
+    }
+
+    /// 配置备份导入时写回 Apple Music 登录(07 章 §8.1)。先记下本机现在保险箱里的令牌,写保险箱,再原子写令牌文件
+    /// (0600,只记店面和时间);令牌文件没写成就把保险箱还原成原来的令牌、返回 false —— 本机现有的登录不会被弄坏
+    /// (令牌文件是原子替换的,没写成时原文件不变)。令牌不进日志。
+    ///
+    /// 不用重启引擎:引擎按 config.json 和令牌文件的修改时间决定要不要重读保险箱(credentialvault.go `credentialVaultStamp`),
+    /// 所以一定先写保险箱、后写令牌文件。不动 apple.com 的 cookie:只有「断开」要清它。
+    static func restoreLogin(_ login: AppleMusicBackup.Login) -> Bool {
+        guard let vault = CredentialVaultStore.shared.load() else {
+            logger.error("apple music: restoring the login from a backup skipped, the keychain is unreadable")
+            return false
+        }
+        let previousToken = vault[CredentialVault.mediaUserTokenKey] as? String
+        do {
+            try CredentialVaultStore.shared.update { $0[CredentialVault.mediaUserTokenKey] = login.token }
+        } catch {
+            logger.error("apple music: restoring the login from a backup failed at the keychain: \(String(describing: error), privacy: .public)")
+            return false
+        }
+        let payload = AppleMusicBackup.tokenFilePayload(login, now: Date())
+        guard let data = SafeSerialization.jsonData(payload, options: [.prettyPrinted]),
+              FileIO.attempt("write", tokenURL, { try AppleMusicLoginWindowController.writeCredentialFile(data, to: tokenURL) })
+        else {
+            do {
+                try CredentialVaultStore.shared.update {
+                    if let previousToken {
+                        $0[CredentialVault.mediaUserTokenKey] = previousToken
+                    } else {
+                        $0[CredentialVault.mediaUserTokenKey] = nil
+                    }
+                }
+            } catch {
+                logger.error("apple music: putting the previous login back after a failed restore failed: \(String(describing: error), privacy: .public)")
+            }
+            logger.error("apple music: restoring the login from a backup failed at the token file, kept this Mac's login")
+            return false
+        }
+        logger.notice("apple music: login restored from a config backup")
+        shared.refresh()
+        return true
     }
 
     /// 旧版本写在文件里的令牌挪进保险箱,文件里删掉令牌、别的字段原样。保险箱写不进去就留在文件里,下次再试。

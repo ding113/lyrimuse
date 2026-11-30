@@ -115,14 +115,15 @@ public enum NotchExpandedMetrics {
     /// 「多行歌词」可选的行数(`AppSettings.notchExpandedLyricListLines`)。
     public static let lyricListLineCounts = [3, 5, 7]
     public static let defaultLyricListLineCount = 5
-    /// 列表的字号固定,不跟「字号」走:那一项只调主行,展开区「下一句」预览也是固定的。译文 / 读音同副行 11pt。
+    /// 列表的字号固定,不跟「字号」走:那一项只调主行。译文 / 读音同副行 11pt。歌词舞台那一节的默认值
+    /// (`StageNotchStyle.listFontSize` / `listParagraphSpacing`)跟这里同一组数,这里只给卡片几何(这一格多高)用。
     public static let lyricListFontSize: CGFloat = 13
     /// 行与行之间的距离。
     public static let lyricListLineSpacing: CGFloat = 7
     /// 正文一行(13pt)、译文 / 读音一行(11pt)的行高,系统字体实测 16 / 13。
     static let lyricListMainLineHeight: CGFloat = 16
     static let lyricListSecondaryLineHeight: CGFloat = 13
-    /// 正文与译文 / 读音之间:块间距 6 + 译文前多留 0.12 个正文字号(同歌词窗口图层列表的行排法),往上取整。
+    /// 正文与译文 / 读音之间:块间距 6 + 译文前多留 0.12 个正文字号,往上取整。
     static let lyricListSecondaryGap: CGFloat = 8
 
     /// 每一行占的高度(含行距)。带译文 / 读音时每行多一行小字。
@@ -139,52 +140,6 @@ public enum NotchExpandedMetrics {
     /// 列表那一格的高度:行数 × 每行高度。长句折成两行时这一格放得下的句数会少一句,高度不跟着变。
     public static func lyricListHeight(lineCount: Int, secondaryRow: Bool) -> CGFloat {
         CGFloat(clampedLyricListLineCount(lineCount)) * lyricListPitch(secondaryRow: secondaryRow)
-    }
-
-    /// 当前句滚到视口从上往下的哪个比例(传给图层列表,含义同它的 `activeAnchor`:行内这个比例的点对到视口这个比例处)。
-    /// 让当前句上面正好放下 (行数 − 1) / 2 整行(3 行时上一句、当前句、下一句各占一行),不按歌词窗口的 37%:
-    /// 视口只有几行高时 37% 会把上一句顶出去半截(05 章决策 112)。
-    public static func lyricListActiveAnchor(lineCount: Int, secondaryRow: Bool) -> CGFloat {
-        let count = clampedLyricListLineCount(lineCount)
-        let pitch = lyricListPitch(secondaryRow: secondaryRow)
-        let rowHeight = pitch - lyricListLineSpacing
-        let viewport = CGFloat(count) * pitch
-        return CGFloat((count - 1) / 2) * pitch / (viewport - rowHeight)
-    }
-
-    /// 列表上下边渐隐的宽度:行距的一半,只淡掉行与行之间那道缝,不吃进整行的字。
-    public static let lyricListEdgeFade: CGFloat = lyricListLineSpacing / 2
-
-    /// 多行歌词在这一格里的摆法(比例都按视口高度):当前句锚位,上下边渐隐的四个停靠点,间奏「•••」那一排占多高。
-    public struct LyricListPlacement: Equatable, Sendable {
-        public let activeAnchor: CGFloat
-        public let topClear: CGFloat
-        public let topOpaque: CGFloat
-        public let bottomOpaque: CGFloat
-        public let bottomClear: CGFloat
-        /// 间奏「•••」那一排占的高度:跟一句歌词一样高(点在里面竖直居中),间奏时停在当前句那一格,上下仍是整行。
-        /// 比一句矮时列表底边会露出下一句的上半截(05 章决策 149)。
-        public let gapRowHeight: CGFloat
-    }
-
-    /// 这一格放得下几整行就排几行,当前句上面放 (行数 − 1) / 2 整行,渐隐只淡行距那道缝(`lyricListActiveAnchor` /
-    /// `lyricListEdgeFade`)。间奏「•••」和前奏里的第一句都停在当前句那一格,所以「•••」那一排按一整行的高度排。格高按「带小字」定、这首歌却一句小字都没有时行距变小、放不满整数行:多出来的那截平分到上下、
-    /// 整段透明,边上不露半截行。格高正好是整数行时跟 `lyricListActiveAnchor` 一致。
-    public static func lyricListPlacement(height: CGFloat, secondaryRow: Bool) -> LyricListPlacement {
-        let pitch = lyricListPitch(secondaryRow: secondaryRow)
-        let rowHeight = pitch - lyricListLineSpacing
-        guard height >= pitch else {
-            return LyricListPlacement(activeAnchor: 0, topClear: 0, topOpaque: 0, bottomOpaque: 1, bottomClear: 1,
-                                      gapRowHeight: rowHeight)
-        }
-        let count = Int(height / pitch + 1e-6)
-        let margin = max(0, (height - CGFloat(count) * pitch) / 2)
-        let currentTop = margin + CGFloat((count - 1) / 2) * pitch
-        let opaque = min(0.5, (margin + lyricListEdgeFade) / height)
-        return LyricListPlacement(activeAnchor: currentTop / (height - rowHeight),
-                                  topClear: margin / height, topOpaque: opaque,
-                                  bottomOpaque: 1 - opaque, bottomClear: 1 - margin / height,
-                                  gapRowHeight: rowHeight)
     }
 
     // MARK: - 没有曲目时的空闲面板

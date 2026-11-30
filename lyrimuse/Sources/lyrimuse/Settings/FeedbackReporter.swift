@@ -1,9 +1,9 @@
 import AppKit
 import LyrimuseCore
 
-/// 反馈入口(设置「关于」页、菜单栏右键菜单、歌词搜索面板、选播放器弹层)都走这里:收集版本、系统和播放器,打开 GitHub 的
-/// issue 表单或写邮件(链接怎么拼见 `FeedbackLinks`)。只读本机现成的状态,不带账号;歌名只在歌词类表单里带,那一类本来就是
-/// 问这首歌。
+/// 反馈入口(「帮助」菜单 —— 主菜单和菜单栏右键菜单各一份、歌词搜索面板、选播放器弹层)都走这里:收集版本、系统和播放器,
+/// 打开 GitHub 的 issue 表单或写邮件(链接怎么拼见 `FeedbackLinks`)。只读本机现成的状态,不带账号;歌名只在歌词类表单里带,
+/// 那一类本来就是问这首歌。「帮助」菜单的使用求助、功能清单也从这里打开。
 @MainActor
 enum FeedbackReporter {
     static func openNewIssue() {
@@ -15,12 +15,17 @@ enum FeedbackReporter {
     }
 
     static func openEmail() {
-        NSWorkspace.shared.open(FeedbackLinks.emailURL(subject: L10n.t("Lyrimuse 反馈"), environment: environment()))
+        NSWorkspace.shared.open(FeedbackLinks.emailURL(subject: L10n.t("Cantilena 反馈"), environment: environment()))
     }
 
-    static func copyEmailAddress() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(FeedbackLinks.feedbackEmail, forType: .string)
+    /// GitHub 讨论区的问答分类。
+    static func openHelpForum() {
+        NSWorkspace.shared.open(FeedbackLinks.helpURL)
+    }
+
+    /// 功能清单落地页,按界面语言挑一份。
+    static func openFeatureList() {
+        NSWorkspace.shared.open(FeedbackLinks.featureListURL(language: L10n.current))
     }
 
     static func environment() -> FeedbackLinks.Environment {

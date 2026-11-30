@@ -40,24 +40,32 @@ struct StageTween: Equatable {
     func isSettled(_ now: CFTimeInterval) -> Bool { duration == 0 || now - start >= duration }
 }
 
-/// 一行的高度(随背景人声展开、延续、译文显示变化):跟 `StageLineNode.layoutBlocks` 同一个算法,没有建图层的行也能算。
+/// 一行的高度(随背景人声展开、延续、读音 / 译文显示变化):跟 `StageLineNode.layoutBlocks` 同一个算法,没有建图层的行也能算。
+/// `translationVisibility` / `transliterationVisibility` 再乘在 `secondaryVisibility` 上(歌词窗口开关副行时的过渡)。
 enum StageLineMetrics {
     static func height(_ layouts: StageLineLayouts, backgroundExpansion: Double, carryHeight: CGFloat?, carryExpansion: Double,
-                       secondaryVisibility: Double, params: StageSurfaceParameters) -> CGFloat {
+                       secondaryVisibility: Double, translationVisibility: Double = 1, transliterationVisibility: Double = 1,
+                       params: StageSurfaceParameters) -> CGFloat {
+        func clamp(_ v: Double) -> CGFloat { CGFloat(min(1, max(0, v))) }
         let font = layouts.fontSize
         let gap = CGFloat(params.backgroundVocalsTopSpacing) * font
+        let v = clamp(secondaryVisibility)
+        let transliterationShown = v * clamp(transliterationVisibility)
+        let translationShown = v * clamp(translationVisibility)
         var h = layouts.main.height
         if let bg = layouts.background {
-            let e = CGFloat(min(1, max(0, backgroundExpansion)))
-            h += (bg.height + gap) * e
+            var block = bg.height + gap
+            if let p = layouts.backgroundTransliteration { block += (gap + p.height) * transliterationShown }
+            if let p = layouts.backgroundTranslation { block += (gap + p.height) * translationShown }
+            h += block * clamp(backgroundExpansion)
         }
         if let carryHeight {
-            let e = CGFloat(min(1, max(0, carryExpansion)))
-            h += (carryHeight + gap) * e
+            h += (carryHeight + gap) * clamp(carryExpansion)
         }
-        let v = CGFloat(min(1, max(0, secondaryVisibility)))
-        for p in [layouts.transliteration, layouts.translation].compactMap({ $0 }) {
-            h += (CGFloat(params.translationSpacing) * font + p.height) * v
+        let spacing = CGFloat(params.translationSpacing) * font
+        if let p = layouts.transliteration { h += (spacing + p.height) * transliterationShown }
+        if let p = layouts.translation {
+            h += (spacing + p.height + CGFloat(params.translationBottomPadding) * font) * translationShown
         }
         return max(1, h)
     }
@@ -152,16 +160,25 @@ final class StageInterludeNode {
 
     var width: CGFloat { layer.bounds.width }
 
-    /// 摆到行框 (x, y, 行高) 里竖直居中,按姿态写缩放、透明度、各点亮度。
-    func apply(_ pose: StageInterludePose, rowX x: CGFloat, rowY y: CGFloat, rowHeight: CGFloat, anchorRight: Bool) {
-        layer.anchorPoint = CGPoint(x: anchorRight ? 1 : 0, y: 0.5)
+    /// 摆到行框 (x, y, 行高) 里竖直居中(x 是对齐那一侧的边:居左左边、居右右边、居中中线),按姿态写透明度、各点亮度和大小。
+    /// 大小照原版(`GapDotsCurve.windowOffset`):每颗点绕自己的中心按倍率放大,再横挪让点与点的间隙不变,整组从对齐那一侧
+    /// 张开 —— 居左时最左那颗的左缘不动,居右时最右那颗的右缘不动,居中时绕中间那颗,外缘不越过正文那一侧的边。
+    func apply(_ pose: StageInterludePose, rowX x: CGFloat, rowY y: CGFloat, rowHeight: CGFloat, anchorRight: Bool,
+               centered: Bool = false) {
+        layer.anchorPoint = CGPoint(x: centered ? 0.5 : anchorRight ? 1 : 0, y: 0.5)
         layer.position = CGPoint(x: x, y: y + rowHeight / 2)
-        let s = CGFloat(pose.scale)
-        layer.transform = CATransform3DMakeScale(s, s, 1)
+        if !CATransform3DIsIdentity(layer.transform) { layer.transform = CATransform3DIdentity }
         layer.opacity = Float(pose.opacity)
         layer.isHidden = pose.opacity < 0.001
+        let s = CGFloat(pose.scale)
+        let count = CGFloat(dots.count)
+        let pivot: CGFloat = centered ? (count - 1) / 2 : anchorRight ? count - 0.5 : -0.5
         for (i, dot) in dots.enumerated() {
             dot.opacity = Float(i < pose.dots.count ? pose.dots[i] : 0)
+            let shift = (CGFloat(i) - pivot) * (s - 1) * diameter
+            let t = s == 1 ? CATransform3DIdentity
+                : CATransform3DConcat(CATransform3DMakeScale(s, s, 1), CATransform3DMakeTranslation(shift, 0, 0))
+            if !CATransform3DEqualToTransform(dot.transform, t) { dot.transform = t }
         }
     }
 }

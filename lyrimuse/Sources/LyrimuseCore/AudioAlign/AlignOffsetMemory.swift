@@ -5,8 +5,8 @@ import Foundation
 /// - **存什么**:文本 − 音频(毫秒,正 = 歌词比声音晚),跟用户自己的偏移无关。实时估计的先验是「文本 − 此刻的歌词偏移」
 ///   (10-audio-alignment.md §5「一处真源」),估出来的会话修正 C = 先验 − 音频,所以文本 − 音频 = C + 那一刻的歌词偏移;
 ///   下次用的时候 C' = 存的值 − 下次那一刻的歌词偏移。用户之后改了全局 / 播放器 / 单曲偏移,算出来的 C' 跟重新测一遍一样。
-/// - **认什么**:曲目(聚合过的用 enrich key,没聚合的用播放器报的身份)+ 歌词版本(聚合 TTML 的 sha256,没有 TTML 时按各行
-///   起点和正文算的指纹)。歌词换了就不直接套用,重新测;引擎换上对过音频的 TTML 时这条作废。
+/// - **认什么**:曲目(聚合过的用 enrich key,没聚合的用播放器报的身份)+ 歌词版本(聚合 TTML 的 sha256;没有 TTML、只有
+///   LRC / YRC 行时用行时间签名,见 `timingVersion`)。歌词换了就不直接套用,重新测;引擎换上对过音频的 TTML 时这条作废。
 /// - **按播放器分开**:同一首歌在不同播放器里母版可能不同(前奏长度不一样),播放器报的位置口径也不一样。有这个播放器自己测的
 ///   就用它,没有才退回别的播放器测的(之后这个播放器自己测出来,按一致 / 不一致照常处理)。
 public struct AlignOffsetRecord: Codable, Equatable, Sendable {
@@ -65,11 +65,17 @@ public enum AlignOffsetMemory {
         case replace
     }
 
-    /// 歌词版本:聚合 TTML 的 sha256;没有 TTML 时按各行起点和正文算一个指纹(只是哈希,不存正文)。
-    public static func lyricsVersion(ttmlSHA256: String?, lines: [(beginMs: Int, text: String)]) -> String {
+    /// 歌词版本。聚合过的条目用聚合 TTML 的 sha256(引擎改写了 TTML 就重新测);只有 LRC / YRC 行、没有 TTML 的条目
+    /// 用行时间签名(`timingVersion`)。
+    public static func lyricsVersion(ttmlSHA256: String?, lineStartsMs: [Int]) -> String {
         if let sha = ttmlSHA256, !sha.isEmpty { return "ttml:" + sha.lowercased() }
-        let joined = lines.map { "\($0.beginMs)\t\($0.text)" }.joined(separator: "\n")
-        return "lines:" + AlignStateDirectory.hash(joined, 32)
+        return timingVersion(lineStartsMs)
+    }
+
+    /// 行时间签名:各行起点(文本时间,毫秒,用户偏移之前)的哈希。存的「文本 − 音频」只跟各行时间有关:引擎只改了字
+    /// (繁简、标点、译文)时照样能用;行时间变了(换了更好的一版、并过音频)就不认,重新测。
+    public static func timingVersion(_ lineStartsMs: [Int]) -> String {
+        "lines:" + AlignStateDirectory.hash(lineStartsMs.map { String($0) }.joined(separator: ","), 32)
     }
 
     /// 这个播放器自己的,没有就退回别的播放器最近测的那一份;歌词版本对不上为 nil。

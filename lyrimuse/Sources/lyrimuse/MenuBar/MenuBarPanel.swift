@@ -674,7 +674,7 @@ struct LanguageOfferBanner: View {
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
                 .accessibilityHidden(true)
-            Text(L10n.t("Lyrimuse 现已支持简体中文", language: pack))
+            Text(L10n.t("Cantilena 现已支持简体中文", language: pack))
                 .font(.system(size: 12.5, weight: .medium))
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -2441,7 +2441,7 @@ private struct MenuBarPanelView: View {
                 AppActions.shared.openSettings?()
             }
         case .website:
-            // 同「关于」页那颗「官网」:按界面语言开对应的那一版。
+            // 官网:按界面语言开对应的那一版(`FeedbackLinks.websiteURL`)。
             footerButton(item.panelSymbol, L10n.t("官网"), compact: compact) {
                 close()
                 NSWorkspace.shared.open(FeedbackLinks.websiteURL(language: L10n.current))
@@ -2458,12 +2458,12 @@ private struct MenuBarPanelView: View {
                 AppMenuActions.reportIssue()
             }
         case .about:
-            footerButton(item.panelSymbol, L10n.t("关于 Lyrimuse"), compact: compact) {
+            footerButton(item.panelSymbol, L10n.t("关于 Cantilena"), compact: compact) {
                 close()
                 AppMenuActions.openAbout()
             }
         case .quit:
-            footerButton(item.panelSymbol, L10n.t("退出 Lyrimuse"), compact: compact) {
+            footerButton(item.panelSymbol, L10n.t("退出 Cantilena"), compact: compact) {
                 AppExit.request(.menuQuit)
             }
         }

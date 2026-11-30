@@ -18,13 +18,7 @@ public enum NotchLyricsColor: String, CaseIterable, Sendable {
         return (c.r, c.g, c.b)
     }
 
-    /// 「自定义」那一档未唱部分的颜色:自定义色打 `opacity` 这个折,感知亮度不低于白字打同一个折(同触控栏
-    /// `TouchBarLyricsStyle.dimmedOnBlack`),深色、饱和的颜色未唱部分不沉进背景。结果按不透明色用。
-    public static func customUnsungRGB(hex: String, opacity: Double) -> (r: Double, g: Double, b: Double) {
-        let c = customRGB(hex: hex)
-        return TouchBarLyricsStyle.dimmedOnBlack(r: c.r, g: c.g, b: c.b, opacity: opacity)
-    }
-
-    /// 展开时的多行歌词列表跟不跟这一档:自定义跟;彩虹不跟(列表是歌词窗口那套图层,不画彩虹),同强调色一样跟强调色。
+    /// 展开时的多行歌词列表跟不跟这一档:自定义跟;彩虹不跟(列表是歌词舞台的列表呈现,不画彩虹),同强调色一样跟强调色。
+    /// 未唱部分的深浅由歌词舞台按文字颜色给(`NotchLyricsStyle.unsungAlpha`)。
     public var tintsExpandedLyricList: Bool { self == .custom }
 }

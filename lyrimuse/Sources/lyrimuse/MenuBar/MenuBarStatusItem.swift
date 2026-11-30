@@ -1732,7 +1732,7 @@ final class MenuBarStatusItem: NSObject {
         button.imagePosition = .imageOnly
         button.title = ""
         button.toolTip = nil
-        button.setAccessibilityLabel(L10n.t("Lyrimuse"))
+        button.setAccessibilityLabel(LyrimuseIdentity.displayName)
     }
 
     /// 按钮自己画文字(button.title):自适应模式下装得下、又用不着图层的句子(没有逐字染色、
