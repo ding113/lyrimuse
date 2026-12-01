@@ -183,7 +183,7 @@ Derselbe Titel, in verschiedenen Playern oder aus verschiedenen Veröffentlichun
 
 ### Liedtext direkt tauschen oder korrigieren
 
-Mit einem Rechtsklick ins Liedtextfenster suchst du nach anderen Liedtexten, startest die Zuordnung erneut oder bearbeitest den Liedtext in deinem eigenen Texteditor. Beim Bearbeiten wortgenau getimter Liedtexte ändern sich nur die Wörter, nie ihr Timing.
+Mit einem Rechtsklick ins Liedtextfenster suchst du nach anderen Liedtexten, startest die Zuordnung erneut oder bearbeitest den Liedtext in deinem eigenen Texteditor. Ist eine Suche fertig, wird alles Gefundene automatisch zum aktuellen Liedtext zusammengeführt; du kannst das widerrufen oder nur ein einzelnes Ergebnis übernehmen. Beim Bearbeiten wortgenau getimter Liedtexte ändern sich nur die Wörter, nie ihr Timing.
 
 - Einstellungen: Tastaturkurzbefehle › Liedtext suchen
 

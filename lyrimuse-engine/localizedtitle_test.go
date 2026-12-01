@@ -297,8 +297,17 @@ func TestLocalizedOriginalNoMismatch(t *testing.T) {
 	if _, ok := lookupLocalizedOriginal(ctx, locArtist, "Blue Ferry", "Blue Ferry - Single", 205, ""); ok || len(f.requests()) != before {
 		t.Errorf("查全了的「没有别的写法」该记住,不再发请求")
 	}
-	if o, checked := learnedLocalizedTitle(locArtist, "Salt Moon"); !checked || o.Title != "" {
-		t.Errorf("学习表该记一条否定结论: checked=%v %+v", checked, o)
+	// 「Salt Moon」没在曲库里认出这一条、调用方也没给 ISRC:否定结论只在这个进程里记着(不带 ISRC 再问不发请求),不进学习表;
+	// 认出了这一条(带着它的 ISRC)的「Blue Ferry」照记(22-exhaustive-search.md §2)。
+	if o, checked := learnedLocalizedTitle(locArtist, "Salt Moon"); checked {
+		t.Errorf("没认出这一条、也没有 ISRC 的否定结论不该进学习表: %+v", o)
+	}
+	if o, checked := learnedLocalizedTitle(locArtist, "Blue Ferry"); !checked || o.Title != "" || o.ISRC != "CNA012600005" {
+		t.Errorf("认出了这一条的否定结论该带着它的 ISRC 记进学习表: checked=%v %+v", checked, o)
+	}
+	before = len(f.requests())
+	if _, ok := lookupLocalizedOriginal(ctx, locArtist, "Salt Moon", "Salt Moon - Single", 180, ""); ok || len(f.requests()) != before {
+		t.Errorf("不带 ISRC 再问「Salt Moon」该用这个进程里记着的结论,不发请求")
 	}
 
 	// 挑选本身:分不出是哪一条(专辑一样对得上、时长只差零点几秒)又是两份录音(ISRC 不同)时不认;同一份录音挂在两个发行下照认。

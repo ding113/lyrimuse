@@ -275,6 +275,8 @@ func main() {
 	loadAppleStorefrontTitleCache(cacheFilePath(clientName + "-apple-storefront-title-cache.json"))
 	// 「歌手|英文译名」→ Apple 曲库里的原名(按原名配上过的,和查过、没有别的写法的),见 localizedtitle.go。
 	loadLocalizedTitles(localizedTitlesFilePath())
+	// ISRC → 这一条录音在各 Apple 商店 / Deezer 的署名(查到了的),别名轮拿它当查询身份,见 isrcidentity.go。
+	loadISRCArtistCache(isrcArtistCacheFilePath())
 	// 播放器没报专辑名时从 Apple 目录反查到的专辑(key = 署名|曲名|整秒时长),见 albumhint.go appleAlbumHint。
 	loadAppleAlbumHintCache(cacheFilePath(clientName + "-apple-album-hint-cache.json"))
 	// 按歌手缓存的 QQ 音乐歌手搜索建议结果,见 qq.go 的 qqArtistCanonicalName。

@@ -4146,7 +4146,8 @@ func runSourceContractSettingsTests() {
             guard let text = read(rel) else { continue }
             for marker in ["isPlainTextOnly", "savePlainTextEdit(", "manualPickLocksLyrics", "fromManualPick: true", "bg: candidate.lyricsBG", "trLang: candidate.lyricsTrLang", "currentFingerprint:", "songKey:",
                            "isMarkedInstrumental:", "onSetInstrumental:", "setInstrumental(key:",
-                           "onAutoMatch:", "LyricsRematchRunner.run(key:"] {
+                           "onAutoMatch:", "LyricsRematchRunner.run(key:",
+                           "onAutoAggregate:", "LyricsRematchRunner.aggregate(key:"] {
                 expectEqual(text.contains(marker), true, "采纳候选入口: \(rel) 缺 \(marker)")
             }
         }
@@ -4168,6 +4169,19 @@ func runSourceContractSettingsTests() {
                     && sheet.contains(".disabled(settingInstrumental || applyingSource != nil || autoMatching)")
                     && sheet.contains("guard applyingSource == nil, !autoMatching else { return }"), true,
                     "搜索候选歌词: 自动匹配在飞时不采纳、不标纯音乐")
+        // 搜完自动聚合(23 章):搜索要种子、搜完按 LyricsSearchAggregation 判要不要交、在飞时跟按钮那一轮一样置灰(autoMatching);
+        // 换歌、又搜一轮、关窗都把在飞的那一轮叫停;runner 那边被取消时连引擎那一轮一起叫停。
+        let runnerSource = read("LyricsManager/LyricsRematchRunner.swift") ?? ""
+        let searchService = read("LyricsManager/LyricsSearchService.swift") ?? ""
+        expectEqual(sheet.contains("durationSecs: durationSecs, writesSeed: true,")
+                    && sheet.contains("LyricsSearchAggregation.decision(traits, userActed: userActed)")
+                    && sourceHas(sourceBody("private func autoAggregate(seed: URL?, userActed: Bool) {", in: sheet),
+                                 "autoMatching = true\n aggregatingSources = sources")
+                    && sourceHas(sourceBody("private func load() async {", in: sheet), "cancelAutoAggregation()")
+                    && sheet.components(separatedBy: "cancelAutoAggregation()").count - 1 >= 4
+                    && sourceHas(runnerSource, "} onCancel: {\n LyricsRematch.cancel(id: id)")
+                    && searchService.contains("if let seed { process.arguments?.append(contentsOf: [\"-candidates-out\", seed.path]) }"), true,
+                    "搜索候选歌词: 搜完自动聚合要种子、按纯逻辑判、在飞时置灰,换歌 / 重搜 / 关窗叫停")
         // 搜索进度只在侧栏表头下面那一行(用户定的):右边还没有候选时空着,别再放一个大转圈。
         expectEqual(sheet.components(separatedBy: "L10n.t(\"正在查询各个歌词源…\")").count - 1 == 1
                     && sourceHas(sourceBody("private var candidatesHeader: some View", in: sheet), "Text(searchProgressText)"), true,

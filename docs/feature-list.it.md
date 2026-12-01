@@ -183,7 +183,7 @@ Lo stesso brano riprodotto in player diversi o da edizioni diverse viene riconos
 
 ### Cambia o correggi il testo al volo
 
-Fai clic con il tasto destro nella finestra testo per cercare un altro testo, ripetere l’associazione o modificarlo nel tuo editor di testo. Modificare un testo parola per parola cambia solo le parole, mai il loro timing.
+Fai clic con il tasto destro nella finestra testo per cercare un altro testo, ripetere l’associazione o modificarlo nel tuo editor di testo. Al termine di una ricerca, tutto ciò che è stato trovato viene aggregato automaticamente nel testo attuale; puoi annullare o adottare un solo risultato. Modificare un testo parola per parola cambia solo le parole, mai il loro timing.
 
 - Impostazioni: Scorciatoie da tastiera › Cerca testo
 

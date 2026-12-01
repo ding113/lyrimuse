@@ -183,7 +183,7 @@ Le même morceau lu dans différents lecteurs ou issu de différentes éditions 
 
 ### Changer ou corriger les paroles sur-le-champ
 
-Faites un clic droit dans la fenêtre des paroles pour chercher d’autres paroles, relancer l’association ou les modifier dans votre propre éditeur de texte. Modifier des paroles mot à mot ne change que les mots, jamais leur minutage.
+Faites un clic droit dans la fenêtre des paroles pour chercher d’autres paroles, relancer l’association ou les modifier dans votre propre éditeur de texte. À la fin d’une recherche, tous les résultats trouvés sont agrégés automatiquement dans les paroles actuelles ; vous pouvez annuler ou n’adopter qu’un seul résultat. Modifier des paroles mot à mot ne change que les mots, jamais leur minutage.
 
 - Réglages : Raccourcis clavier › Rechercher les paroles
 

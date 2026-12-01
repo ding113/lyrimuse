@@ -165,6 +165,7 @@
 "ISO 15919，如 ನಮಸ್ಕಾರ → namaskāra" = "ISO 15919, ví dụ ನಮಸ್ಕಾರ → namaskāra";
 "ISO 15919，如 നമസ്കാരം → namaskāraṁ" = "ISO 15919, ví dụ നമസ്കാരം → namaskāraṁ";
 "ISRC 一致" = "Cùng ISRC";
+"ISRC 录音署名" = "Tên trên bản thu theo ISRC";
 "KKBOX 歌曲 ID 一致" = "Cùng ID bài hát KKBOX";
 "KKBOX、Spotify、Amazon Music、洛雪音乐自己缓存的歌词" = "Lời do KKBOX, Spotify, Amazon Music và LX Music tự lưu vào bộ nhớ đệm";
 "Last.fm 上无当天的收听记录" = "Last.fm không có lịch sử nghe của ngày này";
@@ -1134,6 +1135,7 @@
 "已拷贝" = "Đã sao chép";
 "已拷贝当前歌词" = "Đã sao chép lời hiện tại";
 "已拷贝版本信息" = "Đã sao chép thông tin phiên bản";
+"已按搜到的 %@ 个来源自动聚合" = "Đã tự động tổng hợp từ %@ nguồn tìm được";
 "已授权" = "Đã cấp quyền";
 "已搜索的歌词源均未提供这首歌曲的歌词。可搜索候选歌词手动选择；若为纯音乐，可标为纯音乐" = "Các nguồn lời đã tìm đều không có lời cho bài hát này. Có thể tìm lời bài hát để chọn thủ công; nếu là nhạc không lời, hãy đánh dấu là nhạc không lời";
 "已撤销" = "Đã hoàn tác";
@@ -2086,6 +2088,7 @@
 "正在确认授权，即将完成…" = "Đang xác nhận ủy quyền, sắp xong…";
 "正在统计歌词库…" = "Đang thống kê thư viện lời…";
 "正在自动保存…" = "Đang tự động lưu…";
+"正在自动聚合…" = "Đang tự động tổng hợp…";
 "正在获取授权令牌…" = "Đang lấy token ủy quyền…";
 "正在解析收听次数" = "Đang xác định số lượt phát";
 "正在记录" = "Đang scrobble";
@@ -2786,6 +2789,8 @@
 "这首歌没有可写入的歌词" = "Bài này không có lời để ghi";
 "这首歌的歌词没有聚合记录" = "Lời bài này không có bản ghi tổng hợp";
 "这首没有聚合歌词，不计算逐字时间" = "Bài này không có lời tổng hợp nên không tính thời gian từng chữ";
+"这首用的是导入的歌词，没有自动聚合" = "Bài này dùng lời đã nhập nên không tự động tổng hợp";
+"这首的歌词手动改过，没有自动聚合" = "Lời bài này đã được sửa tay nên không tự động tổng hợp";
 "这首的歌词改过或校准过，不计算逐字时间" = "Lời bài này đã được sửa hoặc hiệu chỉnh nên không tính thời gian từng chữ";
 "这首的逐字时间已交给引擎" = "Đã giao thời gian từng chữ của bài này cho bộ máy";
 "进入全屏" = "Chuyển sang toàn màn hình";

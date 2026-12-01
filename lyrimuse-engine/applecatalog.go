@@ -1020,9 +1020,19 @@ func appleStorefrontIdentitiesAndTitle(ctx context.Context, artist, title, album
 		}
 	}
 
+	// 不知道曲长(Apple Music 换歌那一拍常报 0 秒)时得出的结论,有两样换个有曲长的调用就会变:跨文字系统那一档的曲目只能靠时长认
+	// (appleStorefrontTrackMatches 没有时长只认同名),单曲专辑名只是曲名、署名又跟本地不同的那位只能靠两边时长认作同一份录音
+	// (appleSameSingleByAnotherName)。这时查空的署名、查空的曲名一律不记(内存也不记):记下的话,同一个进程里之后带着曲长的
+	// 那几次(补查轮、重新匹配)直接拿到这份空结论,再也不问(22-exhaustive-search.md 的两首单曲就卡在这里)。查到了的署名照记,
+	// 曲名的结论这一轮不记(没有时长,跨文字那一档本来就认不出来),下一次带着曲长的调用会整轮重查、整份改写。
+	durationBlind := durationSecs <= 0
+	// 没有曲长的这一轮认出来的署名只会更少:之前带着曲长认出来、记着的那几位照样给(不因为这一轮认不出就丢掉)。
+	if durationBlind && namesOK && !legacyOK {
+		out = mergeStorefrontNames(cachedNames, out, rejectedArtists)
+	}
 	appleStorefrontArtistMu.Lock()
 	// 有商店没问成、又什么都没查到时连内存也不记:记下空结果,这个常驻进程余下的时间里就不会再问了。
-	if len(out) > 0 || complete {
+	if len(out) > 0 || (complete && !durationBlind) {
 		appleStorefrontArtistCache[key] = out
 	}
 	// 查空不算脏 —— 空值不落盘,下一个进程还能再试一次,理由同 mbPrimaryNameCache。
@@ -1034,8 +1044,8 @@ func appleStorefrontIdentitiesAndTitle(ctx context.Context, artist, title, album
 	// 规范曲名的结论要么是查到了一个(canonicalTitle 非空),要么是每个商店都问成了、确实都跟本地写法一样。
 	// 原产地商店(排在 CN / US 之后)被限流没问成时,空串不能记:那会把「本地写法就是规范的」永久落盘,
 	// 标题反查对这首歌从此失效(日文歌最常见的形状)。
-	// 复核旧结论时,定位到过专辑或每个商店都问成了就落定;都没问成就留着下次再复核。
-	if (probed && (canonicalTitle != "" || complete)) || (legacyOK && complete) {
+	// 复核旧结论时,定位到过专辑或每个商店都问成了就落定;都没问成就留着下次再复核。没有曲长时什么都不落定(见上面 durationBlind)。
+	if !durationBlind && ((probed && (canonicalTitle != "" || complete)) || (legacyOK && complete)) {
 		// 空串也记(含义:查过了,本地写法就是规范的),理由见 appleStorefrontTitleCache 头注。
 		appleStorefrontTitleMu.Lock()
 		appleStorefrontTitleCache[titleKey] = canonicalTitle

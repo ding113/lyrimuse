@@ -191,6 +191,7 @@
 "ISO 15919，如 ನಮಸ್ಕಾರ → namaskāra" = "ISO 15919, ex. ನಮಸ್ಕಾರ → namaskāra";
 "ISO 15919，如 നമസ്കാരം → namaskāraṁ" = "ISO 15919, ex. നമസ്കാരം → namaskāraṁ";
 "ISRC 一致" = "Même ISRC";
+"ISRC 录音署名" = "Crédit de l’enregistrement par ISRC";
 "KKBOX 歌曲 ID 一致" = "Même ID de morceau KKBOX";
 "KKBOX、Spotify、Amazon Music、洛雪音乐自己缓存的歌词" = "Paroles mises en cache par KKBOX, Spotify, Amazon Music et LX Music eux-mêmes";
 "Last.fm 上无当天的收听记录" = "Last.fm n’a aucun scrobble pour ce jour";
@@ -1200,6 +1201,8 @@
 "已拷贝" = "Copié";
 "已拷贝当前歌词" = "Ligne actuelle copiée";
 "已拷贝版本信息" = "Infos de version copiées";
+"已按搜到的 %@ 个来源自动聚合" = "Agrégé automatiquement à partir des %@ sources trouvées";
+"已按搜到的 %@ 个来源自动聚合#one" = "Agrégé automatiquement à partir de la %@ source trouvée";
 "已授权" = "Autorisé";
 "已搜索的歌词源均未提供这首歌曲的歌词。可搜索候选歌词手动选择；若为纯音乐，可标为纯音乐" = "Aucune des sources de paroles consultées n’a les paroles de ce morceau. Recherchez des paroles pour en choisir manuellement, ou marquez-le comme instrumental s’il n’a pas de voix";
 "已撤销" = "Annulé";
@@ -2167,6 +2170,7 @@
 "正在确认授权，即将完成…" = "Confirmation de l’autorisation, presque terminé…";
 "正在统计歌词库…" = "Comptage de la bibliothèque de paroles…";
 "正在自动保存…" = "Enregistrement automatique…";
+"正在自动聚合…" = "Agrégation automatique…";
 "正在获取授权令牌…" = "Demande du jeton d’autorisation…";
 "正在解析收听次数" = "Nombre d’écoutes en cours de calcul";
 "正在记录" = "Scrobble en cours";
@@ -2877,6 +2881,8 @@
 "这首歌没有可写入的歌词" = "Ce morceau n’a pas de paroles à écrire";
 "这首歌的歌词没有聚合记录" = "Ces paroles n’ont pas d’enregistrement d’agrégation";
 "这首没有聚合歌词，不计算逐字时间" = "Ce morceau n’a pas de paroles agrégées : pas de minutage mot à mot";
+"这首用的是导入的歌词，没有自动聚合" = "Ce morceau utilise des paroles importées : elles n’ont pas été agrégées automatiquement";
+"这首的歌词手动改过，没有自动聚合" = "Vous avez modifié les paroles de ce morceau à la main : elles n’ont pas été agrégées automatiquement";
 "这首的歌词改过或校准过，不计算逐字时间" = "Les paroles de ce morceau ont été modifiées ou calibrées : pas de minutage mot à mot";
 "这首的逐字时间已交给引擎" = "Le minutage mot à mot de ce morceau a été transmis au moteur";
 "进入全屏" = "Activer le mode plein écran";

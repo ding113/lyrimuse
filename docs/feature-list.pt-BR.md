@@ -183,7 +183,7 @@ A mesma música tocada em players diferentes ou de lançamentos diferentes é re
 
 ### Trocar ou corrigir a letra na hora
 
-Clique com o botão direito na janela da letra para buscar outras letras, rodar a busca de novo ou editar a letra no seu próprio editor de texto. Editar uma letra palavra por palavra muda só as palavras, nunca o tempo delas.
+Clique com o botão direito na janela da letra para buscar outras letras, rodar a busca de novo ou editar a letra no seu próprio editor de texto. Quando uma busca termina, tudo o que foi encontrado é agregado automaticamente na letra atual; dá para desfazer ou adotar só um resultado. Editar uma letra palavra por palavra muda só as palavras, nunca o tempo delas.
 
 - Ajustes: Atalhos de teclado › Buscar letra
 

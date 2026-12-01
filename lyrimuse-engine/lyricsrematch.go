@@ -17,6 +17,7 @@ import (
 //
 // 通道,形制同补空扫描(lyricsfillsweep.go 头注):
 //   - 请求 lyricsRematchRequestPath:App 写一份 JSON,{"id","key"} 开一轮,{"id","cancel":true} 停掉那一轮。
+//     搜索面板搜完自动聚合时多带一个 "seed"(那一轮搜索最后那份候选),这一轮不联网,见 lyricsseedagg.go。
 //     这里盯着请求文件所在的目录,一有变化就看一次(盯不了时每 lyricsRematchRequestCheckInterval 看一次),读到就消费掉。
 //   - 状态 lyricsRematchStatusPath:带着请求的 id。跑着时报几个歌词源回了话,跑完写结论(lyricsRematchResult)。
 //
@@ -39,6 +40,10 @@ const (
 	lyricsRematchMissing        = "missing"          // 缓存里没有这一首
 	lyricsRematchEdited         = "edited"           // 搜的这段时间里这一首被改过,这一轮的结果没用
 	lyricsRematchCancelled      = "cancelled"        // App 停掉了,或进程在退出
+	// 下面三个只有带种子的那一轮(搜索面板搜完自动聚合,lyricsseedagg.go)才有。
+	lyricsRematchKeptEdited   = "kept_edited"   // 正文手改过,没动
+	lyricsRematchKeptImported = "kept_imported" // 用的是采用进来的导入文件,没动
+	lyricsRematchSeedInvalid  = "seed_invalid"  // 种子文件取不出来(路径不合规、读不成、校验不过),什么都没做
 )
 
 // lyricsRematchResult 是一轮手动重评的结论。
@@ -76,6 +81,8 @@ type lyricsRematchRequest struct {
 	ID     string `json:"id"`
 	Key    string `json:"key"`
 	Cancel bool   `json:"cancel"`
+	// Seed:搜索面板搜完自动聚合时带上的种子文件(那一轮搜索最后那份候选),这一轮拿它聚合、不联网,见 lyricsseedagg.go。
+	Seed string `json:"seed,omitempty"`
 }
 
 // lyricsRescoreOpts 是手动重评跟后台两条路径(rescoreLyrics / retryLyricsUpgrade)的差别,零值就是后台那一套。
@@ -115,10 +122,14 @@ func (o lyricsRescoreOpts) mergedSources(prev, round []string) []string {
 	return out
 }
 
-// beginUndoLocked:写回 key 之前调。调用方持 enrichMu。
+// beginUndoLocked:写回 key 之前调。调用方持 enrichMu。补查轮中途已经写回过(livelyrics.go)时接着用那一份:它记的是重新匹配
+// 之前的样子,整轮只留一份撤销记录。
 func (o lyricsRescoreOpts) beginUndoLocked(key string) *enrichUndoRecord {
 	if o.undo == nil {
 		return nil
+	}
+	if *o.undo != nil {
+		return *o.undo
 	}
 	return beginRematchUndoLocked(key)
 }
@@ -243,12 +254,23 @@ var (
 	lyricsRematchRun = runLyricsRematchOne
 )
 
+// lyricsRematchRunFor:带种子的请求(搜索面板搜完自动聚合)走 lyricsRematchSeededRun,别的走 lyricsRematchRun。
+func lyricsRematchRunFor(req lyricsRematchRequest) func(ctx context.Context, key string, progress func(done, total int)) lyricsRematchResult {
+	if req.Seed == "" {
+		return lyricsRematchRun
+	}
+	return func(ctx context.Context, key string, progress func(done, total int)) lyricsRematchResult {
+		return lyricsRematchSeededRun(ctx, key, req.Seed, progress)
+	}
+}
+
 // setLyricsRematchPaths 在 main() 启动时调一次,顺带清掉上一个进程留下的请求和状态(理由同 setLyricsFillPaths)。
 func setLyricsRematchPaths() {
 	lyricsRematchRequestPath = configFilePath(clientName + "-lyrics-rematch-request.json")
 	lyricsRematchStatusPath = configFilePath(clientName + "-lyrics-rematch-status.json")
 	_ = os.Remove(lyricsRematchRequestPath)
 	_ = os.Remove(lyricsRematchStatusPath)
+	sweepStaleLyricsSeeds(time.Now())
 }
 
 // startLyricsRematchWatcher 由 run() 单开一个 goroutine,ctx 取消时退出。每一轮另起 goroutine 跑,这个循环一直转着读请求,
@@ -316,6 +338,8 @@ func lyricsFillSweepBusy() bool {
 // 来的时候还有一轮在跑:App 一次只等一轮,换了一首就不要那一轮了(它的「停止」还可能被这份新请求盖掉、根本没送到),
 // 所以先停掉那一轮、等它收尾再开这一轮。
 func runLyricsRematch(parent context.Context, req lyricsRematchRequest) {
+	// 带种子的这一轮没开跑就收场(补搜在跑)时种子没人取,删掉;取走了的这里什么都不做。
+	defer discardLyricsSeed(req.Seed)
 	var mu sync.Mutex
 	status := lyricsRematchStatus{ID: req.ID, Key: req.Key, StartedAt: time.Now().Unix()}
 	finish := func(r lyricsRematchResult) {
@@ -350,8 +374,8 @@ func runLyricsRematch(parent context.Context, req lyricsRematchRequest) {
 	status.Running = true
 	writeLyricsRematchStatus(status)
 	mu.Unlock()
-	slog.Info("lyrics rematch: start", "key", req.Key)
-	result := lyricsRematchRun(ctx, req.Key, func(done, total int) {
+	slog.Info("lyrics rematch: start", "key", req.Key, "seeded", req.Seed != "")
+	result := lyricsRematchRunFor(req)(ctx, req.Key, func(done, total int) {
 		mu.Lock()
 		defer mu.Unlock()
 		if !status.Running {

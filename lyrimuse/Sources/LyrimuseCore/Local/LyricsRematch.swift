@@ -5,6 +5,8 @@ import Foundation
 /// App 只发请求、等结论:冠军怎么选、换不换、写哪些字段全在引擎那边,跑的就是后台重评 / 补空那两个函数,
 /// 只是几处按手动放宽(人工修正过的照跑、用户选定的源不管、校准过时间轴的照跑)。
 ///   - 请求 `lyrimuse-lyrics-rematch-request.json`:`{"id","key"}` 开一轮,`{"id","cancel":true}` 停掉那一轮。
+///     搜索面板搜完自动聚合时多带一个 `"seed"`:那一轮搜索最后那份候选(种子文件),引擎拿它聚合、不再联网
+///     (lyrimuse-engine/lyricsseedagg.go,docs/research/lyrics-rewrite/23-search-sheet-aggregation.md)。
 ///   - 状态 `lyrimuse-lyrics-rematch-status.json`:带着请求的 id;跑着时 `done` / `total` 是几个歌词源回了话,
 ///     跑完 `result` 是结论。
 public enum LyricsRematch {
@@ -77,6 +79,11 @@ public enum LyricsRematch {
         case plainText = "plain_text"
         case noCandidate = "no_candidate"
         case offline, busy, missing, edited, cancelled
+        /// 下面三个只有带种子的那一轮(搜索面板搜完自动聚合)才有:正文手改过 / 用的是采用进来的导入文件,没动;
+        /// 种子文件取不出来,什么都没做。
+        case keptEdited = "kept_edited"
+        case keptImported = "kept_imported"
+        case seedInvalid = "seed_invalid"
     }
 
     /// 这一句的语气,决定图标和颜色。
@@ -97,12 +104,16 @@ public enum LyricsRematch {
         case notDecidable(previous: String)
         case keptWordTiming(previous: String)
         case instrumental, plainText, noCandidate, offline, busy, missing, edited, failed
+        /// 搜索面板搜完自动聚合换了词(补上、换源、同源换版本都归这一句):按搜到的几个来源聚合的,见 `aggregationLine`。
+        case aggregated(sources: Int)
+        /// 搜完自动聚合没动这一首:正文手改过 / 用的是采用进来的导入文件。
+        case keptEdited, keptImported
 
         public var tone: Tone {
             switch self {
-            case .filled, .switched, .refreshed: return .changed
+            case .filled, .switched, .refreshed, .aggregated: return .changed
             case .unchanged: return .unchanged
-            case .notDecidable, .keptWordTiming, .edited: return .kept
+            case .notDecidable, .keptWordTiming, .edited, .keptEdited, .keptImported: return .kept
             case .instrumental, .plainText, .noCandidate, .offline: return .empty
             case .busy, .missing, .failed: return .failed
             }
@@ -127,8 +138,17 @@ public enum LyricsRematch {
         case .busy: return .busy
         case .missing: return .missing
         case .edited: return .edited
-        case .cancelled, nil: return .failed
+        case .keptEdited: return .keptEdited
+        case .keptImported: return .keptImported
+        case .cancelled, .seedInvalid, nil: return .failed
         }
+    }
+
+    /// 搜索面板搜完自动聚合那一轮说哪一句:换了词(changed)一律说按搜到的 `sources` 个来源聚合的,别的跟「重新自动匹配」
+    /// 同一句。纯函数,selftest 覆盖。
+    public static func aggregationLine(for c: Conclusion, sources: Int) -> Line {
+        let rematch = line(for: c)
+        return rematch.tone == .changed ? .aggregated(sources: max(sources, 1)) : rematch
     }
 
     // MARK: - 等结论
@@ -164,9 +184,12 @@ public enum LyricsRematch {
     static let requestURL = LyrimusePaths.configFile("lyrimuse-lyrics-rematch-request.json")
     static let statusURL = LyrimusePaths.configFile("lyrimuse-lyrics-rematch-status.json")
 
-    /// 请求文件的内容。纯函数,selftest 覆盖(引擎侧 parseLyricsRematchRequest 是它的读方)。
-    public static func requestBody(id: String, key: String) -> Data {
-        (SafeSerialization.jsonData(["id": id, "key": key], options: [.sortedKeys])) ?? Data()
+    /// 请求文件的内容。纯函数,selftest 覆盖(引擎侧 parseLyricsRematchRequest 是它的读方)。`seed`:搜索面板搜完自动聚合时
+    /// 那一轮的种子文件路径,没有就不带这个键。
+    public static func requestBody(id: String, key: String, seed: String? = nil) -> Data {
+        var body = ["id": id, "key": key]
+        if let seed { body["seed"] = seed }
+        return (SafeSerialization.jsonData(body, options: [.sortedKeys])) ?? Data()
     }
 
     public static func cancelBody(id: String) -> Data {
@@ -174,10 +197,10 @@ public enum LyricsRematch {
         return (SafeSerialization.jsonData(body, options: [.sortedKeys])) ?? Data()
     }
 
-    /// 请引擎对 key 跑一轮。返回写文件是否成功。
+    /// 请引擎对 key 跑一轮(带 `seed` 时拿那份种子聚合、不联网)。返回写文件是否成功。
     @discardableResult
-    public static func request(id: String, key: String) -> Bool {
-        FileIO.write(requestBody(id: id, key: key), to: requestURL)
+    public static func request(id: String, key: String, seed: String? = nil) -> Bool {
+        FileIO.write(requestBody(id: id, key: key, seed: seed), to: requestURL)
     }
 
     /// 停掉 id 那一轮(详情页换了一首)。那一轮已经跑完时引擎什么都不做。

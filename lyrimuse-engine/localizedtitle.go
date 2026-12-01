@@ -124,13 +124,17 @@ func lookupLocalizedOriginal(ctx context.Context, artist, title, album string, d
 		return localizedOriginal{}, false
 	}
 	key := localizedMemoKey(artist, title, album)
+	// 「没有别的写法」是在不知道这条录音的 ISRC 时得出的(o.ISRC 为空:曲库里没认出这一条、调用方也没给),这一次手上却有 ISRC:
+	// 那个结论不算数 —— 按 ISRC 问的那几步当时没走。带着 ISRC 重查一次(22-exhaustive-search.md §2)。
+	hasHint := normalizeISRC(isrcHint) != ""
+	stale := func(o localizedOriginal, found bool) bool { return !found && o.ISRC == "" && hasHint }
 	localizedMu.Lock()
 	m, ok := localizedMemo[key]
 	localizedMu.Unlock()
-	if ok {
+	if ok && !stale(m.orig, m.found) {
 		return m.orig, m.found
 	}
-	if o, checked := learnedLocalizedTitle(artist, title); checked {
+	if o, checked := learnedLocalizedTitle(artist, title); checked && !stale(o, o.Title != "") {
 		rememberLocalized(key, o, o.Title != "")
 		return o, o.Title != ""
 	}
@@ -139,9 +143,12 @@ func lookupLocalizedOriginal(ctx context.Context, artist, title, album string, d
 	switch {
 	case found:
 		log.Printf("lyrics: %q - %q is Apple's localized title; original %q by %q (%s)", artist, title, o.Title, o.Artist, o.Via)
-	case complete:
+	case complete && o.ISRC != "":
 		log.Printf("lyrics: %q - %q has no other-script title in Apple's catalog", artist, title)
-		noteLocalizedNegative(artist, title)
+		noteLocalizedNegative(artist, title, o.ISRC)
+	case complete:
+		// 没认出这一条、也没有 ISRC:只在这个进程里记着(不带 ISRC 的调用不再问),不进学习表 —— 下一次手上有 ISRC 时还要再查。
+		log.Printf("lyrics: %q - %q has no other-script title in Apple's catalog (recording not identified; not remembered across runs)", artist, title)
 	}
 	if found || complete {
 		rememberLocalized(key, o, found)
@@ -719,14 +726,15 @@ func confirmLocalizedOriginalFromMemo(artist, title, album string, results []sco
 }
 
 // noteLocalizedNegative:查全了、这首没有别的写法,记进学习表(localizedNegativeRecheck 之内不再问)。已经记着原名的不动。
-func noteLocalizedNegative(artist, title string) {
+// isrc 是得出这个结论时认定的这条录音的 ISRC(一起记下:没有它的否定结论,手上有 ISRC 时要重查,见 lookupLocalizedOriginal)。
+func noteLocalizedNegative(artist, title, isrc string) {
 	key := localizedSongKey(artist, title)
 	localizedMu.Lock()
 	if cur, ok := localizedTitles[key]; ok && cur.Title != "" {
 		localizedMu.Unlock()
 		return
 	}
-	putLocalizedTitleLocked(key, localizedOriginal{At: time.Now().Unix()})
+	putLocalizedTitleLocked(key, localizedOriginal{ISRC: isrc, At: time.Now().Unix()})
 	localizedMu.Unlock()
 	saveLocalizedTitles()
 }

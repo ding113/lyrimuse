@@ -474,7 +474,7 @@ func TestOriginTitleRoundOriginArtist(t *testing.T) {
 	}
 }
 
-// 接线:可用源够数、走不到标题反查时跑原产地曲名轮;标题反查与提前跑的反查都带上录音的 ISRC。
+// 接线:标题反查没按原产地曲名问过时跑原产地曲名轮(没有缺着的源时它什么都不做);标题反查与提前跑的反查都带上录音的 ISRC。
 func TestOriginTitleRoundIsWired(t *testing.T) {
 	b, err := os.ReadFile("enrich.go")
 	if err != nil {
@@ -482,7 +482,7 @@ func TestOriginTitleRoundIsWired(t *testing.T) {
 	}
 	src := string(b)
 	for _, n := range []string{
-		"\t} else {\n\t\t// 可用源已经够数、走不到上面的标题反查时,缺着的源可能只是拿罗马字的本地曲名搜不到原文登记的这首歌,见 originTitleRound。\n\t\tne, results = originTitleRound(ctx, artist, title, album, durationSecs, ne, results, onUpdate)\n\t}\n\t// 还缺着的源换一种曲名写法再问一次",
+		"\tif reverseMethod != lyricQueryReasonTitleStorefront {\n\t\tne, results = originTitleRound(ctx, artist, title, album, durationSecs, ne, results, onUpdate)\n\t}\n\t// 还缺着的源换一种曲名写法再问一次",
 		"isrc := trustedRecordingISRC(ctx, artist, title, album, durationSecs, results)\n\t\t\ttitleSpec = startTitleReverseSpec(ctx, artist, title, album, durationSecs, lyricSamplesForStorefront(results),\n\t\t\t\tisrc, titleReverseSungInChinese(results, isrc))",
 	} {
 		if !containsCode(src, n) {

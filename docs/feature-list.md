@@ -183,7 +183,7 @@ The same song played in different players or from different releases is recogniz
 
 ### Swap or fix lyrics on the spot
 
-Right-click the lyrics window to search for other lyrics, run matching again, or edit them in your own text editor. Editing word-timed lyrics changes only the words, never their timing.
+Right-click the lyrics window to search for other lyrics, run matching again, or edit them in your own text editor. When a search finishes, everything it found is aggregated into the lyrics automatically; you can undo that or adopt a single result instead. Editing word-timed lyrics changes only the words, never their timing.
 
 - Settings: Keyboard Shortcuts › Search Lyrics
 

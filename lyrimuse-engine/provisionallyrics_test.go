@@ -25,9 +25,35 @@ func TestNotifyProvisionalLyrics(t *testing.T) {
 		t.Fatalf("没有可用候选不该回调: %v", calls)
 	}
 	notifyProvisionalLyrics(ctx, neteaseInfo{}, usable)
-	notifyProvisionalLyrics(ctx, neteaseInfo{}, []scoredLyricCandidateResult{{Source: "qq", Score: 950}})
+	notifyProvisionalLyrics(ctx, neteaseInfo{}, usable)
 	if len(calls) != 1 || calls[0] != 900 {
-		t.Fatalf("同一个 ctx 至多回调一次、用第一次的结果: %v", calls)
+		t.Fatalf("同一批候选只交一次: %v", calls)
+	}
+	// 换了个源、上屏一样(只差元信息标签):不再交。
+	sameShown := []scoredLyricCandidateResult{{Source: "qq", Score: 950, Lyrics: "[ti:x]\n[00:01.000]hi"}}
+	notifyProvisionalLyrics(ctx, neteaseInfo{}, sameShown)
+	if len(calls) != 1 {
+		t.Fatalf("屏上看不出差别不该再交: %v", calls)
+	}
+	// 补查轮补到一份屏上看得出差别的:一路更新,再交一次(22-exhaustive-search.md §5)。
+	better := []scoredLyricCandidateResult{{Source: "qq", Score: 950, Lyrics: "[00:01.00]hi\n[00:03.00]there"}}
+	notifyProvisionalLyrics(ctx, neteaseInfo{}, better)
+	if len(calls) != 2 || calls[1] != 950 {
+		t.Fatalf("看得出差别的该一路更新: %v", calls)
+	}
+	// 只在还什么都没交出去时才交的那种(救急并发支线):交过了就不再交。
+	notifyProvisionalLyricsFirst(ctx, neteaseInfo{}, []scoredLyricCandidateResult{{Source: "kugou", Score: 800, Lyrics: "[00:02.00]other"}})
+	if len(calls) != 2 {
+		t.Fatalf("交过之后支线不该再交: %v", calls)
+	}
+	// 交出去过之后不接着更新(预取的歌):recommit 为假时停在第一份。
+	var first []int
+	ctx2 := withProvisionalLyrics(context.Background(), func(_ neteaseInfo, r []scoredLyricCandidateResult) { first = append(first, r[0].Score) })
+	setProvisionalRecommit(ctx2, func() bool { return false })
+	notifyProvisionalLyricsFirst(ctx2, neteaseInfo{}, usable)
+	notifyProvisionalLyrics(ctx2, neteaseInfo{}, better)
+	if len(first) != 1 || first[0] != 900 {
+		t.Fatalf("不接着更新时只交第一份: %v", first)
 	}
 
 	cancelled, cancel := context.WithCancel(withProvisionalLyrics(context.Background(), func(neteaseInfo, []scoredLyricCandidateResult) {
@@ -35,6 +61,66 @@ func TestNotifyProvisionalLyrics(t *testing.T) {
 	}))
 	cancel()
 	notifyProvisionalLyrics(cancelled, neteaseInfo{}, usable)
+}
+
+// commit 那种回调(升级重试、重评的一路更新)没收的那一份不算交出去:之后同一份再来照样问它(那时可能就换得上了);收了之后
+// 同一份不再问。交不出去(这首没在放)的发布点不聚合、不记指纹。provisionalShows 认的是最后交出去的那一份。
+func TestLiveLyricsCommitHookRetriesDeclined(t *testing.T) {
+	accept := false
+	var asked []string
+	ready := false
+	ctx := withLiveLyricsCommit(context.Background(), func() bool { return ready }, func(r []scoredLyricCandidateResult) *autoLyrics {
+		if p := pickLyricCandidate(r); p != nil {
+			return &autoLyrics{pick: *p, ttml: "<tt>" + p.Lyrics + "</tt>"}
+		}
+		return nil
+	}, func(_ neteaseInfo, r []scoredLyricCandidateResult, al *autoLyrics) bool {
+		asked = append(asked, al.pick.Source)
+		return accept
+	})
+	a := []scoredLyricCandidateResult{{Source: "kugou", Score: 900, Lyrics: "[00:01.00]hi"}}
+	notifyProvisionalLyrics(ctx, neteaseInfo{}, a)
+	if len(asked) != 0 {
+		t.Fatalf("交不出去(没在放)时连聚合都不做: %v", asked)
+	}
+	ready = true
+	notifyProvisionalLyrics(ctx, neteaseInfo{}, a)
+	// 多了一条判废的候选:聚合出来还是同一份,这时换得上了。
+	b := append([]scoredLyricCandidateResult{{Source: "qq", Score: -1}}, a...)
+	accept = true
+	notifyProvisionalLyrics(ctx, neteaseInfo{}, b)
+	if len(asked) != 2 {
+		t.Fatalf("没收的那一份之后照样再问: %v", asked)
+	}
+	if !provisionalShows(ctx, &a[0], "<tt>"+a[0].Lyrics+"</tt>") || provisionalShows(ctx, &a[0], "<tt>other</tt>") {
+		t.Fatal("provisionalShows 认最后交出去的那一份(连同 TTML)")
+	}
+	c := append([]scoredLyricCandidateResult{{Source: "lrclib", Score: -1}}, b...)
+	notifyProvisionalLyrics(ctx, neteaseInfo{}, c)
+	if len(asked) != 2 {
+		t.Fatalf("收了之后同一份不再问: %v", asked)
+	}
+}
+
+// 上屏形态的比较:TTML 去掉出处那一段再比(生成时刻、各候选结局屏上看不到);两边有一边不知道 TTML 时不比它。
+func TestShownAggregateComparesTTMLWithoutProvenance(t *testing.T) {
+	ttml := func(gen, body string) string {
+		return `<tt><head><lm:provenance pipeline="6" generated="` + gen + `"><lm:candidate source="x"/></lm:provenance></head><body>` + body + `</body></tt>`
+	}
+	pick := scoredLyricCandidateResult{Lyrics: "[00:01.00]hi"}
+	a := shownAggregateOf(&autoLyrics{pick: pick, ttml: ttml("2026-11-30T10:00:00Z", "<p>hi</p>")})
+	if !a.equal(shownAggregateOf(&autoLyrics{pick: pick, ttml: ttml("2026-11-30T10:00:09Z", "<p>hi</p>")})) {
+		t.Error("只差生成时刻不算差别")
+	}
+	if a.equal(shownAggregateOf(&autoLyrics{pick: pick, ttml: ttml("2026-11-30T10:00:00Z", `<p><span>h</span><span>i</span></p>`)})) {
+		t.Error("TTML 正文(逐音节)不同算差别")
+	}
+	if !a.equal(shownAggregateOf(&autoLyrics{pick: pick})) {
+		t.Error("一边不知道 TTML 时不比它")
+	}
+	if got := ttmlWithoutProvenance("<a><lm:provenance x=\"1\">y</lm:provenance><b/></a>"); got != "<a><b/></a>" {
+		t.Errorf("got %q", got)
+	}
 }
 
 // 首次解析的歌词部分按聚合合成(06-engine-integration.md):正文、逐字取自聚合,分数记 0、打分版本推到当前,出处记进
@@ -75,7 +161,7 @@ func TestLyricsEntryFromScored(t *testing.T) {
 	}
 }
 
-// 接线守卫:首次解析挂上首轮先上屏的回调;三个补查轮(别名 / 主唱变体 / 标题反查)入口各通知一次。
+// 接线守卫:首次解析挂上首轮先上屏、一路更新的回调;补查轮入口、每一轮并进候选之后各通知一次。
 // 整条检索要联网,单测跑不了,只能钉源码。
 func TestProvisionalLyricsIsWired(t *testing.T) {
 	data, err := os.ReadFile("enrich.go")
@@ -89,8 +175,15 @@ func TestProvisionalLyricsIsWired(t *testing.T) {
 		"e, picked, decision := lyricsEntryFromScored(decisionPath, artist, title, searchAlbum, durationSecs, ne, scored,",
 		"round.skippedSources(), queries.queries(), false, provisionalSource)",
 		"\tif rescue || romaRetry || len(missing) > 0 {\n\t\tnotifyProvisionalLyrics(ctx, ne, results)\n",
-		"primary != \"\" && usableLyricSourceCount(results) < targetSources {\n\t\tnotifyProvisionalLyrics(ctx, ne, results)\n",
-		"\n\tif usableLyricSourceCount(results) < targetSources {\n\t\tnotifyProvisionalLyrics(ctx, ne, results)\n",
+		"primary != \"\" && variantNeeded() {\n\t\tnotifyProvisionalLyrics(ctx, ne, results)\n",
+		"\tif usableLyricSourceCount(results) < targetSources || lyricSourcesStillMissing(ctx, results) {\n\t\tnotifyProvisionalLyrics(ctx, ne, results)\n",
+		// 一路更新:每一轮补查并进候选之后都是一个发布点(别名轮、首歌手变体、标题反查;原产地曲名、曲名变体、按 ISRC 的署名在各自的文件里)。
+		"\t\t\tresults = merged\n\t\t\t// 补到了新候选:按到这一刻为止的全部候选重新聚合,屏上看得出差别就当场更新(provisionallyrics.go)。\n\t\t\tnotifyProvisionalLyrics(ctx, ne, results)\n",
+		"ne.SongURL = altNe.SongURL\n\t\t\t}\n\t\t\tnotifyProvisionalLyrics(ctx, ne, results)\n\t\t}\n\t\ttryVariant(artistIdentity{name: primary})",
+		"ne.SongURL = altNe.SongURL\n\t\t\t}\n\t\t\tnotifyProvisionalLyrics(ctx, ne, results)\n\t\t\tif retryMethod == lyricQueryReasonTitleStorefront {",
+		// 预取的歌只交第一份;收尾那次提交已经一路更新到的那一份不再重复交。
+		"setProvisionalRecommit(roundCtx, func() bool { return earlyLyricsTargetPlaying(ctx) })",
+		"if onLyrics != nil && !e.Lyrics.IsZero() && !provisionalShows(roundCtx, picked, finalTTML) {",
 	} {
 		if !containsCode(src, needle) {
 			t.Errorf("enrich.go 缺 %q", needle)
@@ -98,8 +191,8 @@ func TestProvisionalLyricsIsWired(t *testing.T) {
 	}
 }
 
-// 「歌词先上屏」一首只记一行 Info:第一次记;同一来源的第二次落 Debug;来源换了照样记,带上首轮那份的来源。
-func TestEarlyCommitLogOneInfoLinePerSource(t *testing.T) {
+// 「歌词先上屏」那个回调每次都是屏上看得出差别的一次更新:第一次记「先上屏」,之后每次记一行「更新」,带上这一份和上一份的来源。
+func TestEarlyCommitLogOneLinePerUpdate(t *testing.T) {
 	var buf bytes.Buffer
 	prev := log.Writer()
 	log.SetOutput(&buf)
@@ -107,13 +200,14 @@ func TestEarlyCommitLogOneInfoLinePerSource(t *testing.T) {
 
 	var l earlyCommitLog
 	l.note("A|T|Al", "qq")
-	l.note("A|T|Al", "qq")
 	if n := strings.Count(buf.String(), "committed early"); n != 1 {
-		t.Fatalf("同一来源两次只该落一行 Info,got %d: %q", n, buf.String())
+		t.Fatalf("第一次记先上屏,got %d: %q", n, buf.String())
 	}
+	l.note("A|T|Al", "qq")
 	l.note("A|T|Al", "kugou")
-	if !strings.Contains(buf.String(), "(source=kugou, replacing the first-round qq)") {
-		t.Fatalf("来源换了要记下来、带上首轮那份的来源: %q", buf.String())
+	if strings.Count(buf.String(), "committed early") != 1 || !strings.Contains(buf.String(), "(source=qq, was qq, update 1)") ||
+		!strings.Contains(buf.String(), "(source=kugou, was qq, update 2)") {
+		t.Fatalf("之后每次更新记一行、带上上一份的来源: %q", buf.String())
 	}
 }
 

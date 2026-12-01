@@ -775,6 +775,8 @@ A 身份与召回 → B 解析为富中间模型 → C 清洗与硬过滤 → D 
 | `19-am-parity-content.md` | 照 Apple Music 改（审计第 34、35、36、42 条和读屏）：署名两种字体、单独对齐、吃景深；「自动生成」声明（解析 `lm:auto` / `automaticallyCreated`）；纯文本页上下边；左栏次级颜色按原版反解染色；每行一个读屏元素 |
 | `20-am-parity-backdrop.md` | 照 Apple Music 改 Metal 背景（审计第 43–47 条）：饱和度和模糊按窗口宽窄分档；网格扭曲改到模糊之后（照 Lyricify 的结构，控制点数据自己生成）；换封面 0.5 s 线性；暂停冻结、换歌按歌名哈希定起转角度（照原版）；背景的暗 / 亮系数跟 App 外观 |
 | `21-syllable-layer.md` | 逐音节（beat-by-beat 里词内再切开的那一级）的调研、设计和第一版实现（字母文字那一层，代码已写、未编译）：Apple 规范里没有「音节」类型、只看 span 有没有切开词；各来源实际给到哪一级（AMLL 看贡献者、Apple 偶尔切、其余词级或行级，中日韩按字本身就是逐音节）；假切分的排除和整首判；新层 `subwordTiming` / `subword_timing` / 「逐音节时间」、合成时用名次靠后的逐音节来源细分逐字层、PipelineVersion 2；中文「补字」另做 |
+| `22-exhaustive-search.md` | 换问法的补查轮一律跑满、补到就当场更新：播放器报 0 秒时补查轮按这一条录音补上曲长、不知道曲长 / ISRC 时得出的空结论不再进缓存；按 ISRC 问各商店和 Deezer 这一条录音的署名（出处 `isrc-recording`，别名轮最前）；首歌手变体、标题反查、按曲名反查署名在「有源缺着」时也跑、只问缺着的源；每一轮补到新候选就重新聚合、当场更新正在放的这首（首次解析、播到时重新合成、升级重试、手动重新匹配，一份撤销）；PipelineVersion 6；CoCo、Echo 两首单曲和罗马字署名合辑的案例 |
+| `23-search-sheet-aggregation.md` | 搜索面板搜完自动聚合：多轮搜索正常搜完、有能用的候选时，把这一轮的全部候选（种子文件）交给引擎，按「重新自动匹配」的规矩聚合写回，不再联网、不用点「采用此候选」；手改过、导入的不动；种子的位置与校验、忙时等待、取消与撤销；CoCo 那首的案例 |
 | `audio-align/models.md` | 对齐模型桌面调研与许可 |
 | `audio-align/separation-capture-streaming.md` | 人声分离、采集、流式对齐调研 |
 | `audio-align/eval-results.md` | 本地评测：JamendoLyrics 英文 / MIR-1K 中文 / GTSinger，结论与许可 |

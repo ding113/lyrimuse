@@ -464,6 +464,25 @@ final class LyricsSearchService {
         }
     }
 
+    /// 一轮搜索的收尾(`search` 正常返回时)。
+    struct SearchCompletion {
+        /// 搜完自动聚合的种子:这一轮正常搜完(退出码 0、没被停、没超时、收到了最后那一行)、引擎按 `-candidates-out` 写成了才有,
+        /// 别的情况(没要、没写成)是 nil,文件这边已经删了。交出去的由调用方负责:交给 `LyricsRematchRunner.aggregate`(引擎用过就删),
+        /// 不交就自己删。
+        let seed: URL?
+    }
+
+    /// 搜完自动聚合的种子文件放在引擎请求目录下这一层。名字跟引擎 lyricsSeedDirName 逐字节一致(Go 单测
+    /// TestLyricsSeedDirMatchesSwift 对着查);引擎只认这一层里名字是字母数字加 -_ 的 .json(lyricsseedagg.go)。
+    static let seedDirectoryName = "search-seeds"
+
+    /// 一轮搜索一份新的种子文件路径(UUID 起名)。目录由引擎子进程写的时候建。
+    static func newSeedURL() -> URL {
+        LyrimusePaths.configFile(EnrichEditChannel.directoryName)
+            .appendingPathComponent(seedDirectoryName, isDirectory: true)
+            .appendingPathComponent(UUID().uuidString + ".json")
+    }
+
     enum SearchError: LocalizedError {
         case processFailed(String)
 
@@ -490,12 +509,14 @@ final class LyricsSearchService {
     // 调用方(「搜索候选歌词」面板)因此能做到"谁先搜到就先展示谁,列表随后续源陆续刷新"。回调固定在
     // MainActor 上执行,调用方可以直接改 @State,不需要自己再跳线程。
     /// - owner: 发起方,见 `Owner`。
+    /// - writesSeed: 要不要引擎把最后那份候选写成种子交回来(搜完自动聚合,见 `SearchCompletion.seed`)。
     /// - key: 这首在缓存里的 key 原样,交给引擎查条目(见引擎 search-lyrics 的 -key);查询词被用户改过时传 nil。
+    @discardableResult
     func search(
         owner: Owner,
-        artist: String, title: String, album: String, durationSecs: Double = 0, key: String? = nil,
+        artist: String, title: String, album: String, durationSecs: Double = 0, writesSeed: Bool = false, key: String? = nil,
         onUpdate: @escaping @MainActor (SearchUpdate) -> Void
-    ) async throws {
+    ) async throws -> SearchCompletion {
         // withTaskCancellationHandler:调用方的 Task 被取消(.task 随视图消失、或 searchGeneration 换代)时顺手终结
         // 子进程,不让它对着已经消失的视图把各源跑完(面板侧另有 onDisappear,两层谁先到谁生效,取消幂等)。
         // 取消只停**这一轮**的子进程:同一发起方紧接着起的新一轮不会被旧任务迟到的取消误杀。
@@ -510,9 +531,10 @@ final class LyricsSearchService {
         // 等名额的时候被同一发起方的新一轮顶掉了:不起进程。
         if handle.isCancelled { throw CancellationError() }
         noteLaunch(for: owner, at: Date())
-        try await withTaskCancellationHandler {
+        return try await withTaskCancellationHandler {
             try await performSearch(handle: handle, artist: artist, title: title, album: album,
-                                    durationSecs: durationSecs, key: key, onUpdate: onUpdate)
+                                    durationSecs: durationSecs, seed: writesSeed ? Self.newSeedURL() : nil, key: key,
+                                    onUpdate: onUpdate)
         } onCancel: {
             handle.cancel()
         }
@@ -546,10 +568,10 @@ final class LyricsSearchService {
 
     private func performSearch(
         handle: RunHandle,
-        artist: String, title: String, album: String, durationSecs: Double, key: String?,
+        artist: String, title: String, album: String, durationSecs: Double, seed: URL?, key: String?,
         onUpdate: @escaping @MainActor (SearchUpdate) -> Void
-    ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+    ) async throws -> SearchCompletion {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<SearchCompletion, Error>) in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: Self.enginePath)
             // 子命令必须跟本 App 同一份配置目录 / 日志文件,见 LyrimusePaths.engineEnvironment。
@@ -562,6 +584,8 @@ final class LyricsSearchService {
                 "-duration", String(durationSecs),
             ]
             if let key, !key.isEmpty { process.arguments?.append(contentsOf: ["-key", key]) }
+            // 搜完把最后那份候选写成种子(搜完自动聚合,见 SearchCompletion.seed):引擎收尾时原子写,只认它请求目录下的种子目录。
+            if let seed { process.arguments?.append(contentsOf: ["-candidates-out", seed.path]) }
             // 同源加权(打分里那条 +250「与当前播放器同源」)要知道**现在在放的是哪个
             // 播放器** —— 它的立论是"时间轴对着同一份音频母版",那是正在播的那个播放器的
             // 属性。这条 CLI 是独立进程,拿不到播放状态,只能由这边传。
@@ -697,6 +721,11 @@ final class LyricsSearchService {
                         logger.error("search-lyrics exited \(status): \(stderrText, privacy: .public)")
                     }
                 }
+                // 种子只在这一轮正常搜完时交出去:退出码 0、没被停、没超时、收到了最后那一行,引擎也写成了。别的情况写了一半、
+                // 写好了也作废,这里删掉(文件操作留在这条后台线程上,不进主队列)。
+                let finished = !cancelled && !timedOut && status == 0 && box.lastUpdate != nil
+                let readySeed = finished ? seed.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil } : nil
+                if readySeed == nil, let seed { FileIO.remove(seed) }
                 // 排在所有逐行回调后面恢复(同一条主队列,见 drainCompleteLines);文案也在主线程上取 ——
                 // L10n.t 的缓存没有加锁。
                 DispatchQueue.main.async {
@@ -707,7 +736,7 @@ final class LyricsSearchService {
                         continuation.resume(throwing: SearchError.processFailed(
                             summary.isEmpty ? String(format: L10n.t("退出码 %@"), "\(status)") : summary))
                     } else {
-                        continuation.resume(returning: ())
+                        continuation.resume(returning: SearchCompletion(seed: readySeed))
                     }
                 }
             }

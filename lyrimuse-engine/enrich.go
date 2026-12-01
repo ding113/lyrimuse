@@ -2216,6 +2216,11 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 	roundCtx = withLyricSourceTitle(roundCtx, lyricSearchTitleOrStored(ctx, storedSearchTitle, title), artist, title, searchAlbum)
 	// 查询词跟首次解析一样先归一化(见 searchQueryFields);缓存 key、决策记录仍用原样标签。
 	qa, qt, qal := searchQueryFields(artist, title, searchAlbum)
+	// 补查轮一路更新正在放的这首(livelyrics.go):每一轮补到新候选,按收尾这同一套聚合和规则判一次,换得上就当场写回。
+	live := newLiveLyricsRun(key, stamp, opts)
+	roundCtx = live.attach(roundCtx, func(scored []scoredLyricCandidateResult) *autoLyrics {
+		return reapplyStoredAudio(key, autoLyricsFor(qa, qt, qal, durationSecs, scored, sourceChoice))
+	}, liveUpgradeApply(key, durationSecs, opts.manual))
 	_, scored := scoredLyricCandidatesStreaming(withSearchQueryOriginal(roundCtx, artist, title, searchAlbum), qa, qt, qal, durationSecs, opts.onUpdate())
 	if ctx.Err() != nil {
 		return
@@ -2287,6 +2292,11 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 	}()
 	e, ok := enrichCache[key]
 	leadsGroup = ok && !songShareFollower(e)
+	// 补查轮中途写回过(live):「动手之前」按第一次写回之前那一刻算,结论、撤纯音乐、共享组跟随都对着它。
+	liveBefore, liveWrote := live.baseline()
+	if liveWrote {
+		leadsGroup = ok && !songShareFollower(liveBefore)
+	}
 	if !ok {
 		// 重搜这段时间里这条被用户在"歌词管理"里删掉了 —— 不要把它复活回去。
 		opts.report(lyricsRematchMissing)
@@ -2304,6 +2314,9 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 		return
 	}
 	before := e
+	if liveWrote {
+		before = liveBefore
+	}
 	if gainUnmaskedWords(&e, scored) {
 		log.Printf("lyrics: %s  %s masked words filled in from this round", key, e.LyricsSource)
 		lyricsChanged = true
@@ -2454,6 +2467,10 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 		lyricsChanged = true
 	}
 	refreshKana(&e, scored)
+	// 补查轮中途已经把词换掉了(live):收尾这里比的是中途那一份、看着像没换,其实对动手之前是换了 —— 照换了词收尾(机翻、导出、共享组)。
+	if live.changedFrom(e) {
+		lyricsChanged = true
+	}
 	if rematchClearsInstrumental(opts.manual, before, e) {
 		e.Instrumental = false
 	}
@@ -2650,6 +2667,11 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 	roundCtx = withLyricSourceTitle(roundCtx, lyricSearchTitleOrStored(ctx, storedSearchTitle, title), artist, title, searchAlbum)
 	// 查询词同 retryLyricsUpgrade。
 	qa, qt, qal := searchQueryFields(artist, title, searchAlbum)
+	// 补查轮一路更新正在放的这首,同 retryLyricsUpgradeWith(判法换成重评这一套,见 liveRescoreApply)。
+	live := newLiveLyricsRun(key, stamp, opts)
+	roundCtx = live.attach(roundCtx, func(scored []scoredLyricCandidateResult) *autoLyrics {
+		return reapplyStoredAudio(key, autoLyricsFor(qa, qt, qal, durationSecs, scored, sourceChoice))
+	}, liveRescoreApply(key, startEntry, durationSecs, opts.manual))
 	_, scored := scoredLyricCandidatesStreaming(withSearchQueryOriginal(roundCtx, artist, title, searchAlbum), qa, qt, qal, durationSecs, opts.onUpdate())
 	if ctx.Err() != nil {
 		return false
@@ -2730,6 +2752,11 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 	}()
 	e, ok := enrichCache[key]
 	leadsGroup = ok && !songShareFollower(e)
+	// 补查轮中途写回过(live):「动手之前」按第一次写回之前那一刻算,同 retryLyricsUpgradeWith。
+	liveBefore, liveWrote := live.baseline()
+	if liveWrote {
+		leadsGroup = ok && !songShareFollower(liveBefore)
+	}
 	if !ok {
 		// 重搜这段时间里这条被用户在"歌词管理"里删掉了 —— 不要把它复活回去。
 		opts.report(lyricsRematchMissing)
@@ -2748,6 +2775,9 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 		return false
 	}
 	before := e
+	if liveWrote {
+		before = liveBefore
+	}
 	if gainUnmaskedWords(&e, scored) {
 		log.Printf("lyrics: %s  %s masked words filled in from this round", key, e.LyricsSource)
 		lyricsChanged = true
@@ -2941,6 +2971,10 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 		lyricsChanged = true
 	}
 	refreshKana(&e, scored)
+	// 补查轮中途已经把词换掉了:照换了词收尾,同 retryLyricsUpgradeWith。
+	if live.changedFrom(e) {
+		lyricsChanged = true
+	}
 	if rematchClearsInstrumental(opts.manual, before, e) {
 		e.Instrumental = false
 	}
@@ -3826,9 +3860,10 @@ func resolveTrackEnrichment(ctx context.Context, artist, title, album string, du
 	// 那条分支 —— 它存在的唯一理由是"歌词关着、但封面和跳转链接还得要"。
 	roundCtx, round := withLyricSourceRound(ctx)
 	roundCtx, queries := withLyricQueryLog(roundCtx)
-	// 首轮先上屏(见 provisionallyrics.go):首轮挑得出歌词、还要接着跑补查轮时,先把首轮的结果提交一份;正在播的这首
-	// 还可能在首轮中途就先上屏(见 earlylyrics.go),回调最多来两次。每个发布点都按那一刻到手的候选重新聚合一遍
-	// (autoLyricsFor),最终定案再按收齐的全部候选聚合一次,整条覆盖。
+	// 首轮先上屏、补查轮一路更新(见 provisionallyrics.go):首轮挑得出歌词、还要接着跑补查轮时,先把首轮的结果提交一份;正在播的
+	// 这首还可能在首轮中途就先上屏(见 earlylyrics.go)。之后每一轮补查并进新候选,都按那一刻到手的全部候选重新聚合一遍
+	// (autoLyricsFor),跟屏上那份看得出差别就再提交一次(只在这首此刻还在播时;预取的歌只提交第一次,收尾那次整条覆盖)。
+	// 最终定案再按收齐的全部候选聚合一次,整条覆盖。
 	// shownFirst:最早上屏的那一份的正文来源,给最终定案那行日志用。
 	var shownMu sync.Mutex
 	var shownFirst string
@@ -3853,6 +3888,8 @@ func resolveTrackEnrichment(ctx context.Context, artist, title, album string, du
 				timer.logIfSlow("provisional lyrics for "+artist+" - "+title, slowCommitThreshold)
 			}
 		})
+		// 先上屏之后还接着更新的只有正在播的这首(earlyLyricsTargetPlaying:换歌那一拍起的首次解析才带这个标记,还得此刻仍在播)。
+		setProvisionalRecommit(roundCtx, func() bool { return earlyLyricsTargetPlaying(ctx) })
 	}
 	if peripheralOnly(ctx) {
 		// 周边补全、条目已有歌词:只单查网易云拿封面和链接,见 peripheralonly.go。
@@ -3909,8 +3946,13 @@ func resolveTrackEnrichment(ctx context.Context, artist, title, album string, du
 	}
 	// 歌词一选定就先交给 onLyrics 提前提交上屏:下面封面 / 规范歌手名 / 主色 / 各平台链接 / 动态封面
 	// 这一串是串行的联网请求,都不影响歌词本身(挑选只看 scored)。没拿到歌词时不提前提交,
-	// 交给调用方原有的「全空不写入」守卫判断。
-	if onLyrics != nil && !e.Lyrics.IsZero() {
+	// 交给调用方原有的「全空不写入」守卫判断。补查轮一路更新已经把这一份交出去了(最后一轮补查的那次更新就是它)时
+	// 不再重复提交一遍,收尾那次整条覆盖。
+	var finalTTML string
+	if e.lyricsTTMLPending != nil {
+		finalTTML = *e.lyricsTTMLPending
+	}
+	if onLyrics != nil && !e.Lyrics.IsZero() && !provisionalShows(roundCtx, picked, finalTTML) {
 		timer := newStepTimer()
 		onLyrics(e)
 		timer.mark("commit")
@@ -4500,6 +4542,10 @@ func scoredLyricCandidates(ctx context.Context, artist, title, album string, dur
 // 触发了)别名重试查询,所以手动搜索(searchcli.go)在别名重试这条冷门路径上也能看到
 // 陆续到达的候选,不会因为切换成了 alias 重试就突然掉回"等全部查完才展示"。
 func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album string, durationSecs float64, onUpdate lyricSearchUpdateFunc) (neteaseInfo, []scoredLyricCandidateResult) {
+	// 搜索面板搜完交来的种子:这一轮不联网,原样当结果(搜完自动聚合,见 lyricsseedagg.go)。
+	if seeds, ok := seededLyricCandidates(ctx); ok {
+		return neteaseInfo{}, seeds
+	}
 	// 同一次解析里被总截止掐掉过的源,补缺席的轮次不再为它跑(见 deadlinemiss.go)。重入时沿用外层那一份。
 	ctx = withLyricDeadlineMisses(ctx)
 	// 播放器报的是 Apple 给的英文译名、原名已经知道(上次按原名配上过,或同一歌手别的歌按原名配上过、这一首也查到了原名)时,
@@ -4574,8 +4620,28 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 	rescue := !hasUsableLyricCandidate(results)
 	romaRetry := needsRomanizationRetry(results)
 	missing := lyricSourcesWorthAliasRetry(ctx, results)
+	// 首歌手变体轮、标题反查轮的「可用源够不够数」门槛,见下面首歌手变体轮那段注释。
+	targetSources := 3
+	if n := enabledLyricSourceCount(); n < targetSources {
+		targetSources = n
+	}
+	// 接下来要跑补查轮时:先把首轮的结果上屏(不让显示等补查轮),再定补查轮的曲长 —— 播放器没报(Apple Music 换歌那一拍常报
+	// 0 秒)时按这一条录音取一个(本机播放器认出来的那份候选自报的,再不行问 Apple 目录),下面每一轮补查、每一次合并重打分都按它,
+	// 见 lyricAltRoundDuration。首轮已经出过词了,这一步不拖首轮。
+	if rescue || romaRetry || len(missing) > 0 || usableLyricSourceCount(results) < targetSources {
+		notifyProvisionalLyrics(ctx, ne, results)
+		if d, from := lyricAltRoundDuration(ctx, artist, title, album, durationSecs, results); d != durationSecs {
+			noteAltRoundDuration(artist, title, d, from)
+			durationSecs = d
+		}
+	}
+	// isrcIdentitiesAsked:别名轮开查时手上已经有这条录音的 ISRC、按它问过署名了;没有的话别名轮跑完再看一次(isrcIdentityLateRounds)。
+	isrcIdentitiesAsked := coverPerformerOnly(ctx)
+	triedIdentities := map[string]bool{normLoose(artist): true}
 	if rescue || romaRetry || len(missing) > 0 {
 		notifyProvisionalLyrics(ctx, ne, results)
+		// 按 ISRC 认出来的这一条录音在各曲库的署名(isrcRecordingIdentities)排最前:证据是录音级的,本地署名是罗马字写法、
+		// 或者是另一个人(单曲挂在别人名下)时,从歌手名出发的几路都查不到,只有它查得到。
 		// Apple 目录锚点给的权威署名排在手工别名表/MusicBrainz **前面**:它是这首歌
 		// 自己的元数据(而不是"这位歌手一般叫什么"),证据强度更高,而且专辑署名恰好覆盖
 		// 手工表和 MB 都够不到的那一类——演唱会嘉宾/群星合辑/客串曲目。见
@@ -4583,21 +4649,21 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 		// MusicBrainz 前面:同样是"这张专辑自己的元数据"而不是通用推断,只是要求本地
 		// 标签是 Apple Music 目录里真实存在的这首歌(见其头注),覆盖面比锚点(要求
 		// 本地是从 Apple Music 播放、带 uniqueIdentifier)更广——手动搜索(searchcli.go)
-		// 这条路径永远拿不到锚点,全靠这条补上。三组名字去重,免得同一个名字查两轮。
+		// 这条路径永远拿不到锚点,全靠这条补上。几组名字去重,免得同一个名字查两轮。
 		// appleTitleSearchIdentities排在 storefront 之后、MusicBrainz 之前:同样是
 		// "这一条录音自己的元数据",但它既不要锚点也不要专辑名,只靠曲名 + 时长对上 —— 浏览器里
 		// 播 YouTube Music 的 MV(没有专辑名、艺人名被界面本地化成「王子」)只有它救得了;证据比
-		// 前两条弱,所以门最严(曲名归一全等,外加本地专辑名或时长对得上),见其头注。
-		// 这一条**只在救急(rescue)时**才问:原名一轮已经有源答出这首歌,说明本地署名本身没问题、
-		// 缺的那几个源多半是曲库里没有,再拿曲名去 iTunes 反查署名只会多两到四次请求、还可能把同名
-		// 同长的翻唱者带进来白查一轮;它要救的形状是"九个源全空"这种,别扩到"某个源缺"上。
+		// 前两条弱,所以门最严(曲名归一全等,外加本地专辑名或时长对得上;署名要换了文字系统),见其头注。
+		// 它原来只在救急时问;现在有源还缺着、本地署名的文字又跟这首歌看着的文字对不上时也问(22-exhaustive-search.md):资料库里
+		// 自己拼的合辑在商店里定位不到专辑、本地署名又是罗马字时,只有它和按 ISRC 那一路找得到这首在曲库里的署名。结论按
+		// 「署名|曲名|专辑|整秒曲长」记在内存里。
 		//
-		// 翻唱重入那一轮(coverPerformerOnly)只用 retryArtistIdentities:前三路都是按曲名 / 专辑反推「这首歌是谁唱的」,
+		// 翻唱重入那一轮(coverPerformerOnly)只用 retryArtistIdentities:前几路都是按曲名 / 专辑 / 录音反推「这首歌是谁唱的」,
 		// 对翻唱推出来的是原唱,换过去查到的就是原唱的词,不是这版翻唱。
 		//
-		// 商店署名、标题反查(iTunes)和 retryArtistIdentities(MusicBrainz 等)三路互不依赖,并发查;
+		// 商店署名、按曲名反查(iTunes)、按 ISRC 问署名和 retryArtistIdentities(MusicBrainz 等)几路互不依赖,并发查;
 		// 排序只由下面 dedupeArtistIdentities 的参数顺序决定,跟谁先回来无关。
-		var catalogIdentities, storefrontIdentities, titleSearchIdentities []string
+		var catalogIdentities, storefrontIdentities, titleSearchIdentities, isrcIdentities []string
 		var identityWG sync.WaitGroup
 		if !coverPerformerOnly(ctx) {
 			catalogIdentities = appleCatalogSearchIdentities(artist, title, album)
@@ -4607,17 +4673,28 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 				defer identityWG.Done()
 				storefrontIdentities = appleStorefrontArtistIdentities(ctx, artist, title, album, durationSecs, samples)
 			}()
-			if rescue {
+			// 只在救急、或者本地署名的文字跟这首歌看着的文字对不上(它才可能收到换了文字的署名)时问:iTunes Search 是限流最狠的端点,
+			// 一首最多七八次请求,见 titleSearchIdentitiesWorth。
+			if rescue || titleSearchIdentitiesWorth(artist, title, samples) {
 				identityWG.Add(1)
 				go func() {
 					defer identityWG.Done()
 					titleSearchIdentities = appleTitleSearchIdentities(ctx, artist, title, album, durationSecs)
 				}()
 			}
+			if recISRC := trustedRecordingISRC(ctx, artist, title, album, durationSecs, results); recISRC != "" {
+				isrcIdentitiesAsked = true
+				identityWG.Add(1)
+				go func() {
+					defer identityWG.Done()
+					isrcIdentities = isrcRecordingIdentities(ctx, artist, title, album, durationSecs, recISRC, samples)
+				}()
+			}
 		}
 		retryIdentities := retryArtistIdentitiesWithOrigin(ctx, artist)
 		identityWG.Wait()
 		altIdentities := dedupeArtistIdentities(
+			identitiesFrom(isrcIdentities, lyricQueryOriginISRCRecording),
 			identitiesFrom(catalogIdentities, lyricQueryOriginAppleCatalog),
 			identitiesFrom(storefrontIdentities, lyricQueryOriginAppleStorefront),
 			identitiesFrom(titleSearchIdentities, lyricQueryOriginAppleTitle),
@@ -4648,7 +4725,8 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 			bctx = withLyricQueryOrigin(withLyricQueryReason(withLyricSourceOnly(bctx, rescueOnly), lyricQueryReasonAliasRescue), altIdentities[j].origin)
 			bNe, bRes := fetchScoredLyricCandidatesStreaming(bctx, altIdentities[j].name, title, album, durationSecs, nil)
 			if hasUsableLyricCandidate(bRes) {
-				notifyProvisionalLyrics(ctx, bNe, mergeLyricCandidateRounds(artist, title, album, durationSecs, rescueBase, bRes))
+				// 只在还什么都没上屏时先上屏:按顺序取用的那几支由下面主循环的发布点接着更新,没被取用的支线不该把屏上换来换去。
+				notifyProvisionalLyricsFirst(ctx, bNe, mergeLyricCandidateRounds(artist, title, album, durationSecs, rescueBase, bRes))
 			}
 			return bNe, bRes
 		}
@@ -4674,6 +4752,7 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 			if romaRetry {
 				romaTried = true
 			}
+			triedIdentities[normLoose(alt.name)] = true
 			// 别名轮的来路按**这一位别名为什么被试**分三种,决策留痕里分得开:
 			// 救急(全部源都没有能用的)/ 缺罗马音信号 / 只是某几个源没答。三者的后续处置完全不同 ——
 			// 前两种全源重查、第三种只定向问 missing 那几个。
@@ -4737,6 +4816,8 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 				// 不再直接 return:别名轮救回的可能也只有一个源,落到下面的
 				// 首歌手变体轮再看要不要补——单人歌手在那里生成不出变体,行为不变。
 				results = merged
+				// 补到了新候选:按到这一刻为止的全部候选重新聚合,屏上看得出差别就当场更新(provisionallyrics.go)。
+				notifyProvisionalLyrics(ctx, ne, results)
 			} else if len(results) == 0 && len(altResults) > 0 {
 				// 这一轮也没有能用的,但如果原来那批是彻底空的,留下有内容的这批 ——
 				// "搜索候选歌词"弹窗至少还能把它们摊开给用户看,附带被判废的原因。
@@ -4756,6 +4837,13 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 		}
 		fan.stop()
 	}
+	// 别名轮开查时还不知道这条录音的 ISRC、跑完别名轮才知道(Apple Music / Deezer 是别名轮里才配上的):还缺着的源再拿按 ISRC
+	// 查到的署名问一遍,别名轮试过的名字不再问(isrcIdentityLateRounds)。
+	if !isrcIdentitiesAsked && hasUsableLyricCandidate(results) && lyricSourcesStillMissing(ctx, results) {
+		if recISRC := trustedRecordingISRC(ctx, artist, title, album, durationSecs, results); recISRC != "" {
+			ne, results = isrcIdentityLateRounds(ctx, artist, title, album, durationSecs, recISRC, triedIdentities, ne, results, onUpdate)
+		}
+	}
 	// 首歌手变体轮(「wherever u r」案):本地标签是多人合credit("UMI & 金泰亨")时,
 	// LRCLIB 的结构化 artist_name 参数在服务端就查不到(404),网易云对不同歌手串还会选中
 	// 不同版本的条目——这类**召回层**的失败,闸门放宽(lyricSourceArtistMatches)救不了,
@@ -4766,14 +4854,15 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 	// 阈值 3:只有两个源给出候选时,常见的是一条原标签查到的弱候选加一份播放器自带的,正是标题意译、
 	// 艺名罗马化这类要靠后面几轮才救得回来的歌(阈值取值的影响面见 09 章决策)。计数不含播放器本地歌词
 	// (见 usableLyricSourceCount)。
-	// 触发阈值按**启用源数**封顶:只启用 1 个歌词源时可用源数上限就是 1,写死阈值会让多人
+	// 触发阈值按**启用源数**封顶(targetSources,定在上面别名轮之前):只启用 1 个歌词源时可用源数上限就是 1,写死阈值会让多人
 	// 合credit的歌每次都白跑最多 3 轮全源抓取(merged 计数永远追不上阈值,采纳门槛每次都把
 	// 结果丢掉,网络却已经打出去了)。
-	targetSources := 3
-	if n := enabledLyricSourceCount(); n < targetSources {
-		targetSources = n
+	// 另外只要还有源缺着(lyricSourcesStillMissing)也跑(22-exhaustive-search.md):那时已经有可用候选,这一轮只问缺着的源
+	// (lyricAltRoundCtx),已经答上的不再多打一次;试别名那几位跟别名轮一样封顶 lyricAliasMissingMaxTries。
+	variantNeeded := func() bool {
+		return usableLyricSourceCount(results) < targetSources || lyricSourcesStillMissing(ctx, results)
 	}
-	if primary := lyricPrimaryQueryArtist(artist); primary != "" && usableLyricSourceCount(results) < targetSources {
+	if primary := lyricPrimaryQueryArtist(artist); primary != "" && variantNeeded() {
 		notifyProvisionalLyrics(ctx, ne, results)
 		tryVariant := func(alt artistIdentity) {
 			// onUpdate 包一层:变体轮期间把每次流式更新先与已有结果合并再上报。裸透传的话
@@ -4789,6 +4878,8 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 			// 只会导致"不采纳",不会污染已有结果。
 			mergedUpdate := mergedRoundUpdate(onUpdate, artist, title, album, durationSecs, results)
 			variantCtx := withLyricQueryOrigin(withLyricQueryReason(ctx, lyricQueryReasonPrimaryVar), alt.origin)
+			// 已经有可用候选时只问还缺着的源(一个都没有时全源问),见 lyricAltRoundCtx。
+			variantCtx = lyricAltRoundCtx(variantCtx, results)
 			altNe, altResults := fetchScoredLyricCandidatesStreaming(variantCtx, alt.name, title, album, durationSecs, mergedUpdate)
 			merged := mergeLyricCandidateRounds(artist, title, album, durationSecs, results, altResults)
 			if usableLyricSourceCount(merged) <= usableLyricSourceCount(results) {
@@ -4812,15 +4903,20 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 			if ne.SongURL == "" && altNe.SongURL != "" {
 				ne.SongURL = altNe.SongURL
 			}
+			notifyProvisionalLyrics(ctx, ne, results)
 		}
 		tryVariant(artistIdentity{name: primary})
-		if usableLyricSourceCount(results) < targetSources {
+		if variantNeeded() {
 			// 首歌手本身没救回来时,再试首歌手的已知别名/MusicBrainz 中文名(比如本地
 			// 标签 "Leah Dou & 别人" 截出 "Leah Dou" 还是查不到,换 "窦靖童" 再试)。
-			// retryArtistIdentities 自带去重,最多两个变体,每轮 20s 兜底,上限可控。
-			for _, alt := range retryArtistIdentitiesWithOrigin(ctx, primary) {
+			// retryArtistIdentities 自带去重,每轮 20s 兜底;已经有可用候选、只为补缺着的源时最多试
+			// lyricAliasMissingMaxTries 位(同别名轮)。
+			for i, alt := range retryArtistIdentitiesWithOrigin(ctx, primary) {
+				if hasUsableLyricCandidate(results) && usableLyricSourceCount(results) >= targetSources && i >= lyricAliasMissingMaxTries {
+					break
+				}
 				tryVariant(alt)
-				if usableLyricSourceCount(results) >= targetSources {
+				if !variantNeeded() {
 					break
 				}
 			}
@@ -4830,7 +4926,10 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 	// 再搜英文标题,几个源依然全部落空)。触发条件跟首歌手变体轮同一个"可用源数 < targetSources"(不是"全空":常见的
 	// 是某个源靠原标题就查到了,hasUsableLyricCandidate 一直是真),放在最后是因为这是最贵的一道兜底(要多打两次网易云
 	// 请求:搜专辑 + 浏览专辑全部曲目,见 retryTitleFromAlbum 的头注)。
-	if usableLyricSourceCount(results) < targetSources {
+	// 只要还有源缺着也跑(22-exhaustive-search.md):已经有可用候选时改写之后那一轮只问缺着的源(lyricAltRoundCtx);网易云已经按
+	// 本地曲名答上了的话,拿网易云猜曲名的那几路不跑(withTitleReverseNeteaseKnown,猜出来的也只是它已经认得的这一首)。
+	reverseMethod := ""
+	if usableLyricSourceCount(results) < targetSources || lyricSourcesStillMissing(ctx, results) {
 		notifyProvisionalLyrics(ctx, ne, results)
 		// 反查专辑本身也吃"英文艺人名+双语专辑名混一起查"这个坑(跟歌曲搜索同一个毛病,见 retryArtistIdentities
 		// 头注):"Khalil Fong 梦想家 The Dreamer" 网易云专辑搜索零条,换成 "方大同 梦想家 The Dreamer" 才能搜到 ——
@@ -4841,6 +4940,9 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 		// 写法,专辑 / 歌手反查两条兜底会全部落空。原串和别名哪个是网易云索引用的写法不能预先假定,只能都试、留误差更小的那个。
 		// 反查那一步见 titleReverseLookup;救急时它已经跟别名轮同时提前跑过(titleSpec),样本没变就直接用。
 		ctx = withLocalizedCandidateHints(ctx, results) // 同别名轮那一处,按眼下这批候选重挂
+		if hasUsableLyricCandidate(results) && neteaseHasUsableCandidate(results) {
+			ctx = withTitleReverseNeteaseKnown(ctx)
+		}
 		samples := lyricSamplesForStorefront(results)
 		isrc := trustedRecordingISRC(ctx, artist, title, album, durationSecs, results)
 		chinese := titleReverseSungInChinese(results, isrc)
@@ -4854,8 +4956,10 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 		if correctedTitle != "" && normLoose(correctedTitle) != normLoose(title) {
 			titleUpdate := mergedRoundUpdate(onUpdate, artist, title, album, durationSecs, results)
 			// retryMethod 的两个取值跟 lyricQueryReasonTitleAlbum / lyricQueryReasonTitleSearch
-			// 逐字相同(常量就是照它定的),直接当来路用。
+			// 逐字相同(常量就是照它定的),直接当来路用。已经有可用候选时只问还缺着的源。
+			reverseMethod = retryMethod
 			titleCtx := withLyricQueryReason(ctx, retryMethod)
+			titleCtx = lyricAltRoundCtx(titleCtx, results)
 			// 按原名那一路(title-from-apple-localized)顺带挂上找原名时拿到的 ISRC,能按 ISRC 直取的源直接取这一条录音。
 			titleCtx = localizedRoundISRC(titleCtx, retryMethod, artist, title, album)
 			var altNe neteaseInfo
@@ -4903,6 +5007,7 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 			if ne.SongURL == "" && altNe.SongURL != "" {
 				ne.SongURL = altNe.SongURL
 			}
+			notifyProvisionalLyrics(ctx, ne, results)
 			if retryMethod == lyricQueryReasonTitleStorefront {
 				// 原产地曲名是按录音 ISRC 查出来的、那边的署名跟本地写法不同时,还缺着的源再拿原产地署名问一轮,见 titleReverseOriginArtistRound。
 				ne, results = titleReverseOriginArtistRound(ctx, artist, title, album, durationSecs, samples, correctedTitle, ne, results, onUpdate)
@@ -4912,8 +5017,11 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 				confirmLocalizedOriginalFromMemo(artist, title, album, results)
 			}
 		}
-	} else {
-		// 可用源已经够数、走不到上面的标题反查时,缺着的源可能只是拿罗马字的本地曲名搜不到原文登记的这首歌,见 originTitleRound。
+	}
+	// 还缺着的源可能只是拿罗马字的本地曲名搜不到原文登记的这首歌:拿原产地曲名问一遍,见 originTitleRound。标题反查已经按原产地
+	// 曲名问过(title-from-apple-storefront)时不再问;没跑、改写成了别的曲名、按原名 / 引号 / 双语那几路先返回了的,原产地曲名
+	// 还没问过。没有缺着的源时它什么都不做。
+	if reverseMethod != lyricQueryReasonTitleStorefront {
 		ne, results = originTitleRound(ctx, artist, title, album, durationSecs, ne, results, onUpdate)
 	}
 	// 还缺着的源换一种曲名写法再问一次,见 titleVariantRound。

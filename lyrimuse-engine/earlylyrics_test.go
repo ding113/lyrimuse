@@ -257,7 +257,7 @@ func TestEarlyLyricsWatch(t *testing.T) {
 		t.Fatalf("换了个源但内容一样,不该再提交: %v", calls)
 	}
 
-	// 已经回调过(首轮收齐时那一次)之后,中途先上屏不再起作用:同一个 ctx 上合计至多两次。
+	// 已经回调过(首轮收齐时那一次)之后,中途先上屏不再起作用:之后只由各发布点按看不看得出差别一路更新。
 	calls = nil
 	ctx = withProvisionalLyrics(target, record)
 	notifyProvisionalLyrics(ctx, neteaseInfo{}, []scoredLyricCandidateResult{kugou})

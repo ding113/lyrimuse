@@ -920,6 +920,50 @@ func runLyricsManagerTests() {
         expectEqual(M.line(for: C(outcome: "cancelled")), .failed, "重新匹配: 被停掉 = 没拿到结论")
         expectEqual(M.line(for: C(outcome: "something_new")), .failed, "重新匹配: 认不出的结论码按没拿到结论说")
 
+        // 搜完自动聚合(带种子的那一轮,23 章):请求多带 seed;手改 / 导入的没动各一句,种子取不出来按没拿到结论说;
+        // 换了词一律说按搜到的几个来源聚合的,别的跟「重新自动匹配」同一句。
+        let seeded = (try? JSONSerialization.jsonObject(with: M.requestBody(id: "r2", key: "k", seed: "/x/search-seeds/A.json")))
+            as? [String: Any] ?? [:]
+        expectEqual(seeded["seed"] as? String, "/x/search-seeds/A.json", "搜完自动聚合: 请求带种子路径")
+        expectEqual(seeded["key"] as? String, "k", "搜完自动聚合: 请求照样带 key")
+        expectEqual(start["seed"] == nil, true, "重新匹配: 不带种子时请求里没有 seed 这个键")
+        expectEqual(M.line(for: C(outcome: "kept_edited", previous: "netease", hadLyrics: true)), .keptEdited,
+                    "搜完自动聚合: 手改过的没动")
+        expectEqual(M.line(for: C(outcome: "kept_imported", previous: "import", hadLyrics: true)), .keptImported,
+                    "搜完自动聚合: 导入的没动")
+        expectEqual(M.Line.keptEdited.tone, .kept, "搜完自动聚合: 没动归「留着」那一类")
+        expectEqual(M.line(for: C(outcome: "seed_invalid")), .failed, "搜完自动聚合: 种子取不出来 = 没拿到结论")
+        expectEqual(M.aggregationLine(for: C(outcome: "changed", winner: "qq", previous: "netease", hadLyrics: true,
+                                             textChanged: true), sources: 7),
+                    .aggregated(sources: 7), "搜完自动聚合: 换了来源也只说按几个来源聚合")
+        expectEqual(M.aggregationLine(for: C(outcome: "changed", winner: "qq"), sources: 3), .aggregated(sources: 3),
+                    "搜完自动聚合: 原来没词补上了同一句")
+        expectEqual(M.aggregationLine(for: C(outcome: "changed", winner: "qq"), sources: 0), .aggregated(sources: 1),
+                    "搜完自动聚合: 来源数不会说成 0")
+        expectEqual(M.Line.aggregated(sources: 2).tone, .changed, "搜完自动聚合: 换了词归「换了」那一类(播放侧重载)")
+        expectEqual(M.aggregationLine(for: unchanged, sources: 7), .unchanged(source: "qq", score: 900),
+                    "搜完自动聚合: 没换跟「重新自动匹配」同一句")
+        expectEqual(M.aggregationLine(for: C(outcome: "kept_edited"), sources: 7), .keptEdited,
+                    "搜完自动聚合: 手改过的照说没动")
+        expectEqual(M.aggregationLine(for: C(outcome: "busy"), sources: 7), .busy, "搜完自动聚合: busy 照说 busy")
+
+        // 搜完要不要交给聚合(LyricsSearchAggregation):能用的来源按来源去重数;一个能用的都没有、用户这一轮自己动过,都不交。
+        typealias A = LyricsSearchAggregation
+        let found = [
+            A.Candidate(source: "applemusic", score: 0, rejected: false, hasLyrics: true),
+            A.Candidate(source: "netease", score: 120, rejected: false, hasLyrics: true),
+            A.Candidate(source: "netease", score: 80, rejected: false, hasLyrics: true),
+            A.Candidate(source: "qq", score: -1, rejected: true, hasLyrics: true),
+            A.Candidate(source: "kugou", score: 300, rejected: true, hasLyrics: true),
+            A.Candidate(source: "lrclib", score: 50, rejected: false, hasLyrics: false),
+        ]
+        expectEqual(A.usableSources(found), 2, "搜完自动聚合: 能用的来源去重数,被排除的、没正文的不算")
+        expectEqual(A.decision(found, userActed: false), .aggregate(sources: 2), "搜完自动聚合: 有能用的就交")
+        expectEqual(A.decision(found, userActed: true), .userActed, "搜完自动聚合: 用户这一轮自己动过就不交")
+        expectEqual(A.decision(Array(found.suffix(3)), userActed: false), .nothingUsable,
+                    "搜完自动聚合: 一个能用的都没有就不交")
+        expectEqual(A.decision([], userActed: false), .nothingUsable, "搜完自动聚合: 没有候选就不交")
+
         // 引擎能写出的每个结论码 App 都认得(lyricsrematch.go 里 lyricsRematch* = "..." 那一组)。
         let goSource = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -927,7 +971,7 @@ func runLyricsManagerTests() {
         let codePattern = try? NSRegularExpression(pattern: #"\n\tlyricsRematch\w+\s*=\s*"([a-z_]+)""#)
         let codes = (codePattern?.matches(in: goSource, range: NSRange(goSource.startIndex..., in: goSource)) ?? [])
             .compactMap { Range($0.range(at: 1), in: goSource).map { String(goSource[$0]) } }
-        expectEqual(codes.count, 12, "重新匹配: 从 lyricsrematch.go 读出全部结论码(守卫自身没跑空)")
+        expectEqual(codes.count, 15, "重新匹配: 从 lyricsrematch.go 读出全部结论码(守卫自身没跑空)")
         expectEqual(codes.filter { M.Outcome(rawValue: $0) == nil }, [], "重新匹配: 引擎的结论码 App 都认得")
 
         // 自动匹配 / 全量扫库跑着时按钮置灰:引擎那时不接。
@@ -2385,9 +2429,13 @@ func runLyricsManagerTests() {
                          && sourceHas(excludedCard, "if !isSearching, loadError == nil, layout.onlyExcluded {")
                          && excludedCard.contains("L10n.t(\"其他候选均不可用\")")
                          && excludedCard.contains("L10n.plural(\"其余 %@ 个源未返回候选\", count: silentCount)"),
-                     sourceHas(loadBody, "if sidebarLayout.onlyExcluded { showsExcludedGroup = true } takeListFocus() }")
+                     // 搜完那几步的顺序:先关「正在搜索」,再展开只剩不可用的那一组、拿焦点,最后才交自动聚合(23 章)。
+                     sourceHas(loadBody, "if sidebarLayout.onlyExcluded { showsExcludedGroup = true } takeListFocus()")
                          && loadBody.range(of: "isSearching = false").map { flag in
                              loadBody.range(of: "if sidebarLayout.onlyExcluded").map { flag.upperBound < $0.lowerBound } ?? false
+                         } ?? false
+                         && loadBody.range(of: "takeListFocus()").map { focus in
+                             loadBody.range(of: "autoAggregate(seed: completion?.seed,").map { focus.upperBound < $0.lowerBound } ?? false
                          } ?? false,
                      sourceHas(sheet, ".settingsGlassButtons() .keyboardShortcut(\"r\", modifiers: .command) .help(L10n.t(\"快捷键：⌘R\"))"),
                      sourceHas(loadBody, "listFocusPending = true searchedQuery = [title, artist, album]")

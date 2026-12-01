@@ -183,7 +183,7 @@ La misma canción en distintos reproductores o versiones de álbum se reconoce c
 
 ### Cambiar o corregir la letra al momento
 
-Haz clic secundario en la ventana de letra para buscar otra letra, volver a buscar coincidencias automáticamente o editarla en un editor de texto externo. Al editar letra palabra por palabra solo cambia el texto; el tiempo de cada palabra se mantiene.
+Haz clic secundario en la ventana de letra para buscar otra letra, volver a buscar coincidencias automáticamente o editarla en un editor de texto externo. Al terminar una búsqueda, todo lo encontrado se agrega automáticamente en la letra actual; puedes deshacerlo o adoptar un solo resultado. Al editar letra palabra por palabra solo cambia el texto; el tiempo de cada palabra se mantiene.
 
 - Ajustes: Atajos de teclado › Buscar letra
 

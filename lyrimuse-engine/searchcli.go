@@ -47,6 +47,9 @@ func runSearchLyricsCLI(args []string) {
 	// -key:这首在缓存里的 key 原样(歌词管理、「搜索歌词…」窗口知道它)。给各源搜的歌名是剥过结尾说明括号、时长变体位的,
 	// 拿它拼出来的 key 查不到按完整歌名建的条目(条目里存的检索歌名、YouTube Music 歌曲页、学署名都跟着丢)。缺省按三段拼。
 	cacheKey := fs.String("key", "", "the track's cache key as stored (defaults to one built from artist/title/album)")
+	// -candidates-out:搜完把最后那份候选(连搭车的纯音乐 / 有歌无词标记)原子写到这里,App 拿它交「重新自动匹配」聚合、不再联网
+	// (搜完自动聚合,见 lyricsseedagg.go)。只认引擎请求目录下种子目录里的文件;缺省不写。
+	candidatesOut := fs.String("candidates-out", "", "write the final candidates here for the app's auto-aggregation (a file in the engine's seed directory)")
 	if err := fs.Parse(args); err != nil {
 		log.Fatalf("search-lyrics: %v", err)
 	}
@@ -89,6 +92,8 @@ func runSearchLyricsCLI(args []string) {
 		// 同理,英文译名 → 原名的学习表也要读:不读的话弹窗里拿英文歌名搜,常驻实例早就学到的原名用不上,又要从头问一遍 Apple
 		// (见 localizedtitle.go)。这里按原名配上的也照样记回去(读回盘上那份合并后再写)。
 		loadLocalizedTitles(localizedTitlesFilePath())
+		// 同理,按 ISRC 查到的这一条录音在各曲库的署名也要读(别名轮最前面那一组,见 isrcidentity.go),这里查到的照样记回去。
+		loadISRCArtistCache(isrcArtistCacheFilePath())
 		// 同理,QQ 音乐歌手搜索建议那份缓存也要读——retryArtistIdentities/
 		// resolveGenericArtistCanonicalName 都会用到,不读的话每次开弹窗都要重新打一次
 		// QQ smartbox。
@@ -270,6 +275,8 @@ func runSearchLyricsCLI(args []string) {
 			retryDuration = m.durationSecs
 		}
 		log.Printf("search-lyrics: no usable candidate at %.3fs, searching again at %.3fs", effectiveDuration, retryDuration)
+		// 不带时长的这一轮是故意的,补查轮也别按这条录音补回曲长(lyricAltRoundDuration)。只在这一轮里换掉 searchCtx。
+		searchCtx := withoutAltRoundDuration(searchCtx)
 		_, loose := scoredLyricCandidatesStreaming(searchCtx, sArtist, sTitle, sAlbum, retryDuration,
 			// 中途那几行也并上第一轮判废的:弹窗按每一行整份替换列表,只交这一轮的话第一轮那几条在补搜的十来秒里会消失,
 			// 收尾才回来(11 章决策 160)。
@@ -297,6 +304,13 @@ func runSearchLyricsCLI(args []string) {
 	for _, s := range shownRejectedOrder {
 		if !have[s] {
 			results = append(results, shownRejected[s])
+		}
+	}
+	// 搜完自动聚合的种子:就是最后这一行的候选,只是不滤搭车的标记(lyricsSeedCandidates)。写在最后那一行之前:App 等进程退出
+	// 才去取。写不成只记日志,这一轮的结果照常交给面板(面板那边见不到种子就不聚合)。
+	if *candidatesOut != "" {
+		if err := writeLyricsSeedFile(*candidatesOut, results); err != nil {
+			log.Printf("search-lyrics: could not write the candidates for aggregation: %v", err)
 		}
 	}
 	emit(neteaseInfo{}, results, enabledLyricSourceCount(), enabledLyricSourceCount())

@@ -8,11 +8,11 @@ import (
 )
 
 // 首轮中途先上屏:正在播的这首首次解析时,第一轮各源还没回齐就先把歌词交给 App,不等最慢的那一两个源。
-// 第一轮照样等齐(或到 lyricSearchDeadline),补查轮照跑,最终用哪份仍以收齐后的结果为准;收齐后挑出来的
-// 跟先上屏的那份不同,再提交一次换过去(见 provisionallyrics.go)。见 09 章决策 193。
+// 第一轮照样等齐(或到 lyricSearchDeadline),补查轮照跑,最终用哪份仍以收齐后的结果为准;收齐后、以及之后每一轮补查
+// 聚合出来的跟屏上那份看得出差别,再提交一次换过去(见 provisionallyrics.go)。见 09 章决策 193。
 //
-// 上屏的是哪一份:这一刻到手的候选聚合出来的那一份(autoLyricsFor,经 provisionalLyricsHook.pickFor);收齐之后再聚合一次,
-// 跟先上屏的看得出差别就再提交一次。什么时候先上屏(earlyLyricsVerdict)看的是聚合的正文来源那条真实候选(lead):
+// 上屏的是哪一份:这一刻到手的候选聚合出来的那一份(autoLyricsFor,经 provisionalLyricsHook.pickFor);收齐之后、以及之后每一轮
+// 补查再聚合,跟屏上那份看得出差别就再提交一次。什么时候先上屏(earlyLyricsVerdict)看的是聚合的正文来源那条真实候选(lead):
 //   - 它单看自己就靠得住(earlyLyricsTrusted):立刻上;当前播放器自家的歌词源还没回话时这条不算,
 //     它回来多半会成为时间基准、换掉逐句时间;
 //   - 第一份能用的候选到达后已经等满 earlyLyricsGrace,它没有扣分项、歌名沾得上边(earlyLyricsAcceptable):上。
@@ -203,7 +203,7 @@ func (w *earlyLyricsWatch) observe(ne neteaseInfo, scored []scoredLyricCandidate
 	if rule == earlyLyricsWait || (rule == earlyLyricsGraced && w.holdForNative && nativeLyricSourcePending(isAnswered)) {
 		return
 	}
-	if w.hook.showEarly(w.ctx, ne, scored, al.picked()) {
+	if w.hook.showEarlyAggregate(w.ctx, ne, scored, al) {
 		w.shown, w.shownSource, w.rule = time.Since(w.start), al.pick.Source, rule
 	}
 	w.stop()

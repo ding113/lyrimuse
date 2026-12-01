@@ -37,7 +37,12 @@ func titleReverseLookup(ctx context.Context, artist, title, album string, durati
 		log.Printf("lyrics: title-reverse-lookup: Apple localized title %q -> corrected=%q artist=%q (%s)", title, orig.Title, queryArtist, orig.Via)
 		return orig.Title, lyricQueryReasonTitleLocalized, queryArtist
 	}
-	titleArtists := titleReverseArtists(ctx, artist)
+	// 网易云已经按本地曲名给出了可用候选(不是救急,见 withTitleReverseNeteaseKnown):拿网易云猜曲名的三路(专辑曲目表、歌手泛搜、
+	// 按歌词搜)不跑,只剩下面 Apple 原产地那一路。三路都按 titleArtists 走,署名留空它们就都不发请求。
+	var titleArtists []string
+	if !titleReverseNeteaseKnown(ctx) {
+		titleArtists = titleReverseArtists(ctx, artist)
+	}
 	// 两条反查都跑、比谁的时长误差更小 —— **不是**"哪个先成功就用哪个"。两条各自都有
 	// 例子证明"我更准、对方错":
 	//   ①「Love Love Love」= 方大同《爱爱爱》,本地专辑标"This Love"——retryTitleFromAlbum

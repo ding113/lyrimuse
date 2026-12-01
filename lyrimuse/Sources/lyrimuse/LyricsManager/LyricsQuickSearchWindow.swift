@@ -76,6 +76,18 @@ struct LyricsQuickSearchWindow: View {
                         }
                         AppActions.shared.lyricsSearchRematched.send(.init(key: context.key, line: line))
                         return LyricsSearchSheet.AutoMatchOutcome(line: line, undoID: LyricsRematch.undoID(of: LyricsRematch.current, id: id))
+                    },
+                    onAutoAggregate: { seed, sources in
+                        // 搜完自动聚合(23 章):带着这一轮的种子走「重新自动匹配」那一条路,引擎不再联网;收尾同上面那颗按钮 ——
+                        // 换了词让播放侧立刻重载,歌词管理重读、挂结论,改了歌词选择时结论旁给「撤销」。
+                        let id = UUID().uuidString
+                        guard let line = await LyricsRematchRunner.aggregate(key: context.key, seed: seed, sources: sources, id: id,
+                                                                            onProgress: { _, _ in }) else { return nil }
+                        if LyricsRematchRunner.rewroteLyrics(line) {
+                            PlaybackCoordinator.shared.refreshLyricsForCurrentTrack()
+                        }
+                        AppActions.shared.lyricsSearchRematched.send(.init(key: context.key, line: line))
+                        return LyricsSearchSheet.AutoMatchOutcome(line: line, undoID: LyricsRematch.undoID(of: LyricsRematch.current, id: id))
                     }
                 ) { candidate in
                     // 同 LyricsWindowView 的 onApply:saveEdit → 让播放侧立刻重载,不等 2s 轮询的 mtime 检查。

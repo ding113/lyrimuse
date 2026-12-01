@@ -199,6 +199,11 @@ func appleRecordingLocale(ctx context.Context, isrc, appleID string, durationSec
 	if !answered {
 		return "", ""
 	}
+	// 按目录 id 问到了这一条、本地却不知道曲长:它报的 ISRC 认不了(isrcFromAppleSong 要两边曲长对上),这份结论不记,
+	// 之后带着曲长再问时才认得出来(22-exhaustive-search.md §2)。
+	if isrc == "" && facts.isrc == "" && durationSecs <= 0 {
+		return facts.locale, facts.isrc
+	}
 	appleRecordingLocaleMu.Lock()
 	if _, exists := appleRecordingLocaleCache[key]; !exists && len(appleRecordingLocaleCache) >= appleRecordingLocaleMax {
 		for old := range appleRecordingLocaleCache {
@@ -472,6 +477,7 @@ func originRecordingPasses(ctx context.Context, artist, title, album string, dur
 			ne.SongURL = originNe.SongURL
 		}
 		results = merged
+		notifyProvisionalLyrics(ctx, ne, results) // 补到新候选就一路更新,见 provisionallyrics.go
 	}
 	return ne, results
 }

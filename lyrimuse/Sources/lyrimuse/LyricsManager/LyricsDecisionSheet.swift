@@ -164,6 +164,7 @@ struct LyricsDecisionSheet: View {
         case "apple-catalog": return L10n.t("Apple 目录署名")
         case "apple-storefront": return L10n.t("Apple 各地商店署名")
         case "apple-title-search": return L10n.t("Apple 按曲名反查")
+        case "isrc-recording": return L10n.t("ISRC 录音署名")
         default: return origin
         }
     }

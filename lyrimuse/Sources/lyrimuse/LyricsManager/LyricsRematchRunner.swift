@@ -22,7 +22,77 @@ enum LyricsRematchRunner {
     /// 引擎那一轮不在这里叫停,要叫停的调用方拿自己的 `id` 去 `LyricsRematch.cancel`。请求写不出去、引擎丢了这一轮都给 `.failed`。
     static func run(key: String, id: String = UUID().uuidString, isCurrent: () -> Bool = { true },
                     onProgress: (_ sourcesDone: Int, _ sourcesTotal: Int) -> Void) async -> LyricsRematch.Line? {
-        guard LyricsRematch.request(id: id, key: key) else { return .failed }
+        switch await perform(key: key, id: id, seed: nil, isCurrent: isCurrent, onProgress: onProgress) {
+        case let .finished(conclusion)?: return LyricsRematch.line(for: conclusion)
+        case .failed?: return .failed
+        case nil: return nil
+        }
+    }
+
+    /// 别的一轮在跑时,搜完自动聚合最多等它这么久,再等不到按 busy 说。
+    static let aggregationWaitLimit: TimeInterval = 90
+
+    /// 搜索面板搜完自动聚合(见 docs/research/lyrics-rewrite/23-search-sheet-aggregation.md):带着那一轮的种子文件请引擎聚合这一首、
+    /// 等结论。引擎那一轮不联网,换不换、写什么同「重新自动匹配」,只是正文手改过 / 用的是导入文件时不动。`sources` 是交出去的能用的
+    /// 来源数,换了词时结论说「已按搜到的 N 个来源自动聚合」(LyricsRematch.aggregationLine)。
+    /// 别处一轮还在跑(歌词管理、别的窗口点了「重新自动匹配」:引擎一次只跑一轮,新请求会顶掉在跑的)时先等它跑完,
+    /// 等过 `aggregationWaitLimit` 按 busy 说。`isCurrent` 返回 false 或任务被取消时返回 nil,引擎那一轮也叫停。
+    /// 种子交出去之后归引擎删(用过就删);没交出去(等不到、换代、取消、请求写不出去)这里删。
+    static func aggregate(key: String, seed: URL, sources: Int, id: String = UUID().uuidString,
+                          isCurrent: () -> Bool = { true },
+                          onProgress: (_ sourcesDone: Int, _ sourcesTotal: Int) -> Void) async -> LyricsRematch.Line? {
+        let waitStarted = Date()
+        while LyricsRematchActivity.shared.isRunning {
+            guard Date().timeIntervalSince(waitStarted) < aggregationWaitLimit else {
+                FileIO.remove(seed)
+                return .busy
+            }
+            do { try await Task.sleep(nanoseconds: 400_000_000) } catch {
+                FileIO.remove(seed)
+                return nil
+            }
+            guard isCurrent() else {
+                FileIO.remove(seed)
+                return nil
+            }
+        }
+        guard !Task.isCancelled, isCurrent() else {
+            FileIO.remove(seed)
+            return nil
+        }
+        // 任务被取消(换了歌、又搜了一轮、关窗)时叫停引擎那一轮:比如它还在等这首别处的搜索收尾,就不聚合了。引擎还没取走的种子
+        // 一起删掉(取走了的删不删都一样:那边读完就删)。
+        let outcome = await withTaskCancellationHandler {
+            await perform(key: key, id: id, seed: seed, isCurrent: isCurrent, onProgress: onProgress)
+        } onCancel: {
+            LyricsRematch.cancel(id: id)
+            FileIO.remove(seed)
+        }
+        switch outcome {
+        case let .finished(conclusion)?: return LyricsRematch.aggregationLine(for: conclusion, sources: sources)
+        case .failed?:
+            // 引擎一直没接手(没在跑)或跑着跑着没了动静:种子多半还在,删掉(那边真取走了的话早删了)。
+            FileIO.remove(seed)
+            return .failed
+        case nil:
+            FileIO.remove(seed)
+            return nil
+        }
+    }
+
+    /// `perform` 等到的:结论,或者没拿到结论(请求写不出去、引擎一直没接手或跑着跑着没了动静)。
+    private enum Wait {
+        case finished(LyricsRematch.Conclusion)
+        case failed
+    }
+
+    /// 发请求、等结论,`run` 和 `aggregate` 共用。返回 nil = 调用方不等了(换代、任务被取消)。带 `seed` 的请求写不出去时种子这里删。
+    private static func perform(key: String, id: String, seed: URL?, isCurrent: () -> Bool,
+                                onProgress: (_ sourcesDone: Int, _ sourcesTotal: Int) -> Void) async -> Wait? {
+        guard LyricsRematch.request(id: id, key: key, seed: seed?.path) else {
+            if let seed { FileIO.remove(seed) }
+            return .failed
+        }
         LyricsRematchActivity.shared.begin()
         defer { LyricsRematchActivity.shared.end() }
         let requestedAt = Date()
@@ -38,7 +108,7 @@ enum LyricsRematchRunner {
             case .lost:
                 return .failed
             case let .finished(conclusion):
-                return LyricsRematch.line(for: conclusion)
+                return .finished(conclusion)
             }
         }
     }
@@ -113,6 +183,13 @@ enum LyricsRematchRunner {
             return L10n.t("搜索期间这首歌曲被修改过，本轮结果未采用")
         case .failed:
             return L10n.t("本轮未得到结果，请重试")
+        // 搜索面板搜完自动聚合那一轮才有的三句(LyricsRematch.aggregationLine)。
+        case let .aggregated(sources):
+            return String(format: L10n.plural("已按搜到的 %@ 个来源自动聚合", count: sources), sources.formatted())
+        case .keptEdited:
+            return L10n.t("这首的歌词手动改过，没有自动聚合")
+        case .keptImported:
+            return L10n.t("这首用的是导入的歌词，没有自动聚合")
         }
     }
 }

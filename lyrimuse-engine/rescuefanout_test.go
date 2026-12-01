@@ -110,7 +110,8 @@ func TestRescueFanoutIsWired(t *testing.T) {
 		"missingParallel := manualLyricSearch(ctx)",
 		"if bNe, bRes, ok := fan.take(i); ok && (rescue || !romaRetry) {",
 		"altResults = keepLyricSources(altResults, only)",
-		"notifyProvisionalLyrics(ctx, bNe, mergeLyricCandidateRounds(artist, title, album, durationSecs, rescueBase, bRes))",
+		// 支线只在还什么都没上屏时先上屏(按顺序取用的那几支由主循环接着更新)。
+		"notifyProvisionalLyricsFirst(ctx, bNe, mergeLyricCandidateRounds(artist, title, album, durationSecs, rescueBase, bRes))",
 		"\t\tfan.stop()\n\t}",
 	} {
 		if !containsCode(src, n) {

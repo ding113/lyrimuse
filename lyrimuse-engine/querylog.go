@@ -77,6 +77,7 @@ const (
 	lyricQueryOriginAppleCatalog    = "apple-catalog"       // Apple 目录锚点的署名(appleCatalogSearchIdentities)
 	lyricQueryOriginAppleStorefront = "apple-storefront"    // Apple 各地商店的署名(appleStorefrontArtistIdentities)
 	lyricQueryOriginAppleTitle      = "apple-title-search"  // Apple 按曲名 + 时长反查的署名(appleTitleSearchIdentities)
+	lyricQueryOriginISRCRecording   = "isrc-recording"      // 按 ISRC 查到的这一条录音在各曲库的署名(isrcRecordingIdentities)
 )
 
 // lyricQueryOrigins 是上面全部出处的清单,给测试用。
@@ -93,6 +94,7 @@ func lyricQueryOrigins() []string {
 		lyricQueryOriginAppleCatalog,
 		lyricQueryOriginAppleStorefront,
 		lyricQueryOriginAppleTitle,
+		lyricQueryOriginISRCRecording,
 	}
 }
 

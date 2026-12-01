@@ -9,6 +9,9 @@ import UniformTypeIdentifiers
 // (调用方负责真正写回缓存,这里只管搜索和展示)。onApply 是可等待的、回报有没有真的落盘:
 // 面板据此挪「当前使用」徽标、给一条回声,采纳后不关(理由见 apply(_:))。
 //
+// 多轮搜索正常搜完、有能用的候选时不用点:这一轮的全部候选自动交给引擎聚合、按「重新自动匹配」的规矩写回(onAutoAggregate,
+// 见 autoAggregate 和 docs/research/lyrics-rewrite/23-search-sheet-aggregation.md)。「采用此候选」是只要其中一个来源时的那条路。
+//
 // 宿主只有「搜索歌词…」独立窗口(`LyricsQuickSearchWindow`,各个入口都开它,见 11 章决策 130、131):标题栏透明、内容铺到
 // 最顶上,红绿灯落在侧栏顶部那一截里,关窗交给红灯和 Esc。版面与取舍见 11 章决策 51。
 //
@@ -72,6 +75,11 @@ struct LyricsSearchSheet: View {
     /// 按钮同一条路),不经过这里的候选列表。参数是进度回调(回过话的源数 / 一共几个源);返回 nil = 没拿到结论。
     /// 宿主必须传(contracts 组守卫钉着)。
     let onAutoMatch: (@escaping (Int, Int) -> Void) async -> AutoMatchOutcome?
+    /// 搜完自动聚合(见 docs/research/lyrics-rewrite/23-search-sheet-aggregation.md):一轮多轮搜索正常搜完、有能用的候选时,面板把
+    /// 这一轮的全部候选(引擎写的种子文件)和能用的来源数交给宿主,宿主转给 LyricsRematchRunner.aggregate(跟「重新自动匹配」同一个
+    /// runner),引擎拿它聚合、按「重新自动匹配」的规矩写回,不再联网。返回 nil = 没拿到结论(换代、被取消)。
+    /// 宿主必须传(contracts 组守卫钉着)。
+    let onAutoAggregate: (_ seed: URL, _ sources: Int) async -> AutoMatchOutcome?
 
     /// 一轮「重新自动匹配」的结果:结论,和撤这一轮用的 undo_id(这一轮没改歌词选择、引擎没给时 nil,结论旁不出「撤销」)。
     struct AutoMatchOutcome {
@@ -99,8 +107,16 @@ struct LyricsSearchSheet: View {
     @State private var instrumentalOverride: Bool?
     /// 纯音乐标记正在写回(标记按钮禁用)。
     @State private var settingInstrumental = false
-    /// 「重新自动匹配」在飞:按钮禁用,标题行下面出进度;采纳、标纯音乐也置灰(期间改了条目,引擎这一轮就作废)。
+    /// 「重新自动匹配」在飞(点了按钮,或搜完自动聚合):按钮禁用,标题行下面出进度;采纳、标纯音乐也置灰(期间改了条目,
+    /// 引擎这一轮就作废)。
     @State private var autoMatching = false
+    /// 在飞的那一轮搜完自动聚合(`autoAggregate`):换歌、又搜一轮、关窗时取消,引擎那一轮跟着叫停。
+    @State private var aggregateTask: Task<Void, Never>?
+    /// 在飞的那一轮自动聚合交出去几个来源;0 = 在飞的不是自动聚合(标题行下面那一行据此说「正在自动聚合…」)。
+    @State private var aggregatingSources = 0
+    /// 用户在面板里动过这首几次(采用候选、标 / 撤纯音乐、撤销、点「重新自动匹配」,点了就算)。每轮搜索开搜时记下,搜完时变了
+    /// 就不自动聚合:以用户这一下为准(LyricsSearchAggregation.Decision.userActed)。
+    @State private var userEditCount = 0
     /// 歌词管理那边也可能正在重新匹配(见 LyricsRematchActivity)。
     @ObservedObject private var rematchActivity = LyricsRematchActivity.shared
     @State private var autoMatchDone = 0
@@ -563,6 +579,7 @@ struct LyricsSearchSheet: View {
          durationSecs: Double,
          isMarkedInstrumental: Bool, onSetInstrumental: @escaping (Bool) async -> Bool,
          onAutoMatch: @escaping (@escaping (Int, Int) -> Void) async -> AutoMatchOutcome?,
+         onAutoAggregate: @escaping (_ seed: URL, _ sources: Int) async -> AutoMatchOutcome?,
          onApply: @escaping (LyricsSearchService.Candidate) async -> ApplyOutcome,
          onUndo: @escaping (String) async -> EnrichEditChannel.Result) {
         self.originalArtist = artist
@@ -578,6 +595,7 @@ struct LyricsSearchSheet: View {
                                                     instrumental: isMarkedInstrumental, pick: currentPick))
         self.onSetInstrumental = onSetInstrumental
         self.onAutoMatch = onAutoMatch
+        self.onAutoAggregate = onAutoAggregate
         self.onApply = onApply
         self.onUndo = onUndo
         self._artist = State(initialValue: artist)
@@ -638,7 +656,8 @@ struct LyricsSearchSheet: View {
             pendingUndo = nil
             instrumentalOverride = nil
             autoMatchLine = nil
-            // 上一首那一轮还在跑也不挂在这一首上;按钮由 LyricsRematchActivity 挡着,等那一轮跑完。
+            // 上一首那一轮还在跑也不挂在这一首上;按钮由 LyricsRematchActivity 挡着,等那一轮跑完。上一首搜完的自动聚合不要了。
+            cancelAutoAggregation()
             autoMatching = false
             importedCandidate = nil
             takePendingImport()
@@ -695,9 +714,10 @@ struct LyricsSearchSheet: View {
         // 只停这个面板自己发起的那一轮,另一扇窗里的搜索不受影响。代号先换掉:杀进程那一刻管道里剩的、已经排进主队列的
         // 几行进度还会来,换了代号它们一进门就被丢掉,不会再起一次没人管的封面预热。
         .onDisappear {
-            // 关窗之后不能再撤:回声连同「撤销」一起收掉。
+            // 关窗之后不能再撤:回声连同「撤销」一起收掉。还在等结论的自动聚合不要了(引擎那一轮跟着叫停)。
             pendingUndo = nil
             applyFeedback = nil
+            cancelAutoAggregation()
             searchGeneration += 1
             LyricsSearchService.shared.cancelRunning(for: searchOwner)
             coverPrewarm?.cancel()
@@ -1595,6 +1615,7 @@ struct LyricsSearchSheet: View {
         // 永远是旧值,前后比较恒等;@State 读的是共享存储,换了歌(onChange(of: searchSubject))这里看得见。
         let subject = subjectGeneration
         var before = undoBaseline
+        userEditCount += 1
         applyingSource = c.source
         let outcome = await onApply(c)
         let saved = outcome.saved
@@ -1644,6 +1665,7 @@ struct LyricsSearchSheet: View {
     private func undoApply() async {
         guard let pending = pendingUndo, !undoing, applyingSource == nil, !autoMatching else { return }
         let subject = subjectGeneration
+        userEditCount += 1
         undoing = true
         let result = await onUndo(pending.id)
         undoing = false
@@ -1808,13 +1830,15 @@ struct LyricsSearchSheet: View {
         .fixedSize()
     }
 
-    /// 标题行下面那一行:自动匹配跑着时是进度,跑完是结论(说法和颜色同歌词管理详情页那一行)。
+    /// 标题行下面那一行:自动匹配(点了按钮,或搜完自动聚合)跑着时是进度,跑完是结论(说法和颜色同歌词管理详情页那一行)。
     @ViewBuilder
     private var autoMatchStatus: some View {
         if autoMatching {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text(autoMatchTotal > 0
+                // 自动聚合不联网,没有「几个源回了话」可报。
+                Text(aggregatingSources > 0 ? L10n.t("正在自动聚合…")
+                     : autoMatchTotal > 0
                      ? String(format: L10n.t("正在重新匹配…（%1$@/%2$@）"), "\(autoMatchDone)", "\(autoMatchTotal)")
                      : L10n.t("正在重新匹配…"))
             }
@@ -1845,6 +1869,7 @@ struct LyricsSearchSheet: View {
         guard !autoMatching, !rematchActivity.isRunning, applyingSource == nil, !settingInstrumental else { return }
         let subject = subjectGeneration
         var before = undoBaseline
+        userEditCount += 1
         autoMatching = true
         autoMatchLine = nil
         pendingUndo = nil
@@ -1868,6 +1893,60 @@ struct LyricsSearchSheet: View {
             try? await Task.sleep(for: .seconds(LyricsEditUndo.offerSeconds))
             if pendingUndo?.id == id, !undoing { pendingUndo = nil }
         }
+    }
+
+    /// 搜完自动聚合(见 docs/research/lyrics-rewrite/23-search-sheet-aggregation.md):这一轮多轮搜索正常搜完、有能用的候选时,
+    /// 把这一轮的全部候选(引擎写的种子)交给宿主,引擎聚合、按「重新自动匹配」的规矩写回 —— 不用点「采用此候选」,在放的就是这首时
+    /// 歌词当场换。查询词改过也照样聚合(要的就是搜到的全部候选)。这一轮搜索期间用户在面板里自己动过这首(`userActed`)时不聚合,
+    /// 以用户为准;只要一个来源时照旧点「采用此候选」。进度和结论挂在「重新自动匹配」那一行,换了词时带「撤销」。种子不交出去就删掉。
+    private func autoAggregate(seed: URL?, userActed: Bool) {
+        guard let seed else { return }
+        let traits = candidates.map {
+            LyricsSearchAggregation.Candidate(source: $0.source, score: $0.score, rejected: Self.isExcluded($0),
+                                              hasLyrics: !$0.lyrics.isEmpty)
+        }
+        guard case let .aggregate(sources) = LyricsSearchAggregation.decision(traits, userActed: userActed) else {
+            FileIO.remove(seed)
+            return
+        }
+        let subject = subjectGeneration
+        let generation = searchGeneration
+        let before = undoBaseline
+        autoMatching = true
+        aggregatingSources = sources
+        autoMatchLine = nil
+        pendingUndo = nil
+        aggregateTask = Task {
+            let outcome = await onAutoAggregate(seed, sources)
+            // 被取消了(换歌、又搜一轮、关窗):取消的那一处已经把在飞的状态收掉了。
+            guard !Task.isCancelled else { return }
+            autoMatching = false
+            aggregatingSources = 0
+            aggregateTask = nil
+            // 换了歌、搜索代号换了(比如清空歌名按了回车):这一轮的结论不挂。
+            guard subject == subjectGeneration, generation == searchGeneration, let outcome else { return }
+            autoMatchLine = outcome.line
+            // 「撤销」同「重新自动匹配」:只停 offerSeconds,之后有别的回声、换歌、关窗同样作废。
+            guard let id = outcome.undoID else { return }
+            var undo = before
+            undo.id = id
+            undo.autoMatch = true
+            pendingUndo = undo
+            Task {
+                try? await Task.sleep(for: .seconds(LyricsEditUndo.offerSeconds))
+                if pendingUndo?.id == id, !undoing { pendingUndo = nil }
+            }
+        }
+    }
+
+    /// 在飞的那一轮自动聚合不要了(换歌、又搜一轮、关窗):任务取消,引擎那一轮跟着叫停(LyricsRematchRunner.aggregate),结论不挂。
+    /// 在飞的是按钮那一轮「重新自动匹配」时不碰。
+    private func cancelAutoAggregation() {
+        guard let task = aggregateTask else { return }
+        task.cancel()
+        aggregateTask = nil
+        aggregatingSources = 0
+        autoMatching = false
     }
 
     /// 打开时正在放的就是这首、之后换了歌:标题行下面一行说现在放的是哪首,「搜这首」改搜它。窗口本身不跟着换歌
@@ -1938,6 +2017,7 @@ struct LyricsSearchSheet: View {
     private func setInstrumental(_ value: Bool) async {
         guard !settingInstrumental, !autoMatching else { return }
         let subject = subjectGeneration
+        userEditCount += 1
         settingInstrumental = true
         let saved = await onSetInstrumental(value)
         settingInstrumental = false
@@ -2506,14 +2586,20 @@ struct LyricsSearchSheet: View {
         // 这一轮开着的源,跟引擎子进程读同一份 features.json;语义见 enabledSources 的注释。
         enabledSources = Set(FeatureSettingsStore.shared.lyricsSources.map(\.rawValue))
         isSearching = true
+        // 上一轮搜完的自动聚合还没回来就不要了:这一轮搜完会按新的候选再聚合一次。
+        cancelAutoAggregation()
+        let editsAtStart = userEditCount
+        var completion: LyricsSearchService.SearchCompletion?
         do {
             // 交出去搜的三项去掉首尾空白(框里打的内容不动):多出来的空格会原样进各个源的查询。
-            try await LyricsSearchService.shared.search(owner: searchOwner, artist: LyricsManagerSearch.query(artist),
-                                                        title: LyricsManagerSearch.query(title),
-                                                        album: LyricsManagerSearch.query(album),
-                                                        durationSecs: durationSecs,
-                                                        // 查询词改过就不带:搜的已经不是这一条(条目里存的检索歌名不该再套上去)。
-                                                        key: isDirty ? nil : songKey) { update in
+            // writesSeed:搜完把最后那份候选写成种子,交给自动聚合(autoAggregate)。查询词改过也要。
+            completion = try await LyricsSearchService.shared.search(owner: searchOwner,
+                                                                     artist: LyricsManagerSearch.query(artist),
+                                                                     title: LyricsManagerSearch.query(title),
+                                                                     album: LyricsManagerSearch.query(album),
+                                                                     durationSecs: durationSecs, writesSeed: true,
+                                                                     // 查询词改过就不带:搜的已经不是这一条(条目里存的检索歌名不该再套上去)。
+                                                                     key: isDirty ? nil : songKey) { update in
                 guard generation == searchGeneration else { return } // 已经有更新的一轮在跑,这批结果作废
                 defer { revealSelection() }
                 candidates = update.candidates
@@ -2545,11 +2631,19 @@ struct LyricsSearchSheet: View {
         } catch {
             if generation == searchGeneration { loadError = error.localizedDescription }
         }
-        guard generation == searchGeneration else { return } // 别让旧一轮的收尾把新一轮的"正在搜索"关掉
+        // 别让旧一轮的收尾把新一轮的"正在搜索"关掉;旧一轮的种子没人要了。
+        guard generation == searchGeneration else {
+            if let seed = completion?.seed { FileIO.remove(seed) }
+            return
+        }
         isSearching = false
         // 搜完只剩「不可用」那一组时展开它,每一行写着不可用的原因;组头照样能收起。
         if sidebarLayout.onlyExcluded { showsExcludedGroup = true }
         takeListFocus()
+        // 用户这一轮搜索期间动过这首,或者这一刻正在动(采纳、标纯音乐、撤销、按钮那一轮重新匹配在飞):以用户为准,不聚合。
+        autoAggregate(seed: completion?.seed,
+                      userActed: userEditCount != editsAtStart || applyingSource != nil || settingInstrumental || undoing
+                          || autoMatching)
     }
 }
 

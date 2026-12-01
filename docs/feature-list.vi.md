@@ -183,7 +183,7 @@ Cùng một bài hát phát trên các trình phát khác nhau hoặc từ các 
 
 ### Đổi hoặc sửa lời ngay tại chỗ
 
-Bấm chuột phải vào cửa sổ lời để tìm lời khác, khớp lại lần nữa, hoặc sửa lời trong trình soạn thảo văn bản của bạn. Khi sửa lời theo từng chữ, chỉ chữ thay đổi, thời gian giữ nguyên.
+Bấm chuột phải vào cửa sổ lời để tìm lời khác, khớp lại lần nữa, hoặc sửa lời trong trình soạn thảo văn bản của bạn. Khi tìm xong, mọi kết quả tìm được sẽ tự động tổng hợp thành lời hiện tại; bạn có thể hoàn tác hoặc chỉ chọn một kết quả. Khi sửa lời theo từng chữ, chỉ chữ thay đổi, thời gian giữ nguyên.
 
 - Cài đặt: Phím tắt › Tìm lời bài hát
 

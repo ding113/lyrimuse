@@ -183,7 +183,7 @@ Farklı çalarlarda veya farklı albüm sürümlerinden çalınan aynı parça t
 
 ### Şarkı sözlerini anında değiştirme veya düzeltme
 
-Şarkı sözü penceresine sağ tıklayarak başka şarkı sözleri arayın, eşleştirmeyi yeniden çalıştırın veya sözleri kendi metin düzenleyicinizde düzenleyin. Kelime zamanlamalı şarkı sözlerini düzenlemek yalnızca kelimeleri değiştirir, zamanlamalarını hiçbir zaman değiştirmez.
+Şarkı sözü penceresine sağ tıklayarak başka şarkı sözleri arayın, eşleştirmeyi yeniden çalıştırın veya sözleri kendi metin düzenleyicinizde düzenleyin. Arama bittiğinde bulunanların tümü otomatik olarak mevcut sözlerde birleştirilir; bunu geri alabilir ya da yalnızca bir sonucu seçebilirsiniz. Kelime zamanlamalı şarkı sözlerini düzenlemek yalnızca kelimeleri değiştirir, zamanlamalarını hiçbir zaman değiştirmez.
 
 - Ayarlar: Klavye Kestirmeleri › Şarkı Sözü Ara
 

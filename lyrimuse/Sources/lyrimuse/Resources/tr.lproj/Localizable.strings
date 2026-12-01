@@ -165,6 +165,7 @@
 "ISO 15919，如 ನಮಸ್ಕಾರ → namaskāra" = "ISO 15919, ör. ನಮಸ್ಕಾರ → namaskāra";
 "ISO 15919，如 നമസ്കാരം → namaskāraṁ" = "ISO 15919, ör. നമസ്കാരം → namaskāraṁ";
 "ISRC 一致" = "ISRC aynı";
+"ISRC 录音署名" = "ISRC kayıt künyesi";
 "KKBOX 歌曲 ID 一致" = "KKBOX parça kimliği aynı";
 "KKBOX、Spotify、Amazon Music、洛雪音乐自己缓存的歌词" = "KKBOX, Spotify, Amazon Music ve LX Music’in kendi önbelleğe aldığı şarkı sözleri";
 "Last.fm 上无当天的收听记录" = "Last.fm’de o güne ait skroplama yok";
@@ -1134,6 +1135,7 @@
 "已拷贝" = "Kopyalandı";
 "已拷贝当前歌词" = "Şu anki söz kopyalandı";
 "已拷贝版本信息" = "Sürüm bilgisi kopyalandı";
+"已按搜到的 %@ 个来源自动聚合" = "Bulunan %@ kaynaktan otomatik olarak birleştirildi";
 "已授权" = "İzin verildi";
 "已搜索的歌词源均未提供这首歌曲的歌词。可搜索候选歌词手动选择；若为纯音乐，可标为纯音乐" = "Aranan şarkı sözü kaynaklarının hiçbirinde bu parçanın sözleri yok. Elle seçmek için aday sözleri arayın; parça sözsüzse enstrümantal olarak işaretleyin";
 "已撤销" = "Geri alındı";
@@ -2086,6 +2088,7 @@
 "正在确认授权，即将完成…" = "Yetki onaylanıyor, neredeyse bitti…";
 "正在统计歌词库…" = "Şarkı sözü arşivi sayılıyor…";
 "正在自动保存…" = "Otomatik kaydediliyor…";
+"正在自动聚合…" = "Otomatik olarak birleştiriliyor…";
 "正在获取授权令牌…" = "Yetki jetonu isteniyor…";
 "正在解析收听次数" = "Dinleme sayısı hâlâ belirleniyor";
 "正在记录" = "Şu an skroplanıyor";
@@ -2786,6 +2789,8 @@
 "这首歌没有可写入的歌词" = "Bu parçanın yazılabilecek şarkı sözü yok";
 "这首歌的歌词没有聚合记录" = "Bu şarkı sözlerinin birleştirme kaydı yok";
 "这首没有聚合歌词，不计算逐字时间" = "Bu şarkının birleştirilmiş sözleri yok, bu yüzden kelime zamanlaması hesaplanmıyor";
+"这首用的是导入的歌词，没有自动聚合" = "Bu şarkı içe aktarılan sözleri kullanıyor, bu yüzden otomatik olarak birleştirilmedi";
+"这首的歌词手动改过，没有自动聚合" = "Bu şarkının sözlerini elle düzenlediniz, bu yüzden otomatik olarak birleştirilmedi";
 "这首的歌词改过或校准过，不计算逐字时间" = "Bu şarkının sözleri düzenlenmiş veya kalibre edilmiş, bu yüzden kelime zamanlaması hesaplanmıyor";
 "这首的逐字时间已交给引擎" = "Bu şarkının kelime zamanlaması motora iletildi";
 "进入全屏" = "Tam Ekrana Geç";

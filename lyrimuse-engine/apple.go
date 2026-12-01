@@ -168,20 +168,28 @@ func appleMusicMatchCachedReached(ctx context.Context, artist, title, album stri
 	}
 	appleURLMu.Unlock()
 
+	// 单曲专辑名只是曲名、本地又不知道曲长:署名换了写法的那一条只能靠两边时长认(appleSameSingleByAnotherName),这一次认不出来。
+	// 这时没配上曲目页的结论(只有封面、或者查空)不进缓存、负缓存只记在「不知道曲长」那一格(missKey):记在正经那一格的话,之后
+	// 带着曲长再问也只拿到这份(补查轮先拿曲长 0 问过一次,22-exhaustive-search.md);一格都不记的话,不知道曲长的调用每次都要整轮重搜。
+	durationBlind := durationSecs <= 0 && appleAlbumIsJustTheTitle(album, title)
+	missKey := key
+	if durationBlind {
+		missKey = key + "|duration-unknown"
+	}
 	// 刚问过、Apple 确实没有 —— 窗口内不再重跑那一轮多商店搜索(见 appleMatchMissTTL)。
-	if appleMatchInMissWindow(key, time.Now()) {
+	if appleMatchInMissWindow(key, time.Now()) || (durationBlind && appleMatchInMissWindow(missKey, time.Now())) {
 		return appleMusicMatch{}, true
 	}
 
 	m, reached := resolveAppleMusicMatch(ctx, artist, title, album, durationSecs)
-	if m.url != "" || (m.cover != "" && reached) {
+	if m.url != "" || (m.cover != "" && reached && !durationBlind) {
 		appleURLMu.Lock()
 		appleURLCache[key] = m
 		delete(appleURLMissUntil, key) // 查到了就把负缓存清掉
 		appleURLMu.Unlock()
 		return m, true
 	}
-	noteAppleMatchMiss(key, reached, time.Now())
+	noteAppleMatchMiss(missKey, reached, time.Now())
 	return m, reached
 }
 

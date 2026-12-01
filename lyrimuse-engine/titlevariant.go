@@ -46,6 +46,7 @@ func titleVariantRound(ctx context.Context, artist, title, album string, duratio
 			ne.SongURL = variantNe.SongURL
 		}
 		results = merged
+		notifyProvisionalLyrics(ctx, ne, results) // 补到新候选就一路更新,见 provisionallyrics.go
 	}
 	return ne, results
 }
