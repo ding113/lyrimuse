@@ -34,6 +34,8 @@ brew trust --cask yudaotor/lyrimuse/lyrimuse   # one-time: Homebrew asks you to 
 brew install --cask lyrimuse
 ```
 
+**เกี่ยวกับ fork นี้:** Cantilena เป็น fork ของ Lyrimuse ที่ติดตั้งและใช้งานคู่กับแอปเดิมได้ (มีชื่อ, bundle ID, การตั้งค่าและโฟลเดอร์ข้อมูลของตัวเอง) เขียนเอนจินเนื้อเพลงใหม่ โดยปรับจังหวะและหน้าตาตาม Apple Music เพิ่มแผงเครื่องเล่นในหน้าต่างเนื้อเพลง เนื้อเพลงลอยแบบใหม่ใช้เงานุ่มแทนการ์ด รวมเนื้อเพลงจากทุกแหล่งแทนการให้คะแนน และปรับเวลาเนื้อเพลงให้ตรงกับเสียงบน Mac ของคุณเอง รายละเอียดและภาพหน้าจอ (ภาษาอังกฤษ): [About this fork](README.md#about-this-fork)
+
 <img src="docs/images/hero-surfaces.jpg" alt="รูปแบบการแสดงเนื้อเพลงของ Lyrimuse — หน้าต่างเนื้อเพลงสไตล์ Apple Music แคปซูลสไตล์ Dynamic Island เนื้อเพลงแบบลอยที่ไฮไลท์ทีละคำ และเนื้อเพลงในแถบเมนู">
 <p align="center"><sub>แสดงเนื้อเพลงได้ 4 แบบ: หน้าต่างเนื้อเพลง แคปซูลสไตล์ Dynamic Island เนื้อเพลงแบบลอยที่ไฮไลท์ทีละคำ และแถบเมนู</sub></p>
 

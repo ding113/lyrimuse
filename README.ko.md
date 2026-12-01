@@ -34,6 +34,8 @@ brew trust --cask yudaotor/lyrimuse/lyrimuse   # one-time: Homebrew asks you to 
 brew install --cask lyrimuse
 ```
 
+**이 포크에 대해:** Cantilena는 Lyrimuse의 포크로, 원래 앱과 나란히 설치해 함께 쓸 수 있습니다(이름, 번들 ID, 설정과 데이터 폴더가 따로). 가사 엔진을 새로 만들어 타이밍과 모양을 Apple Music에 맞췄고, 가사 창에 플레이어 패널을 더했으며, 플로팅 가사는 카드 대신 부드러운 그림자로 읽기 쉽게 했습니다. 가사는 점수로 고르는 대신 모든 소스에서 합치고, Mac에서 오디오에 맞춰 가사 타이밍을 보정합니다. 자세한 내용과 스크린샷(영어): [About this fork](README.md#about-this-fork)
+
 <img src="docs/images/hero-surfaces.ko.jpg" alt="Lyrimuse의 가사 표시 방식: Apple Music 스타일 가사 윈도우, 다이내믹 아일랜드 스타일 캡슐, 단어별 하이라이트가 적용된 플로팅 가사, 메뉴 막대 가사">
 <p align="center"><sub>가사를 보여 주는 네 가지 방식: 가사 윈도우, 다이내믹 아일랜드 스타일 캡슐, 단어별 하이라이트가 적용된 플로팅 가사, 메뉴 막대</sub></p>
 

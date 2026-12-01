@@ -34,6 +34,8 @@ brew trust --cask yudaotor/lyrimuse/lyrimuse   # 只需一次：Homebrew 要求�
 brew install --cask lyrimuse
 ```
 
+**關於本分支：** Cantilena 是 Lyrimuse 的分支版本，可以和原版並存（名稱、bundle ID、設定和資料夾都各自獨立）。它重寫了歌詞引擎，時序和觀感照 Apple Music 調校；歌詞視窗加回了左側的播放器欄；懸浮歌詞去掉卡片，改用柔和的彌散陰影；歌詞不再打分挑選，而是從所有來源合成；還能在本機依音訊校正歌詞時間。詳情和截圖見 [About this fork](README.md#about-this-fork)（英文）或[關於本分支](README.zh-CN.md#关于本分支)（簡體中文）。
+
 <img src="docs/images/hero-surfaces.zh-Hant.jpg" alt="Lyrimuse 歌詞顯示形態——歌詞視窗、動態島膠囊、桌面浮動歌詞（逐字填色）、選單列歌詞">
 <p align="center"><sub>四種顯示方式：歌詞視窗、動態島膠囊、逐字填色的桌面浮動歌詞、選單列歌詞</sub></p>
 

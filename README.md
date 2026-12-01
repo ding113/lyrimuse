@@ -34,6 +34,30 @@ brew trust --cask yudaotor/lyrimuse/lyrimuse   # one-time: Homebrew asks you to 
 brew install --cask lyrimuse
 ```
 
+## About this fork
+
+**Cantilena** is a fork of Lyrimuse that rewrites how lyrics are drawn and how they're chosen. It's a separate app with its own name, bundle ID (`io.github.ding113.cantilena`), URL scheme (`cantilena://`), settings and data folder, so it installs and runs side by side with Lyrimuse. This section lists what the fork changes; parts of the README below, including its screenshots, still show the upstream app. To try it, build this repository as in [Option C](#option-c-build-from-source): `build.sh` installs `/Applications/Cantilena.app`.
+
+<img src="docs/images/cantilena/lyrics-window.png" alt="Cantilena lyrics window: album art, title and playback controls on the left, a duet with translation and background vocals on the right, over the Metal backdrop">
+<p align="center"><sub>The lyrics window, with made-up demo lyrics and a drawn cover: player pane on the left, a duet with translation and background vocals on the right, Metal backdrop behind</sub></p>
+
+- **A new lyrics engine.** The lyrics window, floating lyrics, notch and OBS output now share one renderer: text on Core Animation layers, the window backdrop in Metal. Timing and looks were tuned against Apple Music's own lyrics view. With word-synced lyrics, a line scrolls up as soon as the previous one finishes, and the next line waits at the anchor, selected but not yet sung. Lines above the current one fade more than lines below. Long notes swell and glow, romanization fills in syllable by syllable, and interlude dots appear for gaps of 6 seconds or more.
+- **A player pane in the lyrics window.** Album art, title, progress bar, playback controls and volume, in Apple Music's proportions. You can hide the art and the controls separately, and the controls can fade out when idle.
+- **New floating lyrics.** There's no card behind the text: a soft diffuse shadow keeps it readable, and by default the shadow adjusts to what's behind it (that needs screen recording permission; without it the shadow stays fixed). ⇧⌘F shows or hides it, it snaps to the screen's vertical centre line when you drag it close, and translation, romanization and next-line sizes are set separately.
+- **Notch and OBS on the same engine.** The notch capsule draws its line and its expanded list with the shared stage. OBS output is rendered by the app and streamed to the browser source, in a floating-lyrics style (transparent) and a lyrics-window style.
+- **Lyrics merged from every source instead of scored.** The engine asks all eighteen lyrics sources and merges them in a fixed order: Apple Music, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou, Musixmatch, then the rest. That order applies to the text, the line, word and syllable timing (a new syllable layer for Latin-script lyrics), romanization, singers and background vocals. Background vocals written in brackets are split off the main line, and each line can take its background vocals from a different source. Translations prefer NetEase Cloud Music, then QQ Music, then Apple Music; a translation that spans two lines is split at a comma, and other commas become spaces. Picking and ordering sources in Settings is gone.
+- **Audio alignment on your Mac.** With system audio recording permission, the app listens to the first few lines of a song, corrects that song's lyrics offset and remembers it for next time. Computing full word-by-word timing from the audio is optional and off by default. The audio is analysed in memory; only the timing results are saved.
+- **A backdrop that follows the music.** Optionally, the lyrics window backdrop pulses with the bass of whatever is playing.
+- **Settings backup includes the Apple Music sign-in.** An exported settings file now carries your Apple Music login, so importing it on another Mac doesn't need a new sign-in. Like the other account credentials in that file, it's stored in plain text.
+
+<img src="docs/images/cantilena/am-details.png" alt="Close-ups of the lyrics window: a selected line waiting to be sung, a long note glowing, romanization filled syllable by syllable, interlude dots">
+<p align="center"><sub>Top left: the next line waits, selected but not yet sung, and lines above fade more than lines below. Top right: a long note swells and glows. Bottom left: romanization filled syllable by syllable. Bottom right: interlude dots</sub></p>
+
+<img src="docs/images/cantilena/floating-lyrics.png" alt="Floating lyrics with a diffuse shadow over a dark editor, a white document and a landscape">
+<p align="center"><sub>Floating lyrics over dark, light and photo-like backgrounds (all drawn for this screenshot)</sub></p>
+
+Design notes, measurements and progress for each change, in Chinese: [docs/research/lyrics-rewrite](docs/research/lyrics-rewrite/README.md).
+
 <img src="docs/images/hero-surfaces.jpg" alt="Lyrimuse lyrics surfaces — Apple-Music-style lyrics window, Dynamic-Island-style capsule, floating overlay with word-by-word highlight, menu-bar lyrics">
 <p align="center"><sub>Four ways to show lyrics: the Lyrics Window, the Dynamic-Island-style capsule, the floating overlay with word-by-word highlight, and the menu bar</sub></p>
 

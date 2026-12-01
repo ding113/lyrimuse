@@ -34,6 +34,8 @@ brew trust --cask yudaotor/lyrimuse/lyrimuse   # one-time: Homebrew asks you to 
 brew install --cask lyrimuse
 ```
 
+**Sobre este fork:** Cantilena es un fork de Lyrimuse y se puede instalar y usar junto a él (con su propio nombre, identificador de paquete, ajustes y carpeta de datos). Reescribe el motor de letras, con tiempos y aspecto ajustados según Apple Music; añade un panel de reproductor a la ventana de letras y unas nuevas letras flotantes con una sombra difusa en lugar de tarjeta; combina las letras de todas las fuentes en vez de puntuarlas, y alinea las letras con el audio en tu propio Mac. Detalles y capturas (en inglés): [About this fork](README.md#about-this-fork).
+
 <img src="docs/images/hero-surfaces.es.jpg" alt="Formas de mostrar la letra en Lyrimuse: ventana de letra al estilo Apple Music, cápsula al estilo Dynamic Island, letra flotante con resaltado palabra por palabra y letra en la barra de menús">
 <p align="center"><sub>Cuatro formas de mostrar la letra: la ventana de letra, la cápsula al estilo Dynamic Island, la letra flotante con resaltado palabra por palabra y la barra de menús</sub></p>
 

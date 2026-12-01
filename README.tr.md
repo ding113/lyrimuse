@@ -34,6 +34,8 @@ brew trust --cask yudaotor/lyrimuse/lyrimuse   # one-time: Homebrew asks you to 
 brew install --cask lyrimuse
 ```
 
+**Bu fork hakkında:** Cantilena, Lyrimuse'un bir fork'udur ve onunla yan yana kurulup kullanılabilir (kendi adı, paket kimliği, ayarları ve veri klasörü vardır). Şarkı sözü motorunu baştan yazar; zamanlama ve görünüm Apple Music'e göre ayarlanmıştır. Şarkı sözü penceresine bir oynatıcı bölmesi ekler, yüzen şarkı sözlerinde kart yerine yumuşak bir gölge kullanır, sözleri puanlamak yerine tüm kaynaklardan birleştirir ve zamanlamayı Mac'inizde sese göre hizalar. Ayrıntılar ve ekran görüntüleri (İngilizce): [About this fork](README.md#about-this-fork).
+
 <img src="docs/images/hero-surfaces.jpg" alt="Lyrimuse şarkı sözü görünümleri — Apple Music tarzı şarkı sözü penceresi, Dynamic Island tarzı kapsül, kelime kelime vurgulu yüzen şarkı sözleri, menü çubuğu sözleri">
 <p align="center"><sub>Şarkı sözlerini göstermenin dört yolu: Şarkı Sözü Penceresi, Dynamic Island tarzı kapsül, kelime kelime vurgulu yüzen şarkı sözleri ve menü çubuğu</sub></p>
 

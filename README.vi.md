@@ -34,6 +34,8 @@ brew trust --cask yudaotor/lyrimuse/lyrimuse   # one-time: Homebrew asks you to 
 brew install --cask lyrimuse
 ```
 
+**Về bản fork này:** Cantilena là một bản fork của Lyrimuse, cài và chạy song song được với ứng dụng gốc (tên, bundle ID, cài đặt và thư mục dữ liệu riêng). Bản này viết lại bộ máy lời bài hát, với nhịp và giao diện chỉnh theo Apple Music; thêm khung trình phát vào cửa sổ lời bài hát; lời bài hát nổi dùng bóng mờ mềm thay cho thẻ nền; gộp lời từ mọi nguồn thay vì chấm điểm; và căn thời gian lời theo âm thanh ngay trên máy Mac. Chi tiết và ảnh chụp màn hình (tiếng Anh): [About this fork](README.md#about-this-fork).
+
 <img src="docs/images/hero-surfaces.jpg" alt="Các cách hiển thị lời của Lyrimuse — cửa sổ lời kiểu Apple Music, khung kiểu Dynamic Island, lời nổi tô sáng theo từng chữ, lời trên thanh menu">
 <p align="center"><sub>Bốn cách hiển thị lời: Cửa sổ lời, khung kiểu Dynamic Island, lời nổi tô sáng theo từng chữ và thanh menu</sub></p>
 
