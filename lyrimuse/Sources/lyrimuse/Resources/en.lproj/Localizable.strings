@@ -1498,6 +1498,7 @@
 "按住 ⌘ 拖移此图标，可将其移到菜单栏中的任意位置" = "Hold ⌘ and drag this icon to move it anywhere in the menu bar";
 "按住歌词即可拖动，靠近屏幕中线会自动居中" = "Hold the lyrics to drag them; near the screen's centre line they snap to the centre";
 "按你写的模板，以纯文本推送" = "Uses your template, sent as plain text";
+"按原名「%@」匹配" = "Matched by original title “%@”";
 "按悬浮歌词背后画面的亮暗和花哨程度实时调整阴影：暗而平的背景上减轻，亮或花的背景上加强，「阴影」那一档照样生效。需要屏幕录制权限：只读悬浮歌词背后那一小块，在内存里算亮度，不保存、不上传；开着时系统可能显示录屏指示" = "Adjusts the shadow in real time to how bright and busy the picture behind the floating lyrics is: lighter on dark, plain backgrounds, stronger on bright or busy ones. Your Shadow choice still applies on top. Needs Screen Recording permission: only the small area behind the floating lyrics is read, and its brightness is worked out in memory, never saved or uploaded. While it’s on, macOS may show its screen recording indicator";
 "按播放器报的时长没有可用候选，这一份是不看时长搜到的：可能是其他版本，也可能是播放器报的时长有误" = "No usable result matched the length the player reports, so this one was found without it: it may be another version, or the player’s length may be wrong";
 "按播放器放出的声音校正歌词时间" = "Corrects lyric timing using the sound the player is actually playing";
@@ -1993,6 +1994,7 @@
 "标点、空格写法不同" = "punctuation and spacing differ";
 "标题" = "Title";
 "标题反查：Apple 原产地商店" = "Title lookup: Apple home storefront";
+"标题反查：Apple 曲库原名" = "Title lookup: original title in Apple’s catalog";
 "标题反查：专辑曲目表" = "Title lookup: album track list";
 "标题反查：去除歌名中的英文" = "Title lookup: English part dropped";
 "标题反查：按歌词搜" = "Title lookup: lyric search";

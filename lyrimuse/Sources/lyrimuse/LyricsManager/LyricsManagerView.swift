@@ -3981,6 +3981,12 @@ struct LyricsManagerView: View {
                                   text: String(format: L10n.plural("解析时 %1$@ 个源应答，选用「%2$@」", count: summary.sourcesRespondedCount),
                                                "\(summary.sourcesRespondedCount)", sourceDisplayName(summary.lyricsSource)))
             }
+            // 播放器报的是 Apple 给的英文译名,这份词是按 Apple 曲库里的原名搜到的(引擎的 lyrics_original_title,06 章 §15)。
+            // 手动改过的歌词不是自动匹配来的,不说。
+            if summary.hasLyrics, !summary.isManual, !summary.originalTitle.isEmpty {
+                LyricsManagerFact(icon: "character.book.closed",
+                                  text: String(format: L10n.t("按原名「%@」匹配"), summary.originalTitle))
+            }
             // 音频对齐记下的:开头几句测出的整体偏移(下次播放直接沿用)、还没凑够的逐字结果。
             if summary.hasLyrics, !summary.isInstrumental {
                 let audio = AudioAlignmentService.shared.records(forEntryKey: summary.key)

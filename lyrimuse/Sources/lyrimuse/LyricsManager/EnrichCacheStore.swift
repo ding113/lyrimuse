@@ -160,6 +160,9 @@ public final class EnrichCacheStore: ObservableObject {
         let looseKey: String
         /// 条目上的实体 id(`song`),没有为空。同曲写法计数(`songVersionCounts`)按它数。
         let songID: String
+        /// 播放器报的歌名是 Apple 给的英文译名、这份歌词是按 Apple 曲库里的原名搜到的时候,引擎记下的原名
+        /// (`lyrics_original_title`,引擎 localizedtitle.go);没有为空。详情页事实行显示「按原名「…」匹配」。
+        let originalTitle: String
 
         init(
             key: String,
@@ -200,7 +203,8 @@ public final class EnrichCacheStore: ObservableObject {
             searchTitleLower: String,
             searchAlbumLower: String,
             reportedNames: [SongVersions.ReportedName] = [],
-            songID: String = ""
+            songID: String = "",
+            originalTitle: String = ""
         ) {
             self.key = key
             self.artist = artist
@@ -242,6 +246,7 @@ public final class EnrichCacheStore: ObservableObject {
             self.reportedNames = reportedNames
             self.looseKey = EnrichCacheKeys.looseKey(key)
             self.songID = songID
+            self.originalTitle = originalTitle
         }
 
         /// 只给排序/筛选归并用(normPrimaryArtist、EnrichCacheStore.artistMap→distinctArtists→筛选下拉),
@@ -1264,7 +1269,8 @@ public final class EnrichCacheStore: ObservableObject {
             searchTitleLower: parts.title.lowercased(),
             searchAlbumLower: displayAlbum.lowercased(),
             reportedNames: SongVersions.reportedNames(entry: entry),
-            songID: entry["song"] as? String ?? ""
+            songID: entry["song"] as? String ?? "",
+            originalTitle: (entry["lyrics_original_title"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
         )
     }
 

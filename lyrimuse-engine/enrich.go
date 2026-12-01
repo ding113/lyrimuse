@@ -310,6 +310,11 @@ type enrichEntry struct {
 	// 交给各歌词源去搜、去挑候选的歌名(lyricSearchTitle),只在跟 key 里的歌名不同时记:播放器报的歌名带编号这类括号,
 	// key 剥掉了。后台补搜、重打分、手动重新匹配、手动搜索手上只有 key,读它把编号带回去(见 lyricSearchTitleOrStored)。
 	LyricsSearchTitle string `json:"lyrics_search_title,omitempty"`
+	// LyricsOriginalTitle / LyricsOriginalArtist:播放器报的歌名是 Apple 给的英文译名、这份歌词是按 Apple 曲库里的原名搜到的时候,
+	// 记下原名(署名只在原名那边跟本地写法不同时记),见 localizedtitle.go。歌词管理显示「按原名「…」匹配」,重搜时首轮之前直接
+	// 按它问(localizedOriginalPreRound)。原名是这首歌的事实,之后哪一轮没走到这一路也不抹。
+	LyricsOriginalTitle  string `json:"lyrics_original_title,omitempty"`
+	LyricsOriginalArtist string `json:"lyrics_original_artist,omitempty"`
 	// 最近一轮歌词评估按哪个 videoId 问了 Kaset 自家那个源(lyricfind 按 videoId 取那一版,MV 换成配对的音轨版本,见
 	// kasetNativeLyricsVideoID)。跟这首现在该问的对不上就带着 videoId 重搜一次,见 kasetLyricsWorthRecheck。
 	LyricsNativeVideoID string `json:"lyrics_native_video_id,omitempty"`
@@ -2338,6 +2343,7 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 		e.LyricsSongwriters = sw
 	}
 	recordISRCs(&e, recordingISRCsFromScored(sourceISRC, scored, durationSecs, title, album))
+	e.noteLyricsOriginalName(scored)
 	upgraded := autoLyricsUpgradeAppliesFor(e, key, scored, al, durationSecs, opts.manual)
 	path := lyricsDecisionPathUpgrade
 	if firstFill {
@@ -2776,6 +2782,7 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 			e.LyricsSongwriters = sw
 		}
 		recordISRCs(&e, recordingISRCsFromScored(sourceISRC, scored, durationSecs, title, album))
+		e.noteLyricsOriginalName(scored)
 	}
 	// 有源被跳过(熔断冷却 / 后台暂停)的一轮只算这一版规则下的阶段性结论:照常重选,但不把打分
 	// 版本标成已追平,needsLyricsRescore 与全量扫库之后还会再选中它。
@@ -3875,6 +3882,7 @@ func resolveTrackEnrichment(ctx context.Context, artist, title, album string, du
 	e.LyricsListedAlbum = listedAlbum
 	e.LyricsSourcesEnabled = round.enabledSources()
 	recordISRCs(&e, recordingISRCsFromScored(lyricSourceISRC(ctx, artist, title, searchAlbum), scored, durationSecs, title, album))
+	e.noteLyricsOriginalName(scored)
 	e.LyricsNativeVideoID = kasetNativeLyricsVideoID(ctx, round, scored)
 	// 各源近况统计照记(这一轮的判决只在内存里,胜者是聚合的正文来源);判决不再写进条目,也不再写判决流水。
 	noteLyricSourceDecision(decision)
@@ -4425,6 +4433,8 @@ type scoredLyricCandidateResult struct {
 	// 只透传、不参与打分 —— 同 Title/Artist/Album,见 decision.go 头注那条"只写不读"铁律。
 	RetryMethod  string `json:"retry_method,omitempty"`
 	RetriedTitle string `json:"retried_title,omitempty"`
+	// RetriedArtist:按原名那一轮(RetryMethod 是 title-from-apple-localized)拿去问的署名,跟本地写法不同时才有,见 localizedtitle.go。
+	RetriedArtist string `json:"retried_artist,omitempty"`
 	// Instrumental 标记这不是一条真正的歌词候选,是"lrclib 明确说这首歌是纯音乐"这个
 	// 信号本身,借这个结构体的 Score:-1(pickLyricCandidate/priority 模式都会跳过负分)
 	// 混进 scored 列表里"搭车"传出去,不需要为了传这一个 bool 单独改
@@ -4492,6 +4502,12 @@ func scoredLyricCandidates(ctx context.Context, artist, title, album string, dur
 func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album string, durationSecs float64, onUpdate lyricSearchUpdateFunc) (neteaseInfo, []scoredLyricCandidateResult) {
 	// 同一次解析里被总截止掐掉过的源,补缺席的轮次不再为它跑(见 deadlinemiss.go)。重入时沿用外层那一份。
 	ctx = withLyricDeadlineMisses(ctx)
+	// 播放器报的是 Apple 给的英文译名、原名已经知道(上次按原名配上过,或同一歌手别的歌按原名配上过、这一首也查到了原名)时,
+	// 先按原名整个重入一次,救回来就不再拿译名白问一轮全源;救不回来照常往下走,标题反查不再找原名。见 localizedtitle.go。
+	ctx, preNe, preResults, preOK := localizedOriginalPreRound(ctx, artist, title, album, durationSecs, onUpdate)
+	if preOK {
+		return preNe, preResults
+	}
 	ne, results := fetchScoredLyricCandidatesStreaming(ctx, artist, title, album, durationSecs, onUpdate)
 	// 播放器自己说这一条是纯音乐时不再换身份重搜:搜回来的词一条都不能用(lyricCandidateUsable)。手动搜索照常搜,那是用户要看候选。
 	if playerSaysInstrumental(results) && !manualLyricSearch(ctx) {
@@ -4606,6 +4622,8 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 			identitiesFrom(storefrontIdentities, lyricQueryOriginAppleStorefront),
 			identitiesFrom(titleSearchIdentities, lyricQueryOriginAppleTitle),
 			retryIdentities)
+		// 标题反查里找原名那一路(localizedtitle.go)要看这批候选:有没有别的源报了中日韩文字的歌名 / 歌手、有没有能用的。
+		ctx = withLocalizedCandidateHints(ctx, results)
 		if rescue {
 			isrc := trustedRecordingISRC(ctx, artist, title, album, durationSecs, results)
 			titleSpec = startTitleReverseSpec(ctx, artist, title, album, durationSecs, lyricSamplesForStorefront(results),
@@ -4822,6 +4840,7 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 		// artist 字段(neteaseAlbumIDByName 里 artistMatches 校验用的正是这个字段)时,换算出的别名反而是网易云用不上的
 		// 写法,专辑 / 歌手反查两条兜底会全部落空。原串和别名哪个是网易云索引用的写法不能预先假定,只能都试、留误差更小的那个。
 		// 反查那一步见 titleReverseLookup;救急时它已经跟别名轮同时提前跑过(titleSpec),样本没变就直接用。
+		ctx = withLocalizedCandidateHints(ctx, results) // 同别名轮那一处,按眼下这批候选重挂
 		samples := lyricSamplesForStorefront(results)
 		isrc := trustedRecordingISRC(ctx, artist, title, album, durationSecs, results)
 		chinese := titleReverseSungInChinese(results, isrc)
@@ -4837,6 +4856,8 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 			// retryMethod 的两个取值跟 lyricQueryReasonTitleAlbum / lyricQueryReasonTitleSearch
 			// 逐字相同(常量就是照它定的),直接当来路用。
 			titleCtx := withLyricQueryReason(ctx, retryMethod)
+			// 按原名那一路(title-from-apple-localized)顺带挂上找原名时拿到的 ISRC,能按 ISRC 直取的源直接取这一条录音。
+			titleCtx = localizedRoundISRC(titleCtx, retryMethod, artist, title, album)
 			var altNe neteaseInfo
 			var altResults []scoredLyricCandidateResult
 			if spec != nil && spec.fetched {
@@ -4856,6 +4877,9 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 			for i := range altResults {
 				altResults[i].RetryMethod = retryMethod
 				altResults[i].RetriedTitle = correctedTitle
+				if retryMethod == lyricQueryReasonTitleLocalized {
+					altResults[i].RetriedArtist = localizedArtistIfDifferent(artist, titleArtist)
+				}
 			}
 			merged := mergeLyricCandidateRounds(artist, title, album, durationSecs, results, altResults)
 			// **无条件采纳 merged**,不要加"usable 源数有提升才采纳"这道判据。merged 是
@@ -4882,6 +4906,10 @@ func scoredLyricCandidatesStreaming(ctx context.Context, artist, title, album st
 			if retryMethod == lyricQueryReasonTitleStorefront {
 				// 原产地曲名是按录音 ISRC 查出来的、那边的署名跟本地写法不同时,还缺着的源再拿原产地署名问一轮,见 titleReverseOriginArtistRound。
 				ne, results = titleReverseOriginArtistRound(ctx, artist, title, album, durationSecs, samples, correctedTitle, ne, results, onUpdate)
+			}
+			if retryMethod == lyricQueryReasonTitleLocalized {
+				// 按原名配上了(有被认可的候选)才记进学习表,下次重搜、同一歌手的别的歌首轮之前直接按原名问。
+				confirmLocalizedOriginalFromMemo(artist, title, album, results)
 			}
 		}
 	} else {

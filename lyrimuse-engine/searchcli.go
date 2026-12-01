@@ -86,6 +86,9 @@ func runSearchLyricsCLI(args []string) {
 		// 只会让每次开弹窗都重打两次 iTunes(就这么漏过一次,靠"缓存文件压根没生成"
 		// 才发现)。见 appleStorefrontCanonicalTitle。
 		loadAppleStorefrontTitleCache(cacheFilePath(clientName + "-apple-storefront-title-cache.json"))
+		// 同理,英文译名 → 原名的学习表也要读:不读的话弹窗里拿英文歌名搜,常驻实例早就学到的原名用不上,又要从头问一遍 Apple
+		// (见 localizedtitle.go)。这里按原名配上的也照样记回去(读回盘上那份合并后再写)。
+		loadLocalizedTitles(localizedTitlesFilePath())
 		// 同理,QQ 音乐歌手搜索建议那份缓存也要读——retryArtistIdentities/
 		// resolveGenericArtistCanonicalName 都会用到,不读的话每次开弹窗都要重新打一次
 		// QQ smartbox。

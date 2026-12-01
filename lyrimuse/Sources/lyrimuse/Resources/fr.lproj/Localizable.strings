@@ -1498,6 +1498,7 @@
 "按住 ⌘ 拖移此图标，可将其移到菜单栏中的任意位置" = "Maintenez ⌘ et faites glisser cette icône pour la placer n’importe où dans la barre des menus";
 "按住歌词即可拖动，靠近屏幕中线会自动居中" = "Maintenez les paroles pour les déplacer ; près de l'axe central de l'écran, elles se centrent toutes seules";
 "按你写的模板，以纯文本推送" = "Utilise votre modèle, envoyé en texte brut";
+"按原名「%@」匹配" = "Trouvé par le titre original « %@ »";
 "按悬浮歌词背后画面的亮暗和花哨程度实时调整阴影：暗而平的背景上减轻，亮或花的背景上加强，「阴影」那一档照样生效。需要屏幕录制权限：只读悬浮歌词背后那一小块，在内存里算亮度，不保存、不上传；开着时系统可能显示录屏指示" = "Ajuste l’ombre en temps réel selon la clarté et la complexité de l’image derrière les paroles flottantes : plus légère sur un fond sombre et uni, plus forte sur un fond clair ou chargé. Votre choix d’Ombre s’applique toujours par-dessus. Nécessite l’autorisation d’enregistrement de l’écran : seule la petite zone derrière les paroles flottantes est lue, et sa luminosité est calculée en mémoire, sans être enregistrée ni envoyée. Tant que l’option est activée, macOS peut afficher son indicateur d’enregistrement de l’écran";
 "按播放器报的时长没有可用候选，这一份是不看时长搜到的：可能是其他版本，也可能是播放器报的时长有误" = "Aucun résultat utilisable ne correspondait à la durée indiquée par le lecteur, celui-ci a donc été trouvé sans en tenir compte : autre version possible, ou durée du lecteur erronée";
 "按播放器放出的声音校正歌词时间" = "Corrige le minutage des paroles d’après le son réellement joué par le lecteur";
@@ -1993,6 +1994,7 @@
 "标点、空格写法不同" = "ponctuation et espaces différents";
 "标题" = "Titre";
 "标题反查：Apple 原产地商店" = "Recherche par titre : boutique Apple d’origine";
+"标题反查：Apple 曲库原名" = "Recherche par titre : titre original du catalogue Apple";
 "标题反查：专辑曲目表" = "Recherche par titre : liste des pistes de l’album";
 "标题反查：去除歌名中的英文" = "Recherche par titre : partie anglaise retirée";
 "标题反查：按歌词搜" = "Recherche par titre : recherche par paroles";

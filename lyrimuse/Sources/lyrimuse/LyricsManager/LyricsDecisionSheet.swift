@@ -124,6 +124,8 @@ struct LyricsDecisionSheet: View {
         case "title-bilingual": return L10n.t("标题反查：去除歌名中的英文")
         case "title-variant": return L10n.t("曲名变体：补查未应答的源")
         case "isrc-from-applemusic": return L10n.t("按 ISRC 补查未应答的源")
+        // 播放器报的是 Apple 给的英文译名,按 Apple 曲库里这一条的原名问(引擎 localizedtitle.go)。
+        case "title-from-apple-localized": return L10n.t("标题反查：Apple 曲库原名")
         default: return reason ?? ""
         }
     }

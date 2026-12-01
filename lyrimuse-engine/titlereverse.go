@@ -8,7 +8,8 @@ import (
 	"unicode"
 )
 
-// titleReverseLookup:标题反查轮的「查出更正后的曲名」这一步 —— 同专辑曲目表、歌手泛搜、Apple 原产地商店三路反查,
+// titleReverseLookup:标题反查轮的「查出更正后的曲名」这一步 —— Apple 曲库原名(本地歌名是 Apple 给的英文译名时,最先问,
+// 见 localizedtitle.go)、同专辑曲目表、歌手泛搜、Apple 原产地商店几路反查,
 // 挑出更正后的曲名、来路(retryMethod,同时是查询原因)和用哪个署名去查。都没查到返回空。samples 是
 // lyricSamplesForStorefront(results),原产地商店那一路拿它核对是不是同一首;isrc 是这条录音的 ISRC
 // (trustedRecordingISRC),区服遍历给不出原产地曲名时拿它查;chinese 是「这首是中文歌」的线索(titleReverseSungInChinese),
@@ -25,6 +26,16 @@ func titleReverseLookup(ctx context.Context, artist, title, album string, durati
 	if part := bilingualTitleHanPart(artist, title); part != "" {
 		log.Printf("lyrics: title-reverse-lookup: bilingual title %q -> corrected=%q", title, part)
 		return part, lyricQueryReasonTitleBilingual, artist
+	}
+	// 播放器报的是 Apple 给的英文译名:按 Apple 曲库里这一条(译名、歌手、时长都对上)的原名问,证据是曲目 id / ISRC 级的,
+	// 比下面几路按时长猜的硬;查到了下面几路(网易云两路、区服遍历、按歌词搜)都不再跑。见 localizedtitle.go。
+	if orig, ok := titleReverseLocalized(ctx, artist, title, album, durationSecs, samples, isrc, chinese); ok {
+		queryArtist := artist
+		if orig.Artist != "" {
+			queryArtist = orig.Artist
+		}
+		log.Printf("lyrics: title-reverse-lookup: Apple localized title %q -> corrected=%q artist=%q (%s)", title, orig.Title, queryArtist, orig.Via)
+		return orig.Title, lyricQueryReasonTitleLocalized, queryArtist
 	}
 	titleArtists := titleReverseArtists(ctx, artist)
 	// 两条反查都跑、比谁的时长误差更小 —— **不是**"哪个先成功就用哪个"。两条各自都有
@@ -397,7 +408,8 @@ func startTitleReverseSpec(ctx context.Context, artist, title, album string, dur
 		defer close(s.done)
 		s.corrected, s.method, s.artist = titleReverseLookup(c, artist, title, album, durationSecs, samples, isrc, chinese)
 		if s.corrected != "" && normLoose(s.corrected) != normLoose(title) {
-			s.ne, s.results = fetchScoredLyricCandidatesStreaming(withLyricQueryReason(c, s.method), s.artist, s.corrected, album, durationSecs, nil)
+			rc := localizedRoundISRC(withLyricQueryReason(c, s.method), s.method, artist, title, album)
+			s.ne, s.results = fetchScoredLyricCandidatesStreaming(rc, s.artist, s.corrected, album, durationSecs, nil)
 			s.fetched = c.Err() == nil
 		}
 	}()

@@ -110,6 +110,11 @@ func TestMain(m *testing.M) {
 	// 要测它们的用例自己换(stubCatalogNameSources)。
 	catalogAppleTitleAliases = func(context.Context, string, string, float64) ([]string, error) { return nil, nil }
 	catalogYTMusicAliases = func(context.Context, string, string, float64) ([]string, error) { return nil, nil }
+	// 播放器报 Apple 英文译名时找原名(localizedtitle.go)会联网;单测一律当作「没问成」(不记结论),要测的用例自己换回
+	// fetchLocalizedOriginal(withLocalizedLive)。
+	localizedAppleFetch = func(context.Context, string, string, string, float64, string) (localizedOriginal, bool) {
+		return localizedOriginal{}, false
+	}
 	// amll 的索引会读配置目录、在后台联网下载;单测一律当作没有索引,要测的用例自己换(setSharedAMLLIndexStore)。
 	setSharedAMLLIndexStore(newAMLLIndexStore("", time.Now))
 	// 本机播放器数据里按歌名记着的封面(KKBOX 缓存、网易云曲库):单测一律当作没有,要测的用例自己换。

@@ -57,6 +57,8 @@ const (
 	lyricQueryReasonTitleVariant = "title-variant"
 	// 按 ISRC 补取:还缺着的、能按 ISRC 直取的源拿 Apple Music 候选报的 ISRC 直取,见 isrcretry.go。
 	lyricQueryReasonISRC = "isrc-from-applemusic"
+	// 标题反查 / 首轮之前:播放器报的是 Apple 给的英文译名,按 Apple 曲库里这一条的原名问,见 localizedtitle.go。
+	lyricQueryReasonTitleLocalized = "title-from-apple-localized"
 )
 
 // lyricQueryOrigin* 是别名轮 / 首歌手变体轮里**这个名字从哪来**,跟 lyricQueryReason(这一轮为什么跑)是两回事:
@@ -110,6 +112,7 @@ func lyricQueryReasons() []string {
 		lyricQueryReasonTitleBilingual,
 		lyricQueryReasonTitleVariant,
 		lyricQueryReasonISRC,
+		lyricQueryReasonTitleLocalized,
 	}
 }
 

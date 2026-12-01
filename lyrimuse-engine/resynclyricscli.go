@@ -58,6 +58,7 @@ func runResyncLyricsCLI(args []string) {
 	loadMBPrimaryNameCache(cacheFilePath(clientName + "-artist-primary-cache.json"))
 	loadAppleCatalogCache(filepath.Join(cfgDir, clientName+"-apple-catalog-cache.json"))
 	loadAppleStorefrontArtistCache(cacheFilePath(clientName + "-apple-storefront-artist-cache.json"))
+	loadLocalizedTitles(localizedTitlesFilePath())
 	loadQQArtistNameCache(cacheFilePath(clientName + "-qq-artist-name-cache.json"))
 
 	if *apply && !ensureExclusiveForMaintenance(cfgDir) {
@@ -177,6 +178,7 @@ func runResyncLyrics(keys []string, apply bool) int {
 			cur.LyricsSongwriters = sw
 		}
 		recordISRCs(&cur, recordingISRCsFromScored("", scored, duration, title, album))
+		cur.noteLyricsOriginalName(scored)
 		// 判决不再写进条目(lyrics_decision / lyrics_decision_applied 退役);出处记进 lyrics_aggregation。
 		logLyricsAggregation(lyricsDecisionPathRescore, artist, title, album, scored, al, false, "applied", plan.changed())
 		cur = applyResync(cur, picked, plan, songLanguage, preparedRoma)

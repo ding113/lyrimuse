@@ -1425,6 +1425,7 @@
 "按住 ⌘ 拖移此图标，可将其移到菜单栏中的任意位置" = "Giữ ⌘ và kéo biểu tượng này để di chuyển đến bất kỳ vị trí nào trên thanh menu";
 "按住歌词即可拖动，靠近屏幕中线会自动居中" = "Nhấn giữ lời để kéo; khi gần đường giữa màn hình sẽ tự căn giữa";
 "按你写的模板，以纯文本推送" = "Theo mẫu của bạn, gửi dạng văn bản thuần túy";
+"按原名「%@」匹配" = "Đã khớp theo tên gốc “%@”";
 "按悬浮歌词背后画面的亮暗和花哨程度实时调整阴影：暗而平的背景上减轻，亮或花的背景上加强，「阴影」那一档照样生效。需要屏幕录制权限：只读悬浮歌词背后那一小块，在内存里算亮度，不保存、不上传；开着时系统可能显示录屏指示" = "Điều chỉnh bóng đổ theo thời gian thực dựa trên độ sáng và độ rối của hình phía sau lời nổi: nhẹ hơn trên nền tối và trơn, đậm hơn trên nền sáng hoặc rối. Mức Bóng đổ bạn chọn vẫn được áp dụng thêm. Cần quyền ghi màn hình: chỉ đọc vùng nhỏ phía sau lời nổi, độ sáng được tính trong bộ nhớ, không lưu và không tải lên. Khi bật, macOS có thể hiện biểu tượng ghi màn hình";
 "按播放器报的时长没有可用候选，这一份是不看时长搜到的：可能是其他版本，也可能是播放器报的时长有误" = "Không có kết quả dùng được khớp với thời lượng trình phát báo, nên bản này được tìm mà không xét thời lượng: có thể là phiên bản khác, hoặc thời lượng trình phát báo bị sai";
 "按播放器放出的声音校正歌词时间" = "Hiệu chỉnh thời gian lời bài hát theo âm thanh trình phát đang phát";
@@ -1912,6 +1913,7 @@
 "标点、空格写法不同" = "khác dấu câu và khoảng trắng";
 "标题" = "Tiêu đề";
 "标题反查：Apple 原产地商店" = "Tra tên bài: cửa hàng Apple gốc";
+"标题反查：Apple 曲库原名" = "Tra tên bài: tên gốc trong danh mục Apple";
 "标题反查：专辑曲目表" = "Tra tên bài: danh sách bài của album";
 "标题反查：去除歌名中的英文" = "Tra tên bài: bỏ phần tiếng Anh trong tên bài";
 "标题反查：按歌词搜" = "Tra tên bài: tìm theo lời";

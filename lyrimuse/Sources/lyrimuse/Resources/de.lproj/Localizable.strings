@@ -1498,6 +1498,7 @@
 "按住 ⌘ 拖移此图标，可将其移到菜单栏中的任意位置" = "Halte ⌘ gedrückt und ziehe dieses Symbol an eine beliebige Stelle in der Menüleiste";
 "按住歌词即可拖动，靠近屏幕中线会自动居中" = "Text gedrückt halten zum Verschieben; nahe der Bildschirmmitte rastet er mittig ein";
 "按你写的模板，以纯文本推送" = "Nutzt deine Vorlage, als reiner Text gesendet";
+"按原名「%@」匹配" = "Über den Originaltitel „%@“ zugeordnet";
 "按悬浮歌词背后画面的亮暗和花哨程度实时调整阴影：暗而平的背景上减轻，亮或花的背景上加强，「阴影」那一档照样生效。需要屏幕录制权限：只读悬浮歌词背后那一小块，在内存里算亮度，不保存、不上传；开着时系统可能显示录屏指示" = "Passt den Schatten laufend daran an, wie hell und unruhig das Bild hinter dem schwebenden Text ist: schwächer auf dunklem, ruhigem Hintergrund, stärker auf hellem oder unruhigem. Deine Wahl unter „Schatten“ gilt weiterhin zusätzlich. Benötigt die Erlaubnis zur Bildschirmaufnahme: Gelesen wird nur der kleine Bereich hinter dem schwebenden Text, die Helligkeit wird im Arbeitsspeicher berechnet und nie gespeichert oder hochgeladen. Solange die Option aktiv ist, zeigt macOS eventuell seine Anzeige für Bildschirmaufnahmen";
 "按播放器报的时长没有可用候选，这一份是不看时长搜到的：可能是其他版本，也可能是播放器报的时长有误" = "Zur vom Player gemeldeten Länge gab es keinen brauchbaren Treffer, dieser wurde ohne Länge gefunden: vielleicht eine andere Version, oder die Länge des Players stimmt nicht";
 "按播放器放出的声音校正歌词时间" = "Korrigiert das Liedtext-Timing anhand des Tons, den der Player tatsächlich abspielt";
@@ -1993,6 +1994,7 @@
 "标点、空格写法不同" = "Satzzeichen und Leerzeichen weichen ab";
 "标题" = "Titel";
 "标题反查：Apple 原产地商店" = "Titelsuche: Apple-Store des Herkunftslands";
+"标题反查：Apple 曲库原名" = "Titelsuche: Originaltitel im Apple-Katalog";
 "标题反查：专辑曲目表" = "Titelsuche: Albumtitelliste";
 "标题反查：去除歌名中的英文" = "Titelsuche: englischer Teil entfernt";
 "标题反查：按歌词搜" = "Titelsuche: Suche nach Liedtext";

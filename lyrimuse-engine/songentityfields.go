@@ -84,6 +84,8 @@ var songEntityFieldClasses = map[string]songFieldClass{
 	"public_cover_for": songFieldVariant, "video_frame_url": songFieldVariant, "youtube_music_mv": songFieldVariant, "player_spoken": songFieldVariant,
 	"lyrics_native_video_id": songFieldVariant, "lyrics_listed_album": songFieldVariant,
 	"lyrics_search_title": songFieldVariant, "ts": songFieldVariant, "peripheral_ts": songFieldVariant,
+	// 原名是这条写法(Apple 给的英文译名)对应的原文写法,跟着写法走,不同步(localizedtitle.go)。
+	"lyrics_original_title": songFieldVariant, "lyrics_original_artist": songFieldVariant,
 	"peripheral_retry_count": songFieldVariant, "peripheral_pending": songFieldVariant, "song": songFieldVariant, "song_share": songFieldVariant, "players": songFieldVariant,
 	"reported": songFieldVariant,
 

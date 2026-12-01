@@ -1425,6 +1425,7 @@
 "按住 ⌘ 拖移此图标，可将其移到菜单栏中的任意位置" = "Bu simgeyi menü çubuğunda istediğiniz yere taşımak için ⌘ tuşunu basılı tutup sürükleyin";
 "按住歌词即可拖动，靠近屏幕中线会自动居中" = "Sürüklemek için sözlere basılı tutun; ekranın orta çizgisine yaklaşınca kendiliğinden ortalanır";
 "按你写的模板，以纯文本推送" = "Şablonunuz kullanılır, düz metin olarak gönderilir";
+"按原名「%@」匹配" = "Özgün ad “%@” ile eşleşti";
 "按悬浮歌词背后画面的亮暗和花哨程度实时调整阴影：暗而平的背景上减轻，亮或花的背景上加强，「阴影」那一档照样生效。需要屏幕录制权限：只读悬浮歌词背后那一小块，在内存里算亮度，不保存、不上传；开着时系统可能显示录屏指示" = "Gölgeyi, yüzen sözlerin arkasındaki görüntünün ne kadar açık ve karışık olduğuna göre anlık olarak ayarlar: koyu ve düz arka planlarda hafifletir, açık ya da karışık arka planlarda güçlendirir. Gölge seçiminiz yine bunun üzerine uygulanır. Ekran kaydı izni gerekir: yalnızca yüzen sözlerin arkasındaki küçük alan okunur, parlaklık bellekte hesaplanır; hiçbir şey kaydedilmez veya yüklenmez. Açıkken macOS ekran kaydı göstergesini gösterebilir";
 "按播放器报的时长没有可用候选，这一份是不看时长搜到的：可能是其他版本，也可能是播放器报的时长有误" = "Çaların bildirdiği süreye uyan kullanılabilir aday yok; bu, süreye bakılmadan bulundu: başka bir sürüm olabilir ya da çaların bildirdiği süre yanlış olabilir";
 "按播放器放出的声音校正歌词时间" = "Şarkı sözü zamanlamasını, çalarda gerçekten çalan sese göre düzeltir";
@@ -1912,6 +1913,7 @@
 "标点、空格写法不同" = "noktalama ve boşluklar farklı";
 "标题" = "Başlık";
 "标题反查：Apple 原产地商店" = "Ad sorgusu: Apple’ın yerel mağazası";
+"标题反查：Apple 曲库原名" = "Ad sorgusu: Apple kataloğundaki özgün ad";
 "标题反查：专辑曲目表" = "Ad sorgusu: albüm parça listesi";
 "标题反查：去除歌名中的英文" = "Ad sorgusu: İngilizce kısım çıkarıldı";
 "标题反查：按歌词搜" = "Ad sorgusu: şarkı sözüyle arama";
