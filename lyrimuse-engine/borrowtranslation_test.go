@@ -203,30 +203,18 @@ func TestBorrowedTranslationAcrossLineSplits(t *testing.T) {
 	if !ok {
 		t.Fatal("拼起来逐字相同的应配上")
 	}
-	want := "[00:17.59]打开清晨的窗 找到的小小答案\n[00:23.17]在午后的电车上不知消失到了哪里\n[00:28.48]想一次次忘掉再重新记起\n" +
+	// 这一份把第一句拆成了两行:那句译文在两个中文短语之间用空格断开,按空格拆给两行(24 章 §4);供体拆成两行的那句,
+	// 两行的译文接起来挂到这一份的一行上。
+	want := "[00:17.59]打开清晨的窗\n[00:20.51]找到的小小答案\n[00:23.17]在午后的电车上不知消失到了哪里\n[00:28.48]想一次次忘掉再重新记起\n" +
 		"[00:34.04]骑着自行车奔向遥远的大海\n[00:40.68]能够相视而笑 偶尔也能沉默不语\n[00:48.90]给我平凡的日子"
-	// 这一份把第一句拆成了两行、那句译文没有逗号:第二行挂同一句。
-	first := strings.SplitN(want, "\n", 2)[0]
-	want = strings.Replace(want, first, first+"\n[00:20.51]"+strings.TrimPrefix(first, "[00:17.59]"), 1)
 	if got != want {
 		t.Fatalf("得到:\n%s\n想要:\n%s", got, want)
 	}
-}
-
-func TestBorrowLineGroupsStopsOnMismatch(t *testing.T) {
-	line := func(n string) borrowLine { return borrowLine{norm: n} }
-	own := []borrowLine{line("ab"), line("cd"), line("xy"), line("ef")}
-	donor := []borrowLine{line("abcd"), line("zz"), line("ef")}
-	got := borrowLineGroups(own, donor)
-	want := []borrowGroup{{0, 2, 0, 1}, {3, 4, 2, 3}}
-	if fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Fatalf("得到 %v,想要 %v", got, want)
-	}
-	// 一组最多拼 borrowTranslationMaxGroup 行。
-	own = []borrowLine{line("a"), line("b"), line("c"), line("d")}
-	donor = []borrowLine{line("abcd")}
-	if got := borrowLineGroups(own, donor); len(got) != 0 {
-		t.Fatalf("拼满 %d 行还对不上就不配,得到 %v", borrowTranslationMaxGroup, got)
+	// 那句译文没有切口:两行都挂整句(06 章 §12)。
+	donorTr = strings.Replace(donorTr, "打开清晨的窗 找到的小小答案", "打开清晨的窗找到的小小答案", 1)
+	got, _ = borrowedTranslation(own, donor, donorTr)
+	if !strings.HasPrefix(got, "[00:17.59]打开清晨的窗找到的小小答案\n[00:20.51]打开清晨的窗找到的小小答案\n") {
+		t.Fatalf("没有切口时两行都挂整句,得到:\n%s", got)
 	}
 }
 

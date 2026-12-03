@@ -166,10 +166,11 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 		bgStructured bool
 	}
 	var cands []kept
+	cleanOpt := CleanOptions{IsCreditLine: opt.IsCreditLine, Title: track.Title, Artist: track.Artist, Norm: Normalizer{T2S: opt.T2S, Chinese: true}}
 	for _, c := range in {
-		c = Clean(c, CleanOptions{IsCreditLine: opt.IsCreditLine, Title: track.Title, Artist: track.Artist, Norm: Normalizer{T2S: opt.T2S, Chinese: true}})
+		c = Clean(c, cleanOpt)
 		bgStructured := hasStructuredBG(c)
-		c, _ = SplitParenBackground(c)
+		c = splitParenWithGrid(c, cleanOpt)
 		subword := IsSubwordCandidate(c)
 		cp := CandidateProv{Source: c.Source, Lines: len(c.Lines), Syllables: hasSyllables(c), Subword: subword}
 		if len(c.Lines) < 2 {
@@ -266,14 +267,11 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 			a.tm, a.lineMatch = Identity(), 1
 		} else {
 			cs := starts(k.c)
-			p1 := AlignLines(lineNorm[T], lineNorm[i], baseStarts, cs, AlignOptions{})
-			tm1 := EstimateTimeMap(pairTimes(p1, base, k.c), TimeMapOptions{})
-			hint := 0
-			if len(tm1.Blocks) > 0 {
-				hint = medianOffset(tm1)
-			}
+			// 第一遍不看时间,拿各对的偏移中位数当第二遍的提示(重复的副歌按它消歧)。按配对取中位数,不按时间映射的段:
+			// 候选少了一遍副歌时,第一遍可能把最后几行对到另一遍上、自成一段,两段取「中位」会取到那一段(24 章 §2)。
+			hint := pairsMedianOffset(AlignLines(lineNorm[T], lineNorm[i], baseStarts, cs, AlignOptions{}), baseStarts, cs)
 			a.pairs = AlignLines(lineNorm[T], lineNorm[i], baseStarts, cs, AlignOptions{OffsetHint: &hint})
-			a.pairs = FilterRepeatOutliers(a.pairs, lineNorm[T], baseStarts, cs, 0)
+			a.pairs = FilterRepeatOutliers(a.pairs, lineNorm[T], lineNorm[i], baseStarts, cs, 0)
 			a.tm = EstimateTimeMap(pairTimes(a.pairs, base, k.c), TimeMapOptions{})
 			matched := 0
 			for _, p := range a.pairs {
@@ -450,9 +448,19 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 	pickBackgroundVocals(norm, out, bgSources)
 
 	// 11. 译文:按译文这一部分的名次取一个来源(FeaturePriority 里有一张:网易云 › QQ › Apple Music › 其余照全局名次)。
+	// 挂行、补空行、按词分到基准行、逗号规范化见 translation.go(24-translation-alignment.md)。每一家都先分好,按名次取第一家
+	// 分到的不比最好的那家少一成以上的:名次靠前的那家歌词不全(只到第二段副歌)时,不该让后半首没有译文。分到多少按字数算、
+	// 只有语气词的行不算(translationWeight):有的来源连语气词、一个词的回声也译,有的不译,这几行不该压过名次。
 	chineseSong := script == ScriptChinese
 	if !(chineseSong && strings.HasPrefix(strings.ToLower(opt.TranslationLang), "zh")) {
-	transLoop:
+		type trChoice struct {
+			i   int
+			tr  TextTrack
+			got map[int]TimedText
+			w   int // 分到译文的行的字数(translationWeight)
+		}
+		var choices []trChoice
+		most := 0
 		for _, i := range orderFor("translation") {
 			if !usable(i) {
 				continue
@@ -461,20 +469,34 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 				if !langMatches(tr.Lang, opt.TranslationLang, trackSample(tr)) {
 					continue
 				}
-				got := onBase(i, T, al[i], tr)
+				got := translationOnBase(out, cands[i].c, tr, i == T, norm)
 				if !coverageOK(got, len(out)) || mostlyRestates(norm, out, got) {
 					continue
 				}
-				// 行数对不上的补齐(2:1 配对按逗号拆、译文行数少的补空行),再把逗号规范成空格(translation.go)。
-				got = fixTranslationLines(out, got, al[i], i == T, cands[i].c.Lines, tr.Lines)
-				for j, t := range got {
-					out[j].Translation = t.Text
+				w := 0
+				for j := range got {
+					w += translationWeight(out[j].Text())
 				}
-				doc.TranslationLang = normLang(tr.Lang, opt.TranslationLang)
-				doc.TranslationSource, doc.TranslationAuto = cands[i].c.Source, tr.Auto
-				prov.Features = append(prov.Features, FeatureProv{Name: "translation", Source: cands[i].c.Source, Lang: doc.TranslationLang, Coverage: ratio(len(got), len(out))})
-				break transLoop
+				choices = append(choices, trChoice{i, tr, got, w})
+				most = max(most, w)
+				break
 			}
+		}
+		total := 0
+		for j := range out {
+			total += translationWeight(out[j].Text())
+		}
+		for _, ch := range choices {
+			if float64(most-ch.w) > translationCoverageSlack*float64(total) {
+				continue
+			}
+			for j, t := range ch.got {
+				out[j].Translation = t.Text
+			}
+			doc.TranslationLang = normLang(ch.tr.Lang, opt.TranslationLang)
+			doc.TranslationSource, doc.TranslationAuto = cands[ch.i].c.Source, ch.tr.Auto
+			prov.Features = append(prov.Features, FeatureProv{Name: "translation", Source: cands[ch.i].c.Source, Lang: doc.TranslationLang, Coverage: ratio(len(ch.got), len(out))})
+			break
 		}
 	}
 
@@ -649,7 +671,47 @@ func finishLineBounds(out []OutLine, durationMs int) {
 	}
 }
 
-// onBase 把候选 i 的一条副轨挂到基准行上。
+// splitParenWithGrid:括号写的背景人声拆出来(SplitParenBackground)。候选有 Grid(副轨照着写时间戳的逐行歌词)时,Grid 跟
+// Lines 走同一套清洗、拆括号,正文才对得上 Lines 和基准;SplitParenBackground 按时间戳认出副轨里跟着拆的那几行,所以每条副轨
+// 按它照着写时间戳的那一份(trackSource 的挑法)去拆。
+func splitParenWithGrid(c Candidate, opt CleanOptions) Candidate {
+	if len(c.Grid) == 0 {
+		c, _ = SplitParenBackground(c)
+		return c
+	}
+	g := Clean(Candidate{Source: c.Source, Lines: c.Grid}, opt)
+	onGrid := func(tr TextTrack) bool {
+		return !(keyed(tr) && len(c.Keys) > 0) && stampHits(g.Lines, tr.Lines) > stampHits(c.Lines, tr.Lines)
+	}
+	trOn := make([]bool, len(c.Trans))
+	for i, tr := range c.Trans {
+		trOn[i] = onGrid(tr)
+	}
+	romaOn := make([]bool, len(c.Roma))
+	for i, tr := range c.Roma {
+		romaOn[i] = onGrid(tr)
+	}
+	g.Trans, g.Roma = c.Trans, c.Roma
+	gs, _ := SplitParenBackground(g)
+	out, _ := SplitParenBackground(c)
+	// 没拆到括号时 SplitParenBackground 原样交回,副轨的切片跟调用方共用:先复制一份再换。
+	out.Trans = append([]TextTrack(nil), out.Trans...)
+	out.Roma = append([]TextTrack(nil), out.Roma...)
+	for i := range out.Trans {
+		if trOn[i] {
+			out.Trans[i] = gs.Trans[i]
+		}
+	}
+	for i := range out.Roma {
+		if romaOn[i] {
+			out.Roma[i] = gs.Roma[i]
+		}
+	}
+	out.Grid = gs.Lines
+	return out
+}
+
+// onBase 把候选 i 的一条副轨挂到基准行上(读音走这条;译文见 translationOnBase)。
 func onBase(i, T int, a *aligned, tr TextTrack) map[int]TimedText {
 	own := attachTrack(a.c, tr)
 	if i == T {
@@ -697,6 +759,15 @@ func pairTimes(pairs []LinePair, base, cand Candidate) [][2]int {
 	}
 	sort.SliceStable(out, func(a, b int) bool { return out[a][0] < out[b][0] })
 	return out
+}
+
+// pairsMedianOffset:各对(按各自第一行)基准行首减候选行首的中位数;没有配对是 0。
+func pairsMedianOffset(pairs []LinePair, baseStarts, candStarts []int) int {
+	offs := make([]int, 0, len(pairs))
+	for _, p := range pairs {
+		offs = append(offs, baseStarts[p.Base[0]]-candStarts[p.Cand[0]])
+	}
+	return medianInts(offs)
 }
 
 func medianOffset(tm TimeMap) int {

@@ -82,7 +82,9 @@ func aggOptionsFor(timeBase string, results []scoredLyricCandidateResult) lyrics
 }
 
 // aggCandidatesFromScored 把各源结果转成聚合候选。规则:
-//   - YRC 行数够(≥ 逐行的一半)就用 YRC 的行(带逐字),否则用 LRC 的行;
+//   - YRC 行数够(≥ 逐行的一半)就用 YRC 的行(带逐字),否则用 LRC 的行;用 YRC 的行、又带着译文或读音时,LRC 的行留作
+//     Grid:来源的副轨多半照 LRC 的时间戳写(网易云的 tlyric 跟 lrc 一个时间戳,跟 yrc 的行首常差几百毫秒到两秒),聚合按它挂行
+//     (docs/research/lyrics-rewrite/24-translation-alignment.md §3);
 //   - 背景人声轨按行头(= 所属主句的行首)挂回主句,±30ms 优先、放宽到 ±300ms;
 //   - 借来的译文(lyrics_tr_from 是别的源)丢掉:那份译文在它自己的源那条候选里会按优先级参与;
 //   - 正文为空的候选跳过。
@@ -104,7 +106,8 @@ func aggCandidatesFromScored(results []scoredLyricCandidateResult) []lyricsagg.C
 				nonEmpty++
 			}
 		}
-		if len(yrc) > 0 && len(yrc)*2 >= nonEmpty {
+		fromYRC := len(yrc) > 0 && len(yrc)*2 >= nonEmpty
+		if fromYRC {
 			c.Lines = yrc
 		} else {
 			for _, t := range lrc {
@@ -131,6 +134,11 @@ func aggCandidatesFromScored(results []scoredLyricCandidateResult) []lyricsagg.C
 		}
 		if strings.TrimSpace(r.LyricsRoma) != "" {
 			c.Roma = []lyricsagg.TextTrack{{Lines: lyricsagg.ParseLRC(r.LyricsRoma)}}
+		}
+		if fromYRC && (len(c.Trans) > 0 || len(c.Roma) > 0) {
+			for _, t := range lrc {
+				c.Grid = append(c.Grid, lyricsagg.Line{Start: t.Start, Text: t.Text})
+			}
 		}
 		out = append(out, c)
 	}

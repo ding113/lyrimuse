@@ -15,8 +15,13 @@ package lyricsagg
 // (逐字 TTML 来源也拆),挂不到上一行的整行括号行挂到离得近的那一行(06 章 §14)。6 = 同一天:合成规则本身没变,换的是喂给它
 // 的候选 —— 检索的补查轮改成每首歌都尽量跑完(曲长未知时按这条录音补上曲长、按 ISRC 查这条录音在各曲库的署名、缺着的源一律
 // 换问法再问),一轮补到新候选就重新合成、当场更新(docs/research/lyrics-rewrite/22-exhaustive-search.md)。升这一版是为了
-// 存量条目在下次播到时按新的补查轮重搜一轮。引擎按条目上记的版本号,在播到时重新合成落后的条目(needsLyricsReaggregate),不扫库。
-const PipelineVersion = 6
+// 存量条目在下次播到时按新的补查轮重搜一轮。7 = 2026-12-02:译文换了一套对行的办法(docs/research/lyrics-rewrite/
+// 24-translation-alignment.md):副轨先挂到时间戳对得上的那一份行上(逐字行和逐行歌词的时间戳不是一份)、按时间单调挂(挂完
+// 出入太乱的 —— 照另一版时间轴写的 —— 整条不用);译文按词(中日韩按字)把来源的原文跟基准的原文整首对一遍,按每一句落到
+// 基准哪几行分(一句拆成几行时按逗号、中日文之间的空格拆;补空行改在来源自己的行上做、语气词行不补);行对齐不再把不相干的
+// 邻行并进 2:1 / 1:2 配对,重复句的配对只在换到另一遍更对得上时才丢。引擎按条目上记的版本号,在播到时重新合成落后的条目
+// (needsLyricsReaggregate),不扫库。
+const PipelineVersion = 7
 
 // Syllable 是一个计时单元:可能是一个字、一个音节或一个词,粒度跟来源走。时间是整曲绝对毫秒,End 不含。
 type Syllable struct {
@@ -79,6 +84,10 @@ type Candidate struct {
 	Meta   Meta        `json:"meta,omitempty"`
 	// Keys 与 Lines 一一对应,TTML 来源的 itunes:key;副轨按 key 挂行时用。其它来源为空。
 	Keys []string `json:"keys,omitempty"`
+	// Grid 是这个来源的逐行歌词(LRC 的行),只在 Lines 取自逐字歌词(YRC)、又带着副轨时才有:来源的译文、读音多半照逐行歌词
+	// 的时间戳写(网易云的 tlyric 跟 lrc 一个时间戳,跟 yrc 的行首常差几百毫秒到两秒),副轨就先挂到时间戳对得上的那一份行上
+	// (tracks.go 的 trackSource),译文再拿那一份行的原文去对基准(24-translation-alignment.md §3)。
+	Grid []Line `json:"grid,omitempty"`
 }
 
 // Track 是本地正在放的这首:播放器报的元数据,外加播放器自家的歌词源(没有就空)。

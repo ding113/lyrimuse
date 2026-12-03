@@ -132,16 +132,25 @@ func TestAggregateTranslationLineCounts(t *testing.T) {
 	if strings.Join(got, "|") != "一|二甲|二乙|四|五|六" {
 		t.Errorf("译文行数少:补空行: %q", got)
 	}
-	// 译文行数跟正文一样多(只是这一行没配上):不补。
+	// 译文行数跟正文一样多(只是这一行没挂上):不补。
 	qq3 := qq
 	qq3.Trans = tr(TimedText{Start: 1000, Text: "一"}, TimedText{Start: 4000, Text: "二"}, TimedText{Start: 9000, Text: "三"},
 		TimedText{Start: 10000, Text: "四"}, TimedText{Start: 13000, Text: "五"}, TimedText{Start: 16000, Text: "六"})
-	qq3.Trans[0].Lines[2].Start = 8500 // 离那一行 1.5 秒:挂不上
+	qq3.Trans[0].Lines[2].Start = 30000 // 离哪一行都远:挂不上
 	doc, err = Aggregate(Track{DurationMs: 60000}, []Candidate{base, qq3}, opts())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if doc.Lines[2].Translation != "" {
 		t.Errorf("译文行数没少:不补: %q", doc.Lines[2].Translation)
+	}
+	// 时间戳偏了 1.5 秒、前后次序对得上的:照样挂上(按时间单调地挂,不是只找 ±0.7 秒内最近的)。
+	qq3.Trans[0].Lines[2].Start = 8500
+	doc, err = Aggregate(Track{DurationMs: 60000}, []Candidate{base, qq3}, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Lines[2].Translation != "三" {
+		t.Errorf("偏了 1.5 秒的译文行: %q", doc.Lines[2].Translation)
 	}
 }

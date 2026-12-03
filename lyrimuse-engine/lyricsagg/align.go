@@ -153,12 +153,14 @@ func AlignLines(base, cand [][]rune, baseTimes, candTimes []int, opt AlignOption
 				}
 			}
 			if i < n && j+1 < m {
-				if s := penal(LineSim(base[i], concat(cand[j], cand[j+1])), i, j); s >= opt.MinSim {
+				cc := concat(cand[j], cand[j+1])
+				if s := penal(LineSim(base[i], cc), i, j); s >= opt.MinSim && mergeAdds(base[i], cand[j], cand[j+1], cc) {
 					relax(i+1, j+2, cur+s*1.6, 4)
 				}
 			}
 			if i+1 < n && j < m {
-				if s := penal(LineSim(concat(base[i], base[i+1]), cand[j]), i, j); s >= opt.MinSim {
+				bb := concat(base[i], base[i+1])
+				if s := penal(LineSim(bb, cand[j]), i, j); s >= opt.MinSim && mergeAdds(cand[j], base[i], base[i+1], bb) {
 					relax(i+2, j+1, cur+s*1.6, 5)
 				}
 			}
@@ -189,6 +191,15 @@ func AlignLines(base, cand [][]rune, baseTimes, candTimes []int, opt AlignOption
 		pairs[a], pairs[b] = pairs[b], pairs[a]
 	}
 	return pairs
+}
+
+// mergeAdds:一边两行 x、y 并成 xy 去配另一边的一行 one 时,两行都得真有内容对上:one 跟 xy 的公共部分,比只用 x 多出 y 的
+// 4 成以上,也比只用 y 多出 x 的 4 成以上。不然只是把一行不相干的邻行(语气词、回声、别处的半句)捎进了一对本来就对得上的
+// 1:1 —— 并行配对按 1.6 倍计分,只要并起来的相似度还过得了门槛,就会吃掉那一对 1:1,后面跟着串行(24-translation-alignment.md
+// §2)。4 成而不是一半:两家歌词版本不同时,真该并的那一行也常常只有一半上下对得上。
+func mergeAdds(one, x, y, xy []rune) bool {
+	whole := LCSLen(one, xy)
+	return 5*(whole-LCSLen(one, x)) >= 2*len(y) && 5*(whole-LCSLen(one, y)) >= 2*len(x)
 }
 
 // ---------- 时间映射 ----------
@@ -457,31 +468,59 @@ func medianInts(xs []int) int {
 	return c[len(c)/2]
 }
 
-// FilterRepeatOutliers 去掉"副歌对错了位置"的配对:基准里出现不止一次的那句文字,它这一对的偏移跟前后各 3 对
-// 的中位偏移差超过 tolMs,就判为对到了另一遍副歌上,丢掉。只看 1:1 的配对。
-func FilterRepeatOutliers(pairs []LinePair, base [][]rune, baseStarts, candStarts []int, tolMs int) []LinePair {
+// FilterRepeatOutliers 去掉"副歌对错了位置"的配对。只看 1:1 的配对,而且这一对的文字在基准或候选里出现不止一次:它的偏移
+// 跟前后各 3 对的中位偏移差超过 tolMs,并且换成同一句的另一遍(基准那边的另一遍对这一行候选,或者候选那边的另一遍对这一行
+// 基准)偏移能跟前后对得更好(好过 tolMs 以上),就判为对到了另一遍上,丢掉。
+//
+// 只看偏移不看「换一遍是不是更好」会把对的配对当成对错了遍:候选的行首本来就可能差一两秒(逐字歌词的行首跟逐行歌词不是一份,
+// 前后又有 2:1 配对按第一行算偏移),前后几对的中位数被带偏时,对得好好的副歌行也会被丢掉(24-translation-alignment.md §2)。
+func FilterRepeatOutliers(pairs []LinePair, base, cand [][]rune, baseStarts, candStarts []int, tolMs int) []LinePair {
 	if tolMs == 0 {
 		tolMs = 750
 	}
-	count := map[string]int{}
-	for _, b := range base {
-		count[string(b)]++
+	occ := func(lines [][]rune) map[string][]int {
+		m := map[string][]int{}
+		for i, l := range lines {
+			m[string(l)] = append(m[string(l)], i)
+		}
+		return m
 	}
+	baseOcc, candOcc := occ(base), occ(cand)
 	offs := make([]int, len(pairs))
 	for k, p := range pairs {
 		offs[k] = baseStarts[p.Base[0]] - candStarts[p.Cand[0]]
 	}
 	out := pairs[:0:0]
 	for k, p := range pairs {
-		if len(p.Base) == 1 && len(p.Cand) == 1 && count[string(base[p.Base[0]])] > 1 {
-			var nb []int
-			for d := -3; d <= 3; d++ {
-				if d != 0 && k+d >= 0 && k+d < len(pairs) {
-					nb = append(nb, offs[k+d])
+		if len(p.Base) == 1 && len(p.Cand) == 1 {
+			b, c := p.Base[0], p.Cand[0]
+			bo, co := baseOcc[string(base[b])], candOcc[string(cand[c])]
+			if len(bo) > 1 || len(co) > 1 {
+				var nb []int
+				for d := -3; d <= 3; d++ {
+					if d != 0 && k+d >= 0 && k+d < len(pairs) {
+						nb = append(nb, offs[k+d])
+					}
 				}
-			}
-			if len(nb) >= 2 && abs(offs[k]-medianInts(nb)) > tolMs {
-				continue
+				if len(nb) >= 2 {
+					med := medianInts(nb)
+					if dev := abs(offs[k] - med); dev > tolMs {
+						better := false
+						for _, o := range bo {
+							if o != b && abs(baseStarts[o]-candStarts[c]-med)+tolMs < dev {
+								better = true
+							}
+						}
+						for _, o := range co {
+							if o != c && abs(baseStarts[b]-candStarts[o]-med)+tolMs < dev {
+								better = true
+							}
+						}
+						if better {
+							continue
+						}
+					}
+				}
 			}
 		}
 		out = append(out, p)

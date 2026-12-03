@@ -3,29 +3,27 @@ package main
 import (
 	"sort"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/Yudaotor/lyrimuse/lyrimuse-engine/lyricsagg"
 )
 
 // 候选自己没有可用译文时借别的候选的译文(scoredLyricCandidateResult.LyricsTrFrom)。见 10 章决策 42。
 //
-// 译文是各源照自己正文的时间戳写的。借的时候先在供体那边按时间戳把译文配到正文行上,再按正文
-// (normTimelineText 归一后逐字相同,剥掉演唱者标签)做 LCS 配到这一份的正文行上,译文挂到这一份那一行的原样时间戳下,
-// App 按时间戳和原文把它贴回这一行。两边分行不同时(一句拆成两行),LCS 配上的两对之间再按「连着几行拼起来逐字
-// 相同」成组(每边至多 borrowTranslationMaxGroup 行),供体那几行的译文接起来;这一份那组有几行就按逗号拆给几行
-// (lyricsagg.SplitTranslation,挑最接近原文字数比例的切口,没有逗号每行都挂整句)。供体的译文行数比它的正文少时(译文把
-// 几句写成了一行)再按同一套规则补空行(lyricsagg.FillTranslationGaps),最后把逗号规范成空格
-// (lyricsagg.NormalizeTranslationCommas),跟聚合的译文同一套(06 章 §12)。配不上的行
-// 不挂;配上的行不到这一份正文行数的 borrowTranslationMinShare 或不到 borrowTranslationMinLines 行,这个供体不用。
-// 供体按名次挑第一个够数的,自己就是借来的不当供体。
+// 译文是各源照自己正文的时间戳写的。借的时候先在供体那边按时间戳把译文配到正文行上,供体的译文行数比它的正文少时(译文把
+// 几句写成了一行)在供体自己的行上补空行(lyricsagg.FillOwnTranslationGaps);再按词把供体各行的译文分到这一份的正文行上
+// (lyricsagg.TransferTranslation:两份正文整首按词对齐,一句拆成几行时按逗号、中日文之间的空格拆,没有切口每行都挂整句;
+// 两句并成一行时接起来),挂到这一份那一行的原样时间戳下,App 按时间戳和原文把它贴回这一行;最后把逗号规范成空格
+// (lyricsagg.NormalizeTranslationCommas)。跟聚合的译文同一套(06 章 §12,24-translation-alignment.md)。
+// 两份正文整首的字符二元组 Dice 不到 borrowTranslationMinDice(不是同一首词)不借;分到译文的行不到这一份正文行数的
+// borrowTranslationMinShare 或不到 borrowTranslationMinLines 行,这个供体不用。供体按名次挑第一个够数的,自己就是借来的不当供体。
 //   - 放在打分和排序之后:借来的译文不加 translation 那 +50,名次不变。
 //   - 自己的译文对当前目标语言可用的不借;借来的整份还要过 usableValueAdd。
 const (
 	borrowTranslationMinShare     = 0.6
 	borrowTranslationMinLines     = 4
 	borrowTranslationStampSlackMs = 20
-	borrowTranslationMaxGroup     = 3
+	// borrowTranslationMinDice:两份正文整首(归一后)的字符二元组 Dice 至少这么多才算同一首词,跟聚合的共识门槛一样。
+	borrowTranslationMinDice = 0.5
 )
 
 // lyricsTrSourceBorrowedPrefix + 供体源名 是借来的译文写进 enrichEntry.LyricsTrSource 的取值。
@@ -44,6 +42,7 @@ type borrowLine struct {
 	ms    int
 	norm  string
 	text  string
+	sung  string // 剥掉演唱者标签的正文
 }
 
 // borrowLRCLines 把 LRC 展开成逐戳的行,按时刻排序;署名行和归一后为空的行不要。演唱者标签先认(isCreditLineWithSpeakers):
@@ -60,12 +59,13 @@ func borrowLRCLines(lrc string) []borrowLine {
 		if text == "" || isCreditLineWithSpeakers(text, speakers) {
 			continue
 		}
-		n := normTimelineText(timelineSungText(text, speakers))
+		sung := timelineSungText(text, speakers)
+		n := normTimelineText(sung)
 		if n == "" {
 			continue
 		}
 		for _, s := range stamps {
-			out = append(out, borrowLine{stamp: s[0], ms: lrcStampMs(s), norm: n, text: text})
+			out = append(out, borrowLine{stamp: s[0], ms: lrcStampMs(s), norm: n, text: text, sung: sung})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].ms < out[j].ms })
@@ -111,98 +111,48 @@ func borrowedTranslation(lyrics, donorLyrics, donorTr string) (string, bool) {
 			donorTrText[j] = trLines[first].text
 		}
 	}
+	if !borrowSameLyrics(own, donor) {
+		return "", false
+	}
+	ownTexts := make([]string, len(own))
+	for k, l := range own {
+		ownTexts[k] = l.sung
+	}
+	donorTexts := make([]string, len(donor))
+	for j, d := range donor {
+		donorTexts[j] = d.sung
+	}
+	// 供体的译文行数比它的正文少:译文把几句写成了一行,在供体自己的行上补空行。
+	donorTrText = lyricsagg.FillOwnTranslationGaps(donorTexts, donorTrText, len(trLines))
+	norm := lyricsagg.Normalizer{T2S: toSimplified, Chinese: lyricsagg.DetectScript(ownTexts...) == lyricsagg.ScriptChinese}
+	ownTr := lyricsagg.TransferTranslation(ownTexts, donorTexts, donorTrText, norm, lyricsagg.TranslationLineTakes)
 	var out []string
 	if tag := lrcOffsetTagRe.FindString(lyrics); tag != "" {
 		out = append(out, tag)
 	}
 	n := 0
-	ownTr := make([]string, len(own))
-	for _, g := range borrowLineGroups(own, donor) {
-		var parts []string
-		for j := g.donorFrom; j < g.donorTo; j++ {
-			if donorTrText[j] != "" {
-				parts = append(parts, donorTrText[j])
-			}
+	for k, l := range own {
+		if t := lyricsagg.NormalizeTranslationCommas(ownTr[k]); t != "" {
+			out = append(out, l.stamp+t)
+			n++
 		}
-		if len(parts) == 0 {
-			continue
-		}
-		joined := strings.Join(parts, " ")
-		if span := g.ownTo - g.ownFrom; span > 1 {
-			// 这一份把供体的一句拆成了几行:按逗号拆给这几行(按各行原文的字数挑切口),没有逗号每行都挂整句。
-			weights := make([]int, span)
-			for k := range weights {
-				weights[k] = utf8.RuneCountInString(own[g.ownFrom+k].norm)
-			}
-			for k, t := range lyricsagg.SplitTranslation(joined, span, weights) {
-				ownTr[g.ownFrom+k] = t
-			}
-		} else {
-			ownTr[g.ownFrom] = joined
-		}
-		n += g.ownTo - g.ownFrom
 	}
 	if n < borrowTranslationMinLines || float64(n) < borrowTranslationMinShare*float64(len(own)) {
 		return "", false
 	}
-	if len(trLines) < len(donor) {
-		// 供体的译文行数比它的正文少:译文把几句写成了一行,空出来的行按规则补。
-		texts := make([]string, len(own))
-		for k, l := range own {
-			texts[k] = l.text
-		}
-		ownTr = lyricsagg.FillTranslationGaps(texts, ownTr)
-	}
-	for k, l := range own {
-		if t := lyricsagg.NormalizeTranslationCommas(ownTr[k]); t != "" {
-			out = append(out, l.stamp+t)
-		}
-	}
 	return strings.Join(out, "\n"), true
 }
 
-// borrowGroup:这一份的 own[ownFrom:ownTo] 跟供体的 donor[donorFrom:donorTo] 是同一段正文。
-type borrowGroup struct{ ownFrom, ownTo, donorFrom, donorTo int }
-
-// borrowLineGroups:先按整行逐字相同做 LCS,再在相邻两对之间按拼接成组(borrowGapGroups)。按 ownFrom 升序。
-func borrowLineGroups(own, donor []borrowLine) []borrowGroup {
-	align := timelineLCSAlignFunc(len(own), len(donor), func(i, j int) bool { return own[i].norm == donor[j].norm })
-	var out []borrowGroup
-	oi, di := 0, 0
-	for i, j := range align {
-		if j < 0 {
-			continue
+// borrowSameLyrics:两份正文是不是同一首词:整首(归一后连起来)的字符二元组 Dice 至少 borrowTranslationMinDice。
+func borrowSameLyrics(own, donor []borrowLine) bool {
+	join := func(ls []borrowLine) []rune {
+		var b strings.Builder
+		for _, l := range ls {
+			b.WriteString(l.norm)
 		}
-		out = append(out, borrowGapGroups(own, donor, oi, i, di, j)...)
-		out = append(out, borrowGroup{i, i + 1, j, j + 1})
-		oi, di = i+1, j+1
+		return []rune(b.String())
 	}
-	return append(out, borrowGapGroups(own, donor, oi, len(own), di, len(donor))...)
-}
-
-// borrowGapGroups:两边各自一段没配上的行,从头起逐组往后配:较短的一边往后接一行,直到两边拼出来逐字相同就成一组;
-// 一边拼满 borrowTranslationMaxGroup 行或到了这段末尾还对不上就停,后面的不配。
-func borrowGapGroups(own, donor []borrowLine, oi, oEnd, di, dEnd int) []borrowGroup {
-	var out []borrowGroup
-	for oi < oEnd && di < dEnd {
-		a, b := own[oi].norm, donor[di].norm
-		oj, dj := oi+1, di+1
-		for a != b {
-			switch {
-			case len(a) < len(b) && oj < oEnd && oj-oi < borrowTranslationMaxGroup:
-				a += own[oj].norm
-				oj++
-			case len(b) < len(a) && dj < dEnd && dj-di < borrowTranslationMaxGroup:
-				b += donor[dj].norm
-				dj++
-			default:
-				return out
-			}
-		}
-		out = append(out, borrowGroup{oi, oj, di, dj})
-		oi, di = oj, dj
-	}
-	return out
+	return lyricsagg.Dice(join(own), join(donor)) >= borrowTranslationMinDice
 }
 
 // applyBorrowedTranslations 给自己没有可用译文的候选借一份。results 已按名次排好;两条流水线都在排序之后调。
