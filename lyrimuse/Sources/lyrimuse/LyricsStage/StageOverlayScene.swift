@@ -12,6 +12,8 @@ enum StageOverlayAnchor: String {
 /// 每个字形下面垫两层糊开的剪影(弥散阴影),在任何桌面上都看得清。跟窗口共用同一套行图层、填色、运动。
 ///
 /// 换句:上一句往上挪、淡出;原来的下一句预览从小号长到正位;新的下一句在预览位淡入。都是弹簧,目标随时可换。
+/// 平时看不到下一句的歌提前换句(`timelineConfig`):新的一句从下面顶上来、开唱前到位,还没唱完的上一句让到它上方,译文先收,
+/// 填色照走,唱完在原处淡出。
 /// 一叠内容比面板还高时整叠缩小(弹簧过去,不跳);一句太长先在排版时整句缩小(`StageAssetBuilder.layouts`)。
 @MainActor
 final class StageOverlayScene {
@@ -32,7 +34,9 @@ final class StageOverlayScene {
     private var focus: StageFocus?
     /// 上一帧的时间线状态(换句时机跟窗口同一套,17-am-parity-timing.md):连续播放时不往回走。
     private var timelineFrame: StageFrame?
-    var reduceMotion = false
+    var reduceMotion = false {
+        didSet { if oldValue != reduceMotion { refreshTimeline(from: timelineConfig(params, reduceMotion: oldValue)) } }
+    }
     /// 测可读性时画字的剪影用:间奏点照样占位,但不画。
     var hidesInterludeDots = false
     /// 内容贴哪条边(面板摆在屏幕上半还是下半,控制器定)。
@@ -80,10 +84,14 @@ final class StageOverlayScene {
         var height: CGFloat = 0
         /// 刚出现的行还没摆过位置:第一次直接落到目标,不从 0 滑过来。
         var placed = false
+        /// 让到主位上方过(`Role.lingering`):唱完在原处淡出,不再按退场那一下挪。
+        var lingered = false
     }
 
     private enum Role {
         case primary, preview, exiting
+        /// 提前换句时让到主位上方、还没唱完的上一句。
+        case lingering
     }
 
     init(params: StageSurfaceParameters) {
@@ -111,13 +119,10 @@ final class StageOverlayScene {
         let rebuilds = liveOnly != params
         let adaptiveTurnedOff = params.overlay.adaptiveShadow && !p.overlay.adaptiveShadow
         let presetChanged = params.overlay.shadowStrength != p.overlay.shadowStrength
-        let timingChanged = p.timeline != params.timeline || p.groupSide != params.groupSide
+        let oldConfig = timelineConfig(params, reduceMotion: reduceMotion)
+        let groupSideChanged = p.groupSide != params.groupSide
         params = p
-        if timingChanged {
-            // 时间线的规则变了:按新规则重建,状态从头算(下面一定会重建,时间线跟着排版一起用新的)。
-            timeline = StageTimeline(document: document, config: p.timeline, groupSide: p.groupSide)
-            timelineFrame = nil
-        }
+        refreshTimeline(from: groupSideChanged ? nil : oldConfig)
         if adaptiveTurnedOff { releaseBackdrop(neutral: true) }
         // 换了「阴影」那一档:柔和的底线跟着变,按留着的网格(或假读数)重算一次。
         if presetChanged, p.overlay.adaptiveShadow, let reading = backdropReading {
@@ -248,10 +253,28 @@ final class StageOverlayScene {
 
     func setDocument(_ doc: StageDocument) {
         document = doc
-        timeline = StageTimeline(document: doc, config: params.timeline, groupSide: params.groupSide)
         focus = nil
-        timelineFrame = nil
+        refreshTimeline(from: nil)
         rebuild()
+    }
+
+    /// 时间线的规则:平时看不到下一句的歌提前换句(`lineChangeLeadMs`)。看得到下一句时不用提前;「淡入淡出」的换句和减弱动态效果时
+    /// 上一句没法平滑地让到上方,也不提前,免得它没唱完就收。
+    private func timelineConfig(_ p: StageSurfaceParameters, reduceMotion: Bool) -> StageTimelineConfig {
+        var config = p.timeline
+        if reduceMotion || p.overlay.lineChange == "fade"
+            || p.overlay.previewsNextLine(in: document, showTranslation: p.showTranslation) {
+            config.lineChangeLeadMs = 0
+        }
+        return config
+    }
+
+    /// 时间线的规则变了(或者换了文档,`old` 为 nil):按新规则重建,状态从头算。
+    private func refreshTimeline(from old: StageTimelineConfig?) {
+        let config = timelineConfig(params, reduceMotion: reduceMotion)
+        guard config != old else { return }
+        timeline = StageTimeline(document: document, config: config, groupSide: params.groupSide)
+        timelineFrame = nil
     }
 
     func setViewport(_ size: CGSize, scale: CGFloat) {
@@ -316,19 +339,17 @@ final class StageOverlayScene {
             }
     }
 
-    /// 这一刻放哪几句:主句(对唱、合唱分轨同时在唱时最多两句)、下一句预览、间奏点(第几段间奏)。
-    private func roles(hl: Double) -> (primary: [Int], preview: Int?, interlude: Int?) {
+    /// 这一刻放哪几句:主句(对唱、合唱分轨同时在唱时最多两句)、让到上方还没唱完的上一句、下一句预览、间奏点(第几段间奏)。
+    private func roles(hl: Double) -> (primary: [Int], lingering: Int?, preview: Int?, interlude: Int?) {
         let lines = document.lines
         let style = params.overlay
         var primary: [Int] = []
+        var lingering: Int?
         var interlude: Int?
         switch focus {
         case let .line(a)?:
-            primary = [a]
-            // 同时在唱的另一句:按出现顺序放在一起,最多两句。
-            // 「还在唱」算背景人声:主唱唱完、背景人声还在唱的那一句留在主位,背景人声唱完才收(原版:一行的结束含背景人声)。
-            let others = timeline.activeLines(at: hl).filter { $0 != a && timeline.isSinging(line: $0, at: hl) }
-            if let other = others.last { primary = [min(a, other), max(a, other)] }
+            // 「还在唱」算背景人声:主唱唱完、背景人声还在唱的那一句留着,背景人声唱完才收(原版:一行的结束含背景人声)。
+            (primary, lingering) = timeline.overlayLines(at: hl, focus: a)
         case let .interlude(k)?:
             interlude = k
         case nil:
@@ -363,7 +384,7 @@ final class StageOverlayScene {
             }
             if wants, hasNext { preview = after + 1 }
         }
-        return (primary, preview, interlude)
+        return (primary, lingering, preview, interlude)
     }
 
     func update(timeMs t: Double, dtMs: Double, jumped: Bool, now: CFTimeInterval) {
@@ -388,34 +409,40 @@ final class StageOverlayScene {
         let hl = current.timeMs
         let newFocus = current.focus
         focus = newFocus
-        let (primary, preview, interlude) = roles(hl: hl)
+        let (primary, lingering, preview, interlude) = roles(hl: hl)
         var roleOf: [Int: Role] = [:]
         for i in primary { roleOf[i] = .primary }
+        if let lingering { roleOf[lingering] = .lingering }
         if let preview { roleOf[preview] = .preview }
         for i in states.keys where roleOf[i] == nil { roleOf[i] = .exiting }
-        debugRoles = ["primary": primary, "preview": preview.map { [$0] } ?? [], "interlude": interlude.map { [$0] } ?? [],
+        debugRoles = ["primary": primary, "lingering": lingering.map { [$0] } ?? [], "preview": preview.map { [$0] } ?? [],
+                      "interlude": interlude.map { [$0] } ?? [],
                       "exiting": roleOf.filter { $0.value == .exiting }.map(\.key).sorted()]
 
         let style = params.overlay
         let rowSpacing = CGFloat(style.rowSpacing) * fontSize
         let spring = params.lineChangeSpringTimingParametersValues
         let fade = StageSpringParameters.response(0.35, dampingRatio: 1)
+        // 让位的上一句收译文要快:新的一句马上要占那块地方。
+        let lingerSecondaryFade = StageSpringParameters.response(0.16, dampingRatio: 1)
         let snapping = needsSnap || reduceMotion
         // 1. 每个用到的行:目标透明度、缩放、选中、译文显隐,以及当前高度。
         for (i, role) in roleOf {
             var s = states[i] ?? {
                 var fresh = SlotState()
-                // 新出现的行:预览位淡入;直接当主句出现(跳转、第一句)时在主位淡入。换句途中出现的新预览晚 0.15s 再淡入,
+                // 新出现的行:预览位淡入;直接当主句出现(跳转、第一句)时在主位淡入。换句途中出现的新预览晚一点(0.15s 按换行倍速)再淡入,
                 // 等原来的预览让开预览位。
                 fresh.scale.snap(to: role == .preview ? style.nextLineScale : 1)
                 fresh.opacity.snap(to: 0)
-                if role == .preview, !needsSnap, !states.isEmpty { fresh.opacity.setTarget(style.nextLineAlpha, delay: 0.15) }
+                if role == .preview, !needsSnap, !states.isEmpty {
+                    fresh.opacity.setTarget(style.nextLineAlpha, delay: 0.15 / StageSpringParameters.lineChangeSpeed)
+                }
                 return fresh
             }()
             // 主句一律按扫线画(还没开唱就是整句未唱的样子);退场的句子保持原样淡出;预览按不选中画、整体透明度压低。
             let selectionTarget: Double
             switch role {
-            case .primary: selectionTarget = 1
+            case .primary, .lingering: selectionTarget = 1
             case .exiting: selectionTarget = s.selection
             case .preview: selectionTarget = 0
             }
@@ -430,6 +457,12 @@ final class StageOverlayScene {
                 opacityTarget = isStatusDocument ? 0.72 : 1
                 scaleTarget = 1
                 secondaryTarget = 1
+            case .lingering:
+                // 让位的上一句:主句照样亮着唱完;译文、读音先收,那块地方让给新的一句。
+                opacityTarget = 1
+                scaleTarget = 1
+                secondaryTarget = 0
+                s.lingered = true
             case .preview:
                 opacityTarget = style.nextLineAlpha
                 scaleTarget = style.nextLineScale
@@ -450,10 +483,12 @@ final class StageOverlayScene {
                 s.secondary.setTarget(secondaryTarget)
                 s.opacity.step(dt: dt, fade)
                 s.scale.step(dt: dt, spring)
-                s.secondary.step(dt: dt, params.showTranslationTransliterationSpringParameters)
+                s.secondary.step(dt: dt, role == .lingering ? lingerSecondaryFade : params.showTranslationTransliterationSpringParameters)
             }
-            let bgOn = role == .primary && timeline.backgroundExpanded(line: i, in: current)
-            let carryOn = role == .primary && timeline.incomingCarry(line: i, t: hl) != nil
+            if role == .primary { s.lingered = false }
+            let sings = role == .primary || role == .lingering
+            let bgOn = sings && timeline.backgroundExpanded(line: i, in: current)
+            let carryOn = sings && timeline.incomingCarry(line: i, t: hl) != nil
             if snapping {
                 s.background.snap(bgOn ? 1 : 0)
                 s.carry.snap(carryOn ? 1 : 0)
@@ -496,14 +531,33 @@ final class StageOverlayScene {
         }
         let stackHeight = max(0, y - rowSpacing)
         preferredHeight = ceil(stackHeight + 2 * padding + (anchor == .top ? topHeadroom : 0))
-        let top: CGFloat = anchor == .bottom ? viewport.height - padding - stackHeight : padding + topHeadroom
+        var top: CGFloat = anchor == .bottom ? viewport.height - padding - stackHeight : padding + topHeadroom
+        // 让位的上一句紧挨着主位上方(按收掉译文之后的高度算,免得收的过程里忽高忽低)。贴顶时上面只有 `topHeadroom` 那一截,放得下一行;
+        // 上一句折成几行放不下时,整叠先往下让,它唱完、淡得差不多了再回来(早了会跟它的字叠在一起)。
+        var lingerHeight: CGFloat = 0
+        var lingerTop: CGFloat = 0
+        let holding = lingering ?? roleOf.first {
+            $0.value == .exiting && states[$0.key]?.lingered == true && (states[$0.key]?.opacity.value ?? 0) > 0.3
+        }?.key
+        if let holding, let st = states[holding] {
+            lingerHeight = StageLineMetrics.height(layouts[holding], backgroundExpansion: st.background.value(now), carryHeight: nil,
+                                                   carryExpansion: 0, secondaryVisibility: 0, params: params)
+            lingerTop = top - rowSpacing - lingerHeight
+            let highest = fontSize * 0.2
+            if anchor == .top, lingerTop < highest {
+                top += highest - lingerTop
+                lingerTop = highest
+            }
+        }
         var targets: [Int: Double] = [:]
+        if let lingering { targets[lingering] = Double(lingerTop) }
         for (i, offset) in stack { targets[i] = Double(top + offset) }
         let firstTop = Double(top + (dotsHeight > 0.5 ? dotsHeight + rowSpacing : 0))
         // 换句:rise = 上一句往上挪着淡出、预览长到正位;fade = 原地淡出淡入,位置直接落。
         let fades = style.lineChange == "fade"
         for (i, role) in roleOf where role == .exiting {
-            targets[i] = fades ? (states[i]?.y.target ?? firstTop) : firstTop - Double(states[i]?.height ?? 0) * 0.6 - Double(rowSpacing)
+            targets[i] = fades || states[i]?.lingered == true
+                ? (states[i]?.y.target ?? firstTop) : firstTop - Double(states[i]?.height ?? 0) * 0.6 - Double(rowSpacing)
         }
         for (i, target) in targets {
             guard var s = states[i] else { continue }
@@ -513,6 +567,11 @@ final class StageOverlayScene {
             if !s.placed || snapping || fades && roleOf[i] != .exiting {
                 s.y.snap(to: target)
                 s.placed = true
+                if lingering != nil, roleOf[i] == .primary, !snapping {
+                    // 提前换句时新的一句跟让位的上一句一起往上走:从下面一截起步,两句的间距不变,不叠在一起。
+                    s.y.snap(to: target + Double(lingerHeight + rowSpacing))
+                    s.y.setTarget(target)
+                }
             } else {
                 s.y.setTarget(target)
                 s.y.step(dt: dt, spring)
@@ -638,6 +697,8 @@ final class StageOverlayScene {
     /// 未开唱画)。
     private func overlayState(line i: Int, role: Role, frame: StageFrame) -> StageLineState {
         let state = frame.state(i)
+        // 让位的上一句刚唱完、还没开始淡出的那一小会儿照样亮着。
+        if role == .lingering { return StageLineState(role: .selected, distance: 0) }
         guard role == .primary, !state.isSelected else { return state }
         return StageLineState(role: .selectedUpcoming, distance: 0, isFocus: state.isFocus)
     }

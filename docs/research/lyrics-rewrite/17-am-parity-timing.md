@@ -216,3 +216,21 @@ var userScrolling: Bool = false
 停手 `scrollIndicator.lingerSeconds`(1 秒)后淡出;系统设置里「显示滚动条」选了「始终」(`NSScroller.preferredScrollerStyle
 == .legacy`)时一直露。不再跟窗口控件的闲置隐藏走。`StageScroll.indicatorVisible(enabled:alwaysShows:sinceLastScroll:lingerSeconds:)`,
 停手后那一段场景不停表(`indicatorLingering`),`lyrics-stage-scroll` 组钉着。
+
+### 用户反馈:换行偏慢(2026-12-08)
+
+用户对比 Apple Music:「现在换行的动画速度好像比 apple music 要慢。尝试调高换行动画速度，大致是一个非线性的动画。」
+
+原版拟合的曲线形状不动(非线性的弹簧:起步快、落位软),整套按 4/3 倍速走(`StageSpringParameters.lineChangeSpeed`):弹簧、逐行错开、
+景深、缩放一起快,彼此还是同步的。悬浮歌词、灵动岛的换句同一条。
+
+| | 原来 | 现在 |
+|---|---|---|
+| 换行弹簧 | response 0.62 s、阻尼比 0.84 | 0.465 s、0.84 |
+| 走到一半 / 九成 / 停稳(2%) | 152 / 311 / 404 ms | 114 / 233 / 303 ms |
+| 逐行错开 | 每 3 em 晚 50 ms,最多 400 ms | 37.5 ms,最多 300 ms |
+| 景深 / 缩放 response | 0.45 / 0.5 s | 0.3375 / 0.375 s |
+
+没有照搬 AMLL 的常规档(ω 13.7–15.6、阻尼比 1.16):它起步快、尾巴长,到九成要 302–343 ms,不比原来快。进出间奏、跳转那条(0.45 s
+临界)没动。这是按用户的眼睛调的,不是量的:终端没有屏幕录制权限。要再调,改 `lyrimuse-stage-params.json` 或者 `lineChangeSpeed`;有权限
+之后录「音乐」的歌词页逐帧量行位置再定。

@@ -134,7 +134,8 @@ public struct StageSurfaceParameters: Codable, Equatable, Sendable {
 
     // MARK: 换行与景深
 
-    /// 换行弹簧(AM `lineChangeSpringTimingParametersValues`):原版拟合的 response 0.62 s、阻尼比 0.84(审计第 11 条)。
+    /// 换行弹簧(AM `lineChangeSpringTimingParametersValues`):原版拟合的曲线(response 0.62 s、阻尼比 0.84,审计第 11 条)按
+    /// `StageSpringParameters.lineChangeSpeed` 加快,response 0.465 s。
     /// 悬浮歌词、灵动岛的换句也用它。
     public var lineChangeSpringTimingParametersValues: StageSpringParameters = .lineChange
     /// 换行弹簧分档(AM 的名字是复数):这次换行离上一次换行不超过 `maxIntervalMs` 毫秒时用那一档,都不中用上面那一条。
@@ -142,9 +143,10 @@ public struct StageSurfaceParameters: Codable, Equatable, Sendable {
     public var lineChangeSpringTiers: [StageLineChangeSpringTier] = []
     /// 逐行错开(原版 `LyricsLineStagger`,照 AM 录屏):每一行按换句前它离视口顶的距离起步,每隔 `lineStaggerPitchEm` 个字号
     /// 晚 `lineStaggerMs`,最多晚 `lineStaggerMaxMs`;锚上方的行也在这道波里(审计第 12 条;AM 的 `lineDelay` 可能就是它)。
+    /// 原版拟合的 50 / 400 ms 跟换行弹簧按同一个倍速加快:波浪的样子不变,新的当前行起步也早了四分之一。
     public var lineStaggerPitchEm: Double = 3
-    public var lineStaggerMs: Double = 50
-    public var lineStaggerMaxMs: Double = 400
+    public var lineStaggerMs: Double = 50 / StageSpringParameters.lineChangeSpeed
+    public var lineStaggerMaxMs: Double = 400 / StageSpringParameters.lineChangeSpeed
     /// 锚一次跳过这么多行以上(跳转、点了远处一句)不错开,整页走 `jumpSpringTimingParameters` 滚过去(AM 日志「jump:
     /// animating instead」,原版 `maxStaggerJumpRows`)。
     public var maxStaggerJumpLines: Int = 3
@@ -155,9 +157,9 @@ public struct StageSurfaceParameters: Codable, Equatable, Sendable {
     /// 待录屏)。开场第一句从开场位滚到锚位也走「出间奏」那一条。
     public var animateInstrumentalStartSpring: StageSpringParameters = .page
     public var animateInstrumentalEndSpring: StageSpringParameters = .page
-    /// 非当前行缩放(`deselectedTransform`)和过渡响应(秒)。
+    /// 非当前行缩放(`deselectedTransform`)和过渡响应(秒;原来 0.5,跟换行弹簧同一个倍速)。
     public var deselectedScale: Double = 0.98
-    public var scaleResponse: Double = 0.5
+    public var scaleResponse: Double = 0.5 / StageSpringParameters.lineChangeSpeed
     /// 景深(`lineBlurEnabled`):非当前行按带符号距离(下方 = 还没唱到,上方 = 唱过)查不对称的表,第 1、2、3、4 行……,再远按
     /// 最后一项。原版按 AM 同窗口截图拟合(`LyricsWindowDepth`,审计第 21、22 条):字本身不再压暗(`deselectedTextAlpha` 1),
     /// 整行不透明度下方 .56/.54/.44/.34、上方 .36/.31/.26/.22;模糊 = 字号 × (下方 0.023 / 上方 0.036 + 0.019 × 距离)。
@@ -169,8 +171,8 @@ public struct StageSurfaceParameters: Codable, Equatable, Sendable {
     public var depthBlurAbove: [Double] = [0.055, 0.074, 0.093, 0.112]
     public var depthUnanchoredOpacity: Double = 0.45
     public var depthUnanchoredBlurEm: Double = 0.03
-    /// 不透明度、模糊过渡的响应(秒,临界阻尼)。
-    public var depthResponse: Double = 0.45
+    /// 不透明度、模糊过渡的响应(秒,临界阻尼;原版 0.45,跟换行弹簧同一个倍速,行到位时景深也到位)。
+    public var depthResponse: Double = 0.45 / StageSpringParameters.lineChangeSpeed
 
     // MARK: 背景人声
 
@@ -354,6 +356,9 @@ public struct StageSurfaceParameters: Codable, Equatable, Sendable {
         p.interlude.instrumentalBreakViewHeight = 1.1
         p.interlude.dimAlpha = 0.25
         p.interlude.instrumentalBreakDotMargin = 0.24
+        // 平时看不到下一句时(当前句带译文、或者预览关着)提前换句,新的一句开唱前就到位(用户定,08 文档 §11)。
+        // 看得到下一句的歌、「淡入淡出」的换句、减弱动态效果时不提前(`StageOverlayScene.timelineConfig`)。
+        p.timeline.lineChangeLeadMs = 450
         return p
     }()
 
@@ -527,6 +532,15 @@ public struct StageOverlayStyle: Codable, Equatable, Sendable {
     public var duetSplit: Bool = true
 
     public init() {}
+
+    /// 这首歌平时看不看得到下一句:预览一直显示;或者「无译文时」显示、而这首没有要显示的译文。
+    public func previewsNextLine(in document: StageDocument, showTranslation: Bool) -> Bool {
+        switch nextLinePreview {
+        case "always": return true
+        case "off": return false
+        default: return !(showTranslation && document.lines.contains { !($0.translation ?? "").isEmpty })
+        }
+    }
 }
 
 /// 参数文件:`{"window": {…}, "overlay": {…}, "notch": {…}}`,各自只写要改的键,和默认值深合并。

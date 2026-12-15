@@ -242,10 +242,12 @@ final class StageNotchScene {
             var s = states[i] ?? {
                 var fresh = SlotState()
                 // 新出现的行:下一句在副行位淡入;直接当主句出现(跳转、第一句、副行不是下一句)时在主位淡入。换句途中出现的
-                // 新下一句晚 0.15s 再淡入,等原来那一句让开副行位。
+                // 新下一句晚一点(0.15s 按换行倍速)再淡入,等原来那一句让开副行位。
                 fresh.scale.snap(to: role == .preview ? Double(previewScale) : 1)
                 fresh.opacity.snap(to: 0)
-                if role == .preview, !needsSnap, !states.isEmpty { fresh.opacity.setTarget(style.previewAlpha, delay: 0.15) }
+                if role == .preview, !needsSnap, !states.isEmpty {
+                    fresh.opacity.setTarget(style.previewAlpha, delay: 0.15 / StageSpringParameters.lineChangeSpeed)
+                }
                 return fresh
             }()
             let selectionTarget: Double

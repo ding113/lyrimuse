@@ -28,9 +28,12 @@ public struct StageSpringParameters: Codable, Equatable, Sendable {
     /// m1 k100 c18(ω0 10,ζ 0.9),LyricsBlossom 公布的行弹簧。现在只给译文显示 / 隐藏(审计第 27 条的临时值)这类过渡用;
     /// 换行用 `lineChange`。
     public static let line = StageSpringParameters(mass: 1, stiffness: 100, damping: 18)
-    /// 换行:response 0.62 s、阻尼比 0.84(ω0 10.13),原版对着 macOS「音乐」歌词页录屏拟合的逐行弹簧
-    /// (`LyricsLineStagger.springResponse` / `springDampingRatio`,审计第 11 条)。
-    public static let lineChange = StageSpringParameters.response(0.62, dampingRatio: 0.84)
+    /// 换行的倍速。原版对着 macOS「音乐」拟合的那一套(弹簧 response 0.62 s、逐行错开 50 ms、景深 0.45 s、缩放 0.5 s)屏上比 AM
+    /// 慢(用户对比),曲线形状不变、整套按这个倍速走:几样一起快,彼此还是同步的。见 17 文档「换行偏慢」。
+    public static let lineChangeSpeed = 4.0 / 3.0
+    /// 换行:原版拟合的逐行弹簧(`LyricsLineStagger.springResponse` 0.62 s、阻尼比 0.84,审计第 11 条)按 `lineChangeSpeed` 加快:
+    /// response 0.465 s(ω0 13.5),静止起步、90% 到位约 233 ms(原来 311 ms)。
+    public static let lineChange = StageSpringParameters.response(0.62 / lineChangeSpeed, dampingRatio: 0.84)
     /// 整页:临界阻尼、response 0.45 s,原版进出间奏、跳得远、用户滚开过、减弱动态效果时整页一起走的那一条
     /// (`LyricsDepthMotion.lineResponse`,审计第 8、13 条)。
     public static let page = StageSpringParameters.response(0.45, dampingRatio: 1)

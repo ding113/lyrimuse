@@ -361,6 +361,107 @@ func runLyricsStageTests() {
                     "舞台背景人声尾巴: 主唱唱完、背景人声还要唱很久的那一行,顶部不许滚出视口(lyra 那条算背景人声)")
     }
 
+    // ---- 整首逐行的叠唱:来源给的行尾比下一句行首还晚,两句一起亮 ----
+    func plainDoc(_ spans: [(Int, Int)]) -> StageDocument {
+        var doc = StageDocument(lines: spans.enumerated().map { i, s in
+            var made = line(i, s.0, s.1)
+            made.lineSynced = true
+            return made
+        })
+        doc.timing = .line
+        return doc
+    }
+    let plainOverlap = StageTimeline(document: plainDoc([(1000, 5000), (4000, 7000), (7000, 9000), (10_000, 12_000)]))
+    expectEqual(plainOverlap.selectEndMs, [5000, 7000, 10_000, Int.max],
+                "舞台时间线: 整首逐行时叠唱的前一句唱完才退(行尾 5000 > 下一句 4000);不叠的照旧下一句进来时退")
+    expectEqual(plainOverlap.frame(at: 4500).selected, [0, 1], "舞台时间线: 整首逐行的叠唱两句一起亮")
+
+    // ---- 悬浮歌词提前换句:新的一句开唱前到主位,上一句唱完才收(用户定,08 文档 §11) ----
+    // 每 10ms 走一帧(带上一帧,同真正播放),记下每一句第一次进主位的时刻;正在唱的句子每一帧都必须放着(主位或让到上方),
+    // 而且一直是「正在唱」(填色按原来的速度走完,不提前补满)。
+    struct LeadRun {
+        var enteredAt: [Int: Double] = [:]
+        var lingeredAt: [Int: Double] = [:]
+        var lingeredUntil: [Int: Double] = [:]
+        var singingAlwaysShown = true
+    }
+    func leadRun(_ doc: StageDocument, lead: Int) -> LeadRun {
+        var config = StageTimelineConfig()
+        config.lineChangeLeadMs = lead
+        let tl = StageTimeline(document: doc, config: config)
+        var run = LeadRun()
+        var previous: StageFrame?
+        var t = 0.0
+        while t <= Double(doc.lines.map(\.vocalEndMs).max() ?? 0) + 500 {
+            let f = tl.frame(at: t, previous: previous)
+            previous = f
+            let shown: (primary: [Int], lingering: Int?) = f.focusLine.map { tl.overlayLines(at: t, focus: $0) } ?? ([], nil)
+            for i in shown.primary where run.enteredAt[i] == nil { run.enteredAt[i] = t }
+            if let l = shown.lingering {
+                if run.lingeredAt[l] == nil { run.lingeredAt[l] = t }
+                run.lingeredUntil[l] = t
+            }
+            let singing = doc.lines.indices.filter { tl.isSinging(line: $0, at: t) }
+            // 同时在唱三句以上时本来就只放两句,不算。
+            if singing.count <= 2, !singing.allSatisfy({ (shown.primary.contains($0) || shown.lingering == $0) && f.state($0).role == .selected }) {
+                run.singingAlwaysShown = false
+            }
+            t += 10
+        }
+        return run
+    }
+    func leadDoc(_ spans: [(Int, Int)], lineSynced: Bool = false) -> StageDocument {
+        var doc = StageDocument.empty
+        doc.timing = lineSynced ? .line : .word
+        doc.lines = spans.enumerated().map { i, span in
+            // 一句三个词,平分这一句的时间。
+            let step = (span.1 - span.0) / 3
+            var made = line(i, span.0, span.1, words: lineSynced ? nil : (0..<3).map { ("w\($0)", span.0 + $0 * step, $0 == 2 ? span.1 : span.0 + ($0 + 1) * step) })
+            made.lineSynced = lineSynced
+            return made
+        }
+        return doc
+    }
+    // 0、1 背靠背;1 到 2 隔 1 秒;3、4、5 是 600ms 一句的短句。
+    let leadSpans = [(1000, 4000), (4000, 7000), (8000, 10_000), (10_000, 10_600), (10_600, 11_200), (11_200, 14_000)]
+    let early = leadRun(leadDoc(leadSpans), lead: 450)
+    let late = leadRun(leadDoc(leadSpans), lead: 0)
+    expectEqual([early.enteredAt[1], late.enteredAt[1]], [3550, 4000], "悬浮歌词提前换句: 背靠背的下一句在行首前 450ms 进主位(关着时到行首才换)")
+    expectEqual([early.lingeredAt[0], late.lingeredAt[0]], [3550, nil], "悬浮歌词提前换句: 没唱完的上一句同一刻让到上方,不收")
+    expectEqual(early.lingeredUntil[0], 4140, "悬浮歌词提前换句: 让位的上一句 4000 唱完,再留 150ms 才淡出(高亮时钟比声音早,到点就淡等于没唱完)")
+    expectEqual([early.enteredAt[2], early.lingeredAt[1]], [7000, nil], "悬浮歌词提前换句: 隔得开的照旧上一句唱完就换,不用让位")
+    expectEqual([4, 5].allSatisfy { i in
+        let entered = early.enteredAt[i] ?? .infinity
+        return entered >= Double(leadSpans[i - 1].0) && entered < Double(leadSpans[i].0)
+    }, true, "悬浮歌词提前换句: 短句连着来时,上一句开唱、在主位放够一会儿之后才换")
+    expectEqual([early.singingAlwaysShown, late.singingAlwaysShown], [true, true], "悬浮歌词提前换句: 每一句从开唱到唱完一直放着、一直按正在唱画")
+    let earlyPlain = leadRun(leadDoc([(1000, 4000), (4000, 7000), (7000, 9000)], lineSynced: true), lead: 450)
+    expectEqual(earlyPlain.enteredAt[1] == 3550 && earlyPlain.lingeredAt[0] == 3550 && earlyPlain.singingAlwaysShown, true,
+                "悬浮歌词提前换句: 整首逐行也提前换,上一句放到下一句行首")
+    // 真重叠(上一句还有两个词以上没唱):两句一起放,后一句提前出现。同时开始的两句一起进。
+    let overlapped = leadRun(leadDoc([(1000, 5000), (3000, 6000), (6500, 8000), (6500, 8200)]), lead: 450)
+    expectEqual(overlapped.enteredAt[1] == 2550 && overlapped.lingeredAt[0] == nil && overlapped.singingAlwaysShown, true,
+                "悬浮歌词提前换句: 叠唱的两句一起放在主位,后一句提前 450ms 出现")
+    expectEqual(overlapped.enteredAt[2] == overlapped.enteredAt[3], true, "悬浮歌词提前换句: 同时开始的两句一起进主位")
+    for name in ["background-tail.ttml", "duet-overlap.ttml", "background-carry.ttml", "cjk-mixed.ttml", "line-only.ttml", "long-notes-latin.ttml"] {
+        guard let doc = stageParse(stageFixture(name)) else { continue }
+        expectEqual(leadRun(doc, lead: 450).singingAlwaysShown, true, "悬浮歌词提前换句(\(name)): 正在唱的句子(连背景人声)一帧都不提前收")
+    }
+    var withTranslation = leadDoc(leadSpans)
+    withTranslation.lines[0].translation = "译"
+    let overlayStyle = StageSurfaceParameters.overlaySurface.overlay
+    var alwaysStyle = overlayStyle, offStyle = overlayStyle
+    alwaysStyle.nextLinePreview = "always"
+    offStyle.nextLinePreview = "off"
+    expectEqual([overlayStyle.previewsNextLine(in: withTranslation, showTranslation: true),
+                 overlayStyle.previewsNextLine(in: withTranslation, showTranslation: false),
+                 overlayStyle.previewsNextLine(in: leadDoc(leadSpans), showTranslation: true),
+                 alwaysStyle.previewsNextLine(in: withTranslation, showTranslation: true),
+                 offStyle.previewsNextLine(in: leadDoc(leadSpans), showTranslation: true)], [false, true, true, true, false],
+                "悬浮歌词提前换句: 看不看得到下一句(无译文时才预览、没开译文、这首没译文、一直、关)")
+    expectEqual([StageSurfaceParameters.overlaySurface.timeline.lineChangeLeadMs, StageSurfaceParameters.window.timeline.lineChangeLeadMs], [450, 0],
+                "悬浮歌词提前换句: 只有悬浮歌词提前,窗口照 AM 唱完即滚")
+
     // ---- 弹簧 ----
     // 闭式解对着小步长数值积分核对三种阻尼。
     for (label, p) in [("欠阻尼", StageSpringParameters(mass: 1, stiffness: 100, damping: 12)),
@@ -438,14 +539,23 @@ func runLyricsStageTests() {
     expectEqual(scroll.value > 0 && scroll.value < 200 && scroll.kicks.count == 2, true, "舞台滚动: 连续换目标时几笔叠着各自走")
     for _ in 0..<200 { scroll.step(dt: 0.016) }
     expectEqual(scroll.isSettled && scroll.value == 200, true, "舞台滚动: 最后落到目标、几笔都收掉")
-    expectEqual(approx(StageSpringParameters.lineChange.omega0, 2 * Double.pi / 0.62, 1e-9)
+    expectEqual(approx(StageSpringParameters.lineChange.omega0, 2 * Double.pi / 0.465, 1e-9)
                 && approx(StageSpringParameters.lineChange.dampingRatio, 0.84, 1e-9), true,
-                "舞台弹簧: 换行用原版拟合的 response 0.62s、阻尼比 0.84")
+                "舞台弹簧: 换行是原版拟合的曲线(response 0.62s、阻尼比 0.84)按 4/3 倍速,response 0.465s")
+    // 曲线形状不变,只是快:新曲线在 t 处 = 原版拟合那条在 4t/3 处;走到九成从约 311ms 变成约 233ms。
+    let fitted = StageSpringParameters.response(0.62, dampingRatio: 0.84)
+    expectEqual([0.05, 0.12, 0.2, 0.3].allSatisfy {
+        approx(StageSpringMath.stepProgress($0, .lineChange), StageSpringMath.stepProgress($0 * 4 / 3, fitted), 1e-9)
+    }, true, "舞台弹簧: 换行曲线就是原版拟合那条整体加快,形状不变")
+    expectEqual(StageSpringMath.stepProgress(0.225, .lineChange) < 0.9 && StageSpringMath.stepProgress(0.24, .lineChange) > 0.9, true,
+                "舞台弹簧: 换行约 233ms 走到九成")
     let timingDefaults = StageSurfaceParameters.window
-    expectEqual(timingDefaults.lineChangeSpringTimingParametersValues, .lineChange, "舞台参数: 换行弹簧默认取原版拟合值")
+    expectEqual(timingDefaults.lineChangeSpringTimingParametersValues, .lineChange, "舞台参数: 换行弹簧默认取加快后的原版拟合值")
+    expectEqual(approx(timingDefaults.depthResponse, 0.3375, 1e-9) && approx(timingDefaults.scaleResponse, 0.375, 1e-9), true,
+                "舞台参数: 景深、缩放跟换行弹簧同一个倍速")
     expectEqual([timingDefaults.selectedLinePosition, timingDefaults.firstLineStartingPosition, timingDefaults.userScrollResumeMs,
-                 timingDefaults.lineSyncedFadeMs, timingDefaults.lineStaggerMs, timingDefaults.lineStaggerMaxMs], [0.37, 0.52, 5000, 0, 50, 400],
-                "舞台参数: 锚 0.37、开场 0.52、手动滚动停 5s 回、逐行歌词行首当场亮、错开每 3 个字号 50ms 最多 400ms")
+                 timingDefaults.lineSyncedFadeMs, timingDefaults.lineStaggerMs, timingDefaults.lineStaggerMaxMs], [0.37, 0.52, 5000, 0, 37.5, 300],
+                "舞台参数: 锚 0.37、开场 0.52、手动滚动停 5s 回、逐行歌词行首当场亮、错开每 3 个字号 37.5ms 最多 300ms")
     expectEqual(timingDefaults.showsVerticalScrollIndicator && !StageSurfaceParameters.overlaySurface.showsVerticalScrollIndicator, true,
                 "舞台参数: 窗口画滚动条,悬浮歌词不画")
     var corrected = StageClock()

@@ -38,6 +38,15 @@ public struct StageTimelineConfig: Codable, Equatable, Sendable {
     public var interludeHandoffMs: Int = 800
     /// 还在唱、离唱完还有超过这么多毫秒的行,顶部不许滚出可视区(lyra);0 = 关。会挪锚,录屏看 AM 不这样就关(审计第 7 条)。
     public var partnerProtectMs: Int = 500
+    /// 提前换句(毫秒):下一句行首前这么久就选中它、锚交给它;0 = 关(「唱完即滚」,AM 的做法)。只给平时看不到下一句的悬浮歌词用
+    /// (用户定):一次只放一句,到行首才换就来不及读。只提前下一句的进,不提前上一句的出:上一句照样亮到唱完、填色按
+    /// 原来的速度走完,让到新的一句上方(`overlayLines` 的 `lingering`)。
+    public var lineChangeLeadMs: Int = 0
+    /// 提前换句时,上一句至少先在主位放到它那一段(换进来到下一句行首)的这个比例:短句连着来时不至于刚到主位就让开。
+    public var lineChangeLeadMinShown: Double = 0.55
+    /// 让位的上一句唱完后再留这么久(毫秒)才开始淡出:这条时间线走的是高亮时钟,比声音早 `animationHeadstart`,到点就淡的话耳朵里
+    /// 它还没唱完。
+    public var lineChangeLingerTailMs: Int = 150
 
     public init() {}
 }
@@ -164,7 +173,8 @@ public struct StageBackgroundCarry: Equatable, Sendable {
 /// 每行的「选中」区间 `[selectStartMs, selectEndMs)`(17-am-parity-timing.md §1):
 /// - 进:逐字歌词「唱完即滚」——上一句唱完、下一句行首两者取早(原版拟合 AM),这时下一句滚到锚位、处于已选中未开唱;
 ///   同时开始的几行一起进;前面有间奏点时在点收起那一刻(下一句行首前 0.8 s)进;整首逐行时到行首才进(审计第 5 条)。
-/// - 出:唱完就退成上方那一行(审计第 3 条);后面跟着间奏时等点出现(唱完后 1.2 s)才退;整首逐行时下一句进的时候退;
+/// - 出:唱完就退成上方那一行(审计第 3 条);后面跟着间奏时等点出现(唱完后 1.2 s)才退;整首逐行时下一句进的时候退(行尾比下一句
+///   行首还晚的叠唱,唱完才退);
 ///   最后一行一直选中(原版)。
 /// 「唱完」= 主唱和背景人声都唱完(原版拟合:一行的结束 = max(主唱最晚的字, 背景人声最晚的字)):背景人声还在唱,这一行就还是
 /// 正在唱的样子、背景人声不收;下一句没开始就不滚,下一句先开始了就两行一起选中,背景人声越过下一句开头 ≥100ms 时锚留在这一行、
@@ -261,6 +271,9 @@ public struct StageTimeline: Sendable {
         for (k, gap) in gaps.enumerated() where gapAfter[gap.afterLine] == nil { gapAfter[gap.afterLine] = k }
 
         var starts = [Int](repeating: 0, count: n)
+        // 不提前时各行该进来的时刻:整首逐行时上一句按它退场,提前换句不让上一句早退。
+        var naturalStarts = starts
+        let changeLead = max(0, config.lineChangeLeadMs)
         for i in 0..<n {
             let begin = lines[i].beginMs
             var s: Int
@@ -274,6 +287,17 @@ public struct StageTimeline: Sendable {
                 s = min(ends[i - 1], begin)
             }
             s = min(s, begin)
+            naturalStarts[i] = i > 0 ? max(s, naturalStarts[i - 1]) : s
+            if changeLead > 0, i > 0 {
+                let prev = lines[i - 1].beginMs
+                if begin <= prev {
+                    s = min(s, starts[i - 1])
+                } else if gapAfter[i - 1] == nil {
+                    // 上一句开唱之前、在主位放够之前不换。
+                    let shown = starts[i - 1] + Int(Double(begin - starts[i - 1]) * config.lineChangeLeadMinShown)
+                    s = min(s, max(begin - changeLead, shown, prev))
+                }
+            }
             if i > 0 { s = max(s, starts[i - 1]) }
             starts[i] = s
         }
@@ -289,9 +313,10 @@ public struct StageTimeline: Sendable {
             } else if preScrolls {
                 finishes[i] = ends[i]
             } else {
-                // 整首逐行:下一句进来时退(背景人声还没唱完就等它唱完);同时开始的几行一起退。
+                // 整首逐行:下一句进来时退(背景人声还没唱完就等它唱完);同时开始的几行一起退。来源给了行尾、比下一句行首还晚的,
+                // 是两个人叠着唱:两句一起亮,各自唱完各自退。
                 finishes[i] = lines[i + 1].beginMs <= lines[i].beginMs
-                    ? finishes[i + 1] : max(starts[i + 1], lines[i].backgroundEndMs ?? Int.min)
+                    ? finishes[i + 1] : max(naturalStarts[i + 1], lines[i].backgroundEndMs ?? Int.min, ends[i])
             }
             i -= 1
         }
@@ -529,6 +554,24 @@ public struct StageTimeline: Sendable {
     public func isSinging(line i: Int, at t: Double) -> Bool {
         guard lineEndMs.indices.contains(i) else { return false }
         return Double(begins[i]) <= t && t < Double(lineEndMs[i])
+    }
+
+    /// 悬浮歌词在时刻 t 放哪几句(锚在第 `a` 行):
+    /// - `primary`:主位。当前句,加上一起唱的另一句(真重叠的;没有别的在唱时,同时开始、还没开唱的也算),最多两句,按先后排;
+    /// - `lingering`:提前换句(`lineChangeLeadMs`)时已经让出主位、还没唱完的上一句,放在主位上方接着唱完再收。
+    /// 还在唱的优先:两句还在唱时,没开唱的这一句先等着,不挤掉它们。
+    public func overlayLines(at t: Double, focus a: Int) -> (primary: [Int], lingering: Int?) {
+        let selected = selectedLines(at: t).filter { $0 != a }
+        let singing = selected.filter { isSinging(line: $0, at: t) }
+        if Double(begins[a]) > t, singing.count >= 2 { return (Array(singing.suffix(2)), nil) }
+        guard let other = singing.last ?? selected.last(where: { Double(begins[$0]) > t }) else {
+            let x = a - 1
+            let justFinished = config.lineChangeLeadMs > 0 && x >= 0 && !substantialOverlap[x] && selectStartMs[a] < lineEndMs[x]
+                && Double(lineEndMs[x]) <= t && t < Double(lineEndMs[x] + config.lineChangeLingerTailMs)
+            return ([a], justFinished ? x : nil)
+        }
+        if config.lineChangeLeadMs > 0, other < a, begins[other] < begins[a], !substantialOverlap[other] { return ([a], other) }
+        return ([min(a, other), max(a, other)], nil)
     }
 
     /// 背景人声展开与否:行是选中的(正在唱、已选中未开唱都算)就展开,退成非当前行就收起;延续到下一行之后原行也收起。

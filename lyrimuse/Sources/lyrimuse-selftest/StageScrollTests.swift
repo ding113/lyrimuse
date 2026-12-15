@@ -59,11 +59,11 @@ func runStageScrollTests() {
 
     // ---- 逐行错开 ----
     expectEqual(StageScroll.staggerDelay(oldY: 0, fontSize: 32, params: p), 0, "滚动 错开: 视口顶那一行不等")
-    expectEqual(scrollApprox(StageScroll.staggerDelay(oldY: 96, fontSize: 32, params: p), 0.05), true,
-                "滚动 错开: 往下每隔 3 个字号晚 50ms")
-    expectEqual(scrollApprox(StageScroll.staggerDelay(oldY: 192, fontSize: 32, params: p), 0.1), true, "滚动 错开: 隔 6 个字号晚 100ms")
+    expectEqual(scrollApprox(StageScroll.staggerDelay(oldY: 96, fontSize: 32, params: p), 0.0375), true,
+                "滚动 错开: 往下每隔 3 个字号晚 37.5ms")
+    expectEqual(scrollApprox(StageScroll.staggerDelay(oldY: 192, fontSize: 32, params: p), 0.075), true, "滚动 错开: 隔 6 个字号晚 75ms")
     expectEqual(StageScroll.staggerDelay(oldY: -50, fontSize: 32, params: p), 0, "滚动 错开: 视口顶上面的行不等(锚上方的行也在波里)")
-    expectEqual(scrollApprox(StageScroll.staggerDelay(oldY: 100_000, fontSize: 32, params: p), 0.4), true, "滚动 错开: 最多晚 400ms")
+    expectEqual(scrollApprox(StageScroll.staggerDelay(oldY: 100_000, fontSize: 32, params: p), 0.3), true, "滚动 错开: 最多晚 300ms")
     expectEqual([StageScroll.isNear(500, height: 40, viewportHeight: 600), StageScroll.isNear(1300, height: 40, viewportHeight: 600),
                  StageScroll.isNear(-580, height: 40, viewportHeight: 600), StageScroll.isNear(-700, height: 40, viewportHeight: 600)],
                 [true, false, true, false], "滚动 错开: 视口上下各多算一屏,再远的行不挂动画")
@@ -72,7 +72,7 @@ func runStageScrollTests() {
     var line = StageScrollSpring(100)
     StageScroll.advance(&line, motion: .stagger(.lineChange), to: 300, height: 40, viewportHeight: 600, fontSize: 32, params: p, dt: 0)
     expectEqual(line.value == 100 && line.target == 300 && line.kicks.count == 1, true, "滚动 挪行: 错开时画的位置先不动,挂一笔位移")
-    expectEqual(scrollApprox(line.pendingDelay, 100.0 / 96 * 50 / 1000), true, "滚动 挪行: 起步延迟按换句前的位置算")
+    expectEqual(scrollApprox(line.pendingDelay, 100.0 / 96 * 37.5 / 1000), true, "滚动 挪行: 起步延迟按换句前的位置算")
     var far = StageScrollSpring(5000)
     StageScroll.advance(&far, motion: .page(.page), to: 6000, height: 40, viewportHeight: 600, fontSize: 32, params: p, dt: 0.016)
     expectEqual(far.value == 6000 && far.isSettled, true, "滚动 挪行: 前后都离视口很远的行直接落位")
