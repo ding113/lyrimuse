@@ -42,7 +42,20 @@ aa e2e.py run --data <bench>/work/data --lang en --variant coreml-fp16      # 5.
 aa e2e.py score --data <bench>/work/data --lang en --bench-raw <bench>/results/raw --variants coreml-fp16
 aa bench.py <id> --units cpu,gpu,ane          # 6. 各计算单元的速度、加载时间、峰值内存
 aa install.py --int8 <通过精度检查的 id,...>   # 7. 装到 ~/Library/Application Support/io.github.ding113.cantilena/models/audio-align/
+aa package.py                                 # 8. 打成 App 一键下载用的 zip（$AA_WORK/release/）
 ```
+
+### 给 App 的一键下载发新版模型
+
+App 的「设置 › 歌词 › 时间与断句 › 音频对齐」从本仓库的 release 下载模型（清单在 `lyrimuse/Sources/LyrimuseCore/AudioAlign/AlignModelDownload.swift` 的 `AudioAlignModelCatalog`）。
+
+1. `aa package.py`：从装好的模型里挑出运行时要读的文件（`metadata.json`、默认变体的 `.mlpackage`、`frontend/`、分词表）和 `LICENSE`、`ATTRIBUTION.md`，先核对 `.mlpackage` 的 `sha256_tree`，再用 `ditto` 打成不带扩展属性的 `<id>.zip`。测试向量和别的变体不打进去。终端和 `packages.json` 里有每个包的大小和 sha256。
+2. 传到一个新的 release：tag 不以 `v` 开头（`release.yml` 遇到 `v*` 会构建 App），也不要设成 latest（App 的更新源读 `releases/latest`）。例如：
+
+   ```sh
+   gh release create audio-align-models-v2 $AA_WORK/release/*.zip --latest=false --title "Audio alignment models v2" --notes "…"
+   ```
+3. 改 `AudioAlignModelCatalog`：`releaseTag`、每个模型的 `sha256`、`archiveBytes`、`installedBytes`。selftest 的 `audio-align-models` 组会核对清单的格式；装上以后用 `Cantilena --audio-align install --models <临时目录>` 走一遍真实下载。
 
 - 第 4、5 步要用评测时的本地数据（JamendoLyrics 英语子集、MIR-1k-partial-align）。获取和准备方法见 `docs/research/lyrics-rewrite/audio-align/eval/scripts/`（`dl_*.sh`、`prep_*.py`、`separate.py`）。这些数据集**只用于本地评测**，不进仓库，也不随 App 分发。
 - 所有脚本都不会打印或写出任何歌词文本；`e2e.py` 的输出里只有时间戳和单元下标。
@@ -56,7 +69,7 @@ aa install.py --int8 <通过精度检查的 id,...>   # 7. 装到 ~/Library/Appl
 | `aa_frontends.py` | **numpy 参考实现**，也就是 Swift 移植要对照的规格：MDX 的 STFT/iSTFT/分块交叉淡化、Dolphin 的 log-mel、wav2vec2 的归一化、补零档位、文本 → token、长音频分窗、Viterbi（torchaudio） |
 | `aa_models.py` | 原始 PyTorch 模型的加载，以及用于 trace 的包装（MDX 由 ONNX 权重重建成 torch 图；Dolphin 只取 encoder + CTC 头） |
 | `aa_vocab.py` | CTC 词表；Dolphin 的单字回退表和 unigram 分数（Swift 不需要 sentencepiece） |
-| `fetch.py` / `convert.py` / `export_testvectors.py` / `parity.py` / `e2e.py` / `bench.py` / `install.py` | 见上面的步骤 |
+| `fetch.py` / `convert.py` / `export_testvectors.py` / `parity.py` / `e2e.py` / `bench.py` / `install.py` / `package.py` | 见上面的步骤 |
 
 ## 转换要点
 

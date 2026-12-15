@@ -335,8 +335,11 @@
 "下一首" = "Nächster Titel";
 "下列播放器均会自动识别。若要仅识别部分播放器，请先勾选它们，再关闭右上角开关" = "Alle Player unten werden automatisch erkannt. Um nur einige zu erkennen, wähle sie zuerst aus und deaktiviere dann den Schalter oben rechts";
 "下次播放这首时直接按它校正，后台照样再测一遍" = "Wird beim nächsten Abspielen dieses Songs sofort angewendet und im Hintergrund erneut gemessen";
+"下载" = "Laden";
 "下载 Discord…" = "Discord laden …";
 "下载中…" = "Wird geladen …";
+"下载失败：%@" = "Laden fehlgeschlagen: %@";
+"下载的文件校验不通过，已丢弃" = "Die geladene Datei hat die Prüfung nicht bestanden und wurde verworfen";
 "不 Scrobble 任何播放器" = "Es wird nichts gescrobbelt";
 "不了" = "Nicht bewegen";
 "不使用" = "Aus";
@@ -551,6 +554,7 @@
 "全部" = "Alle";
 "全部 %d 条" = "Alle (%d)";
 "全部一致" = "Alle identisch";
+"全部下载（%@）" = "Alle laden (%@)";
 "全部不显示" = "Nichts angezeigt";
 "全部专辑" = "Alle Alben";
 "全部关闭" = "Alle aus";
@@ -995,6 +999,7 @@
 "存在差异" = "Abweichend";
 "存在标题更吻合的候选，撤销逐字加分" = "Ein Treffer passt besser zum Titel, daher entfällt der Wort-Timing-Bonus";
 "孟加拉语" = "Bengalisch";
+"安装失败：%@" = "Installation fehlgeschlagen: %@";
 "安装并登录后将自动连接；网页版和手机版不支持连接" = "Verbindet sich automatisch, sobald es installiert ist und du angemeldet bist. Web- und Mobil-App können sich nicht verbinden";
 "完全一致" = "Identisch";
 "完全同名 120 · 仅括号差异 60 · 中英双语同名 30" = "Exakter Titel 120 · nur Klammern verschieden 60 · zweisprachig gleich 30";
@@ -2020,6 +2025,7 @@
 "概况和歌手、专辑、歌曲各自的第一名" = "Übersicht sowie Top-Künstler, Top-Album und Top-Titel";
 "榜单" = "Charts";
 "榜单链接" = "Link zur Rangliste";
+"模型从本项目在 GitHub 上的 Release 下载，核对无误后自动安装，装好就能用" = "Die Modelle werden aus den Releases dieses Projekts auf GitHub geladen, geprüft und automatisch installiert; danach sind sie sofort nutzbar";
 "模型对上的行太少" = "Das Modell hat zu wenige Zeilen getroffen";
 "次" = "Wiedergaben";
 "欢迎使用 Cantilena" = "Willkommen bei Cantilena";
@@ -2423,6 +2429,7 @@
 "第二行" = "Zweite Zeile";
 "等待 Last.fm 确认（通常几秒内）" = "Warte auf Bestätigung von Last.fm (meist wenige Sekunden)";
 "等待下一首…" = "Warten auf den nächsten Titel …";
+"等待下载" = "Wartet auf das Laden";
 "筛选" = "Filtern";
 "签名密钥（可选）" = "Signaturschlüssel (optional)";
 "签名有误" = "Signatur falsch";

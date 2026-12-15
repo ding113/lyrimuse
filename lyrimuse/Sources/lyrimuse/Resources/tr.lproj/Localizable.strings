@@ -308,8 +308,11 @@
 "下一首" = "Sonraki Parça";
 "下列播放器均会自动识别。若要仅识别部分播放器，请先勾选它们，再关闭右上角开关" = "Aşağıdaki tüm çalarlar otomatik olarak algılanır. Yalnızca bazılarının algılanması için önce onları işaretleyin, sonra sağ üstteki anahtarı kapatın";
 "下次播放这首时直接按它校正，后台照样再测一遍" = "Bu şarkı bir dahaki çalışında hemen uygulanır, arka planda yeniden ölçülür";
+"下载" = "İndir";
 "下载 Discord…" = "Discord’u İndir…";
 "下载中…" = "İndiriliyor…";
+"下载失败：%@" = "İndirme başarısız: %@";
+"下载的文件校验不通过，已丢弃" = "İndirilen dosya doğrulamayı geçemedi ve silindi";
 "不 Scrobble 任何播放器" = "Hiçbir şey skroplanmaz";
 "不了" = "Taşıma";
 "不使用" = "Kapalı";
@@ -519,6 +522,7 @@
 "全部" = "Tümü";
 "全部 %d 条" = "Tümü: %d";
 "全部一致" = "Tümü Aynı";
+"全部下载（%@）" = "Tümünü indir (%@)";
 "全部不显示" = "Hiçbiri gösterilmiyor";
 "全部专辑" = "Tüm Albümler";
 "全部关闭" = "Tümü Kapalı";
@@ -941,6 +945,7 @@
 "存在差异" = "Farklı";
 "存在标题更吻合的候选，撤销逐字加分" = "Başlığa daha iyi uyan bir aday var, kelime zamanlaması bonusu geri alındı";
 "孟加拉语" = "Bengalce";
+"安装失败：%@" = "Yükleme başarısız: %@";
 "安装并登录后将自动连接；网页版和手机版不支持连接" = "Yüklenip oturum açtığınızda otomatik olarak bağlanır. Web ve mobil uygulamalar bağlanamaz";
 "完全一致" = "Tamamen Aynı";
 "完全同名 120 · 仅括号差异 60 · 中英双语同名 30" = "Tam ad eşleşmesi 120 · yalnızca parantez farkı 60 · iki dilli aynı ad 30";
@@ -1938,6 +1943,7 @@
 "概况和歌手、专辑、歌曲各自的第一名" = "Özet ile en çok dinlenen sanatçı, albüm ve parça";
 "榜单" = "Listeler";
 "榜单链接" = "Liste bağlantısı";
+"模型从本项目在 GitHub 上的 Release 下载，核对无误后自动安装，装好就能用" = "Modeller bu projenin GitHub’daki sürümlerinden indirilir, doğrulanır ve otomatik olarak yüklenir; yüklendikten hemen sonra kullanılabilir";
 "模型对上的行太少" = "Model çok az satırı eşleştirebildi";
 "次" = "dinleme";
 "欢迎使用 Cantilena" = "Cantilena’a Hoş Geldiniz";
@@ -2338,6 +2344,7 @@
 "第二行" = "İkinci Satır";
 "等待 Last.fm 确认（通常几秒内）" = "Last.fm onayı bekleniyor (genellikle birkaç saniye)";
 "等待下一首…" = "Sonraki parça bekleniyor…";
+"等待下载" = "İndirme bekleniyor";
 "筛选" = "Filtrele";
 "签名密钥（可选）" = "İmza Anahtarı (İsteğe Bağlı)";
 "签名有误" = "İmza hatalı";

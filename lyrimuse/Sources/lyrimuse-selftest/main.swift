@@ -92,6 +92,7 @@ let groups: [TestGroup] = [
     TestGroup(name: "real-audio", summary: "灵动岛音浪跟随音乐:频段 / 自适应归一化与快升慢落 / 输出延迟 / 退回判定 / 跟哪些进程 / 默认关与接线", run: runRealAudioTests),
     TestGroup(name: "backdrop-pulse", summary: "歌词窗口背景随音乐律动:低频脉冲检测(合成底鼓 / 持续低音 / 人声 / 粉噪 / 静音,44.1k / 48k / 96k)/ 时间线 / 平滑跟帧率无关与回落 / 合成节拍 / 缩放乘进模型矩阵(含 GPU)/ 共用 tap 与设置接线", run: runBackdropPulseTests),
     TestGroup(name: "audio-align", summary: "音频对齐:DFT / STFT / 梅尔 / 重采样 / VAD / CTC Viterbi / 文本 → token / 实时偏移 / 引擎契约 JSON / 采集时刻 → 歌曲时间 / 内存上限 / 分段", run: runAudioAlignTests),
+    TestGroup(name: "audio-align-models", summary: "对齐模型一键下载:清单 / 缺哪些 / 校验安装 / 残留清理 / 下载器(file://)", run: runAudioAlignModelDownloadTests),
     TestGroup(name: "idle-page", summary: "停播页:第 N 次听换算 / 收听总览 / 选句 / 平台链接", run: runIdlePageTests),
     TestGroup(name: "identity", summary: "变体身份与落盘路径:正式 / Dev 两套名字、配置目录、日志、传给引擎的环境变量", run: runIdentityTests),
     TestGroup(name: "whats-new", summary: "更新后的新功能提示:基准版本 / 挂哪些点 / 面板横条 / 名单在设置目录里 / 接线", run: runWhatsNewTests),

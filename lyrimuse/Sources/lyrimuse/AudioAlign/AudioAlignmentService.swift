@@ -28,6 +28,14 @@ final class AudioAlignmentService: ObservableObject {
         var chinese: String?
         var english: String?
         var usable: Bool { separator != nil && (chinese != nil || english != nil) }
+
+        func id(for role: AudioAlignModelRole) -> String? {
+            switch role {
+            case .separator: separator
+            case .chinese: chinese
+            case .english: english
+            }
+        }
     }
 
     /// 当前这首给界面看的样子(设置卡、菜单栏面板的提示、`debug/state`)。不含歌词。
@@ -65,6 +73,12 @@ final class AudioAlignmentService: ObservableObject {
     @Published private(set) var status = TrackStatus()
 
     let worker = AudioAlignmentWorker()
+    /// 设置页一键下载对齐模型。头一次用到才建(建的时候顺手清掉上次装到一半的残留);装好一个就重读模型目录。
+    private(set) lazy var modelDownloads: AudioAlignModelDownloader = {
+        let downloader = AudioAlignModelDownloader()
+        downloader.onInstalled = { [weak self] _ in MainActor.assumeIsolated { self?.refreshModels() } }
+        return downloader
+    }()
     let offsets = AlignOffsetStore()
     let pending = AlignPendingStore()
     private var timer: Timer?

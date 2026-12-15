@@ -335,8 +335,11 @@
 "下一首" = "Morceau suivant";
 "下列播放器均会自动识别。若要仅识别部分播放器，请先勾选它们，再关闭右上角开关" = "Tous les lecteurs ci-dessous sont détectés automatiquement. Pour n’en détecter que certains, cochez-les d’abord, puis désactivez l’interrupteur en haut à droite";
 "下次播放这首时直接按它校正，后台照样再测一遍" = "Appliqué dès la prochaine écoute de ce morceau, tout en étant remesuré en arrière-plan";
+"下载" = "Télécharger";
 "下载 Discord…" = "Télécharger Discord…";
 "下载中…" = "Téléchargement…";
+"下载失败：%@" = "Échec du téléchargement : %@";
+"下载的文件校验不通过，已丢弃" = "Le fichier téléchargé n’a pas passé la vérification et a été supprimé";
 "不 Scrobble 任何播放器" = "Aucun scrobble";
 "不了" = "Ne pas déplacer";
 "不使用" = "Aucun";
@@ -551,6 +554,7 @@
 "全部" = "Tout";
 "全部 %d 条" = "Tous (%d)";
 "全部一致" = "Toutes identiques";
+"全部下载（%@）" = "Tout télécharger (%@)";
 "全部不显示" = "Rien d’affiché";
 "全部专辑" = "Tous les albums";
 "全部关闭" = "Tout désactivé";
@@ -995,6 +999,7 @@
 "存在差异" = "Différent";
 "存在标题更吻合的候选，撤销逐字加分" = "Un résultat correspond mieux au titre : le bonus mot à mot est retiré";
 "孟加拉语" = "Bengali";
+"安装失败：%@" = "Échec de l’installation : %@";
 "安装并登录后将自动连接；网页版和手机版不支持连接" = "Connexion automatique une fois Discord installé et votre session active. Les versions web et mobile ne peuvent pas se connecter";
 "完全一致" = "Identique";
 "完全同名 120 · 仅括号差异 60 · 中英双语同名 30" = "Titre exact 120 · seules les parenthèses diffèrent 60 · même nom bilingue 30";
@@ -2020,6 +2025,7 @@
 "概况和歌手、专辑、歌曲各自的第一名" = "Résumé, et l’artiste, l’album et le morceau les plus écoutés";
 "榜单" = "Classements";
 "榜单链接" = "Lien du classement";
+"模型从本项目在 GitHub 上的 Release 下载，核对无误后自动安装，装好就能用" = "Les modèles sont téléchargés depuis les versions de ce projet sur GitHub, vérifiés puis installés automatiquement ; ils sont utilisables dès leur installation";
 "模型对上的行太少" = "Le modèle a aligné trop peu de lignes";
 "次" = "écoutes";
 "欢迎使用 Cantilena" = "Bienvenue dans Cantilena";
@@ -2423,6 +2429,7 @@
 "第二行" = "Deuxième ligne";
 "等待 Last.fm 确认（通常几秒内）" = "En attente de confirmation de Last.fm (quelques secondes en général)";
 "等待下一首…" = "En attente du morceau suivant…";
+"等待下载" = "En attente de téléchargement";
 "筛选" = "Filtrer";
 "签名密钥（可选）" = "Clé de signature (facultatif)";
 "签名有误" = "Signature incorrecte";

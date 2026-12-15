@@ -16,10 +16,18 @@ Contents/Resources/。
   4. OpenCC 繁简词典数据                   — Apache-2.0    (内嵌于引擎与 App,见 t2s.go / OpenCCT2STable.swift)
   5. rime-cantonese 粤拼词典数据(单字+词级) — CC-BY-4.0     (内嵌于引擎,见 jyutping.go)
   6. koroman 韩文罗马字规则(移植成 Swift)   — MIT           (内嵌于 App 与 lyrics-romanize,见 KoreanRomanization.swift)
+  8. Wiktionary 泰语词条的 RTGS 转写        — CC-BY-SA-4.0  (内嵌于 App 与 lyrics-romanize,见 ThaiRTGSTable.swift)
 
 运行时联网取用、不随包分发的数据:
 
   7. SponsorBlock 片段数据                  — CC-BY-NC-SA-4.0 (App 运行时按需查询,只在本机使用)
+
+用户在设置里点「下载」才从本仓库的 GitHub Release 下载、不随包分发的音频对齐模型
+(转换成 Core ML 的权重;每个压缩包里另附 LICENSE 与 ATTRIBUTION.md,写明来源和改动):
+
+  9. UVR MDX-Net Voc_FT 人声分离模型        — MIT           (models/audio-align/mdx-voc-ft/)
+ 10. Dolphin base(CTC 部分)              — Apache-2.0    (models/audio-align/dolphin-base-ctc/)
+ 11. wav2vec2-large-960h-lv60-self         — Apache-2.0    (models/audio-align/wav2vec2-large-960h-lv60-self/)
 
 ================================================================================
 1. media-control / mediaremote-adapter
@@ -369,3 +377,78 @@ https://creativecommons.org/licenses/by-sa/4.0/legalcode
 数据版权归 Wiktionary 的各位贡献者所有(逐条的编辑历史见 Wiktionary 各词条页面),依据
 CC BY-SA 4.0 授权。ThaiRTGSTable.swift 这份改编数据同样按 CC BY-SA 4.0 提供。CC BY-SA 4.0
 是 GPL-3.0 的单向兼容许可证(Creative Commons 2015 年公告),可以随本项目以 GPL-3.0 分发。
+
+================================================================================
+9. UVR MDX-Net Voc_FT(人声分离)
+   https://github.com/Anjok07/ultimatevocalremovergui
+   https://github.com/TRvlvr/model_repo (release all_public_uvr_models)
+   Ultimate Vocal Remover (UVR) 的 UVR-MDX-NET-Voc_FT 模型,作者 Anjok07、aufr33 和 UVR 的各位开发者;
+   网络结构是 KUIELab 的 MDX-Net(https://github.com/kuielab/mdx-net)。音频对齐先用它把人声从伴奏里分出来。
+   UVR 的 README 要求使用其模型的第三方应用按 MIT 许可署名 UVR 及其开发者:本条即为此署名。
+   改动:由 scripts/audio-align/convert.py 转换成 Core ML(float16 权重与计算),没有重新训练或微调。
+================================================================================
+
+MIT License
+
+Copyright (c) 2022 Anjok07, Aufr33
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+MDX-Net(网络结构):
+
+MIT License
+
+Copyright (c) 2020 KINoAI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+10. Dolphin base(CTC 部分)
+   https://github.com/DataoceanAI/Dolphin
+   DataoceanAI 与清华大学的 Dolphin base,权重取自 ModelScope DataoceanAI/dolphin-base;模型卡:
+   "Dolphin's code and model weights are released under the Apache 2.0 License."
+   音频对齐用它对齐中文、粤语、日语、韩语歌词。
+   改动:由 scripts/audio-align/convert.py 转换成 Core ML(float16),只保留编码器和 CTC 头(不含注意力解码器),
+   图末尾加了 log_softmax;没有重新训练或微调。
+   许可证:Apache License 2.0,全文见上面第 4 条。
+================================================================================
+
+================================================================================
+11. wav2vec2-large-960h-lv60-self
+   https://huggingface.co/facebook/wav2vec2-large-960h-lv60-self
+   Meta AI 的 wav2vec 2.0(Baevski et al., 2020)英语 CTC 模型,模型卡许可 apache-2.0。音频对齐用它对齐英语歌词。
+   改动:由 scripts/audio-align/convert.py 转换成 Core ML(float16),图末尾加了 log_softmax;没有重新训练或微调。
+   许可证:Apache License 2.0,全文见上面第 4 条。
+================================================================================

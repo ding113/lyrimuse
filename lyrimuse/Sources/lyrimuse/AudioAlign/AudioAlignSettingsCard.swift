@@ -3,12 +3,13 @@ import LyrimuseCore
 import SwiftUI
 
 /// 设置 › 歌词 › 时间与断句 ›「音频对齐」卡:开关、当前这首开头几句测出的时间差、要不要计算完整逐字时间(默认关)、
-/// 用电池时要不要做、模型装没装、隐私说明。开关默认开,装好模型、给了「仅系统录音」授权才真的生效
+/// 用电池时要不要做、模型装没装(缺的可以一键下载)、隐私说明。开关默认开,装好模型、给了「仅系统录音」授权才真的生效
 /// (`AudioAlignmentService.effectiveEnabled`);没生效时副标题说缺什么。
 struct AudioAlignSettingsCard: View {
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var service = AudioAlignmentService.shared
     @ObservedObject private var permission = SystemAudioRecordingPermission.shared
+    @ObservedObject private var downloads = AudioAlignmentService.shared.modelDownloads
 
     private var statusText: String {
         if !AudioAlignmentService.isSupported { return L10n.t("需要 macOS 14.2 或更高版本") }
@@ -96,12 +97,23 @@ struct AudioAlignSettingsCard: View {
             CardDivider()
             SettingsRow(icon: "shippingbox", iconTint: service.models.usable ? .green : nil, title: L10n.t("对齐模型"),
                         subtitle: modelSummary) {
-                Button(L10n.t("在访达中显示")) { revealModels() }
+                HStack(spacing: 8) {
+                    if missingDownloads.count > 1, !downloads.isBusy {
+                        Button(String(format: L10n.t("全部下载（%@）"), Self.byteText(missingDownloads.map(\.archiveBytes).reduce(0, +)))) {
+                            download(AudioAlignModelRole.allCases)
+                        }
+                    }
+                    Button(L10n.t("在访达中显示")) { revealModels() }
+                }
             }
-            if service.models.separator == nil || (service.models.chinese == nil && service.models.english == nil) {
+            ForEach(missingDownloads) { entry in
+                CardDivider()
+                modelDownloadRow(entry)
+            }
+            if !missingDownloads.isEmpty {
                 CardDivider()
                 SettingsNote {
-                    Text(L10n.t("把模型文件夹放到数据目录的 models/audio-align 下（每个模型一个文件夹，内含 metadata.json），首次使用时自动编译"))
+                    Text(L10n.t("模型从本项目在 GitHub 上的 Release 下载，核对无误后自动安装，装好就能用"))
                 }
             }
             if AudioAlignmentService.isSupported && !permission.isGranted {
@@ -119,6 +131,82 @@ struct AudioAlignSettingsCard: View {
             service.refreshModels()
             permission.refresh()
         }
+    }
+
+    /// 还没装、可以一键下载的模型(清单顺序)。这次刚装好、模型目录还没重读完的先不列。
+    private var missingDownloads: [AudioAlignModelDownload] {
+        AudioAlignModelCatalog.all.filter { service.models.id(for: $0.role) == nil && !downloads.installedIDs.contains($0.id) }
+    }
+
+    /// 要了哪种语言、分离器又缺着,分离器一起排上(`AudioAlignModelCatalog.needed`)。
+    private func download(_ roles: [AudioAlignModelRole]) {
+        let installed = downloads.installedIDs
+        downloads.download(AudioAlignModelCatalog.needed(for: roles) { role in
+            service.models.id(for: role) != nil
+                || AudioAlignModelCatalog.entry(for: role).map { installed.contains($0.id) } == true
+        })
+    }
+
+    private func modelDownloadRow(_ entry: AudioAlignModelDownload) -> some View {
+        let state = downloads.states[entry.id]
+        var failed = false
+        var fraction: Double?
+        let subtitle: String
+        switch state {
+        case nil:
+            subtitle = L10n.t("未安装") + " · " + Self.byteText(entry.archiveBytes)
+        case .queued?:
+            subtitle = L10n.t("等待下载")
+        case .downloading(let received, let total)?:
+            subtitle = String(format: L10n.t("已下载 %@ / %@"), Self.byteText(received), Self.byteText(total))
+            fraction = total > 0 ? min(1, Double(received) / Double(total)) : nil
+        case .installing?:
+            subtitle = L10n.t("正在安装…")
+        case .failed(.checksum)?:
+            subtitle = L10n.t("下载的文件校验不通过，已丢弃")
+            failed = true
+        case .failed(.network(let message))?:
+            subtitle = String(format: L10n.t("下载失败：%@"), message)
+            failed = true
+        case .failed(.install(let message))?:
+            subtitle = String(format: L10n.t("安装失败：%@"), message)
+            failed = true
+        }
+        return SettingsRow(icon: Self.roleIcon(entry.role), title: Self.roleTitle(entry.role), subtitle: subtitle,
+                           subtitleTint: failed ? .red : nil,
+                           footer: fraction.map { AnyView(ProgressView(value: $0).progressViewStyle(.linear).frame(maxWidth: 260)) }) {
+            switch state {
+            case .queued?, .downloading?:
+                Button(L10n.t("取消")) { downloads.cancelAll() }
+            case .installing?:
+                ProgressView().controlSize(.small)
+            case .failed?:
+                Button(L10n.t("重试")) { download([entry.role]) }
+            case nil:
+                Button(L10n.t("下载")) { download([entry.role]) }
+            }
+        }
+    }
+
+    static func roleTitle(_ role: AudioAlignModelRole) -> String {
+        switch role {
+        case .separator: L10n.t("人声分离")
+        case .chinese: L10n.t("中文、粤语、日语、韩语")
+        case .english: L10n.t("英语")
+        }
+    }
+
+    static func roleIcon(_ role: AudioAlignModelRole) -> String {
+        switch role {
+        case .separator: "waveform"
+        case .chinese: "character"
+        case .english: "textformat.abc"
+        }
+    }
+
+    /// 跟「软件更新」页的下载进度同一个写法(`.file`,按量级挑单位)。
+    static func byteText(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
     /// 在访达里打开模型目录(没有就先建上)。用户点了按钮才打开。

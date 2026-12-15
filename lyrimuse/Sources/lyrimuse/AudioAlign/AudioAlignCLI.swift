@@ -14,6 +14,8 @@ import LyrimuseCore
 ///         开头几句校正的逐行样本(两种实时窗口 × 几种分离器 × 几种整体偏移),外加人声包络;只有时间和分数,不含歌词。
 ///     lyrimuse --audio-align bench --tasks t.jsonl --out o.jsonl --model <id> [--separate]
 ///         评测模式:按 Python 评测导出的窗口逐个对齐,输出同 run_aligner.py 的 raw 格式。
+///     lyrimuse --audio-align install [all | separator | zh | en ...]
+///         跟设置页「下载」同一条路:从本仓库的 release 下载、校验、装进模型目录;缺省 all,已经装了的跳过。
 ///
 /// 模型从 `<数据目录>/models/audio-align/` 读(`--models <dir>` 可以换)。
 enum AudioAlignCLI {
@@ -42,6 +44,42 @@ enum AudioAlignCLI {
         var store = AudioAlignModelStore()
         if let dir = value("--models") { store.root = URL(fileURLWithPath: dir) }
         switch args.first {
+        case "install":
+            var roles: [AudioAlignModelRole] = []
+            for name in args.dropFirst() {
+                if name.hasPrefix("--") { break }
+                switch name {
+                case "all": roles += AudioAlignModelRole.allCases
+                case "separator": roles.append(.separator)
+                case "zh": roles.append(.chinese)
+                case "en": roles.append(.english)
+                default: return fail("unknown model \(name) (all, separator, zh, en)")
+                }
+            }
+            let entries = AudioAlignModelCatalog.needed(for: roles.isEmpty ? AudioAlignModelRole.allCases : roles, store: store)
+            guard !entries.isEmpty else {
+                say("nothing to install under \(store.root.path)")
+                return 0
+            }
+            let downloader = AudioAlignModelDownloader(store: store)
+            downloader.onInstalled = { say("installed \($0.id)") }
+            downloader.download(entries)
+            var lastReport = Date.distantPast
+            while downloader.isBusy {
+                _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.25))
+                guard Date().timeIntervalSince(lastReport) >= 5 else { continue }
+                lastReport = Date()
+                for (id, state) in downloader.states.sorted(by: { $0.key < $1.key }) {
+                    if case .downloading(let received, let total) = state {
+                        say(String(format: "%@: %.1f / %.1f MB", id, Double(received) / 1_048_576, Double(total) / 1_048_576))
+                    }
+                }
+            }
+            let failures = downloader.states.sorted(by: { $0.key < $1.key }).compactMap { id, state -> String? in
+                if case .failed(let failure) = state { return "\(id): \(failure)" }
+                return nil
+            }
+            return failures.isEmpty ? 0 : fail(failures.joined(separator: "; "))
         case "check":
             let checks = AudioAlignTestVectors.checkAll(store: store, log: say)
             if checks.isEmpty { return fail("no installed models under \(store.root.path)") }
