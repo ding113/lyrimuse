@@ -20,8 +20,14 @@ package lyricsagg
 // 出入太乱的 —— 照另一版时间轴写的 —— 整条不用);译文按词(中日韩按字)把来源的原文跟基准的原文整首对一遍,按每一句落到
 // 基准哪几行分(一句拆成几行时按逗号、中日文之间的空格拆;补空行改在来源自己的行上做、语气词行不补);行对齐不再把不相干的
 // 邻行并进 2:1 / 1:2 配对,重复句的配对只在换到另一遍更对得上时才丢。引擎按条目上记的版本号,在播到时重新合成落后的条目
-// (needsLyricsReaggregate),不扫库。
-const PipelineVersion = 7
+// (needsLyricsReaggregate),不扫库。8:(docs/research/lyrics-rewrite/25-recording-and-roles.md):别家写成背景人声、
+// 正文基准写成主唱行的同一段人声不再挂两遍,它的逐字时间给主唱行用(bgmain.go);几家背景人声的去重不再只看相邻两行;正文基准
+// 自报的曲长(曲长不知道时看专辑)说它是另一份录音时,按对得上的那几家的时间轴(recording.go);逐行来源的行尾带进来,被截短的最后一个字补到真正唱完的时刻(lineends.go)。
+// 9(docs/research/lyrics-rewrite/26-second-voice.md):两个人同时各唱一句、另一位写在括号里的歌,拆成两行分两边(duet.go);填出来的
+// 行尾、行内括号的行尾不再拿来补最后一个字;译文烘在正文里的那一家行首忽早忽晚时不当时间基准;版本限定词对不上的来源按
+// 时间轴复核;标题卡认各家的署名写法。10(docs/research/lyrics-rewrite/28-call-and-response.md):中英混唱的歌比对时也繁转简;
+// 正文基准写进括号、别家写成主唱的那一句,逐字取自那几家;只署一位歌手的一问一答也拆成两边;投影时一位数按英文读法比。
+const PipelineVersion = 10
 
 // Syllable 是一个计时单元:可能是一个字、一个音节或一个词,粒度跟来源走。时间是整曲绝对毫秒,End 不含。
 type Syllable struct {
@@ -36,7 +42,16 @@ type Vocal struct {
 	End   int        `json:"end"`
 	Text  string     `json:"text"`
 	Syl   []Syllable `json:"syl,omitempty"`
+	// Side:括号拆出来、没有逐字的背景人声,来源把它写在主句前面(VocalBefore)还是后面(VocalAfter);两边都有、看不出来的为空。
+	// 找它的逐字时去主句那一边找(parentiming.go)。
+	Side string `json:"side,omitempty"`
 }
+
+// Vocal.Side 的取值。
+const (
+	VocalBefore = "before"
+	VocalAfter  = "after"
+)
 
 // Line 是候选里的一行主唱。Syl 为空表示这一行只有逐行时间;End 为 0 表示来源没给行尾。
 type Line struct {
@@ -62,6 +77,9 @@ type TextTrack struct {
 	Lang  string      `json:"lang,omitempty"`
 	Auto  bool        `json:"auto,omitempty"`
 	Lines []TimedText `json:"lines"`
+	// Paren:正文里拆成背景人声的括号段(SplitParenBackground),在这条副轨里对应的文字,按括号里的原文查。背景人声不显示译文、读音;
+	// 括号里其实是另一位歌手时(duet.go)给拆出来的那一行用。
+	Paren map[string]string `json:"-"`
 }
 
 // Meta 是来源自报的元数据,只用来做时长过滤和取歌词作者,不参与选源。
@@ -88,6 +106,12 @@ type Candidate struct {
 	// 的时间戳写(网易云的 tlyric 跟 lrc 一个时间戳,跟 yrc 的行首常差几百毫秒到两秒),副轨就先挂到时间戳对得上的那一份行上
 	// (tracks.go 的 trackSource),译文再拿那一份行的原文去对基准(24-translation-alignment.md §3)。
 	Grid []Line `json:"grid,omitempty"`
+	// LooseLines:只有逐行时间、译文原来烘在正文里:原文行可能排在上一句译文收起来之后,不是开唱的时刻。拿有逐字的来源一比确实忽早忽晚时,
+	// 不当时间基准(26-second-voice.md §5)。
+	LooseLines bool `json:"loose_lines,omitempty"`
+	// Questioned:引擎的版本闸对它有疑问(歌名、专辑名里的 Live、Remix 这类限定词跟本地对不上),值是剔除时记的原因。各家标注的习惯不同,
+	// 整张现场专辑的歌名都不写 Live 是常事:时间轴跟没有疑问的来源逐行对得上就照常用(sameRecordingLines)。
+	Questioned string `json:"questioned,omitempty"`
 }
 
 // Track 是本地正在放的这首:播放器报的元数据,外加播放器自家的歌词源(没有就空)。
@@ -97,6 +121,8 @@ type Track struct {
 	Album        string `json:"album,omitempty"`
 	DurationMs   int    `json:"duration_ms,omitempty"`
 	PlayerSource string `json:"player_source,omitempty"`
+	// Duet:署名里有两位以上的歌手(引擎按歌手栏、歌名里的 feat. 和各来源的署名判)。只有它为真才会把括号里的一句认成另一位歌手(duet.go)。
+	Duet bool `json:"duet,omitempty"`
 }
 
 // Piece 是输出行里的一段:Timed 的写成 <span begin end>,其余(词间空格)写成文本节点。

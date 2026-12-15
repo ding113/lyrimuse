@@ -72,6 +72,9 @@ type amllResult struct {
 	// bg:背景人声轨,YRC 语法。每行的行头是它所属主句的起止(跟 yrc 里那一行的行头相同,App 靠它把
 	// 背景人声挂到主句下面),词带背景人声自己的时间。一行主句里的几段背景人声并成一行。
 	bg string
+	// lineEnds:只有逐行时间的行,TTML 给的起止(`<p begin end>`),一行一条 `[行始,行长]`(YRC 行头的写法)。LRC 写不下行尾,不另带着
+	// 的话一句唱到几点、两句叠不叠就丢了。有逐字的行在 yrc 的行头里,不重复记。
+	lineEnds string
 	// platform:按调用方给的 ID 取到时,是那个 ID 的平台目录(am-lyrics / spotify-lyrics / ncm-lyrics / qq-lyrics)。
 	// 候选借封面用(amllCandidateCover)。按 ISRC / 歌名在索引里找到的为空。
 	platform string
@@ -784,9 +787,12 @@ func parseTTMLLyrics(raw, target string, amll bool) (amllResult, bool) {
 		trLang = amllPickTranslationLang(lines, target)
 		pick = func(a *ttmlLineAux) string { return a.in(trLang) }
 	}
-	var lrc, yrc, tr, roma, bg strings.Builder
+	var lrc, yrc, tr, roma, bg, lineEnds strings.Builder
 	for i := range lines {
 		l := &lines[i]
+		if len(l.words) == 0 && l.end > l.start {
+			fmt.Fprintf(&lineEnds, "[%d,%d]\n", l.start, l.end-l.start)
+		}
 		lrc.WriteString(formatLRCTime(l.start) + l.prefix + l.body + "\n")
 		if t := pick(&l.aux); t != "" {
 			tr.WriteString(formatLRCTime(l.start) + t + "\n")
@@ -808,6 +814,8 @@ func parseTTMLLyrics(raw, target string, amll bool) (amllResult, bool) {
 		roma:    roma.String(),
 		bg:      bg.String(),
 		hasDuet: len(distinctPersons) >= 2,
+
+		lineEnds: lineEnds.String(),
 	}
 	r.songwriters = ttmlSongwriters(doc.ITunes.Songwriters)
 	if !amll {

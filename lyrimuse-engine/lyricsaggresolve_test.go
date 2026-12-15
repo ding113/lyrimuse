@@ -216,7 +216,7 @@ func TestLyricsAggregationJSONShape(t *testing.T) {
 			Album: "Album", CoverURL: "https://img.example/qq.jpg", SourceReportedDurationSecs: 61},
 		{Source: "applemusic", Score: 500, Lyrics: lrc, Artist: " Gloam Pine ", Title: "Song", Album: "Album",
 			SourceReportedDurationSecs: 61.5, CoverURL: "https://img.example/apple.jpg"},
-		{Source: "kugou", Score: 1, Lyrics: lrc, ScoreTerms: []scoreTerm{{Kind: scoreTermVersionTags, Points: -600}},
+		{Source: "kugou", Score: 1, Lyrics: aggTestLRC(9000, aggTestLines...), ScoreTerms: []scoreTerm{{Kind: scoreTermVersionTags, Points: -600}},
 			CoverURL: "https://img.example/kugou.jpg"},
 		{Source: "migu", Score: -1, Lyrics: lrc, ScoreTerms: []scoreTerm{{Kind: scoreRejectWrongLanguage}}},
 		{Source: "lrclib", Score: -1, PlainTextOnly: true, Lyrics: "amber birch", ScoreTerms: []scoreTerm{{Kind: scoreRejectPlainTextOnly}}},

@@ -24,6 +24,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -85,6 +86,7 @@ func aggOptionsFor(timeBase string, results []scoredLyricCandidateResult) lyrics
 //   - YRC 行数够(≥ 逐行的一半)就用 YRC 的行(带逐字),否则用 LRC 的行;用 YRC 的行、又带着译文或读音时,LRC 的行留作
 //     Grid:来源的副轨多半照 LRC 的时间戳写(网易云的 tlyric 跟 lrc 一个时间戳,跟 yrc 的行首常差几百毫秒到两秒),聚合按它挂行
 //     (docs/research/lyrics-rewrite/24-translation-alignment.md §3);
+//   - 用 LRC 的行时,来源另带的行尾(LyricsLineEnds,Apple Music 逐行 TTML 的 `<p end>`)按行首挂回去:LRC 写不下行尾;
 //   - 背景人声轨按行头(= 所属主句的行首)挂回主句,±30ms 优先、放宽到 ±300ms;
 //   - 借来的译文(lyrics_tr_from 是别的源)丢掉:那份译文在它自己的源那条候选里会按优先级参与;
 //   - 正文为空的候选跳过。
@@ -97,7 +99,7 @@ func aggCandidatesFromScored(results []scoredLyricCandidateResult) []lyricsagg.C
 		c := lyricsagg.Candidate{Source: r.Source, Meta: lyricsagg.Meta{
 			Title: r.Title, Artist: r.Artist, Album: r.Album, DurationMs: int(r.SourceReportedDurationSecs * 1000),
 			ISRC: r.ISRC, Songwriters: r.Songwriters, Language: r.Language,
-		}}
+		}, Questioned: r.questioned}
 		lrc := lyricsagg.ParseLRC(r.Lyrics)
 		yrc := lyricsagg.ParseYRC(r.LyricsYRC)
 		nonEmpty := 0
@@ -113,6 +115,8 @@ func aggCandidatesFromScored(results []scoredLyricCandidateResult) []lyricsagg.C
 			for _, t := range lrc {
 				c.Lines = append(c.Lines, lyricsagg.Line{Start: t.Start, Text: t.Text})
 			}
+			attachLineEnds(c.Lines, r.LyricsLineEnds)
+			c.LooseLines = r.BakedTranslationLines > 0
 		}
 		for _, b := range lyricsagg.ParseYRC(r.LyricsBG) {
 			best, bestD := -1, 301
@@ -143,6 +147,64 @@ func aggCandidatesFromScored(results []scoredLyricCandidateResult) []lyricsagg.C
 		out = append(out, c)
 	}
 	return out
+}
+
+// lineEndRe:LyricsLineEnds 的一条 `[行始,行长]`。
+var lineEndRe = regexp.MustCompile(`\[(\d+),(\d+)\]`)
+
+// attachLineEnds:ends 里各行的行尾按行首(LRC 只到 10 毫秒,差 30 毫秒以内)挂到 lines 上。两边都按先后排,同一时刻的几行依次对。
+//
+// 发行方交的是 LRC 时,Apple 那边的行尾是填的:正好是下一行的开头,有的连二十秒的间奏也填满。这种行尾不说明一句真正唱到几点,拿它补最后
+// 一个字会把每个停顿都唱满(26-second-voice.md §4)。几乎每一行都这样、又没有一行越过下一行开头的(填出来的不会重叠)就当是填的,不挂;
+// 剩下对不上的几行(间奏前)是真的,照挂。
+func attachLineEnds(lines []lyricsagg.Line, ends string) {
+	type span struct {
+		start, end int
+		filled     bool
+	}
+	var all []span
+	filled, overlaps := 0, 0
+	for _, m := range lineEndRe.FindAllStringSubmatch(ends, -1) {
+		start, _ := strconv.Atoi(m[1])
+		dur, _ := strconv.Atoi(m[2])
+		if n := len(all); n > 0 && all[n-1].end >= start-20 && all[n-1].end <= start+20 {
+			all[n-1].filled = true
+			filled++
+		} else if n > 0 && all[n-1].end > start {
+			overlaps++
+		}
+		all = append(all, span{start: start, end: start + dur})
+	}
+	drop := overlaps == 0 && float64(filled) >= lineEndsFilledShare*float64(len(all)-1)
+	next := 0
+	for _, e := range all {
+		for i := next; i < len(lines) && lines[i].Start <= e.start+30; i++ {
+			if e.start-lines[i].Start <= 30 {
+				next = i + 1
+				if !drop || !e.filled {
+					lines[i].End = e.end
+				}
+				break
+			}
+		}
+	}
+}
+
+// lineEndsFilledShare:这么多行的行尾正好是下一行的开头,就当行尾是填出来的。人工打的轴有换气、停顿,到不了这个数。
+const lineEndsFilledShare = 0.9
+
+// aggDuetCredited:署名里有两位以上的歌手:本地的歌手栏、歌名里的 feat.,或者两个以上来源的署名。
+func aggDuetCredited(artist, title string, results []scoredLyricCandidateResult) bool {
+	if len(creditCoArtists(artist, title)) > 0 {
+		return true
+	}
+	sources := map[string]bool{}
+	for _, r := range results {
+		if len(creditCoArtists(r.Artist, r.Title)) > 0 {
+			sources[r.Source] = true
+		}
+	}
+	return len(sources) >= 2
 }
 
 // aggFetchViaSearch 用同一个二进制的 search-lyrics 子命令收集全部源的候选,取最后一条 NDJSON 更新。
@@ -209,6 +271,7 @@ type aggReport struct {
 
 func aggRun(e aggCorpusEntry, timeBase string) (lyricsagg.Doc, aggReport) {
 	rep := aggReport{Key: e.Key, Title: e.Track.Title, Artist: e.Track.Artist, OldSource: e.OldSource}
+	e.Track.Duet = aggDuetCredited(e.Track.Artist, e.Track.Title, e.Candidates)
 	doc, err := lyricsagg.Aggregate(e.Track, aggCandidatesFromScored(e.Candidates), aggOptionsFor(timeBase, e.Candidates))
 	rep.Prov = doc.Prov
 	if err != nil {

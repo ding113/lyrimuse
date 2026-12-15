@@ -252,9 +252,13 @@ func parenStripAux(text string) (string, bool) {
 	return prefix + main, true
 }
 
-// vocalOfLine:整行括号行当成背景人声:有逐字的按逐字的起止,没有的按行的起止(行尾可能是 0,合成时补成主句的行尾)。
-func vocalOfLine(l Line) Vocal {
+// vocalOfLine:整行括号行当成背景人声:有逐字的按逐字的起止,没有的按行的起止(行尾可能是 0,合成时补成主句的行尾)。side:挂在
+// 下一行(VocalBefore)还是上一行(VocalAfter)主句上;有逐字的不记。
+func vocalOfLine(l Line, side string) Vocal {
 	v := Vocal{Start: l.Start, End: l.End, Text: strings.TrimSpace(l.Text), Syl: append([]Syllable(nil), l.Syl...)}
+	if len(v.Syl) == 0 {
+		v.Side = side
+	}
 	if len(v.Syl) > 0 {
 		v.Start = v.Syl[0].Start
 		for _, s := range v.Syl {
@@ -274,6 +278,9 @@ func mergeVocal(a *Vocal, b Vocal) *Vocal {
 		return mergeVocal(&first, *a)
 	}
 	out := Vocal{Start: min(a.Start, b.Start), End: max(a.End, b.End), Text: strings.TrimSpace(a.Text) + " " + strings.TrimSpace(b.Text)}
+	if a.Side == b.Side {
+		out.Side = a.Side
+	}
 	if len(a.Syl) > 0 && len(b.Syl) > 0 {
 		out.Syl = append([]Syllable(nil), a.Syl...)
 		if last := &out.Syl[len(out.Syl)-1]; !strings.HasSuffix(last.Text, " ") {
@@ -282,6 +289,30 @@ func mergeVocal(a *Vocal, b Vocal) *Vocal {
 		out.Syl = append(out.Syl, b.Syl...)
 	}
 	return &out
+}
+
+// parenSide:行内的括号段 segs 都在主句前面(VocalBefore)、都在后面(VocalAfter),还是两边都有(空)。
+func parenSide(text string, segs [][2]int) string {
+	outside := func(from, to int) bool { // [from, to) 里括号段外面有没有字
+		for i, r := range text[from:to] {
+			at := from + i
+			inSeg := false
+			for _, s := range segs {
+				inSeg = inSeg || at >= s[0] && at < s[1]
+			}
+			if !inSeg && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case !outside(0, segs[len(segs)-1][0]):
+		return VocalBefore
+	case !outside(segs[0][1], len(text)):
+		return VocalAfter
+	}
+	return ""
 }
 
 // splitInlineParen:行内的括号段拆成背景人声。有逐字的按计时单元分:整个单元都在括号段里的归背景人声,都在外面的归主句,
@@ -296,7 +327,7 @@ func splitInlineParen(l Line) (Line, bool) {
 		for i, s := range segs {
 			parts[i] = l.Text[s[0]:s[1]]
 		}
-		l.BG = mergeVocal(l.BG, Vocal{Start: l.Start, End: l.End, Text: strings.Join(parts, " ")})
+		l.BG = mergeVocal(l.BG, Vocal{Start: l.Start, End: l.End, Text: strings.Join(parts, " "), Side: parenSide(l.Text, segs)})
 		l.Text = main
 		return l, true
 	}
@@ -342,7 +373,7 @@ func splitInlineParen(l Line) (Line, bool) {
 	}
 	l.Syl = mainSyl
 	l.Text = strings.TrimSpace(joinSyllables(mainSyl))
-	l.BG = mergeVocal(l.BG, vocalOfLine(Line{Start: bgSyl[0].Start, Text: joinSyllables(bgSyl), Syl: bgSyl}))
+	l.BG = mergeVocal(l.BG, vocalOfLine(Line{Start: bgSyl[0].Start, Text: joinSyllables(bgSyl), Syl: bgSyl}, ""))
 	return l, true
 }
 
@@ -365,6 +396,7 @@ func SplitParenBackground(c Candidate) (Candidate, bool) {
 		start     int
 		key       string
 		sameStart bool
+		text      string // 括号里的原文
 	}
 	type waitingLine struct {
 		line Line
@@ -372,6 +404,7 @@ func SplitParenBackground(c Candidate) (Candidate, bool) {
 	}
 	var gone, inline []moved
 	var waiting []waitingLine // 挂不到上一行的整行括号行,等下一行主句出现再按远近定
+	crushed := 0              // 挂到上一行、离下一行近得唱不完的整行括号行有几行
 	lines := make([]Line, 0, len(c.Lines))
 	keys := make([]string, 0, len(c.Lines))
 	anchor := -1 // lines 里最近的一行主句
@@ -405,6 +438,16 @@ func SplitParenBackground(c Candidate) (Candidate, bool) {
 	// parenFarMs 以内;没有行尾的按行首算)当一组:挂到离得近的那一边 —— 上一行主句之后、或者下一行主句之前,隔着 parenFarMs
 	// 以内;两边都更远的(间奏里单独唱的几句)照旧当主唱行。组跟组之间隔得远的,前一组只看上一行、后一组只看下一行,中间的留着。
 	resolve := func(next *Line) {
+		// 跟上一行主句是一对、离下一行又近得唱不完:两个人同时唱,LRC 把另一位那一句排在了下一行前面。隔着间奏也挂上一行,来源给
+		// 这一句的时间不作数,跟着主句(26-second-voice.md §3)。
+		if next != nil && anchor >= 0 && len(waiting) == 1 && crushedBefore(waiting[0].line, next.Start) {
+			w, prev := waiting[0], &lines[anchor]
+			if voiceKindOf(newTokenizer(Normalizer{}), prev.Text, w.line.Text) != voiceOther && (crushed >= 3 || closerText(w.line.Text, prev.Text, next.Text)) {
+				prev.BG = mergeVocal(prev.BG, Vocal{Start: prev.Start, End: prev.End, Text: strings.TrimSpace(w.line.Text), Side: VocalAfter})
+				gone = append(gone, moved{start: w.line.Start, key: w.key, text: w.line.Text})
+				waiting = nil
+			}
+		}
 		end := func(l Line) int {
 			if l.End > 0 {
 				return l.End
@@ -433,11 +476,11 @@ func SplitParenBackground(c Candidate) (Candidate, bool) {
 			for _, w := range g {
 				switch {
 				case dNext <= dPrev && dNext <= parenFarMs:
-					next.BG = mergeVocal(next.BG, vocalOfLine(w.line))
-					gone = append(gone, moved{start: w.line.Start, key: w.key})
+					next.BG = mergeVocal(next.BG, vocalOfLine(w.line, VocalBefore))
+					gone = append(gone, moved{start: w.line.Start, key: w.key, text: w.line.Text})
 				case dPrev <= parenFarMs:
-					lines[anchor].BG = mergeVocal(lines[anchor].BG, vocalOfLine(w.line))
-					gone = append(gone, moved{start: w.line.Start, key: w.key})
+					lines[anchor].BG = mergeVocal(lines[anchor].BG, vocalOfLine(w.line, VocalAfter))
+					gone = append(gone, moved{start: w.line.Start, key: w.key, text: w.line.Text})
 				default:
 					lines = append(lines, w.line)
 					keys = append(keys, w.key)
@@ -462,8 +505,11 @@ func SplitParenBackground(c Candidate) (Candidate, bool) {
 			}
 			if anchor >= 0 && len(waiting) == 0 && !sameAsNext {
 				if near, same := nearPrev(l); near {
-					lines[anchor].BG = mergeVocal(lines[anchor].BG, vocalOfLine(l))
-					gone = append(gone, moved{l.Start, key, same})
+					lines[anchor].BG = mergeVocal(lines[anchor].BG, vocalOfLine(l, VocalAfter))
+					gone = append(gone, moved{l.Start, key, same, l.Text})
+					if i+1 < len(c.Lines) && crushedBefore(l, c.Lines[i+1].Start) {
+						crushed++
+					}
 					continue
 				}
 			}
@@ -471,8 +517,12 @@ func SplitParenBackground(c Candidate) (Candidate, bool) {
 			continue
 		}
 		if nl, ok := splitInlineParen(l); ok {
+			m := moved{start: l.Start, key: key}
+			if l.BG == nil {
+				m.text = nl.BG.Text
+			}
 			l = nl
-			inline = append(inline, moved{start: l.Start, key: key})
+			inline = append(inline, m)
 		}
 		resolve(&l)
 		lines = append(lines, l)
@@ -495,18 +545,23 @@ func SplitParenBackground(c Candidate) (Candidate, bool) {
 		res := make([]TextTrack, len(tracks))
 		for ti, tr := range tracks {
 			res[ti] = tr
+			paren := map[string]string{}
 			var kept []TimedText
 		next:
 			for _, t := range tr.Lines {
 				for _, g := range gone {
 					if t.Key != "" && t.Key == g.key || t.Key == "" && abs(t.Start-g.start) <= parenTrackToleranceMs &&
 						(!g.sameStart || parenOnlyLine(t.Text)) {
+						paren[g.text] = t.Text
 						continue next
 					}
 				}
 				for _, m := range inline {
 					if t.Key != "" && t.Key == m.key || t.Key == "" && abs(t.Start-m.start) <= parenTrackToleranceMs {
 						if s, ok := parenStripAux(t.Text); ok {
+							if m.text != "" {
+								paren[m.text] = strings.Join(parenSegRe.FindAllString(t.Text, -1), " ")
+							}
 							t.Text, t.Syl = s, nil
 						}
 						break
@@ -515,11 +570,26 @@ func SplitParenBackground(c Candidate) (Candidate, bool) {
 				kept = append(kept, t)
 			}
 			res[ti].Lines = kept
+			if len(paren) > 0 {
+				res[ti].Paren = paren
+			}
 		}
 		return res
 	}
 	out.Trans, out.Roma = fix(c.Trans), fix(c.Roma)
 	return out, true
+}
+
+// crushedBefore:整行括号行 l 到下一行开头 next 之间唱不完:一个音节不到 crushedSyllableMs。不是在那儿唱的,是文本只能一先一后写。
+func crushedBefore(l Line, next int) bool {
+	return next > l.Start && next-l.Start < crushedSyllableMs*syllableCount(l.Text)
+}
+
+// closerText:text 的字更像 a 还是更像 b。
+func closerText(text, a, b string) bool {
+	var n Normalizer
+	t := n.Norm(text).R
+	return LineSim(t, n.Norm(a).R) > LineSim(t, n.Norm(b).R)
 }
 
 // bgRepeatsMain:要挂到第 j 行的背景人声跟附近(前两行到后三行)另一行主句的正文一样、时间又重叠,而且几乎同时开始(行首差

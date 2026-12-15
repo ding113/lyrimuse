@@ -31,7 +31,8 @@ import (
 //
 // 判据刻意保守——误伤的代价是把一首**真的**中英双语歌的中文歌词降级成译文:
 //   - 这首歌得是外文歌:本地标签(歌手+歌名)不含汉字,或者原文行里过半带假名/谚文(日韩歌常用汉字
-//     标歌名,不能靠标签判);
+//     标歌名,不能靠标签判)。标签带汉字的(中国歌手唱的英文歌、双语歌名)要有硬证据:多数中文行不可能是唱的 ——
+//     离下一行近得唱不完,或者跟上面那句外文同一个时间戳(26-second-voice.md §5);
 //   - 外文行(F)与纯汉字行(H)各 ≥ 8 行,H/F 在 0.7~1.3 之间(逐句对译才会一比一);
 //   - ≥ 80% 的 H 行紧跟在一个 F 行后面(逐句交替)。
 //
@@ -51,6 +52,10 @@ const (
 	bakedTranslationMaxRatio   = 1.3
 	bakedTranslationMinPaired  = 0.8
 	bakedTranslationYRCSlackMs = 80
+	// 标签带汉字的歌:中文行里至少这么多不可能是唱的。真的中英混唱几乎是 0(本机 46 首里最高 0.07)。
+	bakedTranslationMinUnsung = 0.6
+	// bakedUnsungHanMs:到下一行的时间摊到每个汉字不到这么久,唱不完(同 lyricsagg 的 crushedSyllableMs)。
+	bakedUnsungHanMs = 90
 )
 
 type bakedLineClass int
@@ -178,7 +183,7 @@ func splitBakedTranslation(lyrics, yrc string, foreignSong bool) (cleanLRC, trLR
 	if float64(paired) < bakedTranslationMinPaired*float64(han) {
 		return lyrics, "", yrc, 0
 	}
-	if !foreignSong && 2*jkForeign < foreign {
+	if !foreignSong && 2*jkForeign < foreign && float64(bakedUnsungLines(parsed)) < bakedTranslationMinUnsung*float64(han) {
 		return lyrics, "", yrc, 0
 	}
 
@@ -236,6 +241,28 @@ func splitBakedTranslation(lyrics, yrc string, foreignSong bool) (cleanLRC, trLR
 	trLRC = strings.Join(tr, "\n")
 	cleanYRC = stripBakedYRCLines(yrc, removedMs, removedText)
 	return cleanLRC, trLRC, cleanYRC, n
+}
+
+// bakedUnsungLines:紧跟着外文行、又不可能是唱的中文行有几行:离下一行(带时间戳的,空行也算)近得唱不完,或者跟那句外文同一个时间戳。
+func bakedUnsungLines(parsed []bakedLine) int {
+	n, foreignAt, next := 0, -1, 0
+	for i, bl := range parsed {
+		switch bl.class {
+		case bakedLineForeign:
+			foreignAt = bl.startMs
+		case bakedLineHan:
+			for next = i + 1; next < len(parsed) && parsed[next].startMs < 0; next++ {
+			}
+			slot := bakedUnsungHanMs * len([]rune(bl.text))
+			if foreignAt >= 0 && (bl.startMs == foreignAt || next < len(parsed) && parsed[next].startMs >= bl.startMs && parsed[next].startMs-bl.startMs < slot) {
+				n++
+			}
+			foreignAt = -1
+		case bakedLineMixed:
+			foreignAt = -1
+		}
+	}
+	return n
 }
 
 // bakedLatinWordRe:译文里夹着的拉丁字母词(歌名、人名这类照搬原文的专名)。

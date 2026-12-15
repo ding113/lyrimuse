@@ -143,10 +143,52 @@ func aggFeatureName(n string) string {
 // 关了「自动跟进算法升级」的都不动;节流跟它共用一套计数(这一版打分规则下试满次数不再试,两次之间至少隔
 // lyricsRescoreDeferInterval),来源没回话、没能重新合成的那几首不会每次播放都重搜一轮。纯函数,时间由调用方给。
 func needsLyricsReaggregate(e enrichEntry, pinned, autoUpgrade bool, now time.Time) bool {
-	if e.Lyrics.IsZero() || e.ManualLyrics || e.Instrumental || pinned || !autoUpgrade {
+	if a := e.LyricsAggregation; a == nil || (a.Priority == lyricsagg.PrioritySignature() && a.Pipeline >= lyricsagg.PipelineVersion) {
 		return false
 	}
-	if a := e.LyricsAggregation; a == nil || (a.Priority == lyricsagg.PrioritySignature() && a.Pipeline >= lyricsagg.PipelineVersion) {
+	return lyricsReaggregateAllowed(e, pinned, autoUpgrade, now)
+}
+
+// recordingOffSecs:时间基准那一家自报的曲长跟正在放的差出这么多,就不是同一份录音(同 lyricsagg 的 recordingOtherMs)。
+const recordingOffSecs = 2.5
+
+// needsRecordingRecheck:这份是不知道曲长时合成的(ResolvedDurationSecs 为 0:电台开播那一拍、播放器没报),现在知道曲长了,时间基准
+// 那一家自报的曲长却对不上 —— 整首的时间轴可能是另一个版本的,按曲长重新合成一次(25-recording-and-roles.md §3)。合成过之后
+// ResolvedDurationSecs 就有了,不会再来。闸和节流同 needsLyricsReaggregate。纯函数。
+func needsRecordingRecheck(e enrichEntry, durationSecs float64, pinned, autoUpgrade bool, now time.Time) bool {
+	a := e.LyricsAggregation
+	if a == nil || a.Matched == nil || a.TimeBase != a.TextSource || e.ResolvedDurationSecs > 0 || durationSecs <= 0 ||
+		a.Matched.DurationSecs <= 0 || math.Abs(a.Matched.DurationSecs-durationSecs) <= recordingOffSecs {
+		return false
+	}
+	return lyricsReaggregateAllowed(e, pinned, autoUpgrade, now)
+}
+
+// aggBackgroundSourcesAnswered:条目现在这份背景人声取自的那几家,这一轮都回了话。没回话的那家的背景人声这一轮拿不到,不能当它没有。
+func aggBackgroundSourcesAnswered(e enrichEntry, scored []scoredLyricCandidateResult) bool {
+	if e.LyricsAggregation == nil {
+		return false
+	}
+	responded := lyricSourcesResponded(scored)
+	for _, f := range e.LyricsAggregation.Features {
+		if f.Name != "background" {
+			continue
+		}
+		if !containsString(responded, f.Source) {
+			return false
+		}
+		for _, o := range f.Others {
+			if !containsString(responded, o.Source) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// lyricsReaggregateAllowed:播到时重新合成的闸和节流。
+func lyricsReaggregateAllowed(e enrichEntry, pinned, autoUpgrade bool, now time.Time) bool {
+	if e.Lyrics.IsZero() || e.ManualLyrics || e.Instrumental || pinned || !autoUpgrade {
 		return false
 	}
 	if e.lyricsRescoreScoring() == currentLyricsScoring && e.LyricsRescoreCount >= lyricsRescoreMaxAttempts {
@@ -192,7 +234,8 @@ func aggPriorityRank(prio []string, src string) int {
 // status rejected)。这些都是「这一份是不是这首歌、这一版」的校验,出自打分那一步的判废与重扣项,不是排名:
 //   - 判废(负分):没有时间戳的(untimed,纯文本另走兜底)、语言对不上的(identity-mismatch,歌手 / 歌名配不上这份正文)、
 //     只有署名的、本地是伴奏版的(instrumental-version)、连续混音配不上的(version-mismatch);
-//   - 版本限定词对不上(live / remix / 另一种语言版……)、两场不同的现场(version-mismatch);
+//   - 版本限定词对不上(live / remix / 另一种语言版……)、两场不同的现场(version-mismatch;只有这一条时交给聚合再核对一次时间轴,
+//     见 aggVersionTagsOnly);
 //   - 末句比曲长晚 5 秒以上(duration-overshoot,旧管线的时长物理矛盾,聚合自己也会判一次);
 //   - 还原不了的乱码、别家有干净的(garbled);间奏里插进来一段别处的词(timeline-intrusion,聚合认不出来)。
 //
@@ -236,12 +279,18 @@ func aggGateReason(c scoredLyricCandidateResult) string {
 	return ""
 }
 
+// aggVersionTagsOnly:只因为版本限定词、现场专辑名对不上被挡的,没有别的硬伤。
+func aggVersionTagsOnly(c scoredLyricCandidateResult) bool {
+	return c.Score >= 0 && !c.PlainTextOnly && !c.hasScoreTerm(scoreTermDurationOvershoot) && !c.hasScoreTerm(scoreTermGarbledText) &&
+		!c.hasScoreTerm(scoreTermTimelineIntrusion)
+}
+
 // aggPlayerSource:这一轮里正在放的播放器自己给的那一份的来源名 —— 它自家的歌词源、身份由播放器本地数据给定(同源加权的
 // 那条准入,identityFromLocalClient),或者读它本机缓存来的那几家(isPlayerLocalLyricSource)。没有为空。聚合按
 // TimeBasePlayerNative 在它对得上时拿它当时间基准:它跟耳朵里那个母版对得上。
 func aggPlayerSource(cands []scoredLyricCandidateResult) string {
 	for _, c := range cands {
-		if playerOwnsLyricSource(c.Source) && (c.IdentityFromLocalClient || isPlayerLocalLyricSource(c.Source)) {
+		if c.questioned == "" && playerOwnsLyricSource(c.Source) && (c.IdentityFromLocalClient || isPlayerLocalLyricSource(c.Source)) {
 			return c.Source
 		}
 	}
@@ -312,11 +361,17 @@ func autoLyricsFor(artist, title, album string, durationSecs float64, scored []s
 	prio := lyricsAggPriority()
 	var pass []scoredLyricCandidateResult
 	var rejected []lyricsagg.CandidateProv
+	sure := 0
 	for _, c := range cands {
 		if c.Instrumental || c.TrackFoundNoLyrics {
 			continue // 搭车的标记,不是候选
 		}
 		reason := aggGateReason(c)
+		if reason == "version-mismatch" && aggVersionTagsOnly(c) {
+			c.questioned = reason // 只是限定词对不上:交给聚合核对时间轴(lyricsagg 的 Questioned)
+			pass = append(pass, c)
+			continue
+		}
 		if reason == "" && !usable(c) {
 			reason = "version-mismatch" // 有纯音乐标记时,吃过版本 / 超长扣分的(上面已经挡了),兜底
 		}
@@ -326,8 +381,9 @@ func autoLyricsFor(artist, title, album string, durationSecs float64, scored []s
 			continue
 		}
 		pass = append(pass, c)
+		sure++
 	}
-	if len(pass) == 0 {
+	if sure == 0 {
 		return nil
 	}
 	// 交给聚合的顺序按优先级(同名次时 lyricsagg 保持输入顺序):scored 是按分数排的,别让分数从这里漏进去。
@@ -335,7 +391,7 @@ func autoLyricsFor(artist, title, album string, durationSecs float64, scored []s
 		return aggPriorityRank(prio, pass[i].Source) < aggPriorityRank(prio, pass[j].Source)
 	})
 	track := lyricsagg.Track{Title: title, Artist: artist, Album: album, DurationMs: int(math.Round(durationSecs * 1000)),
-		PlayerSource: aggPlayerSource(pass)}
+		PlayerSource: aggPlayerSource(pass), Duet: aggDuetCredited(artist, title, pass)}
 	opt := aggOptionsFor(lyricsagg.TimeBasePlayerNative, pass)
 	opt.Priority = prio
 	opt.TranslationLang = features().LyricsTranslationLanguage

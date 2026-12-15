@@ -14,13 +14,20 @@ import (
 //   - 只有逐行时间的,借同一行别家文字一样、带逐字的那段的时间;行尾不知道的补到下一行开头,不再往后补;
 //   - 跟附近一行主唱同一句、时间重叠的不挂(bgRepeatsMain);这一行主唱正文里本来就留着同一段括号(结构化来源把它判成主唱)
 //     的也不挂;
-//   - 两家把同一句挂在相邻两行(各家断行不同)、文字相同或高度相似、时间又重叠的,只留名次高的那家、挂在它那一行。
+//   - 这一家没写成主唱、写成了背景人声,正文基准却写成了主唱行的,先按正文基准的角色去掉(bgmain.go);
+//   - 两家把同一句挂在挨着的几行(各家断行不同)、时间又重叠的,只留名次高的那家、挂在它那一行(bgRepeatsBetter)。
 //
 // 背景人声唱进下一行的长度只来自来源自己的数据:App 那边一行唱完要等背景人声唱完、背景人声越过下一行行首 ≥ 100 ms 算真重叠
 // (LyricsSyncEngine.overlapHoldEnds、StageTimeline),这里不人为加长,免得造出假重叠。
 
-// bgSimilarDup:相邻两行背景人声算同一句的相似度门槛(归一后的 LineSim)。
-const bgSimilarDup = 0.8
+const (
+	// bgSimilarDup:两段背景人声算同一句的相似度门槛(归一后的 LineSim);名次低的那份有这么多的词在名次高的里面也算。
+	bgSimilarDup = 0.8
+	// bgDupReach:同一句最多隔几行去重(中间夹着很短的一行时,两家会挂到隔一行的两行上)。
+	bgDupReach = 3
+	// bgDupNearMs:名次低的那份把几段和声接成了一段时,名次高的那几段离它多远以内算在一起比。
+	bgDupNearMs = 6000
+)
 
 // placedBG 是某个来源挂在正文基准某一行上的背景人声(终态时间轴)。worded:来源给了逐字(只有逐行时间的可以借别家的)。
 type placedBG struct {
@@ -114,10 +121,12 @@ func bgInMainParens(norm Normalizer, line OutLine, bg *OutVocal) bool {
 }
 
 // pickBackgroundVocals:每一行单独挑背景人声(见文件头注),挂到 out 上:out[j].BG、BGSource,行尾包住背景人声。sources 已经
-// 按优先次序排好(x-bg 的在前,再按名次)。
-func pickBackgroundVocals(norm Normalizer, out []OutLine, sources []bgSource) {
+// 按优先次序排好(x-bg 的在前,再按名次)。只有逐行时间、也借不到别家背景人声的,借别家写成主唱的那几个字的时间(sung,
+// parentiming.go)。返回每一行背景人声的逐字取自哪一家(只有逐行时间的为空)。
+func pickBackgroundVocals(norm Normalizer, out []OutLine, sources []bgSource, sung []parenSung) []string {
 	chosen := make([]int, len(out))
 	bgs := make([]*OutVocal, len(out))
+	sylFrom := make([]string, len(out))
 	for j := range out {
 		chosen[j] = -1
 		for si, s := range sources {
@@ -125,15 +134,20 @@ func pickBackgroundVocals(norm Normalizer, out []OutLine, sources []bgSource) {
 			if !ok {
 				continue
 			}
-			bg := cloneOutVocal(pb.v)
-			if !pb.worded {
-				// 只有逐行时间:借同一行别家文字一样、带逐字的那段的时间(内容归一后一样,文字取那一家的)。
+			bg, from := cloneOutVocal(pb.v), ""
+			if pb.worded {
+				from = s.src
+			} else {
+				// 只有逐行时间:借同一行别家文字一样、带逐字的那段的时间(内容归一后一样,文字取那一家的);没有的话借别家写成主唱的。
 				key := norm.NormString(bgText(bg))
 				for sk, s2 := range sources {
 					if q, ok := s2.placed[j]; ok && sk != si && q.worded && key != "" && norm.NormString(bgText(q.v)) == key {
-						bg = cloneOutVocal(q.v)
+						bg, from = cloneOutVocal(q.v), s2.src
 						break
 					}
+				}
+				if t, ok := sung[j].best(); from == "" && ok && key != "" && norm.NormString(bgText(t.v)) == key {
+					bg, from = cloneOutVocal(t.v), t.source
 				}
 			}
 			if bg.End <= bg.Start {
@@ -152,29 +166,19 @@ func pickBackgroundVocals(norm Normalizer, out []OutLine, sources []bgSource) {
 			if bgRepeatsMain(norm, out, j, bg) || bgInMainParens(norm, out[j], bg) {
 				continue
 			}
-			chosen[j], bgs[j] = si, bg
+			chosen[j], bgs[j], sylFrom[j] = si, bg, from
 			break
 		}
 	}
-	// 相邻两行挂了同一句(各家断行不同):只留优先的那家。
-	for j := 0; j+1 < len(out); j++ {
-		a, b := chosen[j], chosen[j+1]
-		if a < 0 || b < 0 || a == b {
-			continue
+	// 挨着的几行挂了同一句(各家断行不同):只留优先的那家。
+	var repeats []int
+	for j := range out {
+		if chosen[j] >= 0 && bgRepeatsBetter(norm, bgs, chosen, j) {
+			repeats = append(repeats, j)
 		}
-		x, y := bgs[j], bgs[j+1]
-		if x.Start >= y.End || y.Start >= x.End {
-			continue
-		}
-		kx, ky := norm.Norm(bgText(x)).R, norm.Norm(bgText(y)).R
-		if len(kx) == 0 || len(ky) == 0 || string(kx) != string(ky) && LineSim(kx, ky) < bgSimilarDup {
-			continue
-		}
-		if a < b {
-			chosen[j+1], bgs[j+1] = -1, nil
-		} else {
-			chosen[j], bgs[j] = -1, nil
-		}
+	}
+	for _, j := range repeats {
+		chosen[j], bgs[j], sylFrom[j] = -1, nil, ""
 	}
 	for j := range out {
 		if chosen[j] < 0 {
@@ -193,6 +197,66 @@ func pickBackgroundVocals(norm Normalizer, out []OutLine, sources []bgSource) {
 			}
 		}
 	}
+	return sylFrom
+}
+
+// bgRepeatsBetter:第 j 行挂的背景人声,名次更高的来源在附近几行已经挂了。要跟其中一段时间重叠,并且:
+//   - 归一后跟它相同或高度相似;
+//   - 或者两段都只有语气词、有一样的字(几声「oh」各家写的遍数不同);
+//   - 或者它的词按顺序几乎都在附近那几段里(一家拆成几段挂在几行上,另一家接成一段挂在一行上)。
+//
+// 反过来,名次高的只是它的一小段时不算:它还有别的内容。
+func bgRepeatsBetter(norm Normalizer, bgs []*OutVocal, chosen []int, j int) bool {
+	low := bgs[j]
+	text := bgText(low)
+	l := norm.Norm(text).R
+	if len(l) == 0 {
+		return false
+	}
+	tz := newTokenizer(norm)
+	a := tz.tokens(text, 0, nil)
+	var b []token
+	overlaps := false
+	for k := max(0, j-bgDupReach); k <= min(len(bgs)-1, j+bgDupReach); k++ {
+		if k == j || chosen[k] < 0 || chosen[k] >= chosen[j] {
+			continue
+		}
+		high := bgs[k]
+		if high.Start >= low.End+bgDupNearMs || low.Start >= high.End+bgDupNearMs {
+			continue
+		}
+		toks := tz.tokens(bgText(high), k, nil)
+		b = append(b, toks...)
+		if high.Start >= low.End || low.Start >= high.End {
+			continue
+		}
+		overlaps = true
+		h := norm.Norm(bgText(high)).R
+		if string(l) == string(h) || LineSim(l, h) >= bgSimilarDup ||
+			isInterjectionLine(text) && isInterjectionLine(bgText(high)) && sharesToken(a, toks) {
+			return true
+		}
+	}
+	if !overlaps || len(a) == 0 {
+		return false
+	}
+	pairs, ok := alignTokens(tz, a, b, newMatcher(tz, a, b))
+	got := int32(0)
+	for _, p := range pairs {
+		got += p.w
+	}
+	return ok && float64(got) >= bgSimilarDup*float64(tokensWeight(a))
+}
+
+func sharesToken(a, b []token) bool {
+	for _, x := range a {
+		for _, y := range b {
+			if x.id == y.id {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // lineContentEnd:一行真正唱到哪儿(主唱计时段和背景人声里最晚的终点);只有逐行时间的看不出来,按行首算。

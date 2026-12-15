@@ -76,6 +76,24 @@ func DetectScript(texts ...string) Script {
 	return ScriptOther
 }
 
+// compareAsChinese:比对时做不做繁转简(Normalizer.Chinese)。中文歌做;日文歌不做(汉字不能转);其余的歌里有汉字也做:中英混唱的歌
+// 按字母数常常凑不够三成汉字(一个汉字一个音节,一个英文词好几个字母),判不成中文歌,不转的话繁体的正文跟简体的逐字来源连一字
+// 不差的一句也对不上,逐字时间整行投不上去。只影响比对,不影响这首歌算哪种文字(译文、读音、语言标签照旧看 DetectScript)。
+func compareAsChinese(s Script, texts []string) bool {
+	switch s {
+	case ScriptChinese:
+		return true
+	case ScriptJapanese:
+		return false
+	}
+	for _, t := range texts {
+		if hasHan(t) {
+			return true
+		}
+	}
+	return false
+}
+
 // NormText 是比对用的归一化文字,Orig[i] 是第 i 个归一字在原文 []rune 里的下标。
 type NormText struct {
 	R    []rune

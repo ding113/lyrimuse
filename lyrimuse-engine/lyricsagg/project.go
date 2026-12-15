@@ -44,14 +44,20 @@ func ProjectSyllables(baseText string, cand []Syllable, toFinal func(int) int, n
 	if len(cand) == 0 {
 		return projection{}
 	}
-	// 候选正文与每个原文字属于哪个音节。
+	// 候选正文与每个原文字属于哪个音节。基准没写数字时,候选单独成词的一位数按英文读法比(「one 2」对「one two」,
+	// spelledDigit)。
+	digits := strings.ContainsAny(baseText, "0123456789")
 	var cb strings.Builder
 	var sylOfCandRune []int
 	for k, s := range cand {
-		for range []rune(s.Text) {
+		text := s.Text
+		if !digits {
+			text = spelledDigit(text)
+		}
+		for range []rune(text) {
 			sylOfCandRune = append(sylOfCandRune, k)
 		}
-		cb.WriteString(s.Text)
+		cb.WriteString(text)
 	}
 	candNorm := norm.Norm(cb.String())
 	baseNorm := norm.Norm(baseText)
@@ -219,6 +225,29 @@ func ProjectSyllables(baseText string, cand []Syllable, toFinal func(int) int, n
 		return projection{Coverage: coverage}
 	}
 	return projection{OK: true, Pieces: trimPieces(pieces), Coverage: coverage, Start: first, End: lastEnd}
+}
+
+// spelledDigit:一个计时段要是只有一位阿拉伯数字(前后可以带空格、标点),换成它的英文读法,前后的照留。歌词里拿数字代谐音的词
+// 常见(「love me 2」「4 ever」),一家写数字、一家写词时逐字对不上;换成读法以后 two / too、four / for 也有大半的字对得上。
+// 只用于投影时的比对。
+func spelledDigit(s string) string {
+	at := -1
+	for i, r := range s {
+		switch {
+		case r >= '0' && r <= '9':
+			if at >= 0 {
+				return s
+			}
+			at = i
+		case unicode.IsLetter(r) || unicode.IsDigit(r):
+			return s
+		}
+	}
+	if at < 0 {
+		return s
+	}
+	words := [...]string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
+	return s[:at] + words[s[at]-'0'] + s[at+1:]
 }
 
 // trimPieces 去掉首尾的空白文本节点。

@@ -894,6 +894,8 @@ func trackEnrichment(artist, title, album, bundleID string, durationSecs float64
 	// 按歌名记的提示表(Spotify 曲目 ID、电台曲长、MV 时长)按旧规则的 key 存(见 legacyEnrichKey),下面 key 可能被
 	// canonical / 时长变体重定向,提示的查找键单独算。
 	hintKey := legacyEnrichKey(artist, title, album)
+	// 电台开播那一拍曲长还不知道:下面起的几路找歌词之前先等一下 Apple 目录(radioanchor.go)。
+	wantRadioAnchor(hintKey, bundleID == appleMusicBundleID && radio && durationSecs <= 0)
 	// Apple Music 页:有已校验的目录锚点就用它的(见 appleCatalogLinkFor)。锚点按播放器报的原标题核对,先按原标题查,
 	// 下面标题归一之后再补查一次。另一把锁(appleCatalogMu),在取 enrichMu 之前取。
 	anchorLink := appleCatalogLinkFor(artist, title, album, durationSecs)
@@ -1144,7 +1146,9 @@ func trackEnrichment(artist, title, album, bundleID string, durationSecs float64
 		// 起——后一条门槛避免同一首歌每次重播都重新取一遍设备封面(coverSource 一旦
 		// 变成 "device" 或 "player" 就此定案,不再需要每次播放都重新验证,见 applyDeviceCoverUpgrade
 		// 头注)。后台补封面给专辑定下的封面(coverSettled)设备封面不再顶掉,也不起。
-		if needsLyricsReaggregate(e, pinned, features().LyricsAutoUpgrade, time.Now()) && !enrichInflight[key] {
+		// 不知道曲长时合成的、现在知道了对不上的也在这里重来(needsRecordingRecheck):屏上整首的时间轴可能是另一个版本的。
+		if (needsLyricsReaggregate(e, pinned, features().LyricsAutoUpgrade, time.Now()) ||
+			needsRecordingRecheck(e, durationSecs, pinned, features().LyricsAutoUpgrade, time.Now())) && !enrichInflight[key] {
 			enrichInflight[key] = true
 			go rescoreLyrics(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), key, artist, title, album, durationSecs)
 		} else if isNewTrack && e.CoverSource != "device" && e.CoverSource != "player" && !coverSettled(e) && !enrichInflight[key] {
@@ -2194,6 +2198,7 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 		delete(enrichInflight, key)
 		enrichMu.Unlock()
 	}()
+	durationSecs = awaitRadioAnchor(ctx, artist, title, album, durationSecs) // 同首次解析
 	enrichMu.Lock()
 	sourceChoice := opts.sourceChoice(enrichCache[key].LyricsSourceChoice)
 	startLyrics := enrichCache[key].Lyrics
@@ -2644,6 +2649,7 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 		delete(enrichInflight, key)
 		enrichMu.Unlock()
 	}()
+	durationSecs = awaitRadioAnchor(ctx, artist, title, album, durationSecs) // 同首次解析
 	enrichMu.Lock()
 	currentSource := enrichCache[key].LyricsSource
 	sourceChoice := opts.sourceChoice(enrichCache[key].LyricsSourceChoice)
@@ -2884,7 +2890,12 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 		case !opts.manual && e.lyricsFromUser():
 			log.Printf("lyrics rescore: %s  keeping %s, adopted by the user", key, e.LyricsSource)
 		case al.agg != nil && lyricsCandidateAddsNothingShown(e, *picked):
-			// 现存这份就是这一轮聚合出来的样子:不换词,出处记成这一轮的;旧分数不留(分数不再决定显示哪份)。
+			// 现存这份就是这一轮聚合出来的样子:不换词,出处记成这一轮的;旧分数不留(分数不再决定显示哪份)。背景人声照这一轮的:
+			// 「没多出什么」不管少了的,跟主唱重复的那几段去掉以后这一轮会少几段,不跟上就一直留着重复的(25 章 §1)。
+			if !e.LyricsBG.EqualString(picked.LyricsBG) && aggBackgroundSourcesAnswered(e, scored) {
+				e.LyricsBG, e.LyricsBGChecked = bt(picked.LyricsBG), lyricsBGParserVersion
+				lyricsChanged = true // 导出的 TTML 里有背景人声,正在放的也要当场换上
+			}
 			e.setLyricsAggregation(al)
 			e.LyricsScore = 0
 			log.Printf("lyrics rescore: %s  keeping %s, the aggregate shows the same lyrics", key, e.LyricsSource)
@@ -2916,6 +2927,7 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 				lyricsChanged = true
 			}
 			if !e.LyricsBG.EqualString(picked.LyricsBG) || e.LyricsBGChecked < lyricsBGParserVersion {
+				lyricsChanged = lyricsChanged || !e.LyricsBG.EqualString(picked.LyricsBG) // 导出的 TTML 里有背景人声
 				e.LyricsBG, e.LyricsBGChecked = bt(picked.LyricsBG), lyricsBGParserVersion
 			}
 			if picked.LyricsTr != "" && !e.LyricsTr.EqualString(picked.LyricsTr) {
@@ -3214,6 +3226,8 @@ func resolveEnrichAsync(ctx context.Context, key, artist, title, album, bundleID
 	// 值,在常驻采集器里一旦早期有过成功就永远报"正常"(见 networkobs.go)。只数这一首自己发的(withNetworkRound):
 	// 专辑预取并发解析的别的歌、中继推送、收听上送的成功混进来,一个请求都没问成的这首也会被判成「查过了没有」。
 	ctx, roundStat := withNetworkRound(ctx)
+	// 电台开播那一拍曲长还不知道:等一下 Apple 目录(radioanchor.go)。
+	durationSecs = awaitRadioAnchor(ctx, artist, title, album, durationSecs)
 	deviceCoverURL := deviceCoverURLIfFresh(ctx, isNewTrack, bundleID, artist, title)
 	if deviceCoverURL != "" {
 		// 这一刻设备推的可能还是它自己的占位图(见 deviceCoverSettleDelays)。首次解析走不到
@@ -4412,12 +4426,14 @@ type scoredLyricCandidateResult struct {
 	LyricsTr     string `json:"lyrics_tr,omitempty"`
 	LyricsTrLang string `json:"lyrics_tr_lang,omitempty"`
 	// LyricsTrFrom:LyricsTr 是从哪个源的候选借来的(applyBorrowedTranslations),自带的是空串。写进条目时经 lyricsTrSourceFor。
-	LyricsTrFrom  string `json:"lyrics_tr_from,omitempty"`
-	LyricsRoma    string `json:"lyrics_roma,omitempty"`
-	LyricsYRC     string `json:"lyrics_yrc,omitempty"`
-	LyricsBG      string `json:"lyrics_bg,omitempty"` // 背景人声轨(YRC 语法,形状见 amllResult.bg):amll / applemusic 自带的,或从括号里拆出来的(bgparen.go)。不参与打分。
-	HasWordTiming bool   `json:"has_word_timing"`
-	Score         int    `json:"score"`
+	LyricsTrFrom string `json:"lyrics_tr_from,omitempty"`
+	LyricsRoma   string `json:"lyrics_roma,omitempty"`
+	LyricsYRC    string `json:"lyrics_yrc,omitempty"`
+	LyricsBG     string `json:"lyrics_bg,omitempty"` // 背景人声轨(YRC 语法,形状见 amllResult.bg):amll / applemusic 自带的,或从括号里拆出来的(bgparen.go)。不参与打分。
+	// LyricsLineEnds:逐行歌词各行的起止(amllResult.lineEnds)。只给聚合用(attachLineEnds),不写进条目。
+	LyricsLineEnds string `json:"lyrics_line_ends,omitempty"`
+	HasWordTiming  bool   `json:"has_word_timing"`
+	Score          int    `json:"score"`
 	// ScoreTerms 是这个分数的构成明细(或者被判 -1 时的唯一那条原因),给"搜索候选歌词"
 	// 弹窗把分数摊开显示用。只在那条手动搜索路径上有意义,自动解析路径不读它。
 	ScoreTerms []scoreTerm `json:"score_terms,omitempty"`
@@ -4515,6 +4531,8 @@ type scoredLyricCandidateResult struct {
 	BakedTranslationLines int `json:"baked_translation_lines,omitempty"`
 	// unmasked:星号补成原词之前的原文(applyUnmaskedWords),没补过是 nil。
 	unmasked *lyricUnmaskOrig
+	// questioned:只因为版本限定词对不上被挡的原因(aggVersionTagsOnly),交给聚合按时间轴核对。只在 autoLyricsFor 里有。
+	questioned string
 }
 
 // lyricSearchDeadline 给 fetchScoredLyricCandidatesStreaming 整体加一个上限。各源的 HTTP client 都有自己的超时
@@ -5463,6 +5481,7 @@ type lyricSourceResult struct {
 	ne                      neteaseInfo
 	lyr, yrc, tr, roma      string // roma:源自带罗马音(逐行 LRC),目前只有 qq 走这里(网易云的在 ne.Roma)
 	bg                      string // 背景人声轨(YRC 语法,形状见 amllResult.bg)。只有 applemusic 走这里,amll 的在 amll.bg。
+	lineEnds                string // 逐行歌词各行的起止(amllResult.lineEnds),同上。
 	trLang                  string // tr 的语言,源自己标了才有。只有 applemusic 走这里(applemusicResult.trLang),amll 的在 amll.trLang。
 	matchTitle, matchArtist string
 	matchAlbum, matchCover  string
@@ -5952,6 +5971,7 @@ func rankLyricSourceResults(artist, title, album string, durationSecs float64, r
 				r.LyricsRoma = amll.roma
 			}
 			r.LyricsBG = amll.bg
+			r.LyricsLineEnds = amll.lineEnds
 			r.Songwriters = amll.songwriters
 		case "applemusic":
 			// 官方译文(<translations type="subtitle">)与官方音译(<transliterations>)。语言按译文块的 xml:lang,
@@ -5964,6 +5984,7 @@ func rankLyricSourceResults(artist, title, album string, durationSecs float64, r
 				r.LyricsRoma = amRoma
 			}
 			r.LyricsBG = amBG
+			r.LyricsLineEnds = am.lineEnds
 			r.Songwriters = am.songwriters
 		case "soda":
 			// 汽水 lyric.translations.cn 固定中文,口径同 migu。
@@ -6483,7 +6504,7 @@ func fetchScoredLyricCandidatesStreaming(ctx context.Context, artist, title, alb
 			}
 			appleNoVocals = appleID != "" && applemusicCatalogNoVocals(ctx, appleID)
 		}
-		resultsCh <- lyricSourceResult{noVocals: appleNoVocals, source: "applemusic", lyr: r.lyrics, yrc: r.yrc, tr: r.tr, trLang: r.trLang, roma: r.roma, bg: r.bg, songwriters: r.songwriters, matchTitle: r.title, matchArtist: r.artist, matchAlbum: r.album, matchCover: r.cover, srcDur: r.durationSecs, isrc: r.isrc, plainOnly: r.plainOnly, identityFromLocalClient: r.fromLocalClient || r.fromPlayerCatalogID || appleNoVocals}
+		resultsCh <- lyricSourceResult{noVocals: appleNoVocals, source: "applemusic", lyr: r.lyrics, yrc: r.yrc, tr: r.tr, trLang: r.trLang, roma: r.roma, bg: r.bg, lineEnds: r.lineEnds, songwriters: r.songwriters, matchTitle: r.title, matchArtist: r.artist, matchAlbum: r.album, matchCover: r.cover, srcDur: r.durationSecs, isrc: r.isrc, plainOnly: r.plainOnly, identityFromLocalClient: r.fromLocalClient || r.fromPlayerCatalogID || appleNoVocals}
 	}()
 	go func() {
 		if skipSource("soda") {

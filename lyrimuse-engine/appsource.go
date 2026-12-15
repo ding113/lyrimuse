@@ -111,6 +111,8 @@ func liveAppSodaPreview(bundle, rawTitle, rawArtist, rawAlbum string, duration f
 func liveAppCatalog(bundle string, trackID int64, trackNumber int, artist, title, album string) (float64, bool) {
 	anchor, ok := appleCatalogAnchor(bundle, trackID, trackNumber, title, album)
 	if !ok {
+		// 第一次放到的歌:目录正在后台查,电台开播那一拍找歌词前要等它(radioanchor.go)。
+		notePendingAppleAnchor(bundle, trackID, trackNumber, artist, title, album)
 		return 0, false
 	}
 	if anchor.TrackViewURL == "" {

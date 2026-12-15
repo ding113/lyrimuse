@@ -75,6 +75,8 @@ type applemusicResult struct {
 	roma string
 	// bg:背景人声轨(YRC 语法,形状见 amllResult.bg),没有时为空。
 	bg string
+	// lineEnds:逐行歌词各行的起止(amllResult.lineEnds),没有时为空。
+	lineEnds string
 	// songwriters:TTML 里的词曲作者名单(amllResult.songwriters),没有时为空。
 	songwriters []string
 	// cover:artwork.url 是个带 {w}x{h} 占位的模板,取词时替换成原图尺寸,见 applemusicSong.cover。
@@ -960,6 +962,19 @@ func applemusicEnglishTagFrom(defaultTag string, supported []string) string {
 // 我们有没有词,不必等到取词那一趟才发现是空的。注意**不**在这里要求 hasTimeSynced:
 // 只有纯文本的歌仍然值得取回来走 plainOnly 通道:别因为没时间轴就整首丢掉。纯函数,便于单测。
 func applemusicCandidateScore(s applemusicSong, artist, title, album string, durationSecs float64) int {
+	score := applemusicCandidateTier(s, artist, title, album, durationSecs)
+	if d := float64(s.Attributes.DurationInMillis) / 1000; score >= 0 && durationSecs > 0 && d > 0 { // 时长未知,没法比对,不加不扣
+		diff := math.Abs(d-durationSecs) / durationSecs
+		if diff > applemusicScoreDurationTolerance {
+			return -1
+		}
+		score += int((1 - diff) * 50)
+	}
+	return score
+}
+
+// applemusicCandidateTier:applemusicCandidateScore 不算曲长的那一部分:过不了身份闸是 -1,其余是有没有时间轴、歌手认得硬不硬分的档。
+func applemusicCandidateTier(s applemusicSong, artist, title, album string, durationSecs float64) int {
 	if strings.TrimSpace(s.ID) == "" {
 		return -1
 	}
@@ -991,17 +1006,6 @@ func applemusicCandidateScore(s applemusicSong, artist, title, album string, dur
 		if a.HasTimeSynced {
 			score = 40
 		}
-	}
-	if durationSecs > 0 {
-		d := float64(a.DurationInMillis) / 1000
-		if d <= 0 {
-			return score // 时长未知,没法比对,不加不扣
-		}
-		diff := math.Abs(d-durationSecs) / durationSecs
-		if diff > applemusicScoreDurationTolerance {
-			return -1
-		}
-		score += int((1 - diff) * 50)
 	}
 	return score
 }
@@ -1528,19 +1532,59 @@ func applemusicPlainLyrics(ttml string) string {
 	return strings.Join(lines, "\n")
 }
 
-// applemusicRankCandidates 过身份闸、按分数排序,最多留 applemusicMaxCandidatesToFetch 条。纯函数,便于单测。
+// applemusicSameCutSecs:自报曲长跟本地差这么多以内算同一份录音(同 lyricsagg 的 recordingSameMs)。
+const applemusicSameCutSecs = 2.0
+
+// applemusicRankCandidates 过身份闸、排序,最多留 applemusicMaxCandidatesToFetch 条。纯函数,便于单测。
+//
+// 先按档(有没有时间轴、歌手认得硬不硬,applemusicCandidateTier),同一档里挑正在放的这一份录音:
+//   - 知道曲长:差不到 applemusicSameCutSecs 的在前;都在里面的比专辑、署名,都不在的比谁差得少;
+//   - 不知道曲长(电台开播那一拍):专辑跟本地同一张的在前,再看署名是不是一样(「A & B」的重录版排在「A」后面)。
+//
+// 都一样按 Apple 搜索的先后。原来只按曲长差的比例加 0~50 分,取整之后差四五秒的另一版跟它同分,曲长未知时更是全部同分,谁排在搜索
+// 结果前面就用谁(25-recording-and-roles.md §3)。
 func applemusicRankCandidates(songs []applemusicSong, artist, title, album string, durationSecs float64) []applemusicSong {
-	type scoredSong struct {
-		song  applemusicSong
-		score int
+	type rankedSong struct {
+		song   applemusicSong
+		tier   int
+		off    float64 // 曲长差;有一边不知道时 +Inf
+		album  int
+		credit bool
 	}
-	var kept []scoredSong
+	var kept []rankedSong
 	for _, s := range songs {
-		if sc := applemusicCandidateScore(s, artist, title, album, durationSecs); sc >= 0 {
-			kept = append(kept, scoredSong{s, sc})
+		if applemusicCandidateScore(s, artist, title, album, durationSecs) < 0 {
+			continue
 		}
+		a := s.Attributes
+		r := rankedSong{song: s, tier: applemusicCandidateTier(s, artist, title, album, durationSecs), off: math.Inf(1),
+			credit: normLoose(a.ArtistName) == normLoose(artist)}
+		if durationSecs > 0 && a.DurationInMillis > 0 {
+			r.off = math.Abs(float64(a.DurationInMillis)/1000 - durationSecs)
+		}
+		if sc := albumScore(a.AlbumName, album); sc >= 100 {
+			r.album = sc
+		}
+		kept = append(kept, r)
 	}
-	sort.SliceStable(kept, func(i, j int) bool { return kept[i].score > kept[j].score })
+	sort.SliceStable(kept, func(i, j int) bool {
+		x, y := kept[i], kept[j]
+		if x.tier != y.tier {
+			return x.tier > y.tier
+		}
+		if xs, ys := x.off <= applemusicSameCutSecs, y.off <= applemusicSameCutSecs; xs != ys {
+			return xs
+		} else if !xs && x.off != y.off {
+			return x.off < y.off
+		}
+		if x.album != y.album {
+			return x.album > y.album
+		}
+		if x.credit != y.credit {
+			return x.credit
+		}
+		return x.off < y.off
+	})
 	out := make([]applemusicSong, 0, min(len(kept), applemusicMaxCandidatesToFetch))
 	for _, k := range kept {
 		if len(out) == applemusicMaxCandidatesToFetch {
@@ -1564,7 +1608,7 @@ func applemusicResultFrom(s applemusicSong, p amllResult, plainOnly bool) applem
 		yrc = withSpatialAudioTag(yrc, p.spatialOffsetSecs, stereoSecs)
 	}
 	return applemusicResult{
-		lyrics: lyrics, yrc: yrc, tr: p.tr, trLang: p.trLang, roma: p.roma, bg: p.bg, songwriters: p.songwriters,
+		lyrics: lyrics, yrc: yrc, tr: p.tr, trLang: p.trLang, roma: p.roma, bg: p.bg, lineEnds: p.lineEnds, songwriters: p.songwriters,
 		title: s.Attributes.Name, artist: s.Attributes.ArtistName, album: s.Attributes.AlbumName,
 		cover: s.cover(), durationSecs: float64(s.Attributes.DurationInMillis) / 1000,
 		isrc: s.Attributes.Isrc, plainOnly: plainOnly, songID: s.ID,

@@ -142,7 +142,12 @@ type aligned struct {
 	timing    bool // 时间类特性能不能用
 	subword   bool // 整首判成了逐音节来源(IsSubwordCandidate)
 	byBase    map[int]LinePair
+	// bgSyl:基准的某一行这一家没写成主唱、写成了背景人声时,那段背景人声的逐字时间(这一家自己的时间轴,claimMainFromBG)。
+	bgSyl map[int][]Syllable
 }
+
+// looseResidualMs:行首跟有逐字的来源对好偏移之后,还差这么多(中位数)以上,就是忽早忽晚。
+const looseResidualMs = 80
 
 // Aggregate 跑一轮聚合,返回合成好的文档。流程见包注释和 02-implementation-plan.md §2.3。
 func Aggregate(track Track, in []Candidate, opt Options) (Doc, error) {
@@ -167,6 +172,7 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 	}
 	var cands []kept
 	cleanOpt := CleanOptions{IsCreditLine: opt.IsCreditLine, Title: track.Title, Artist: track.Artist, Norm: Normalizer{T2S: opt.T2S, Chinese: true}}
+	cleanOpt.Artists = creditedNames(track, in, cleanOpt.Norm)
 	for _, c := range in {
 		c = Clean(c, cleanOpt)
 		bgStructured := hasStructuredBG(c)
@@ -209,7 +215,7 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 		}
 	}
 	script := DetectScript(allText...)
-	norm := Normalizer{T2S: opt.T2S, Chinese: script == ScriptChinese}
+	norm := Normalizer{T2S: opt.T2S, Chinese: compareAsChinese(script, allText)}
 	lineNorm := make([][][]rune, len(cands))
 	full := make([][]rune, len(cands))
 	rank := make([]int, len(cands))
@@ -222,8 +228,83 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 		rank[i] = opt.rank(k.c.Source)
 	}
 
-	// 3. 共识聚类,主簇之外的剔除。
-	main := Consensus(full, rank, opt.ConsensusThreshold)
+	// 逐候选对齐:候选 i 对候选 b。
+	starts := func(c Candidate) []int {
+		s := make([]int, len(c.Lines))
+		for i, l := range c.Lines {
+			s[i] = l.Start
+		}
+		return s
+	}
+	alignedTo := map[[2]int]*aligned{}
+	alignTo := func(b, i int) *aligned {
+		if a := alignedTo[[2]int{b, i}]; a != nil {
+			return a
+		}
+		base, k := cands[b].c, cands[i]
+		a := &aligned{c: k.c, idx: i, timing: k.timing, subword: k.subword, byBase: map[int]LinePair{}}
+		if i == b {
+			for j := range base.Lines {
+				a.pairs = append(a.pairs, LinePair{Base: []int{j}, Cand: []int{j}, Sim: 1})
+			}
+			a.tm, a.lineMatch = Identity(), 1
+		} else {
+			baseStarts, cs := starts(base), starts(k.c)
+			// 第一遍不看时间,拿各对的偏移中位数当第二遍的提示(重复的副歌按它消歧)。按配对取中位数,不按时间映射的段:
+			// 候选少了一遍副歌时,第一遍可能把最后几行对到另一遍上、自成一段,两段取「中位」会取到那一段(24 章 §2)。
+			hint := pairsMedianOffset(AlignLines(lineNorm[b], lineNorm[i], baseStarts, cs, AlignOptions{}), baseStarts, cs)
+			a.pairs = AlignLines(lineNorm[b], lineNorm[i], baseStarts, cs, AlignOptions{OffsetHint: &hint})
+			a.pairs = FilterRepeatOutliers(a.pairs, lineNorm[b], lineNorm[i], baseStarts, cs, 0)
+			a.tm = EstimateTimeMap(pairTimes(a.pairs, base, k.c), TimeMapOptions{})
+			matched := 0
+			for _, p := range a.pairs {
+				matched += len(p.Base)
+			}
+			a.lineMatch = float64(matched) / float64(len(base.Lines))
+			if !a.tm.OK {
+				a.timing = false
+			}
+		}
+		for _, p := range a.pairs {
+			for _, j := range p.Base {
+				a.byBase[j] = p
+			}
+		}
+		alignedTo[[2]int{b, i}] = a
+		return a
+	}
+
+	// 3. 共识聚类,主簇之外的剔除。版本闸有疑问的(Questioned)不参加,聚完再核对:时间轴跟主簇里某一家逐行对得上、自报的曲长也不矛盾,
+	// 就是同一份录音,照常用;对不上的剔除。
+	var sure, doubted []int
+	var sureText [][]rune
+	var sureRank []int
+	for i, k := range cands {
+		if k.c.Questioned != "" {
+			doubted = append(doubted, i)
+			continue
+		}
+		sure, sureText, sureRank = append(sure, i), append(sureText, full[i]), append(sureRank, rank[i])
+	}
+	if len(sure) == 0 {
+		return Doc{Prov: prov}, TextTimings{}, ErrNoCandidates
+	}
+	var main []int
+	for _, i := range Consensus(sureText, sureRank, opt.ConsensusThreshold) {
+		main = append(main, sure[i])
+	}
+	trusted := len(main)
+	for _, i := range doubted {
+		if d := cands[i].c.Meta.DurationMs; d > 0 && track.DurationMs > 0 && abs(d-track.DurationMs) > recordingOtherMs {
+			continue
+		}
+		for _, b := range main[:trusted] {
+			if cands[b].timing && cands[i].timing && sameRecordingLines(alignTo(b, i)) {
+				main = append(main, i)
+				break
+			}
+		}
+	}
 	inMain := map[int]bool{}
 	for _, i := range main {
 		inMain[i] = true
@@ -243,60 +324,60 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 		return o
 	}
 
-	// 4. 文本基准 = 主簇里正文这一部分名次最高的。
+	// 4. 文本基准 = 主簇里正文这一部分名次最高的。它自报的曲长(曲长不知道时看专辑)说它不是正在放的这一份录音、别家有对得上而且
+	// 彼此一致的,时间轴按那一组(group);正文跟那一组不一样时连正文一起换(recording.go)。
 	T := orderFor("text")[0]
+	var group map[int]bool
+	if lead := recordingLead(T, order, func(i int) Candidate { return cands[i].c }, func(i int) bool { return cands[i].timing },
+		track, norm, opt.MinLineMatch, alignTo); lead >= 0 {
+		group = map[int]bool{lead: true}
+		for _, i := range order {
+			if cands[i].timing && sameTimeline(alignTo(lead, i), opt.MinLineMatch) {
+				group[i] = true
+			}
+		}
+		delete(group, T)
+		if !sameTextAsGroup(T, group, order, len(cands[T].c.Lines), alignTo) {
+			for _, i := range orderFor("text") {
+				if group[i] {
+					T = i
+					break
+				}
+			}
+		}
+	}
 	base := cands[T].c
 
-	// 5. 逐候选对齐到基准。
+	// 5. 逐候选对齐到基准。别家写成背景人声、基准写成主唱的,在这里认出来(bgmain.go)。
 	al := map[int]*aligned{}
-	starts := func(c Candidate) []int {
-		s := make([]int, len(c.Lines))
-		for i, l := range c.Lines {
-			s[i] = l.Start
-		}
-		return s
-	}
-	baseStarts := starts(base)
 	for _, i := range order {
-		k := cands[i]
-		a := &aligned{c: k.c, idx: i, timing: k.timing, subword: k.subword, byBase: map[int]LinePair{}}
-		if i == T {
-			for j := range base.Lines {
-				a.pairs = append(a.pairs, LinePair{Base: []int{j}, Cand: []int{j}, Sim: 1})
-			}
-			a.tm, a.lineMatch = Identity(), 1
-		} else {
-			cs := starts(k.c)
-			// 第一遍不看时间,拿各对的偏移中位数当第二遍的提示(重复的副歌按它消歧)。按配对取中位数,不按时间映射的段:
-			// 候选少了一遍副歌时,第一遍可能把最后几行对到另一遍上、自成一段,两段取「中位」会取到那一段(24 章 §2)。
-			hint := pairsMedianOffset(AlignLines(lineNorm[T], lineNorm[i], baseStarts, cs, AlignOptions{}), baseStarts, cs)
-			a.pairs = AlignLines(lineNorm[T], lineNorm[i], baseStarts, cs, AlignOptions{OffsetHint: &hint})
-			a.pairs = FilterRepeatOutliers(a.pairs, lineNorm[T], lineNorm[i], baseStarts, cs, 0)
-			a.tm = EstimateTimeMap(pairTimes(a.pairs, base, k.c), TimeMapOptions{})
-			matched := 0
-			for _, p := range a.pairs {
-				matched += len(p.Base)
-			}
-			a.lineMatch = float64(matched) / float64(len(base.Lines))
-			if !a.tm.OK {
-				a.timing = false
-			}
+		al[i] = alignTo(T, i)
+		if i != T {
+			claimMainFromBG(base, al[i], norm)
 		}
-		for _, p := range a.pairs {
-			for _, b := range p.Base {
-				a.byBase[b] = p
-			}
-		}
-		al[i] = a
 	}
 	usable := func(i int) bool { return al[i] != nil && al[i].lineMatch >= opt.MinLineMatch }
+	// onRecording:时间类的东西能不能取自候选 i。基准拿错了版本时(group 非空)只认对得上的那一组。
+	onRecording := func(i int) bool { return group == nil || group[i] }
 
-	// 6. 时间基准。
+	// 6. 时间基准。LooseLines 的那一家,跟有逐字的来源差得忽早忽晚时不用:它的行首不是开唱的时刻,别家准的逐字会跟着一起搬歪。
 	TB := -1
 	lineOrder := orderFor("lineTiming")
+	loose := func(i int) bool {
+		if !cands[i].c.LooseLines {
+			return false
+		}
+		for _, k := range lineOrder {
+			if k != i && usable(k) && al[k].timing && onRecording(k) && hasSyllables(cands[k].c) &&
+				max(al[i].tm.MedianResidual, al[k].tm.MedianResidual) > looseResidualMs {
+				return true
+			}
+		}
+		return false
+	}
 	if opt.TimeBase == TimeBasePlayerNative && track.PlayerSource != "" {
 		for _, i := range lineOrder {
-			if cands[i].c.Source == track.PlayerSource && usable(i) && al[i].timing && al[i].lineMatch >= 0.6 {
+			if cands[i].c.Source == track.PlayerSource && usable(i) && al[i].timing && onRecording(i) && al[i].lineMatch >= 0.6 && !loose(i) {
 				TB = i
 				break
 			}
@@ -304,7 +385,7 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 	}
 	if TB < 0 {
 		for _, i := range lineOrder {
-			if usable(i) && al[i].timing {
+			if usable(i) && al[i].timing && onRecording(i) && !loose(i) {
 				TB = i
 				break
 			}
@@ -340,7 +421,8 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 				tl := al[TB].c.Lines[p.Cand[0]]
 				st = tl.Start
 				last := al[TB].c.Lines[p.Cand[len(p.Cand)-1]]
-				if len(p.Base) == 1 {
+				// 时间基准没给行尾(LRC)时留着正文基准自己的。
+				if len(p.Base) == 1 && last.End > 0 {
 					en = last.End
 				}
 			}
@@ -348,22 +430,32 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 		out[j] = OutLine{Key: "L" + itoa(j+1), Start: st, End: en, Agent: l.Agent, Pieces: []Piece{{Text: l.Text}}}
 	}
 
-	// 8. 逐字时间:每一行取优先级最高、投影成功、跟行首对得上的那个源。
+	// 8. 逐字时间:每一行取优先级最高、投影成功、跟行首对得上的那个源。基准括号里那一句只有整行的起止、这一家把它写成主唱的,
+	// 顺带取它的逐字(sung,parentiming.go);行首按两句里先唱的那句比:括号那一句唱在前面时,主句本来就比行首晚。
 	perLine := make([][]textTiming, len(out)) // 每行投影成功的全部文本来源,给音频仲裁用
+	sung := make([]parenSung, len(out))
 	sylOrder := orderFor("syllableTiming")
+	if group != nil {
+		// 另一份录音唱的每个字不在同一个时刻:对得上的那一组先来,其余(按时间映射搬过来的)垫底。
+		sylOrder = append([]int(nil), sylOrder...)
+		sort.SliceStable(sylOrder, func(a, b int) bool { return group[sylOrder[a]] && !group[sylOrder[b]] })
+	}
 	for j := range out {
 		for _, i := range sylOrder {
 			a := al[i]
 			if !usable(i) || !a.timing && i != T || !hasSyllables(a.c) {
 				continue
 			}
-			p, ok := a.byBase[j]
-			if !ok || len(p.Base) != 1 {
-				continue
-			}
-			var syl []Syllable
-			for _, ci := range p.Cand {
-				syl = append(syl, a.c.Lines[ci].Syl...)
+			// 这一家没把这一行写成主唱、写成了背景人声的,用那段背景人声的逐字(bgSyl)。
+			syl := append([]Syllable(nil), a.bgSyl[j]...)
+			if len(syl) == 0 {
+				p, ok := a.byBase[j]
+				if !ok || len(p.Base) != 1 {
+					continue
+				}
+				for _, ci := range p.Cand {
+					syl = append(syl, a.c.Lines[ci].Syl...)
+				}
 			}
 			if len(syl) == 0 {
 				continue
@@ -372,8 +464,18 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 			if !pr.OK {
 				continue
 			}
-			if i != TB && abs(pr.Start-out[j].Start) > 1500 {
+			start := pr.Start
+			var paren projection
+			if bg := base.Lines[j].BG; i != T && bg != nil && len(bg.Syl) == 0 && len(a.bgSyl[j]) == 0 {
+				if pp, ok := parenFromMain(a, j, *bg, pr, toFinal(i), norm); ok {
+					paren, start = pp, min(start, pp.Start)
+				}
+			}
+			if i != TB && abs(start-out[j].Start) > 1500 {
 				continue // 这一行映射过来跟逐句时间差太多,不可信
+			}
+			if paren.OK {
+				sung[j].add(a.c.Source, paren, pr)
 			}
 			perLine[j] = append(perLine[j], textTiming{source: a.c.Source, family: sourceFamily(a.c.Source), pieces: pr.Pieces, subword: a.subword})
 			if out[j].SylSource == "" {
@@ -412,6 +514,35 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 
 	doc := Doc{DurationMs: track.DurationMs}
 
+	// 8c. 最后一个字被截短的补到真正唱完的时刻(lineends.go)。官方行尾只认正文基准是 Apple Music 的逐行歌词、又是这一份录音的。
+	stretchShortEnds(out, func(j int) int {
+		l := base.Lines[j]
+		if l.BG != nil && l.BG.Start <= l.Start && l.BG.End >= l.End {
+			return 0 // 行内拆出了括号:行尾是括号里那一句的,不是主句的
+		}
+		if base.Source == "applemusic" && group == nil && len(l.Syl) == 0 && l.End > 0 {
+			return fromBase(l.End)
+		}
+		return 0
+	}, func(j int) map[string]int {
+		ends := map[string]int{}
+		for _, i := range order {
+			if i == T || !usable(i) || !al[i].timing || !onRecording(i) {
+				continue
+			}
+			if e := lineEndOf(al[i], base, j, norm); e > 0 {
+				f := sourceFamily(cands[i].c.Source)
+				ends[f] = max(ends[f], toFinal(i)(e))
+			}
+		}
+		return ends
+	}, func(j int) int {
+		if bg := base.Lines[j].BG; bg != nil {
+			return fromBase(bg.Start)
+		}
+		return 0
+	})
+
 	// 9. 行界修正:有逐字的行,行界包住全部音节;缺的行尾补上。音频对齐(可选)不在这里并:等整份合成好再按存下来的逐字
 	// 时间仲裁(ApplyAudio),跟引擎事后拿 App 交来的对齐结果走同一条路;背景人声、逐音节读音也就跟着整体偏移一起搬。
 	finishLineBounds(out, track.DurationMs)
@@ -445,13 +576,18 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 			placed: placeBG(out, al[i], toFinal(i), i == T)})
 	}
 	sortBGSources(bgSources)
-	pickBackgroundVocals(norm, out, bgSources)
+	bounds := make([][2]int, len(out)) // 挂背景人声之前各行的起止
+	for j := range out {
+		bounds[j] = [2]int{out[j].Start, out[j].End}
+	}
+	bgSyl := pickBackgroundVocals(norm, out, bgSources, sung)
 
 	// 11. 译文:按译文这一部分的名次取一个来源(FeaturePriority 里有一张:网易云 › QQ › Apple Music › 其余照全局名次)。
 	// 挂行、补空行、按词分到基准行、逗号规范化见 translation.go(24-translation-alignment.md)。每一家都先分好,按名次取第一家
 	// 分到的不比最好的那家少一成以上的:名次靠前的那家歌词不全(只到第二段副歌)时,不该让后半首没有译文。分到多少按字数算、
 	// 只有语气词的行不算(translationWeight):有的来源连语气词、一个词的回声也译,有的不译,这几行不该压过名次。
 	chineseSong := script == ScriptChinese
+	var translation, translit TextTrack // 用上的那一条
 	if !(chineseSong && strings.HasPrefix(strings.ToLower(opt.TranslationLang), "zh")) {
 		type trChoice struct {
 			i   int
@@ -493,6 +629,7 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 			for j, t := range ch.got {
 				out[j].Translation = t.Text
 			}
+			translation = ch.tr
 			doc.TranslationLang = normLang(ch.tr.Lang, opt.TranslationLang)
 			doc.TranslationSource, doc.TranslationAuto = cands[ch.i].c.Source, ch.tr.Auto
 			prov.Features = append(prov.Features, FeatureProv{Name: "translation", Source: cands[ch.i].c.Source, Lang: doc.TranslationLang, Coverage: ratio(len(ch.got), len(out))})
@@ -521,11 +658,30 @@ romaLoop:
 					out[j].TranslitPieces = piecesFromSyllables(t.Syl, f)
 				}
 			}
+			translit = tr
 			doc.TranslitLang = romaLang(script, tr.Lang)
 			doc.TranslitSource, doc.TranslitAuto = cands[i].c.Source, tr.Auto
 			prov.Features = append(prov.Features, FeatureProv{Name: "transliteration", Source: cands[i].c.Source, Lang: doc.TranslitLang, Coverage: ratio(len(got), len(out))})
 			break romaLoop
 		}
+	}
+
+	// 12b. 没有一家标演唱者:括号里写的要是另一位歌手(不是和声),拆成单独的行、跟主句分两边(duet.go)。署名有两位以上歌手的看括号里
+	// 的句子;只署了一位的,要有一问一答的证据(别家写成主唱、唱在自己的时段里,28 章)。
+	secondVoice := ""
+	if agentSrc < 0 {
+		ev := bracketEvidence{credited: track.Duet, sung: sung, bgSyl: bgSyl, base: base.Source}
+		out, perLine, secondVoice = splitSecondVoice(norm, out, bounds, bgSources, perLine, ev, func(text string) (string, string) {
+			find := func(tr TextTrack) string {
+				for k, v := range tr.Paren {
+					if norm.NormString(k) == norm.NormString(text) {
+						return strings.TrimSpace(stripParenRunes(v))
+					}
+				}
+				return ""
+			}
+			return NormalizeTranslationCommas(find(translation)), find(translit)
+		})
 	}
 
 	// 13. 歌词作者。
@@ -569,6 +725,8 @@ romaLoop:
 	}
 	if agentSrc >= 0 {
 		prov.Features = append(prov.Features, FeatureProv{Name: "agents", Source: cands[agentSrc].c.Source})
+	} else if secondVoice != "" {
+		prov.Features = append(prov.Features, FeatureProv{Name: "agents", Source: secondVoice, Note: "brackets"})
 	}
 	if f, ok := bgFeature(out); ok {
 		prov.Features = append(prov.Features, f)
@@ -578,6 +736,9 @@ romaLoop:
 		switch {
 		case !inMain[i]:
 			cp.Status, cp.Reason = "rejected", "outlier"
+			if k.c.Questioned != "" {
+				cp.Reason = k.c.Questioned
+			}
 		case i == T:
 			cp.Status = "text-base"
 		default:
@@ -585,6 +746,8 @@ romaLoop:
 			cp.Status = "aligned"
 			if a.lineMatch < opt.MinLineMatch {
 				cp.Status, cp.Reason = "rejected", "unaligned"
+			} else if group != nil && !group[i] && recordingFitOf(k.c, track, norm) == fitOther {
+				cp.Reason = "other-recording"
 			} else if !a.timing {
 				cp.Reason = "timing-unusable"
 			}

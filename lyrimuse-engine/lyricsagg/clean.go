@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // CleanOptions 是清洗时可注入的判断:引擎那边有更全的署名行规则(shared/lyric-notices.json 生成的),
@@ -12,6 +13,8 @@ type CleanOptions struct {
 	IsCreditLine func(text string) bool
 	// Title / Artist 是本地这首的歌名与歌手:前 8 行里写着"歌名 - 歌手"的标题卡要去掉。
 	Title, Artist string
+	// Artists 是这首歌手的各种写法(归一过,一人一个):本地署名和各来源报的署名拆开来的(creditedNames)。
+	Artists []string
 	// Norm 是比对用的归一化(认标题卡用);零值也能用。
 	Norm Normalizer
 }
@@ -19,7 +22,7 @@ type CleanOptions struct {
 var (
 	speakerLabelRe = regexp.MustCompile(`^\s*[(（]?([^\s:：()（）\[\]]{1,10})[)）]?\s*[:：]\s*`)
 	agentIDRe      = regexp.MustCompile(`^v\d{1,4}$`)
-	defaultCredit  = regexp.MustCompile(`(?i)^\s*(作词|作曲|编曲|作詞|編曲|詞|曲|词|制作人|製作人|监制|監製|主唱|演唱|原唱|翻唱|和音|伴唱|人声|人聲|混音|录音|錄音|母带|母帶|和声|和聲|吉他|贝斯|貝斯|鼓|键盘|鍵盤|弦乐|弦樂|出品|发行|發行|出品人|统筹|統籌|策划|策劃|文案|封面|OP|SP|ISRC|Vocals?|Guitar|Bass|Drums|Keyboards?|Strings|Lyricist|Lyrics|Lyrics by|Composer|Composed by|Music by|Arranger|Arranged by|Producer|Produced by|Mixed by|Mastered by|Recorded by|Vocal Producer)\s*[:：/]`)
+	defaultCredit  = regexp.MustCompile(`(?i)^\s*(作词|作曲|编曲|作詞|編曲|词曲|詞曲|詞|曲|词|制作人|製作人|制作团队|製作團隊|监制|監製|主唱|演唱|原唱|翻唱|和音|伴唱|人声|人聲|混音|录音|錄音|母带|母帶|和声|和聲|吉他|贝斯|貝斯|鼓|键盘|鍵盤|弦乐|弦樂|出品|发行|發行|出品人|统筹|統籌|策划|策劃|文案|封面|OP|SP|ISRC|Vocals?|Guitar|Bass|Drums|Keyboards?|Strings|Lyricist|Lyrics|Lyrics by|Composer|Composed by|Music by|Arranger|Arranged by|Producer|Produced by|Mixed by|Mastered by|Recorded by|Vocal Producer)\s*[:：/]`)
 	noticeRe       = regexp.MustCompile(`著作权|著作權|享有本|版权所有|版權所有|未经许可|未經許可|未经著作权人|纯音乐，请欣赏|純音樂，請欣賞|此歌曲为没有填词的纯音乐|暂无歌词|暫無歌詞`)
 	knownGroup     = map[string]bool{"合": true}
 	creditLabelRe  = regexp.MustCompile(`(?i)^(作词|作曲|编曲|作詞|編曲|词|曲|詞|制作|製作|制作人|製作人|监制|監製|主唱|演唱|原唱|翻唱|和声|和聲|和音|伴唱|人声|人聲|混音|录音|錄音|母带|母帶|吉他|贝斯|貝斯|鼓|键盘|鍵盤|弦乐|弦樂|出品|发行|發行|统筹|統籌|策划|策劃|文案|封面|op|sp|isrc|lyricist|lyrics|composer|arranger|producer|vocal|vocals|mix|mixed|master|mastered|recording|guitar|bass|drums|keyboard|strings)`)
@@ -299,6 +302,28 @@ func itoa(i int) string {
 	return string(b)
 }
 
+// artistSepRe:署名里几位歌手之间的写法。
+var artistSepRe = regexp.MustCompile(`(?i)[/&、,，;；+×]|\b(?:feat|ft|featuring|with|x)\b\.?`)
+
+// creditedNames:本地署名和各来源报的署名里的每一位歌手,归一过、去重;一个字的不要。
+func creditedNames(track Track, in []Candidate, norm Normalizer) []string {
+	credits := []string{track.Artist}
+	for _, c := range in {
+		credits = append(credits, c.Meta.Artist)
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, credit := range credits {
+		for _, part := range artistSepRe.Split(credit, -1) {
+			if name := norm.NormString(part); len([]rune(name)) >= 2 && !seen[name] {
+				seen[name] = true
+				out = append(out, name)
+			}
+		}
+	}
+	return out
+}
+
 // isTitleCard:前几行里写着"歌名 - 歌手"(或只有歌名、"歌手 - 歌名")的标题卡。
 func isTitleCard(text string, opt CleanOptions) bool {
 	if opt.Title == "" {
@@ -308,6 +333,18 @@ func isTitleCard(text string, opt CleanOptions) bool {
 	t, title, artist := n.NormString(text), n.NormString(opt.Title), n.NormString(opt.Artist)
 	if t == "" || title == "" {
 		return false
+	}
+	// 横线一边正好是歌名、另一边写着这首的某位歌手(同一个人,各家有的写本名、有的写艺名)。
+	for i, r := range text {
+		if !strings.ContainsRune("-–—", r) {
+			continue
+		}
+		left, right := n.NormString(text[:i]), n.NormString(text[i+utf8.RuneLen(r):])
+		for _, name := range opt.Artists {
+			if left == title && strings.Contains(right, name) || right == title && strings.Contains(left, name) {
+				return true
+			}
+		}
 	}
 	if t == title {
 		return strings.ContainsAny(text, "-–—") || len([]rune(t)) <= 2 == false && strings.TrimSpace(text) == strings.TrimSpace(opt.Title)

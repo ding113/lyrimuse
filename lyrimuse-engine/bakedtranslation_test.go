@@ -68,10 +68,13 @@ func TestSplitBakedTranslationLeavesGenuineLyricsAlone(t *testing.T) {
 	if _, _, _, n := splitBakedTranslation(lrc, yrc, true); n != 0 {
 		t.Errorf("纯外文正文不该被摘: n=%d", n)
 	}
-	// 2. 中文歌(标签含汉字)里夹几行英文:标签不是外文歌、原文行也没有假名/谚文 → 不动。
-	lrc, yrc = bakedSample(12, true)
-	if _, _, _, n := splitBakedTranslation(lrc, yrc, false); n != 0 {
-		t.Errorf("本地标签含汉字、原文又不是日韩文时不该摘: n=%d", n)
+	// 2. 标签含汉字、原文又不是日韩文,一句英文一句中文轮着唱:中文行有时间唱 → 不动。
+	var sung []string
+	for i := 0; i < 12; i++ {
+		sung = append(sung, formatLRCStamp(36000+i*6000)+"placeholder english line "+string(rune('a'+i)), formatLRCStamp(39000+i*6000)+"占位中文歌词一句")
+	}
+	if _, _, _, n := splitBakedTranslation(strings.Join(sung, "\n"), "", false); n != 0 {
+		t.Errorf("标签含汉字、中文行有时间唱的不该摘: n=%d", n)
 	}
 	// 3. 行数不够(只有 5 对):证据不足,不动。
 	lrc, yrc = bakedSample(5, true)
@@ -99,6 +102,20 @@ func TestSplitBakedTranslationLeavesGenuineLyricsAlone(t *testing.T) {
 	}
 	if _, _, _, n := splitBakedTranslation(strings.Join(l, "\n"), "", true); n != 0 {
 		t.Errorf("段落级中英交错(真双语歌)不该摘: n=%d", n)
+	}
+}
+
+// 标签含汉字(中国歌手唱的英文歌):中文行不可能是唱的才摘。离下一句只有两百毫秒,或者跟那句英文同一个时间戳。
+func TestSplitBakedTranslationByUnsungLines(t *testing.T) {
+	for name, at := range map[string]int{"排在下一句前两百毫秒": 4800, "跟原文同一个时间戳": 0} {
+		var l []string
+		for i := 0; i < 12; i++ {
+			l = append(l, formatLRCStamp(30000+i*5000)+"placeholder english line "+string(rune('a'+i)), formatLRCStamp(30000+i*5000+at)+"占位中文译文一整句")
+		}
+		clean, tr, _, n := splitBakedTranslation(strings.Join(l, "\n"), "", false)
+		if n != 12 || strings.Contains(clean, "占位") || !strings.HasPrefix(tr, "[00:30.00]占位中文译文一整句") {
+			t.Errorf("%s: n=%d tr=%q", name, n, tr)
+		}
 	}
 }
 

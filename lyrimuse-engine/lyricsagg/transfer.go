@@ -85,8 +85,15 @@ func isApostrophe(r rune) bool {
 
 // tokens 把一行原文切成词。拉丁字母等按非字母断开,词里、词头的撇号不断词(don't、'cause);不用空格分词的文字一个字一个词。
 func (tz *tokenizer) tokens(text string, line int, out []token) []token {
+	out, _ = tz.tokenSpans(text, line, out, nil)
+	return out
+}
+
+// tokenSpans 同 tokens,另外给出每个词在 text 里的字节区间。
+func (tz *tokenizer) tokenSpans(text string, line int, out []token, spans [][2]int) ([]token, [][2]int) {
 	var word []rune
-	add := func(s string, solid bool) {
+	from, to := 0, 0 // 正在攒的词的字节区间
+	add := func(s string, solid bool, from, to int) {
 		r := []rune(tz.norm.NormString(s))
 		if len(r) == 0 {
 			return
@@ -100,19 +107,24 @@ func (tz *tokenizer) tokens(text string, line int, out []token) []token {
 			tz.solid = append(tz.solid, solid)
 		}
 		out = append(out, token{id: id, w: int32(len(r)), line: int32(line)})
+		spans = append(spans, [2]int{from, to})
 	}
 	flush := func() {
 		if len(word) > 0 {
-			add(string(word), false)
+			add(string(word), false, from, to)
 			word = word[:0]
 		}
 	}
-	for _, r := range text {
+	for i, r := range text {
 		switch {
 		case unspaced(r):
 			flush()
-			add(string(r), true)
+			add(string(r), true, i, i+utf8.RuneLen(r))
 		case unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.In(r, unicode.Mn, unicode.Mc):
+			if len(word) == 0 {
+				from = i
+			}
+			to = i + utf8.RuneLen(r)
 			word = append(word, r)
 		case isApostrophe(r):
 		default:
@@ -120,7 +132,7 @@ func (tz *tokenizer) tokens(text string, line int, out []token) []token {
 		}
 	}
 	flush()
-	return out
+	return out, spans
 }
 
 // matcher 给两个词打分:一模一样得 tokenUnit × 字数;都是按空格分的词、都至少 3 个字、公共子序列占长的那个的 3/4 以上
