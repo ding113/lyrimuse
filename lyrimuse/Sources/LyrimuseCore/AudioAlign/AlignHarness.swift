@@ -73,6 +73,8 @@ public enum AudioAlignHarness {
         /// 先验整体平移(毫秒):文本时间 + shift = 先验歌曲时间。
         public var priorShiftMs: Double = 0
         public var realtime = true
+        /// `simulate`:只做实时校正(不做整首,跟「计算完整逐字时间」关着时一样)。
+        public var realtimeOnly = false
         public var store = AudioAlignModelStore()
 
         public init(audio: URL, lyrics: URL) {
@@ -114,6 +116,7 @@ public enum AudioAlignHarness {
     public static func loadLines(_ url: URL) throws -> (lines: [AlignLineInput], language: String?, durationMs: Double?) {
         guard let data = FileIO.read(url) else { throw HarnessError.lyrics("unreadable") }
         let ext = url.pathExtension.lowercased()
+        if ext == "csv" { return (try loadCSVLines(url), nil, nil) }
         if ext == "ttml" || ext == "xml" {
             let doc: StageDocument
             do { doc = try StageTTMLParser.parse(data: data) } catch { throw HarnessError.lyrics("\(error)") }
@@ -205,19 +208,21 @@ public enum AudioAlignHarness {
             var est = AlignOffsetEstimator()
             var samples: [Report.Realtime.Sample] = []
             var i = 0
-            while i < lines.count && est.attempted < est.maxLines {
+            var decided: AlignOffsetEstimator.Estimate?
+            while i < lines.count && decided == nil {
                 defer { i += 1 }
-                let win = AlignSegmentPlanner.realtimeWindow(line: i, priors: priors, durationMs: audioSeconds * 1000)
+                let (win, target) = AlignSegmentPlanner.realtimeContextWindow(line: i, priors: priors, durationMs: audioSeconds * 1000)
                 let audio = store.audio(fromMs: win.startMs, toMs: win.endMs).samples
                 let s0 = Date()
-                guard let first = try? engine.align(audio: audio, windowStartMs: win.startMs, lines: win.lines.map { lines[$0] }).first,
-                      let line = first else { continue }
+                guard let res = try? engine.align(audio: audio, windowStartMs: win.startMs, lines: win.lines.map { lines[$0] }),
+                      target < res.count, let line = res[target] else { continue }
                 let off = lines[i].priorStartMs - line.startMs
                 est.add(.init(line: i, offsetMs: off, conf: line.conf))
                 samples.append(.init(line: i, offsetMs: off, conf: line.conf, seconds: Date().timeIntervalSince(s0)))
+                if case .apply(let e) = est.decision { decided = e }
             }
             switch est.decision {
-            case .apply(let ms, _, _): realtime = .init(samples: samples, decision: "apply", offsetMs: ms)
+            case .apply(let e): realtime = .init(samples: samples, decision: "apply", offsetMs: e.offsetMs)
             case .giveUp(let why): realtime = .init(samples: samples, decision: "give-up:\(why)", offsetMs: nil)
             case .wait: realtime = .init(samples: samples, decision: "wait", offsetMs: nil)
             }
@@ -250,6 +255,8 @@ public enum AudioAlignHarness {
         public var realtimeDecision: String
         public var realtimeOffsetMs: Double?
         public var realtimeLines: [Double]
+        /// 每一次显示 / 更新:[歌曲时间秒, 修正毫秒, 是否只凭第一行(1/0), ±300 ms 的概率]。
+        public var realtimeEvents: [[Double]] = []
         public var fullSong: String
         public var alignedLines: Int
         public var lines: Int
@@ -279,7 +286,8 @@ public enum AudioAlignHarness {
         let mdx = try CoreMLMDXModel(store: o.store)
         let ctc = try CoreMLCTCModel(store: o.store, id: modelID)
         let engine = AlignEngine(model: ctc)
-        let session = AlignSession(config: .init(trackKey: "sim", lines: lines, durationMs: durationMs ?? audioSeconds * 1000, fullSong: true),
+        let session = AlignSession(config: .init(trackKey: "sim", lines: lines, durationMs: durationMs ?? audioSeconds * 1000,
+                                                 fullSong: !o.realtimeOnly),
                                    engine: engine) {
             MDXSeparator(model: mdx, config: mdx.config, stftWindow: mdx.stftWindow)
         }
@@ -292,6 +300,7 @@ public enum AudioAlignHarness {
         var rng = SystemRandomNumberGenerator()
         var realtimeDecision = "wait"
         var realtimeMs: Double?
+        var realtimeEvents: [[Double]] = []
         while pos < total {
             var blocks: [AlignCaptureRing.Block] = []
             var l: [Float] = [], r: [Float] = []
@@ -313,9 +322,16 @@ public enum AudioAlignHarness {
             }
             for e in events {
                 switch e {
-                case let .realtime(ms, n, spread):
-                    realtimeDecision = "apply (\(n) lines, spread \(Int(spread)) ms)"
-                    realtimeMs = ms
+                case .realtime(let e):
+                    realtimeEvents.append([Double(pos) / 48000, e.offsetMs, e.provisional ? 1 : 0, e.confidence])
+                    let at = String(format: "%.1f", Double(pos) / 48000)
+                    let text = "apply \(Int(e.offsetMs.rounded())) ms @\(at)s (\(e.lines) lines, spread \(Int(e.spreadMs)) ms, ±\(Int(e.ciMs)) ms, "
+                        + "envelope \(e.envelopeAgrees.map { $0 ? "agrees" : "disagrees" } ?? "-"))"
+                    realtimeDecision = realtimeMs == nil ? text : realtimeDecision + " · revised: " + text
+                    realtimeMs = e.offsetMs
+                case let .realtimeSettled(e, revised):
+                    let at = String(format: "%.1f", Double(pos) / 48000)
+                    realtimeDecision += " · settled @\(at)s \(e.map { "\(Int($0.offsetMs.rounded())) ms (\($0.lines) lines, ±\(Int($0.ciMs)) ms)" } ?? "-") revised \(revised)"
                 case .realtimeGaveUp(let why): realtimeDecision = "give-up: \(why)"
                 default: break
                 }
@@ -343,7 +359,7 @@ public enum AudioAlignHarness {
                                       cpuPercentOfRealtime: cpu / audioSeconds * 100, separationSeconds: session.separationSeconds,
                                       alignSeconds: session.alignSeconds, finishSeconds: finishSeconds, peakStoreBytes: peak,
                                       peakRSSMB: peakRSSMB(), realtimeDecision: realtimeDecision, realtimeOffsetMs: realtimeMs,
-                                      realtimeLines: session.realtimeSamples.map(\.offsetMs), fullSong: fullText,
+                                      realtimeLines: session.realtimeSamples.map(\.offsetMs), realtimeEvents: realtimeEvents, fullSong: fullText,
                                       alignedLines: aligned, lines: lines.count, file: file)
         session.discard()
         return report
@@ -467,7 +483,9 @@ public enum AudioAlignHarness {
             }
             for e in events {
                 switch e {
-                case let .realtime(ms, n, spread): realtimeDecision = "apply \(Int(ms)) ms (\(n) lines, spread \(Int(spread)) ms)"
+                case .realtime(let e): realtimeDecision = "apply \(Int(e.offsetMs)) ms (\(e.lines) lines, spread \(Int(e.spreadMs)) ms, ±\(Int(e.ciMs)) ms)"
+                case let .realtimeSettled(e, revised):
+                    realtimeDecision += " · settled \(e.map { "\(Int($0.offsetMs))" } ?? "-") ms revised \(revised)"
                 case .realtimeGaveUp(let why): realtimeDecision = "give-up: \(why)"
                 default: break
                 }

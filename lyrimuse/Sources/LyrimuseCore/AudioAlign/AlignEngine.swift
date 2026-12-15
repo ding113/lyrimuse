@@ -321,66 +321,41 @@ public enum AlignSegmentPlanner {
         }
         return Segment(lines: lines, startMs: t0, endMs: t1)
     }
-}
 
-/// 决策 ①:开头几行(或跳转之后的几行)各开一个 10 s 窗,每行得到「先验行首 − 音频行首」,一致时取中位数作为整首的偏移。
-///
-/// 规则(eval-results.md §6):置信度够的行里,找跨度 < `agreeMs` 的最大一簇;簇里至少 `minLines` 行、且占有效行的多数,
-/// 才给结果。看满 `maxLines` 行还没有这样的簇就放弃。超出窗口能测的范围(±2.5 s)的不算。
-public struct AlignOffsetEstimator: Equatable, Sendable {
-    public struct Sample: Equatable, Sendable {
-        public var line: Int
-        /// 先验行首 − 音频行首(毫秒):正数 = 文本比声音晚,歌词时钟要往前拨。
-        public var offsetMs: Double
-        public var conf: Double
-
-        public init(line: Int, offsetMs: Double, conf: Double) {
-            self.line = line
-            self.offsetMs = offsetMs
-            self.conf = conf
-        }
+    /// 带上一行做上下文的实时窗口。实时窗口最常见的错是「对早了」:窗口开头那 2.5 s 里还是上一行的尾音,这一行的开头
+    /// 被拉到上一行的声音上(评测里英语每行 33% 错、全部是早了;前面没有歌声的第一行几乎全对)。上一行唱到离这一行
+    /// 很近(整体偏移在 ±`preMs` 内时它的声音会落进窗口)时,把上一行的文字也放进去、窗口从上一行先验行首 − `preMs` 起,
+    /// 让上一行的人声有自己的字可对。窗口终点不变(这一行先验行首 − `preMs` + `lengthMs`)。
+    /// 上一行离得太远(这一行先验行首离窗口起点超过 `maxLeadMs`)、或者上一行开头没采到(早于 `floorMs`)时退回不带上下文的窗口。
+    /// 返回窗口和这一行在 `segment.lines` 里的位置。
+    public static func realtimeContextWindow(line i: Int, priors: [(start: Double, end: Double)], preMs: Double = 2500,
+                                             lengthMs: Double = 10000, durationMs: Double? = nil, floorMs: Double = 0,
+                                             maxLeadMs: Double = 12500) -> (segment: Segment, target: Int) {
+        var base = realtimeWindow(line: i, priors: priors, preMs: preMs, lengthMs: lengthMs, durationMs: durationMs)
+        base.startMs = max(base.startMs, floorMs)
+        guard i > 0 else { return (base, 0) }
+        let prev = priors[i - 1]
+        // 上一行的声音落不进窗口(间隔 ≥ 2 × preMs):不用上下文。
+        guard prev.end + preMs > base.startMs else { return (base, 0) }
+        let start = max(0, prev.start - preMs)
+        guard start >= floorMs, priors[i].start - start <= maxLeadMs else { return (base, 0) }
+        var seg = base
+        seg.startMs = start
+        seg.lines = [i - 1] + base.lines
+        return (seg, 1)
     }
 
-    public enum Decision: Equatable, Sendable {
-        case wait
-        case apply(offsetMs: Double, lines: Int, spreadMs: Double)
-        case giveUp(String)
-    }
-
-    public var minLines = 3
-    public var maxLines = 5
-    public var agreeMs = 300.0
-    public var minConf = 0.5
-    public var limitMs = 2500.0
-    public private(set) var samples: [Sample] = []
-
-    public init() {}
-
-    public mutating func add(_ s: Sample) {
-        guard !samples.contains(where: { $0.line == s.line }) else { return }
-        samples.append(s)
-    }
-
-    /// 试过的行数(含被拒的)。
-    public var attempted: Int { samples.count }
-
-    public var decision: Decision {
-        let good = samples.filter { $0.conf >= minConf && abs($0.offsetMs) <= limitMs && $0.offsetMs.isFinite }
-        let offsets = good.map(\.offsetMs).sorted()
-        var best: ArraySlice<Double> = []
-        var lo = 0
-        for hi in offsets.indices {
-            while offsets[hi] - offsets[lo] >= agreeMs { lo += 1 }
-            if hi - lo + 1 > best.count { best = offsets[lo...hi] }
-        }
-        if best.count >= minLines, Double(best.count) > Double(good.count) / 2 {
-            let cluster = Array(best)
-            return .apply(offsetMs: AlignCaptureTimeline.median(cluster), lines: cluster.count,
-                          spreadMs: (cluster.last ?? 0) - (cluster.first ?? 0))
-        }
-        if attempted >= maxLines {
-            return .giveUp(good.count < minLines ? "low-confidence" : "disagree")
-        }
-        return .wait
+    /// 把实时窗口的终点收到「这一行唱完 + `tailMs`」(不长于原来的终点):这一行的声音在先验行尾 − 整体偏移处结束,
+    /// 偏移还没把握时 `tailMs` 取能测的范围(2.5 s),有了把握就收窄到「估计值 + 余量」,这一行唱完一两秒就能算,
+    /// 不用等到行首后 7.5 s。窗口里的后续行只留整行落在新终点之前的。`target` 是这一行在 `seg.lines` 里的位置。
+    public static func trimmedTail(_ seg: Segment, target: Int, priors: [(start: Double, end: Double)], tailMs: Double,
+                                   minLineMs: Double = 1500) -> Segment {
+        let line = seg.lines[target]
+        let end = min(seg.endMs, max(priors[line].end, priors[line].start + minLineMs) + tailMs)
+        guard end > seg.startMs + 1000 else { return seg }
+        var out = seg
+        out.endMs = end
+        out.lines = seg.lines.enumerated().filter { k, l in k <= target || priors[l].end <= end }.map(\.element)
+        return out
     }
 }

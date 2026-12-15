@@ -7,8 +7,11 @@ import LyrimuseCore
 ///         用各模型目录里的测试向量核对 Swift 前端和 Core ML 运行器。
 ///     lyrimuse --audio-align run --audio a.m4a --lyrics a.ttml [--vocals] [--model <id>] [--shift <ms>] [--out r.json]
 ///         整条管线:分离(--vocals 表示输入已经是人声)→ 分段 CTC 对齐 → 交给引擎的 JSON,外加实时偏移估计的模拟。
-///     lyrimuse --audio-align simulate --audio a.m4a --lyrics a.lrc [--shift <ms>] [--script "play:30,pause:5,seek:+20,play:end"] [--out r.json]
+///     lyrimuse --audio-align simulate --audio a.m4a --lyrics a.lrc [--shift <ms>] [--realtime-only] [--script "play:30,pause:5,seek:+20,play:end"] [--out r.json]
 ///         把文件当成 tap 采到的声音喂进 App 那条路;给 `--script` 时按脚本模拟暂停、跳转、分几次听(见 AudioAlignHarness.simulatePlayback)。
+///         `--realtime-only`:只做开头几句校正(「计算完整逐字时间」关着时那条路)。歌词也可以是 `start_time,end_time,lyrics_line` 的 CSV。
+///     lyrimuse --audio-align rteval --audio a.mp3 --lyrics truth.csv --out rows.jsonl [--sep mdx,iso:100:hq,mix] [--shifts -1500,0,1500] [--noise 200]
+///         开头几句校正的逐行样本(两种实时窗口 × 几种分离器 × 几种整体偏移),外加人声包络;只有时间和分数,不含歌词。
 ///     lyrimuse --audio-align bench --tasks t.jsonl --out o.jsonl --model <id> [--separate]
 ///         评测模式:按 Python 评测导出的窗口逐个对齐,输出同 run_aligner.py 的 raw 格式。
 ///
@@ -75,6 +78,7 @@ enum AudioAlignCLI {
             var o = AudioAlignHarness.Options(audio: URL(fileURLWithPath: audio), lyrics: URL(fileURLWithPath: lyrics))
             o.modelID = value("--model")
             o.priorShiftMs = Double(value("--shift") ?? "0") ?? 0
+            o.realtimeOnly = args.contains("--realtime-only")
             o.store = store
             if let script = value("--script") {
                 do {
@@ -113,6 +117,28 @@ enum AudioAlignCLI {
             } catch {
                 return fail("\(error)")
             }
+        case "rteval":
+            guard let audio = value("--audio"), let lyrics = value("--lyrics"), let out = value("--out") else {
+                return fail("rteval needs --audio, --lyrics, --out")
+            }
+            var o = AudioAlignHarness.RealtimeEvalOptions(audio: URL(fileURLWithPath: audio), lyrics: URL(fileURLWithPath: lyrics))
+            o.modelID = value("--model")
+            o.store = store
+            if let s = value("--shifts") { o.shiftsMs = s.split(separator: ",").compactMap { Double($0) } }
+            if let s = value("--noise"), let n = Double(s) { o.noiseMs = n }
+            if let s = value("--seed"), let n = UInt64(s) { o.seed = n }
+            if let s = value("--sep") { o.separators = s.split(separator: ",").map(String.init) }
+            if let s = value("--variants") { o.variants = s.split(separator: ",").map(String.init) }
+            do {
+                let rows = try AudioAlignHarness.realtimeEval(o, log: say)
+                let text = rows.compactMap { SafeSerialization.jsonData($0, options: [.sortedKeys]) }
+                    .map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n") + "\n"
+                _ = FileIO.write(Data(text.utf8), to: URL(fileURLWithPath: out))
+                say("wrote \(rows.count) rows to \(out)")
+                return 0
+            } catch {
+                return fail("\(error)")
+            }
         case "bench":
             guard let tasks = value("--tasks"), let out = value("--out"), let model = value("--model") else {
                 return fail("bench needs --tasks, --out, --model")
@@ -126,6 +152,8 @@ enum AudioAlignCLI {
             }
         default:
             return fail("usage: --audio-align check | run --audio A --lyrics L [--vocals] [--model ID] [--shift MS] [--out F] | "
+                        + "simulate --audio A --lyrics L [--shift MS] [--realtime-only] [--script S] [--out F] | "
+                        + "rteval --audio A --lyrics L --out F [--sep S] [--shifts MS,…] [--noise MS] | "
                         + "bench --tasks T --out O --model ID [--separate]")
         }
     }

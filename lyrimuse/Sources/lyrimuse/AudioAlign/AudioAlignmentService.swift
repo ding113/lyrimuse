@@ -113,6 +113,8 @@ final class AudioAlignmentService: ObservableObject {
         var memoryTrack = ""
         var memoryLyrics = ""
         var stored: AlignOffsetMemory.Lookup?
+        /// 这一次会话的结论记进方案一的记录了没有(渐进校正时只在第一次有把握时记一次,收工时再精修)。
+        var recordedThisSession = false
         var correctionMs = 0
         var source: TrackStatus.Source = .none
         var progress: Double?
@@ -504,6 +506,7 @@ final class AudioAlignmentService: ObservableObject {
         t.fullSongState = full ? "capturing" : fullReason
         t.priorOffsetMs = offset
         t.lastLineEndMs = lines.map(\.priorEndMs).max()
+        t.recordedThisSession = false
         t.sessionActive = true
         t.pausedSince = nil
         t.suspended = false
@@ -516,7 +519,9 @@ final class AudioAlignmentService: ObservableObject {
         let start = AudioAlignmentWorker.SessionStart(
             id: t.sessionID, trackKey: t.key, bundleID: t.bundleID, separatorID: separator, modelID: modelID, lines: lines,
             durationMs: (p.anchor?.durationMs).map(Double.init), fullSong: full, excluded: t.excluded,
-            contract: full ? t.lyrics : nil, priorOffsetMs: offset)
+            contract: full ? t.lyrics : nil, priorOffsetMs: offset,
+            storedCorrectionMs: AppSettings.shared.audioAlignmentEnabled
+                ? t.stored.map { AlignOffsetMemory.correction(textOffsetMs: $0.offsetMs, priorOffsetMs: offset) } : nil)
         worker.begin(start)
         Self.logger.notice("audio-align: session lines=\(lines.count, privacy: .public) model=\(modelID, privacy: .public) fullSong=\(full, privacy: .public) \(fullReason, privacy: .public) excluded=\(t.excluded.map { "\(Int($0.upperBound))" } ?? "-", privacy: .public) stored=\(t.stored.map { "\(Int($0.offsetMs))" } ?? "-", privacy: .public)")
     }
@@ -562,35 +567,61 @@ final class AudioAlignmentService: ObservableObject {
         Self.logger.notice("audio-align: records of the current track cleared")
     }
 
+    /// 把这一次的结论记进方案一的记录(一致:多一次确认;不一致或没有:换成这次的),来源标成「与上次一致 / 本次测得」。
+    private func recordRealtime(_ t: inout TrackState, measured: Double, estimate: AlignOffsetEstimator.Estimate,
+                                decision: AlignOffsetMemory.Decision) {
+        t.recordedThisSession = true
+        t.source = decision == .confirm ? .confirmed : .measured
+        guard !t.memoryTrack.isEmpty, !t.memoryLyrics.isEmpty else { return }
+        let record = AlignOffsetMemory.recording(offsets.record(track: t.memoryTrack), lyrics: t.memoryLyrics, player: t.bundleID,
+                                                 measuredTextOffsetMs: measured, lines: estimate.lines, spreadMs: estimate.spreadMs,
+                                                 decision: decision, now: Date())
+        offsets.set(record, track: t.memoryTrack)
+        t.stored = AlignOffsetMemory.lookup(record, lyrics: t.memoryLyrics, player: t.bundleID)
+    }
+
     private func handle(_ event: AudioAlignmentWorker.Event) {
         switch event {
-        case let .realtime(id, trackKey, offsetMs, lines, spreadMs):
+        case let .realtime(id, trackKey, estimate):
+            // 渐进校正:每一次更新都直接施加(渐进生效,不跳)。记录只在第一次有把握(≥ 3 行、±300 ms 的概率 ≥ 0.95、
+            // 不是只凭第一行)时记一次,收工时再精修。记下来的偏移已经当成会话里后验的先验,跟它一致时会话不会发更新。
             guard var t = track, trackKey == t.key, id == t.sessionID else { return }
-            let measured = AlignOffsetMemory.textOffset(correctionMs: offsetMs, priorOffsetMs: t.priorOffsetMs)
-            let decision = AlignOffsetMemory.decide(stored: t.stored, measuredTextOffsetMs: measured)
-            let ms = Int(offsetMs.rounded())
-            switch decision {
-            case .confirm:
-                // 跟存的一致:显示不动,只更新记录。
-                t.source = .confirmed
-                lastOutcome = "realtime \(ms) ms agrees with the stored one"
-            case .replace:
-                let apply = abs(ms) >= Int(AlignOffsetMemory.minApplyMs) ? ms : 0
-                LocalPlaybackSource.shared.setAudioAlignmentCorrection(apply, forTrackKey: trackKey)
-                t.correctionMs = apply
+            let ms = Int(estimate.offsetMs.rounded())
+            let apply = abs(ms) >= Int(AlignOffsetMemory.minApplyMs) ? ms : 0
+            LocalPlaybackSource.shared.setAudioAlignmentCorrection(apply, forTrackKey: trackKey)
+            t.correctionMs = apply
+            let measured = AlignOffsetMemory.textOffset(correctionMs: estimate.offsetMs, priorOffsetMs: t.priorOffsetMs)
+            var note = estimate.provisional ? "provisional (first line)" : "updated"
+            if !t.recordedThisSession, !estimate.provisional, estimate.lines >= 3, estimate.confidence >= 0.95 {
+                let decision = AlignOffsetMemory.decide(stored: t.stored, measuredTextOffsetMs: measured)
+                recordRealtime(&t, measured: measured, estimate: estimate, decision: decision)
+                note = decision == .confirm ? "recorded, agrees with the stored one" : "recorded"
+            } else if t.source != .confirmed {
                 t.source = .measured
-                lastOutcome = "realtime \(ms) ms (\(lines) lines, spread \(Int(spreadMs)) ms)"
             }
-            if !t.memoryTrack.isEmpty, !t.memoryLyrics.isEmpty {
-                let record = AlignOffsetMemory.recording(offsets.record(track: t.memoryTrack), lyrics: t.memoryLyrics, player: t.bundleID,
-                                                         measuredTextOffsetMs: measured, lines: lines, spreadMs: spreadMs,
-                                                         decision: decision, now: Date())
-                offsets.set(record, track: t.memoryTrack)
-                t.stored = AlignOffsetMemory.lookup(record, lyrics: t.memoryLyrics, player: t.bundleID)
-            }
+            lastOutcome = "realtime \(ms) ms (\(note))"
             track = t
             publishStatus()
-            Self.logger.notice("audio-align: realtime offset=\(ms, privacy: .public)ms lines=\(lines, privacy: .public) spread=\(Int(spreadMs), privacy: .public) text-audio=\(Int(measured), privacy: .public)ms \(decision == .confirm ? "agrees with the stored one" : "applied", privacy: .public)")
+            Self.logger.notice("audio-align: realtime offset=\(ms, privacy: .public)ms p300=\(Int((estimate.confidence * 100).rounded()), privacy: .public)% ±\(Int(estimate.ciMs.rounded()), privacy: .public)ms lines=\(estimate.lines, privacy: .public) spread=\(Int(estimate.spreadMs), privacy: .public) rival=\(estimate.rivalLines, privacy: .public) envelope=\(estimate.envelopeAgrees.map { $0 ? "agrees" : "disagrees" } ?? "-", privacy: .public) text-audio=\(Int(measured), privacy: .public)ms \(note, privacy: .public)")
+        case let .realtimeSettled(id, trackKey, estimate, revised):
+            guard var t = track, trackKey == t.key, id == t.sessionID else { return }
+            if let e = estimate {
+                let measured = AlignOffsetMemory.textOffset(correctionMs: e.offsetMs, priorOffsetMs: t.priorOffsetMs)
+                if t.recordedThisSession {
+                    if !t.memoryTrack.isEmpty, !t.memoryLyrics.isEmpty,
+                       let record = AlignOffsetMemory.refining(offsets.record(track: t.memoryTrack), lyrics: t.memoryLyrics, player: t.bundleID,
+                                                               measuredTextOffsetMs: measured, lines: e.lines, spreadMs: e.spreadMs, now: Date()) {
+                        offsets.set(record, track: t.memoryTrack)
+                        t.stored = AlignOffsetMemory.lookup(record, lyrics: t.memoryLyrics, player: t.bundleID)
+                    }
+                } else if e.lines >= 3 {
+                    recordRealtime(&t, measured: measured, estimate: e, decision: AlignOffsetMemory.decide(stored: t.stored, measuredTextOffsetMs: measured))
+                }
+                lastOutcome = "realtime settled \(Int(e.offsetMs.rounded())) ms"
+                track = t
+                publishStatus()
+            }
+            Self.logger.notice("audio-align: realtime settled offset=\(estimate.map { "\(Int($0.offsetMs.rounded()))" } ?? "-", privacy: .public)ms p300=\(estimate.map { "\(Int(($0.confidence * 100).rounded()))" } ?? "-", privacy: .public)% ±\(estimate.map { "\(Int($0.ciMs.rounded()))" } ?? "-", privacy: .public)ms lines=\(estimate?.lines ?? 0, privacy: .public) updates=\(revised, privacy: .public)")
         case let .realtimeGaveUp(id, trackKey, why):
             guard trackKey == track?.key, id == track?.sessionID else { return }
             lastOutcome = "realtime: \(why)"
@@ -715,10 +746,13 @@ final class AudioAlignmentWorker: @unchecked Sendable {
         var excluded: ClosedRange<Double>?
         var contract: AlignLyricsSource?
         var priorOffsetMs: Double
+        /// 记下来的偏移换算成的这一次修正(先验 − 音频);会话拿它当后验的先验。
+        var storedCorrectionMs: Double?
     }
 
     enum Event {
-        case realtime(id: Int, trackKey: String, offsetMs: Double, lines: Int, spreadMs: Double)
+        case realtime(id: Int, trackKey: String, AlignOffsetEstimator.Estimate)
+        case realtimeSettled(id: Int, trackKey: String, AlignOffsetEstimator.Estimate?, revised: Int)
         case realtimeGaveUp(id: Int, trackKey: String, String)
         case captureStopped(id: Int, trackKey: String, String)
         case progress(id: Int, trackKey: String, Double)
@@ -835,8 +869,9 @@ final class AudioAlignmentWorker: @unchecked Sendable {
             if s.fullSong, let c = s.contract {
                 self.pendingRecord = self.pendingStore.load(key: c.entryKey, model: "\(s.separatorID)+\(s.modelID)", ttmlSHA256: c.ttmlSHA256)
             }
-            let config = AlignSession.Config(trackKey: s.trackKey, lines: s.lines, durationMs: s.durationMs, fullSong: s.fullSong,
+            var config = AlignSession.Config(trackKey: s.trackKey, lines: s.lines, durationMs: s.durationMs, fullSong: s.fullSong,
                                              excluded: s.excluded, priorOffsetMs: s.priorOffsetMs)
+            config.storedCorrectionMs = s.storedCorrectionMs
             let session = AlignSession(config: config, engine: engine, makeSeparator: makeSeparator)
             self.session = session
             self.start = s
@@ -1030,7 +1065,8 @@ final class AudioAlignmentWorker: @unchecked Sendable {
         }
         for e in events {
             switch e {
-            case let .realtime(ms, n, spread): emit(.realtime(id: start.id, trackKey: start.trackKey, offsetMs: ms, lines: n, spreadMs: spread))
+            case .realtime(let e): emit(.realtime(id: start.id, trackKey: start.trackKey, e))
+            case let .realtimeSettled(e, revised): emit(.realtimeSettled(id: start.id, trackKey: start.trackKey, e, revised: revised))
             case .realtimeGaveUp(let why): emit(.realtimeGaveUp(id: start.id, trackKey: start.trackKey, why))
             case .seek, .resumed, .overflow: break
             }

@@ -302,14 +302,20 @@ public final class AlignCaptureRing: @unchecked Sendable {
 
 /// AutoMix / 交叉淡入淡出:换歌时上一首还没放完(剩下 3–40 s 就被换掉,多半是过渡而不是用户切歌),或者新歌不是从头放起,
 /// 新歌开头那一段里还混着上一首的声音,不拿来对齐。返回新歌里要排除的歌曲时间区间(毫秒)。纯函数,selftest 覆盖。
+///
+/// 「不是从头放起」只认第一次看到的位置 > `notFromStartMs`:换歌要隔一两秒才认出来(每秒看一次、播放器报位置也晚),
+/// 第一次看到的位置本来就在 1.5–2.5 s(真机上几乎每首都这样,原来 1.5 s 的门槛让几乎每首歌开头 14 s 都不对齐,
+/// 没有前奏的歌最好对的开头几行全被扔掉了)。
 public enum AlignTransitionGuard {
+    public static let notFromStartMs = 4000.0
+
     public static func excludedLead(previousRemainingMs: Double?, previousWasPlaying: Bool, firstPositionMs: Double) -> ClosedRange<Double>? {
         var overlap: Double = 0
         if previousWasPlaying, let remaining = previousRemainingMs, remaining > 3000, remaining <= 40000 {
             overlap = min(remaining, 20000) + 2000
         }
         let start = max(0, firstPositionMs)
-        if start > 1500 { overlap = max(overlap, 12000) }
+        if start > notFromStartMs { overlap = max(overlap, 12000) }
         guard overlap > 0 else { return nil }
         return 0...(start + overlap)
     }

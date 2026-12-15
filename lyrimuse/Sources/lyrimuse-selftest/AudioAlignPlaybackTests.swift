@@ -420,11 +420,22 @@ func checkAudioAlignPlayback() {
     // ---- 关掉「计算完整逐字时间」:只做开头几句,出结论后不要更多声音,也不存人声 ----
     do {
         let p = SyntheticPlayer(song: SyntheticSong(), session: makeSession(fullSong: false))
+        // 第一行(先验 3 s、声音 2.4 s 起)是干净的:这一行唱完 + 2.5 s 的窗口一到齐就先出一个结果。
+        p.play(8000)
+        let early = p.events.compactMap { e -> AlignOffsetEstimator.Estimate? in if case .realtime(let x) = e { return x } else { return nil } }
+        expectEqual(early.first.map { $0.provisional && abs($0.offsetMs - 600) < 60 }, true,
+                    "音频对齐 渐进校正: 第一行干净、有把握时,开唱后几秒就先出一个结果(≈ 600 ms)")
+        expectEqual(p.session.wantsMoreAudio, true, "音频对齐 渐进校正: 先出的结果之后接着看后面的行,采集不停")
         p.play(30000)
         p.finish()
         expectEqual(p.session.realtimeOffsetMs.map { abs($0 - 600) < 60 }, true, "音频对齐 开关: 关掉整首时实时校正照常")
-        expectEqual([p.session.store.bytes, p.session.wantsMoreAudio ? 1 : 0], [0, 0],
-                    "音频对齐 开关: 关掉整首时不分离、不存人声,出结论后采集就停")
+        let settled = p.events.compactMap { e -> AlignOffsetEstimator.Estimate? in
+            if case .realtimeSettled(let x?, _) = e { return x } else { return nil }
+        }
+        expectEqual(settled.first.map { abs($0.offsetMs - 600) < 60 && $0.lines >= 5 && $0.confidence >= 0.95 }, true,
+                    "音频对齐 渐进校正: 后验收窄、连续几行不再变就收工")
+        expectEqual([p.session.store.bytes, p.session.wantsMoreAudio ? 1 : 0, p.session.realtimeDone ? 1 : 0], [0, 0, 1],
+                    "音频对齐 开关: 关掉整首时不分离、不存人声,稳定之后采集就停")
     }
 
     // ---- 暂停 / 停播时怎么办 ----

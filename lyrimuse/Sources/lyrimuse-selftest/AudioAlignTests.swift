@@ -262,32 +262,142 @@ func runAudioAlignTests() {
 
     // ---- 实时偏移估计(决策 ①)----
     do {
+        func applied(_ e: AlignOffsetEstimator) -> AlignOffsetEstimator.Estimate? {
+            if case .apply(let x) = e.decision { return x }
+            return nil
+        }
         var est = AlignOffsetEstimator()
         est.add(.init(line: 0, offsetMs: 820, conf: 0.9))
-        expectEqual(est.decision, .wait, "音频对齐 实时偏移: 1 行不够,等")
-        est.add(.init(line: 1, offsetMs: 760, conf: 0.85))
-        est.add(.init(line: 2, offsetMs: 900, conf: 0.8))
-        if case .apply(let ms, let n, _) = est.decision {
-            expectEqual([Int(ms), n], [820, 3], "音频对齐 实时偏移: 3 行彼此相差 < 300 ms,取中位数")
-        } else {
-            expectEqual("\(est.decision)", "apply", "音频对齐 实时偏移: 3 行一致时施加")
-        }
+        expectEqual(applied(est) == nil, true, "音频对齐 实时偏移: 1 行不够,等")
+        est.add(.init(line: 1, offsetMs: 790, conf: 0.9))
+        est.add(.init(line: 2, offsetMs: 850, conf: 0.9))
+        expectEqual(applied(est).map { [Int($0.offsetMs), $0.lines] }, [820, 3], "音频对齐 实时偏移: 3 行彼此很近,取加权中位数")
+        expectEqual(applied(est).map { $0.ciMs > 100 && $0.ciMs < 150 }, true, "音频对齐 实时偏移: 3 行时置信区间按 t 分布放宽(σ 有 60 ms 下限)")
         var outlier = AlignOffsetEstimator()
         for (i, v) in [-410.0, 1600, -380, -450].enumerated() { outlier.add(.init(line: i, offsetMs: v, conf: 0.9)) }
-        if case .apply(let ms, let n, _) = outlier.decision {
-            expectEqual([Int(ms), n], [-410, 3], "音频对齐 实时偏移: 一行离群时取多数那一簇")
-        } else {
-            expectEqual("\(outlier.decision)", "apply", "音频对齐 实时偏移: 一行离群时取多数那一簇")
-        }
-        var split = AlignOffsetEstimator()
-        for (i, v) in [-900.0, 200, 1100, -50, 700].enumerated() { split.add(.init(line: i, offsetMs: v, conf: 0.9)) }
-        expectEqual(split.decision, .giveUp("disagree"), "音频对齐 实时偏移: 5 行都对不上就放弃")
+        expectEqual(applied(outlier).map { [Int($0.offsetMs), $0.lines, $0.rivalLines] }, [-410, 3, 1], "音频对齐 实时偏移: 一行离群时取多数那一簇")
+        // 真机上出过的错:几行都对到了上一行的尾音上(早了 2 s),自成一簇。只看「≥ 3 行一致」会施加 +2 s 的错修正。
+        var rival = AlignOffsetEstimator()
+        for (i, v) in [2000.0, 2030, 1980, 20, 50].enumerated() { rival.add(.init(line: i, offsetMs: v, conf: 0.9)) }
+        expectEqual(applied(rival) == nil, true, "音频对齐 实时偏移: 3 行对 2 行两簇相持时不施加,等后面的行")
+        for (i, v) in [0.0, 40, -10, 30, 10].enumerated() { rival.add(.init(line: 5 + i, offsetMs: v, conf: 0.9)) }
+        expectEqual(applied(rival).map { abs($0.offsetMs - 20) <= 20 && $0.lines == 7 && $0.rivalLines == 3 }, true,
+                    "音频对齐 实时偏移: 后面的行一致地站到另一簇,它压过错的那簇(权重 ≥ 2 倍)时施加")
         var weak = AlignOffsetEstimator()
         for i in 0..<5 { weak.add(.init(line: i, offsetMs: 300, conf: 0.2)) }
-        expectEqual(weak.decision, .giveUp("low-confidence"), "音频对齐 实时偏移: 置信度低的行不算")
+        expectEqual(applied(weak) == nil, true, "音频对齐 实时偏移: 置信度低的行不算")
+        expectEqual(weak.decision, .wait(nil), "音频对齐 实时偏移: 置信度低时不放弃,接着等后面的行")
+        weak.maxLines = 5
+        expectEqual(weak.decision, .giveUp("low-confidence"), "音频对齐 实时偏移: 设了行数上限时看满就放弃")
         var far = AlignOffsetEstimator()
         for i in 0..<3 { far.add(.init(line: i, offsetMs: 4000, conf: 0.9)) }
-        expectEqual(far.decision, .wait, "音频对齐 实时偏移: 超出窗口能测的 ±2.5 s 不算")
+        expectEqual(far.decision, .wait(nil), "音频对齐 实时偏移: 超出窗口能测的 ±2.5 s 不算")
+        // 人声包络印证:够尖锐、跟这一簇一致时 2 行就够(置信区间按多一个测量算);不一致时要多两行。
+        var two = AlignOffsetEstimator()
+        two.add(.init(line: 0, offsetMs: 500, conf: 0.9))
+        two.add(.init(line: 1, offsetMs: 530, conf: 0.9))
+        expectEqual(applied(two) == nil, true, "音频对齐 实时偏移: 只有 2 行、没有别的证据时不够")
+        two.envelope = (510, 0.3)
+        expectEqual(applied(two).map { $0.envelopeAgrees == true && $0.lines == 2 }, true, "音频对齐 实时偏移: 人声包络印证时 2 行就够")
+        two.envelope = (510, 0.01)
+        expectEqual(applied(two) == nil, true, "音频对齐 实时偏移: 包络拟合不尖锐时不算印证")
+        var against = AlignOffsetEstimator()
+        for (i, v) in [500.0, 530, 520].enumerated() { against.add(.init(line: i, offsetMs: v, conf: 0.9)) }
+        against.envelope = (-800, 0.3)
+        expectEqual(applied(against) == nil, true, "音频对齐 实时偏移: 人声包络指向别处时 3 行不够,要多看两行")
+        for (i, v) in [510.0, 515].enumerated() { against.add(.init(line: 3 + i, offsetMs: v, conf: 0.9)) }
+        expectEqual(applied(against).map { $0.envelopeAgrees == false && $0.lines == 5 }, true, "音频对齐 实时偏移: 多看两行仍一致时照样施加")
+    }
+
+    // ---- 渐进校正的后验 ----
+    do {
+        typealias R = AlignOffsetPosterior
+        expectEqual(R.reliability(clean: true, context: false, gapMs: 8000, conf: 0.95, meanPosterior: 0.8, startInWindowMs: 2400), 0.985,
+                    "音频对齐 后验: 窗口里没有别的歌声的行最可信(实测 98.6%)")
+        expectEqual([R.reliability(clean: false, context: true, gapMs: 300, conf: 0.95, meanPosterior: 0.8, startInWindowMs: 5000),
+                     R.reliability(clean: false, context: true, gapMs: 300, conf: 0.7, meanPosterior: 0.8, startInWindowMs: 5000)], [0.95, 0.72],
+                    "音频对齐 后验: 带上下文的行看模型置信度(≥ 0.9 时 94.9%,否则 71.9%)")
+        expectEqual([R.reliability(clean: false, context: false, gapMs: 3000, conf: 0.95, meanPosterior: 0.8, startInWindowMs: 2400),
+                     R.reliability(clean: false, context: false, gapMs: 500, conf: 0.95, meanPosterior: 0.8, startInWindowMs: 2400)], [0.87, 0.49],
+                    "音频对齐 后验: 上一行的声音落在窗口里、又带不了上下文时最不可信")
+        expectEqual(R.reliability(clean: true, context: false, gapMs: 8000, conf: 0.95, meanPosterior: 0.8, startInWindowMs: 100), 0.5,
+                    "音频对齐 后验: 行首贴着窗口起点(多半被窗口截了)最多算 0.5")
+        var one = AlignOffsetPosterior()
+        one.add(.init(line: 0, offsetMs: 800, reliability: 0.985))
+        let s1 = one.summary
+        expectEqual(s1.map { abs($0.offsetMs - 800) <= 10 && $0.p300 > 0.9 && $0.p300 < 0.95 }, true,
+                    "音频对齐 后验: 一行时峰在它上面,±300 ms 的概率不到 0.95(不够自己更新,第一行要另外的条件)")
+        one.add(.init(line: 1, offsetMs: 760, reliability: 0.95))
+        expectEqual(one.summary.map { abs($0.offsetMs - 780) <= 30 && $0.p300 >= 0.99 }, true, "音频对齐 后验: 两行一致时很有把握")
+        var split = AlignOffsetPosterior()
+        split.add(.init(line: 0, offsetMs: 1500, reliability: 0.95))
+        split.add(.init(line: 1, offsetMs: 0, reliability: 0.95))
+        expectEqual(split.summary.map { $0.p300 < 0.6 }, true, "音频对齐 后验: 两行矛盾时是双峰,哪个都没把握")
+        split.add(.init(line: 2, offsetMs: 30, reliability: 0.95))
+        expectEqual(split.summary.map { abs($0.offsetMs - 15) <= 40 && $0.p300 >= 0.95 }, true, "音频对齐 后验: 第三行站到一边,那边就有把握了")
+        split.envelope = (1480, 0.3)
+        expectEqual(split.summary.map { $0.p300 < 0.95 }, true, "音频对齐 后验: 人声包络指向另一边时又没把握了(两种证据互相核对)")
+        var stored = AlignOffsetPosterior()
+        stored.prior = (300, 0.99)
+        stored.add(.init(line: 0, offsetMs: 1400, reliability: 0.985))
+        expectEqual(stored.summary.map { abs($0.offsetMs - 300) <= 20 }, true, "音频对齐 后验: 记下来的偏移当先验,哪怕最可信的一行单独反对也推不动它")
+        stored.add(.init(line: 1, offsetMs: 1380, reliability: 0.95))
+        expectEqual(stored.summary.map { abs($0.offsetMs - 1390) <= 30 && $0.p300 >= 0.95 }, true, "音频对齐 后验: 两行一致地反对时换到新的")
+        var tight = AlignOffsetPosterior()
+        for i in 0..<8 { tight.add(.init(line: i, offsetMs: 500 + Double(i % 3) * 20, reliability: 0.95)) }
+        expectEqual(tight.summary.map { $0.p100 >= 0.95 && $0.ci95Ms <= 120 }, true, "音频对齐 后验: 行多了之后收得很窄(±100 ms ≥ 0.95)")
+        // 窗口终点收紧:没把握时到「行尾 + 2.5 s」,有把握时到「估计的真正唱完处 + 1.2 s」。
+        let priors: [(start: Double, end: Double)] = [(10000, 12000), (14000, 16000), (17000, 18000)]
+        let seg = AlignSegmentPlanner.realtimeContextWindow(line: 1, priors: priors)
+        let short = AlignSegmentPlanner.trimmedTail(seg.segment, target: seg.target, priors: priors, tailMs: 2500)
+        expectEqual([Int(short.endMs), short.lines.count], [18500, 3], "音频对齐 分段: 没把握时窗口收到这一行先验行尾 + 2.5 s")
+        let tightSeg = AlignSegmentPlanner.trimmedTail(seg.segment, target: seg.target, priors: priors, tailMs: 1200 - 800)
+        expectEqual(Int(tightSeg.endMs), 16400, "音频对齐 分段: 估计歌词晚 0.8 s 时收到 16.0 − 0.8 + 1.2 s")
+        expectEqual(tightSeg.lines, [0, 1], "音频对齐 分段: 收紧之后放不下的后续行不放")
+        // 收工时精修记录:换掉最近那一次的值,不多算一次确认。
+        let rec = AlignOffsetMemory.recording(nil, lyrics: "v1", player: "p", measuredTextOffsetMs: 400, lines: 3, spreadMs: 50,
+                                              decision: .replace, now: Date(timeIntervalSince1970: 100))
+        let refined = AlignOffsetMemory.refining(rec, lyrics: "v1", player: "p", measuredTextOffsetMs: 460, lines: 8, spreadMs: 40,
+                                                 now: Date(timeIntervalSince1970: 140))
+        expectEqual(refined.flatMap { $0.players["p"] }.map { [Int($0.offsetMs), $0.history.count, $0.confirmations, $0.lines] }, [460, 1, 0, 8],
+                    "音频对齐 偏移记录: 收工时用更准的结论换掉这一次记下的值,不多算确认")
+        expectEqual(AlignOffsetMemory.refining(rec, lyrics: "v2", player: "p", measuredTextOffsetMs: 460, lines: 8, spreadMs: 40, now: Date()) == nil,
+                    true, "音频对齐 偏移记录: 歌词版本对不上时不精修")
+    }
+
+    // ---- 人声包络 × 歌词行的拟合 ----
+    do {
+        // 12 行,每行 2.4 s、句间空 1.2–2.0 s;声音比先验早 700 ms(先验 − 音频 = +700)。人声 −20 dB,空隙 −70 dB。
+        var priors: [(start: Double, end: Double)] = []
+        var t = 4000.0
+        for i in 0..<12 {
+            priors.append((t, t + 2400))
+            t += 2400 + 1200 + Double(i % 3) * 400
+        }
+        let frameMs = AlignEnvelopeFit.frameMs
+        var levels = [Float](repeating: -70, count: Int((t + 4000) / frameMs))
+        for p in priors {
+            for f in Int((p.start - 700) / frameMs)..<Int((p.end - 700) / frameMs) { levels[f] = -20 }
+        }
+        let thr = AlignEnvelopeFit.threshold(levels)
+        let fit = AlignEnvelopeFit.fit(levels: levels, originMs: 0, threshold: thr, priors: priors, fromMs: 0, toMs: t + 4000)
+        expectEqual(fit.map { abs($0.offsetMs - 700) <= 40 }, true, "音频对齐 包络拟合: 按起音和句间空隙找到整体平移(+700 ms)")
+        expectEqual(fit.map { $0.sharpness > 0.3 }, true, "音频对齐 包络拟合: 句间空隙清楚时拟合很尖锐")
+        // 只有 LRC 行(行尾 = 下一行起点):只剩起音那一项,照样找得到。
+        let lrc = priors.indices.map { i in (start: priors[i].start, end: i + 1 < priors.count ? priors[i + 1].start : priors[i].end) }
+        let fitLRC = AlignEnvelopeFit.fit(levels: levels, originMs: 0, threshold: thr, priors: lrc, fromMs: 0, toMs: t + 4000)
+        expectEqual(fitLRC.map { abs($0.offsetMs - 700) <= 40 }, true, "音频对齐 包络拟合: 只有行首(LRC)时靠起音也找得到")
+        // 一直在唱(没有空隙、没有起音):拟合不尖锐,不当证据。
+        let flat = [Float](repeating: -20, count: levels.count)
+        let fitFlat = AlignEnvelopeFit.fit(levels: flat, originMs: 0, threshold: AlignEnvelopeFit.threshold(flat), priors: priors,
+                                           fromMs: 0, toMs: t + 4000)
+        expectEqual(fitFlat.map { $0.sharpness < 0.05 } ?? true, true, "音频对齐 包络拟合: 包络里看不出句子时不尖锐")
+        // 只采到一部分(没采到的帧是 NaN):只用整段采到的行。
+        var partial = levels
+        for f in 0..<(partial.count / 2) { partial[f] = .nan }
+        let fitPartial = AlignEnvelopeFit.fit(levels: partial, originMs: 0, threshold: thr, priors: priors,
+                                              fromMs: Double(partial.count / 2) * frameMs, toMs: t + 4000)
+        expectEqual(fitPartial.map { abs($0.offsetMs - 700) <= 40 && $0.lines < 12 }, true, "音频对齐 包络拟合: 只拿采到的那一段拟合")
     }
 
     // ---- 交给引擎的 JSON ----
@@ -385,8 +495,10 @@ func runAudioAlignTests() {
                     "音频对齐 采集: 上一首还剩 9 s 就换了(AutoMix / 交叉淡入)时,新歌开头那段不对齐")
         expectEqual(AlignTransitionGuard.excludedLead(previousRemainingMs: 95000, previousWasPlaying: true, firstPositionMs: 0) == nil, true,
                     "音频对齐 采集: 中途切歌不算过渡")
-        expectEqual(AlignTransitionGuard.excludedLead(previousRemainingMs: nil, previousWasPlaying: false, firstPositionMs: 4000), 0...16000,
+        expectEqual(AlignTransitionGuard.excludedLead(previousRemainingMs: nil, previousWasPlaying: false, firstPositionMs: 6000), 0...18000,
                     "音频对齐 采集: 新歌不是从头放起时排除开头")
+        expectEqual(AlignTransitionGuard.excludedLead(previousRemainingMs: 1500, previousWasPlaying: true, firstPositionMs: 2300) == nil, true,
+                    "音频对齐 采集: 换歌晚一两秒才认出来(第一次看到的位置 2.3 s)不算「不是从头放起」,开头几行照样用")
     }
 
     // ---- 人声缓存的内存上限 ----
@@ -420,6 +532,17 @@ func runAudioAlignTests() {
         let rt = AlignSegmentPlanner.realtimeWindow(line: 1, priors: priors)
         expectEqual([Int(rt.startMs), Int(rt.endMs)], [700, 10700], "音频对齐 分段: 实时窗口 = [行首 − 2.5 s, +10 s]")
         expectEqual(rt.lines, [1, 2], "音频对齐 分段: 实时窗口的文本 = 这一行 + 完全落在窗里的后续行")
+        let ctx = AlignSegmentPlanner.realtimeContextWindow(line: 1, priors: priors)
+        expectEqual([Int(ctx.segment.startMs), Int(ctx.segment.endMs), ctx.target], [0, 10700, 1],
+                    "音频对齐 分段: 上一行离得近时带上它做上下文,窗口从上一行行首 − 2.5 s 起,终点不变")
+        expectEqual(ctx.segment.lines, [0, 1, 2], "音频对齐 分段: 上下文窗口的文本 = 上一行 + 这一行 + 完全落在窗里的后续行")
+        let far = AlignSegmentPlanner.realtimeContextWindow(line: 1, priors: [(1000, 2000), (8000, 9000)])
+        expectEqual([far.target, far.segment.lines.first ?? -1, Int(far.segment.startMs)], [0, 1, 5500],
+                    "音频对齐 分段: 上一行隔了 ≥ 5 s(整体偏移在 ±2.5 s 内时声音落不进窗口)时不带上下文")
+        let floored = AlignSegmentPlanner.realtimeContextWindow(line: 2, priors: priors, floorMs: 1000)
+        expectEqual([floored.target, Int(floored.segment.startMs)], [0, 3600], "音频对齐 分段: 上一行开头没采到时不带上下文")
+        let longPrev = AlignSegmentPlanner.realtimeContextWindow(line: 5, priors: priors)
+        expectEqual(longPrev.target, 0, "音频对齐 分段: 上一行太长(窗口会超过 12.5 s 前导)时不带上下文")
     }
 
     // ---- 选模型、读数字 ----
@@ -655,7 +778,7 @@ private func runSyntheticSession(seekAtMs: Double?) -> (realtimeMs: Double?, see
             return .init(songMs: songMsList[min(idx, songMsList.count - 1)], rate: 1, playing: true)
         }
         for e in events {
-            if case .realtime(let ms, _, _) = e { realtime = ms }
+            if case .realtime(let est) = e { realtime = est.offsetMs }
         }
     }
     let full = session.finishFullSong()

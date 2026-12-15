@@ -125,6 +125,21 @@ public enum AlignOffsetMemory {
         record.updatedAt = ts
         return record
     }
+
+    /// 渐进校正收工时的结论比刚记下时更准:把这个播放器最近那一次的值换成它(不多算一次确认)。没有这一次的记录时为 nil。
+    public static func refining(_ r: AlignOffsetRecord?, lyrics: String, player: String, measuredTextOffsetMs x: Double, lines: Int,
+                                spreadMs: Double, now: Date) -> AlignOffsetRecord? {
+        guard var record = r, record.lyrics == lyrics, var m = record.players[player], !m.history.isEmpty else { return nil }
+        let ts = now.timeIntervalSince1970
+        m.history[m.history.count - 1] = x
+        m.offsetMs = AlignCaptureTimeline.median(m.history).rounded()
+        m.lines = lines
+        m.spreadMs = spreadMs
+        m.measuredAt = ts
+        record.players[player] = m
+        record.updatedAt = ts
+        return record
+    }
 }
 
 /// `<数据目录>/lyrimuse-audio-align-state/offsets.json`:`{"v":1,"tracks":{"<sha256(曲目) 前 32 位>": AlignOffsetRecord}}`。

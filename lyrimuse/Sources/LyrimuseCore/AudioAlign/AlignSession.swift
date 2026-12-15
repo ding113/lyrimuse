@@ -4,9 +4,13 @@ import Foundation
 /// 一首歌一次播放的对齐流程(工作队列上用,不碰 Core Audio):采集环形缓冲取出来的块 → 时间轴(歌曲时间、跳转、暂停)→
 /// 重采样到 44.1 kHz → 分离 → 16 kHz 人声缓存;同时跑决策 ① 的实时偏移估计,收尾时跑决策 ② 的逐字对齐。
 ///
-/// - **实时(决策 ①)**:从开播处(或跳转处)起的前 5 行,每行一个 10 s 窗口 [行首先验 − 2.5 s, +7.5 s]。窗口里的原始音频一到齐就
-///   单独分离这一窗(不等流式分离那 6 s 的延迟)、CTC 对齐、取这一行的行首,交给 `AlignOffsetEstimator`;给出结论就停。
-///   暂停后接着放不重来(跨在暂停处的那一窗跳过);跳转后从跳转处重新估。
+/// - **实时(决策 ①)**:从开播处(或跳转处)起逐行开窗口 [行首先验 − 2.5 s, +7.5 s],上一行离得近时把上一行也带进来做上下文
+///   (`AlignSegmentPlanner.realtimeContextWindow`)。窗口里的原始音频一到齐就单独分离这一窗(不等流式分离那 6 s 的延迟)、
+///   CTC 对齐、取这一行的行首,按这一类行实测的可信度加进逐行更新的后验(`AlignOffsetPosterior`);分离出来的人声电平同时
+///   攒成包络,跟歌词各行比一次整体平移(`AlignEnvelopeFit`),也加进后验。渐进校正:第一行干净、有把握时单凭它先出一个结果,
+///   之后每一行后验够集中就更新,收窄、稳定了就收工;窗口终点收到「这一行唱完 + 余量」。歌词用完还没有结果才放弃。
+///   `AlignOffsetEstimator`(一致的一簇)只给日志和记录提供行数、跨度。暂停后接着放不重来(跨在暂停处的那一窗跳过);
+///   跳转后从跳转处重新估。
 /// - **整首(决策 ②)**:`fullSong` 为真时边播边做流式分离,存 16 kHz 人声。一首歌可以分好几段采(暂停、跳转、拖进度条):
 ///   - 每段一个分离器,分离器的上下文不跨不连续处;
 ///   - 暂停后接着放的几段在歌曲时间上首尾相接,算一串(chain),对齐窗口可以跨在两段的接缝上;跳转的不行;
@@ -24,7 +28,19 @@ public final class AlignSession {
         public var fullSong: Bool
         /// AutoMix / 交叉淡入:新歌开头还混着上一首的那一段(歌曲时间),不拿来对齐。
         public var excluded: ClosedRange<Double>?
-        public var realtimeLines = 5
+        /// 渐进校正(27-realtime-offset-consensus.md §12):后验落在峰值 ±300 ms 里的概率 ≥ 它才显示 / 更新。
+        public var realtimeShowP300 = 0.95
+        /// 跟正在显示的值差不到它不更新(太小的变化不值得动)。
+        public var realtimeMinStepMs = 50.0
+        /// 第一行是「干净」的(窗口里没有别的歌声)、模型有把握时单独先出一个结果。
+        public var realtimeFirstLine = true
+        /// 稳定:后验落在峰值 ±100 ms 里的概率 ≥ `realtimeSettleP100`、有效行 ≥ `realtimeSettleLines`、
+        /// 连续 `realtimeStableLines` 行没再更新,就收工(不再采)。
+        public var realtimeSettleP100 = 0.95
+        public var realtimeSettleLines = 5
+        public var realtimeStableLines = 3
+        /// 记下来的偏移换算成的这一次修正(先验 − 音频):当后验的先验,开播就已经显示着它。
+        public var storedCorrectionMs: Double?
         /// 先验 = 文本时间 − `priorOffsetMs`(开播那一刻的歌词偏移,不含音频对齐自己的修正)。整体偏移换成跟用户偏移
         /// 无关的「文本 − 音频」时把它加回去。
         public var priorOffsetMs: Double = 0
@@ -49,7 +65,10 @@ public final class AlignSession {
     }
 
     public enum Event: Equatable, Sendable {
-        case realtime(offsetMs: Double, lines: Int, spreadMs: Double)
+        /// 施加(或者核对时改正)一个整体偏移。
+        case realtime(AlignOffsetEstimator.Estimate)
+        /// 核对完了,不再采(`revised`:核对期间改正过几次)。
+        case realtimeSettled(AlignOffsetEstimator.Estimate?, revised: Int)
         case realtimeGaveUp(String)
         case seek(toMs: Double)
         case resumed(atMs: Double)
@@ -105,7 +124,17 @@ public final class AlignSession {
     public private(set) var realtimeDone = false
     private var realtimeFrom: Double = 0
     private var realtimeCandidates: [Int] = []
-    public private(set) var realtimeSamples: [(line: Int, offsetMs: Double, conf: Double, seconds: Double)] = []
+    public private(set) var realtimeSamples: [(line: Int, offsetMs: Double, conf: Double, seconds: Double, context: Bool)] = []
+    /// 正在显示的整体偏移(先验 − 音频)、上一次变的时候试过几行、显示之后又更新了几次。
+    public private(set) var realtimeApplied: AlignOffsetEstimator.Estimate?
+    private var realtimeAppliedAt = 0
+    public private(set) var realtimeRevisions = 0
+    public private(set) var posterior = AlignOffsetPosterior()
+    private var realtimeShown: Double?
+    /// 实时窗口分离出来的人声电平(20 ms 一帧,dB;从 `envelopeOriginMs` 起,没采到的帧是 NaN)。
+    private var envelope: [Float] = []
+    private var envelopeOriginMs: Double = 0
+    public private(set) var lastEnvelopeFit: AlignEnvelopeFit.Result?
     public private(set) var seeks = 0
     public private(set) var resumes = 0
     public private(set) var separationSeconds = 0.0
@@ -326,10 +355,20 @@ public final class AlignSession {
 
     private func restartRealtime(from songMs: Double) {
         estimator = AlignOffsetEstimator()
-        estimator.maxLines = config.realtimeLines
         realtimeDone = false
         realtimeFrom = songMs
         realtimeSamples = []
+        realtimeApplied = nil
+        realtimeAppliedAt = 0
+        realtimeRevisions = 0
+        posterior = AlignOffsetPosterior()
+        // 记下来的偏移是以前几行一致的结论:权重 0.99 时任何一行单独反对都推不动它,两行一致地反对才换(比值见
+        // 27-realtime-offset-consensus.md §12)。以前存错的值(比如 +2 s)也就是这样被改过来的。
+        posterior.prior = config.storedCorrectionMs.map { ($0, 0.99) }
+        realtimeShown = config.storedCorrectionMs
+        envelope = []
+        envelopeOriginMs = songMs
+        lastEnvelopeFit = nil
         realtimeCandidates = priors.indices.filter { i in
             priors[i].start >= songMs + 300 && !(config.excluded.map { ex in priors[i].start - 2500 < ex.upperBound } ?? false)
         }
@@ -346,58 +385,130 @@ public final class AlignSession {
     /// 一次只算一个窗口,摊开 CPU。返回这一步出的结论。
     private func stepRealtime() -> Event? {
         guard !realtimeDone, runID != nil, let engine, let sep = rtSeparator, let line = realtimeCandidates.first else { return nil }
-        var win = AlignSegmentPlanner.realtimeWindow(line: line, priors: priors, durationMs: config.durationMs)
-        // 跳转、开播处离这一行太近时,窗口起点贴着采集起点(至少留 0.3 s 前导)。
-        win.startMs = max(win.startMs, realtimeFrom)
+        // 跳转、开播处离这一行太近时,窗口起点贴着采集起点(至少留 0.3 s 前导)。上一行离得近时带上它做上下文,
+        // 但上一行开头得在这一段采到的原始音频里(暂停后接着放的一段,开头之前的声音不在 `raw` 里),也不能落进 AutoMix 排除的那段。
+        let contextFloorMs = max(runOriginMs + Double(rawStart) / 44.1, config.excluded?.upperBound ?? 0)
+        var (win, target) = AlignSegmentPlanner.realtimeContextWindow(line: line, priors: priors, durationMs: config.durationMs,
+                                                                      floorMs: realtimeFrom)
+        if target > 0, win.startMs < contextFloorMs {
+            win = AlignSegmentPlanner.realtimeWindow(line: line, priors: priors, durationMs: config.durationMs)
+            win.startMs = max(win.startMs, realtimeFrom)
+            target = 0
+        }
+        // 终点收到「这一行唱完 + 余量」:还没有结果时余量是能测的范围 2.5 s;已经有一个值在显示时,收到按它推算的
+        // 真正唱完处 + 1.2 s(这一行唱完一两秒就能算,不用等到行首后 7.5 s)。
+        let tail = realtimeShown.map { max(-1300, min(2500, 1200 - $0)) } ?? 2500
+        win = AlignSegmentPlanner.trimmedTail(win, target: target, priors: priors, tailMs: tail)
         let songNow = runOriginMs + Double(run44) / 44.1
         guard songNow >= win.endMs + 50 else { return nil }
         realtimeCandidates.removeFirst()
         let pad = 1000.0
         let lead = min(pad, win.startMs - (runOriginMs + Double(rawStart) / 44.1))
         // 窗口跨在这一段开头之前(暂停后接着放、窗口里有一截是上一段的):跳过这一行。
-        guard lead >= 0, let mix = rawSlice(fromMs: win.startMs - lead, toMs: win.endMs) else { return finishIfNeeded() }
+        guard lead >= 0, let mix = rawSlice(fromMs: win.startMs - lead, toMs: win.endMs) else { return finishIfNeeded(fresh: nil) }
         let t0 = Date()
-        guard let vocals = try? sep.demix(mix) else { return finishIfNeeded() }
+        guard let vocals = try? sep.demix(mix) else { return finishIfNeeded(fresh: nil) }
         separationSeconds += Date().timeIntervalSince(t0)
         var mono16 = AudioAlignHarness.toMono16k(vocals, sampleRate: 44100)
         let skip = Int((lead * 16).rounded())
         if skip > 0 && skip < mono16.count { mono16.removeFirst(skip) }
+        let vad = AAVoiceActivity(samples: mono16, sampleRate: Double(AlignVocalStore.sampleRate))
+        recordEnvelope(vad.levels, fromMs: win.startMs)
         let t1 = Date()
-        let result = try? engine.align(audio: mono16, windowStartMs: win.startMs, lines: win.lines.map { config.lines[$0] })
+        let result = try? engine.align(audio: mono16, windowStartMs: win.startMs, lines: win.lines.map { config.lines[$0] }, vad: vad)
         let secs = Date().timeIntervalSince(t1)
         alignSeconds += secs
-        if let first = result?.first, let aligned = first {
+        var fresh: (offset: Double, firstLineOK: Bool)?
+        if let result, target < result.count, let aligned = result[target] {
             let off = priors[line].start - aligned.startMs
             estimator.add(.init(line: line, offsetMs: off, conf: aligned.conf))
-            realtimeSamples.append((line, off, aligned.conf, secs))
+            realtimeSamples.append((line, off, aligned.conf, secs, target > 0))
+            // 这一行有多可信:窗口里有没有别的歌声(上一行整体偏移 ±2.5 s 内都落不进窗口 = 干净)、带没带上下文。
+            let gap = line > 0 ? priors[line].start - priors[line - 1].end : .infinity
+            let clean = target == 0 && (line == 0 || priors[line - 1].end + 2500 <= win.startMs)
+            let startInWindow = aligned.startMs - win.startMs
+            if aligned.conf >= estimator.minConf {
+                let r = AlignOffsetPosterior.reliability(clean: clean, context: target > 0, gapMs: gap, conf: aligned.conf,
+                                                         meanPosterior: aligned.meanPosterior, startInWindowMs: startInWindow)
+                posterior.add(.init(line: line, offsetMs: off, reliability: r))
+                fresh = (off, clean && aligned.conf >= 0.9 && aligned.meanPosterior >= 0.3 && startInWindow >= 300 && abs(off) <= 2500)
+            }
         } else {
             estimator.add(.init(line: line, offsetMs: .nan, conf: 0))
         }
-        return finishIfNeeded()
+        updateEnvelopeFit(upToMs: win.endMs)
+        return finishIfNeeded(fresh: fresh)
     }
 
-    private func finishIfNeeded() -> Event? {
-        switch estimator.decision {
-        case .wait:
-            if realtimeCandidates.isEmpty {
-                realtimeDone = true
-                return .realtimeGaveUp("no-lines")
-            }
-            return nil
-        case let .apply(ms, n, spread):
-            realtimeDone = true
-            return .realtime(offsetMs: ms, lines: n, spreadMs: spread)
-        case .giveUp(let why):
-            realtimeDone = true
-            return .realtimeGaveUp(why)
+    /// 一个实时窗口分离出来的人声电平写进包络(同一帧后来的窗口覆盖前面的:后面的窗口这一处前后文更全)。
+    private func recordEnvelope(_ levels: [Float], fromMs startMs: Double) {
+        let frameMs = AlignEnvelopeFit.frameMs
+        let first = Int(((startMs - envelopeOriginMs) / frameMs).rounded())
+        guard first >= 0, !levels.isEmpty else { return }
+        let need = first + levels.count
+        if envelope.count < need { envelope += [Float](repeating: .nan, count: need - envelope.count) }
+        for (k, x) in levels.enumerated() { envelope[first + k] = x }
+    }
+
+    private func updateEnvelopeFit(upToMs: Double) {
+        guard envelope.count >= 500 else { return }
+        let fit = AlignEnvelopeFit.fit(levels: envelope, originMs: envelopeOriginMs, threshold: AlignEnvelopeFit.threshold(envelope),
+                                       priors: priors, fromMs: envelopeOriginMs, toMs: upToMs)
+        lastEnvelopeFit = fit
+        estimator.envelope = fit.map { ($0.offsetMs, $0.sharpness) }
+        posterior.envelope = estimator.envelope
+    }
+
+    /// 每看完一行判一次(渐进校正):
+    /// - 第一行干净、模型有把握(置信度 ≥ 0.9、平均后验 ≥ 0.3、行首没贴着窗口起点)而且没有记下来的偏移时,单独先出一个结果;
+    /// - 之后后验 ±300 ms 的概率 ≥ `realtimeShowP300`、跟正在显示的差 ≥ `realtimeMinStepMs` 就更新(渐进生效,不跳);
+    /// - 后验收窄(±100 ms ≥ `realtimeSettleP100`)、有效行够、连续几行没再更新,就收工;
+    /// - 歌词用完还一个结果都没有才放弃。
+    private func finishIfNeeded(fresh: (offset: Double, firstLineOK: Bool)?) -> Event? {
+        let summary = posterior.summary
+        func estimate(_ offset: Double, provisional: Bool) -> AlignOffsetEstimator.Estimate {
+            var e = estimator.estimate ?? AlignOffsetEstimator.Estimate(offsetMs: offset, lines: posterior.samples.count, spreadMs: 0,
+                                                                         ciMs: 0, share: 1, rivalLines: 0, envelopeAgrees: nil)
+            e.offsetMs = offset
+            e.lines = posterior.samples.count
+            e.confidence = summary?.p300 ?? 0
+            e.ciMs = summary?.ci95Ms ?? e.ciMs
+            e.provisional = provisional
+            return e
         }
-    }
-
-    /// 实时那一步给出的整体偏移(先验 − 音频,毫秒);没给出为 nil。
-    public var realtimeOffsetMs: Double? {
-        if case .apply(let ms, _, _) = estimator.decision { return ms }
+        func show(_ offset: Double, provisional: Bool) -> Event {
+            if realtimeApplied != nil { realtimeRevisions += 1 }
+            let e = estimate(offset, provisional: provisional)
+            realtimeApplied = e
+            realtimeShown = offset
+            realtimeAppliedAt = estimator.attempted
+            return .realtime(e)
+        }
+        if let fresh, config.realtimeFirstLine, realtimeShown == nil, config.storedCorrectionMs == nil, posterior.samples.count == 1,
+           fresh.firstLineOK {
+            return show(fresh.offset, provisional: true)
+        }
+        if let summary, summary.p300 >= config.realtimeShowP300,
+           realtimeShown.map({ abs(summary.offsetMs - $0) >= config.realtimeMinStepMs }) ?? true {
+            return show(summary.offsetMs, provisional: false)
+        }
+        if let summary, realtimeShown != nil, summary.p100 >= config.realtimeSettleP100, posterior.samples.count >= config.realtimeSettleLines,
+           estimator.attempted - realtimeAppliedAt >= config.realtimeStableLines {
+            realtimeDone = true
+            return .realtimeSettled(estimate(realtimeShown ?? summary.offsetMs, provisional: false), revised: realtimeRevisions)
+        }
+        if realtimeCandidates.isEmpty {
+            realtimeDone = true
+            if let shown = realtimeShown, realtimeApplied != nil {
+                return .realtimeSettled(estimate(shown, provisional: false), revised: realtimeRevisions)
+            }
+            return .realtimeGaveUp(posterior.samples.count < estimator.minLines ? "low-confidence" : "no-consensus")
+        }
         return nil
     }
+
+    /// 实时那一步施加的整体偏移(先验 − 音频,毫秒);没给出为 nil。
+    public var realtimeOffsetMs: Double? { realtimeApplied?.offsetMs }
 
     // MARK: - 各段能用的范围
 
@@ -701,9 +812,14 @@ public final class AlignSession {
             "framesIn": framesIn,
             "silentPlayingSeconds": (Double(silentPlayingFrames) / Double(max(runRate, 1)) * 10).rounded() / 10,
             "realtimeDone": realtimeDone,
-            "realtimeSamples": realtimeSamples.map { ["line": $0.line, "offsetMs": Int($0.offsetMs.isFinite ? $0.offsetMs : 0),
-                                                      "conf": ($0.conf * 1000).rounded() / 1000] },
+            "realtimeSamples": realtimeSamples.suffix(40).map { ["line": $0.line, "offsetMs": Int($0.offsetMs.isFinite ? $0.offsetMs : 0),
+                                                                 "conf": ($0.conf * 1000).rounded() / 1000, "context": $0.context] },
             "realtimeDecision": "\(estimator.decision)",
+            "realtimeApplied": realtimeApplied.map { ["offsetMs": Int($0.offsetMs.rounded()), "lines": $0.lines, "ciMs": Int($0.ciMs.rounded())] }
+                ?? [:],
+            "realtimeRevisions": realtimeRevisions,
+            "envelopeFit": lastEnvelopeFit.map { ["offsetMs": Int($0.offsetMs), "sharpness": ($0.sharpness * 1000).rounded() / 1000,
+                                                  "lines": $0.lines] } ?? [:],
             "separationSeconds": (separationSeconds * 1000).rounded() / 1000,
             "alignSeconds": (alignSeconds * 1000).rounded() / 1000,
             "run": runID ?? -1,
