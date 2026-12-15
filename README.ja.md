@@ -1,3 +1,7 @@
+**このフォークについて：** Cantilena は Lyrimuse のフォークで、元のアプリと並べてインストールして同時に使えます（名前、バンドル ID、設定とデータフォルダが別）。歌詞エンジンを作り直し、タイミングと見た目を Apple Music に合わせて調整しました。歌詞ウインドウにはプレーヤー欄が加わり、フローティング歌詞はカードの代わりにやわらかな影で読みやすくしています。歌詞はスコアで選ぶのではなく全ソースから合成し、Mac 上で音声に合わせて歌詞のタイミングを補正します。詳細とスクリーンショット（英語）：[About this fork](README.md#about-this-fork)
+
+---
+
 <div align="center">
 
 <img src="docs/images/app-icon.png" width="120" alt="Lyrimuse icon">
@@ -33,8 +37,6 @@ brew tap yudaotor/lyrimuse
 brew trust --cask yudaotor/lyrimuse/lyrimuse   # one-time: Homebrew asks you to trust non-official taps
 brew install --cask lyrimuse
 ```
-
-**このフォークについて：** Cantilena は Lyrimuse のフォークで、元のアプリと並べてインストールして同時に使えます（名前、バンドル ID、設定とデータフォルダが別）。歌詞エンジンを作り直し、タイミングと見た目を Apple Music に合わせて調整しました。歌詞ウインドウにはプレーヤー欄が加わり、フローティング歌詞はカードの代わりにやわらかな影で読みやすくしています。歌詞はスコアで選ぶのではなく全ソースから合成し、Mac 上で音声に合わせて歌詞のタイミングを補正します。詳細とスクリーンショット（英語）：[About this fork](README.md#about-this-fork)
 
 <img src="docs/images/hero-surfaces.ja.jpg" alt="Lyrimuseの歌詞表示 — Apple Music風の歌詞ウインドウ、Dynamic Island風カプセル、単語ごとにハイライトするフローティング表示、メニューバーの歌詞">
 <p align="center"><sub>歌詞の表示方法は4通り：歌詞ウインドウ、Dynamic Island風カプセル、単語ごとにハイライトするフローティング表示、メニューバー</sub></p>

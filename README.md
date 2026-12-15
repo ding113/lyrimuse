@@ -1,3 +1,75 @@
+## About this fork
+
+**English** | [简体中文](README.zh-CN.md#关于本分支)
+
+**Cantilena** is a fork of Lyrimuse that rewrites how lyrics are drawn and how they're chosen. It's a separate app with its own name, bundle ID (`io.github.ding113.cantilena`), URL scheme (`cantilena://`), settings and data folder, so it installs and runs side by side with Lyrimuse. This section lists what the fork changes. The upstream Lyrimuse README follows it, and parts of that, including its screenshots, still show the upstream app. To try Cantilena, build this repository as in [Option C](#option-c-build-from-source): `build.sh` installs `/Applications/Cantilena.app`.
+
+<img src="docs/images/cantilena/lyrics-window.png" alt="Cantilena lyrics window: album art, title and playback controls on the left, a duet with translation and background vocals on the right, over the Metal backdrop">
+<p align="center"><sub>The lyrics window, with made-up demo lyrics and a drawn cover: player pane on the left, a duet with translation and background vocals on the right, Metal backdrop behind</sub></p>
+
+### Getting the lyrics right
+
+#### Merged from every source, not picked by score
+
+Every song is looked up on all eighteen lyrics sources, and everything that matches is merged into one set of lyrics. Scoring now only answers "is this the song, in this version?" and no longer picks a winner.
+
+- **One fixed order for every part.** Apple Music, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou, Musixmatch, then the rest. The text, line, word and syllable timing, romanization, singers and background vocals each come from the first source in that order that has them and lines up with the text. One song can use Apple Music's text with another source's word timing. A new syllable layer gives Latin-script lyrics beat-by-beat timing.
+- **The recording that's playing.** The engine checks that the text it builds on comes from the recording you're hearing, by duration or, when that's unknown, by album. If the first source picked up a re-recording, the timeline that several independent sources agree on wins. A source that differs only by a "Live" or "Remix" tag is checked against the timeline instead of being thrown out.
+- **Searches until every source has answered.** While any source still has no usable result, alternate searches run automatically: artist aliases, the original title when Apple Music reports a Chinese song under an English or pinyin title, title variants, and the recording's credits in other Apple Music storefronts and on Deezer by ISRC. Only the sources still missing are asked again. Each round that finds more lyrics merges again, and the lyrics on screen update right away, no clicks needed.
+- **Lines end where they're sung.** Line ends from Apple Music's line-timed lyrics are kept, so overlapping lines light up together, and a last word that a source cut short is stretched to the real end of the line.
+- **Where each part came from** is listed in Lyrics Manager › Aggregation Details. Picking and ordering sources in Settings is gone. When the merge rules improve, stored lyrics are merged again the next time the song plays.
+
+#### Lined up with the audio, on your Mac
+
+With system audio recording permission and the alignment models installed, the app listens to the song as it plays and corrects the lyrics timing, without sending anything off your Mac.
+
+- **First-lines correction, on by default once set up.** At the start of a song, or after you seek, the vocals are separated from the music (MDX) and each line is aligned to its lyrics with a CTC model: Dolphin for Chinese, Cantonese, Japanese and Korean, wav2vec2 for English. The lines are combined into one offset with a 95% confidence interval. It's applied only when it clearly beats any competing estimate, and a fit of the vocal envelope against the lyric lines checks it independently. If the first line is clean it can decide on its own; later lines keep refining it and correct it if they disagree. The correction eases in on every surface without a jump and is remembered for the song's next play.
+- **Quick and accurate.** On 20 English songs from JamendoLyrics, each shifted by −1.5, 0 and +1.5 s, all 60 runs ended correctly corrected and none wrongly (before this rework: 36 right, 4 wrong by up to 3.7 s, 20 never corrected). The first correction lands a median 5.7 s after the first sung line, the final error is a median 26 ms, and the work takes a median 1.4% CPU.
+- **Full word-by-word timing (optional, off by default).** The app can also compute word timing for the whole song from the audio, by default only on power. Pausing and skipping are fine: what it heard is kept (as timings only) and the rest is filled in on later plays. Line by line, the engine keeps the model's timing or the text sources' timing, whichever the evidence supports; when independent text sources agree with each other, the text wins, and if the model disagrees on too many lines the whole song keeps its text timing.
+- **Private.** Audio is analysed in memory and never written to disk or uploaded; only the timing results are saved.
+- **Setup.** Needs macOS 14.2 or later. The models aren't bundled with the app: convert and install them with [`scripts/audio-align`](scripts/audio-align/README.md) (instructions in Chinese), then check Settings › Lyrics › Timing & Breaks › Audio Alignment.
+
+#### Duets, split left and right
+
+Duet lines sit on the left and right as in Apple Music, and the engine also finds duets that no source labels.
+
+- **Labelled singers.** Singers marked by Apple Music and AMLL, and labels such as "男：", "女：" and "合：" in Chinese lyrics, are merged like any other part. A change of lead singer switches sides; a group line doesn't.
+- **A second voice in brackets.** When two singers sing different words at the same moment, sources often put one of them in brackets without saying who sings what. If the song credits two or more singers and enough bracketed lines are a full line of their own (similar length, different words, at least four different ones), each bracket becomes its own line on the other side. Its word timing, usually squeezed into a flash because a source had to write the two lines one after the other, follows the main line's pace instead, so both lines start and end together. Words both singers sing together are shown once.
+- **Call and response with one credited singer.** Brackets also become a second voice when at least two independent sources write the call as a line of its own with real word timing, no word-timed source puts it in brackets, and it happens on at least four lines with at least two different calls. Short echoes and interjections stay background vocals. On a Chinese–English song this split the call and response and took word timing from 45% of lines to 100%.
+
+#### Background vocals, recognised and shown once
+
+- **Found in every source.** Apple Music and AMLL mark background vocals in their word-timed lyrics. In every source, vocals written in brackets (Chinese or Western) are also split off the main line; section labels, repeat counts and singer labels in brackets are left alone. A bracketed line on its own attaches to the nearer neighbouring line within 10 s; one sung just before its line pulls that line's start back to it, as in Apple Music.
+- **Picked line by line.** Each line takes its background vocals from the best source for that line, marked ones first and then the fixed order, placed on the final timeline with that source's own timing. A line-timed background vocal borrows word timing from another source that has the same words.
+- **Never shown twice.** When one source writes a vocal as a main line and another as a background vocal, it's kept once, in the role the text gives it, and the background vocal's word timing goes to the main line. The same background vocal from two sources counts once even a few lines apart, with a different number of repeats, or split into different pieces, and an echo of a nearby main line is dropped.
+- **Drawn like Apple Music.** Background vocals have their own colour and stay lit until they finish, and the line waits for them.
+
+#### Translations on the right lines
+
+- **Matched word by word.** A translation is carried over by aligning its source's lyrics with the lyrics on screen word by word across the whole song (character by character for Chinese, Japanese and Korean), so it stays on the right line even when sources break lines differently. A sentence that covers several lines is split at commas, sentence punctuation or the space between Chinese or Japanese phrases, in proportion to the lines; sentences that share a line are joined. Remaining commas become spaces.
+- **Attached by the right timestamps.** A source's translation is attached, in time order, to the set of lines its timestamps were written for (NetEase Cloud Music, for example, times its translation to its line-timed lyrics, not its word-timed ones). A translation written for another cut of the song isn't used. Lines that are only interjections, echoes or symbols stay without a translation instead of copying a neighbour's.
+- **The fullest good source.** Translations prefer NetEase Cloud Music, then QQ Music, then Apple Music, unless that source translates clearly less of the song (more than 10% less than the best one).
+- **Translations hidden in the lyrics.** Some LRC files put a translation line after every lyric line. Those lines are recognised because they can't be sung (too close to the next line, or sharing its timestamp), even when the artist or title is in Chinese, and they become the translation instead of being shown as lyrics.
+
+### Drawing the lyrics
+
+- **A new lyrics engine.** The lyrics window, floating lyrics, notch and OBS output now share one renderer: text on Core Animation layers, the window backdrop in Metal. Timing and looks were tuned against Apple Music's own lyrics view. With word-synced lyrics, a line scrolls up as soon as the previous one finishes, and the next line waits at the anchor, selected but not yet sung. Lines above the current one fade more than lines below. Long notes swell and glow, romanization fills in syllable by syllable, and interlude dots appear for gaps of 6 seconds or more.
+- **A player pane in the lyrics window.** Album art, title, progress bar, playback controls and volume, in Apple Music's proportions. You can hide the art and the controls separately, and the controls can fade out when idle.
+- **New floating lyrics.** There's no card behind the text: a soft diffuse shadow keeps it readable, and by default the shadow adjusts to what's behind it (that needs screen recording permission; without it the shadow stays fixed). ⇧⌘F shows or hides it, it snaps to the screen's vertical centre line when you drag it close, and translation, romanization and next-line sizes are set separately. When only one line is shown, the next line moves in 450 ms before it starts while the previous one finishes singing above it.
+- **Notch and OBS on the same engine.** The notch capsule draws its line and its expanded list with the shared stage. OBS output is rendered by the app and streamed to the browser source, in a floating-lyrics style (transparent) and a lyrics-window style.
+- **A backdrop that follows the music.** Optionally, the lyrics window backdrop pulses with the bass of whatever is playing.
+- **Settings backup includes the Apple Music sign-in.** An exported settings file now carries your Apple Music login, so importing it on another Mac doesn't need a new sign-in. Like the other account credentials in that file, it's stored in plain text.
+
+<img src="docs/images/cantilena/am-details.png" alt="Close-ups of the lyrics window: a selected line waiting to be sung, a long note glowing, romanization filled syllable by syllable, interlude dots">
+<p align="center"><sub>Top left: the next line waits, selected but not yet sung, and lines above fade more than lines below. Top right: a long note swells and glows. Bottom left: romanization filled syllable by syllable. Bottom right: interlude dots</sub></p>
+
+<img src="docs/images/cantilena/floating-lyrics.png" alt="Floating lyrics with a diffuse shadow over a dark editor, a white document and a landscape">
+<p align="center"><sub>Floating lyrics over dark, light and photo-like backgrounds (all drawn for this screenshot)</sub></p>
+
+Design notes, measurements and progress for each change, in Chinese: [docs/research/lyrics-rewrite](docs/research/lyrics-rewrite/README.md).
+
+---
+
 <div align="center">
 
 <img src="docs/images/app-icon.png" width="120" alt="Lyrimuse icon">
@@ -33,30 +105,6 @@ brew tap yudaotor/lyrimuse
 brew trust --cask yudaotor/lyrimuse/lyrimuse   # one-time: Homebrew asks you to trust non-official taps
 brew install --cask lyrimuse
 ```
-
-## About this fork
-
-**Cantilena** is a fork of Lyrimuse that rewrites how lyrics are drawn and how they're chosen. It's a separate app with its own name, bundle ID (`io.github.ding113.cantilena`), URL scheme (`cantilena://`), settings and data folder, so it installs and runs side by side with Lyrimuse. This section lists what the fork changes; parts of the README below, including its screenshots, still show the upstream app. To try it, build this repository as in [Option C](#option-c-build-from-source): `build.sh` installs `/Applications/Cantilena.app`.
-
-<img src="docs/images/cantilena/lyrics-window.png" alt="Cantilena lyrics window: album art, title and playback controls on the left, a duet with translation and background vocals on the right, over the Metal backdrop">
-<p align="center"><sub>The lyrics window, with made-up demo lyrics and a drawn cover: player pane on the left, a duet with translation and background vocals on the right, Metal backdrop behind</sub></p>
-
-- **A new lyrics engine.** The lyrics window, floating lyrics, notch and OBS output now share one renderer: text on Core Animation layers, the window backdrop in Metal. Timing and looks were tuned against Apple Music's own lyrics view. With word-synced lyrics, a line scrolls up as soon as the previous one finishes, and the next line waits at the anchor, selected but not yet sung. Lines above the current one fade more than lines below. Long notes swell and glow, romanization fills in syllable by syllable, and interlude dots appear for gaps of 6 seconds or more.
-- **A player pane in the lyrics window.** Album art, title, progress bar, playback controls and volume, in Apple Music's proportions. You can hide the art and the controls separately, and the controls can fade out when idle.
-- **New floating lyrics.** There's no card behind the text: a soft diffuse shadow keeps it readable, and by default the shadow adjusts to what's behind it (that needs screen recording permission; without it the shadow stays fixed). ⇧⌘F shows or hides it, it snaps to the screen's vertical centre line when you drag it close, and translation, romanization and next-line sizes are set separately.
-- **Notch and OBS on the same engine.** The notch capsule draws its line and its expanded list with the shared stage. OBS output is rendered by the app and streamed to the browser source, in a floating-lyrics style (transparent) and a lyrics-window style.
-- **Lyrics merged from every source instead of scored.** The engine asks all eighteen lyrics sources and merges them in a fixed order: Apple Music, AMLL, NetEase Cloud Music, QQ Music, Soda Music, Kugou, Musixmatch, then the rest. That order applies to the text, the line, word and syllable timing (a new syllable layer for Latin-script lyrics), romanization, singers and background vocals. Background vocals written in brackets are split off the main line, and each line can take its background vocals from a different source. Translations prefer NetEase Cloud Music, then QQ Music, then Apple Music, unless that source's lyrics are missing a large part of the song. A translation is matched to the lyrics word by word, so it stays on the right line even when the sources break the lines differently; a translation that spans two lines is split at a comma or at the space between Chinese phrases, and other commas become spaces. Picking and ordering sources in Settings is gone.
-- **Audio alignment on your Mac.** With system audio recording permission, the app listens to the first few lines of a song, corrects that song's lyrics offset and remembers it for next time. Computing full word-by-word timing from the audio is optional and off by default. The audio is analysed in memory; only the timing results are saved.
-- **A backdrop that follows the music.** Optionally, the lyrics window backdrop pulses with the bass of whatever is playing.
-- **Settings backup includes the Apple Music sign-in.** An exported settings file now carries your Apple Music login, so importing it on another Mac doesn't need a new sign-in. Like the other account credentials in that file, it's stored in plain text.
-
-<img src="docs/images/cantilena/am-details.png" alt="Close-ups of the lyrics window: a selected line waiting to be sung, a long note glowing, romanization filled syllable by syllable, interlude dots">
-<p align="center"><sub>Top left: the next line waits, selected but not yet sung, and lines above fade more than lines below. Top right: a long note swells and glows. Bottom left: romanization filled syllable by syllable. Bottom right: interlude dots</sub></p>
-
-<img src="docs/images/cantilena/floating-lyrics.png" alt="Floating lyrics with a diffuse shadow over a dark editor, a white document and a landscape">
-<p align="center"><sub>Floating lyrics over dark, light and photo-like backgrounds (all drawn for this screenshot)</sub></p>
-
-Design notes, measurements and progress for each change, in Chinese: [docs/research/lyrics-rewrite](docs/research/lyrics-rewrite/README.md).
 
 <img src="docs/images/hero-surfaces.jpg" alt="Lyrimuse lyrics surfaces — Apple-Music-style lyrics window, Dynamic-Island-style capsule, floating overlay with word-by-word highlight, menu-bar lyrics">
 <p align="center"><sub>Four ways to show lyrics: the Lyrics Window, the Dynamic-Island-style capsule, the floating overlay with word-by-word highlight, and the menu bar</sub></p>
