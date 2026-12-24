@@ -27,7 +27,8 @@ package lyricsagg
 // 行尾、行内括号的行尾不再拿来补最后一个字;译文烘在正文里的那一家行首忽早忽晚时不当时间基准;版本限定词对不上的来源按
 // 时间轴复核;标题卡认各家的署名写法。10(docs/research/lyrics-rewrite/28-call-and-response.md):中英混唱的歌比对时也繁转简;
 // 正文基准写进括号、别家写成主唱的那一句,逐字取自那几家;只署一位歌手的一问一答也拆成两边;投影时一位数按英文读法比。
-const PipelineVersion = 10
+// 11:借用逐字时间时核对官方主唱行尾,跳过把和声、尾奏算进去或按错误时长均分的行(lineends.go)。
+const PipelineVersion = 11
 
 // Syllable 是一个计时单元:可能是一个字、一个音节或一个词,粒度跟来源走。时间是整曲绝对毫秒,End 不含。
 type Syllable struct {

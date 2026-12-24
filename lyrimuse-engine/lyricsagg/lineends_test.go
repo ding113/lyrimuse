@@ -76,6 +76,109 @@ func TestAgreedEnd(t *testing.T) {
 	}
 }
 
+// 同一句副歌唱了三遍。第一遍逐字是均分的,第二遍把后面的和声也算进去了,末遍一直拖进尾奏。
+// 三遍的行首都准,要核对行尾才能看出来。正文用假词。
+func TestProjectedTimingAcrossRefrains(t *testing.T) {
+	const hook = "松林山谷白云石桥"
+	base := Candidate{Source: "applemusic", Lines: []Line{
+		{Start: 1000, End: 4000, Text: "青山绿水"},
+		{Start: 5000, End: 13000, Text: hook},
+		{Start: 16000, End: 24000, Text: hook},
+		{Start: 22000, End: 30000, Text: "(silver sky)"},
+		{Start: 31000, End: 34000, Text: "小船过河"},
+		{Start: 35000, End: 43000, Text: hook},
+	}}
+	words := func(src string, offset int) Candidate {
+		c := Candidate{Source: src}
+		for i, l := range base.Lines {
+			if i == 3 {
+				continue
+			}
+			durations := []int{300, 400, 500, 1800}
+			if l.Text == hook {
+				durations = []int{300, 400, 500, 350, 400, 1800, 450, 3800}
+			}
+			if src == "netease" {
+				switch i {
+				case 1:
+					durations = []int{550, 550, 550, 550, 550, 550, 550, 555}
+				case 2:
+					durations = []int{300, 400, 500, 5500, 12260, 6150, 450, 200}
+				case 5:
+					durations = []int{5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000}
+				}
+			}
+			l.Start += offset
+			l.End = l.Start
+			for j, r := range []rune(l.Text) {
+				l.Syl = append(l.Syl, Syllable{Start: l.End, End: l.End + durations[j], Text: string(r)})
+				l.End += durations[j]
+			}
+			c.Lines = append(c.Lines, l)
+		}
+		return c
+	}
+	ne, qq := words("netease", 120), words("qq", -80)
+	for _, player := range []string{"applemusic", "netease"} {
+		doc, tt, err := AggregateDetailed(Track{PlayerSource: player, DurationMs: 80000}, []Candidate{base, ne, qq}, opts())
+		if err != nil || len(doc.Lines) != 5 {
+			t.Fatalf("%s: %d lines, err %v", player, len(doc.Lines), err)
+		}
+		shift := 0
+		if player == "netease" {
+			shift = 120
+		}
+		for i, l := range doc.Lines {
+			if len(tt.Lines[l.Key]) == 0 || len(l.Pieces) < 4 {
+				t.Fatalf("%s %s: 缺逐字时间", player, l.Key)
+			}
+			want := "netease"
+			if l.Text() == hook {
+				want = "qq"
+				_, end := timedSpan(l.Pieces)
+				if end != l.Start+8000 || l.Pieces[3].Start != l.Start+1200 {
+					t.Errorf("%s %s: 主唱逐字时间不对,第 4 字 %d、行尾 %d", player, l.Key, l.Pieces[3].Start, end)
+				}
+			}
+			if l.SylSource != want || tt.Lines[l.Key][0].Source != want {
+				t.Errorf("%s %s: 逐字来源 %s、音频仲裁首选 %s, want %s", player, l.Key, l.SylSource, tt.Lines[l.Key][0].Source, want)
+			}
+			if end := []int{4000, 13000, 30000, 34000, 43000}[i] + shift; l.End != end {
+				t.Errorf("%s %s: 行尾 %d, want %d", player, l.Key, l.End, end)
+			}
+		}
+		if bg := doc.Lines[2].BG; bg == nil || bg.Start != 22000+shift || bg.End != 30000+shift {
+			t.Errorf("%s: 和声起止 %+v", player, bg)
+		}
+	}
+}
+
+func TestProjectedTimingEndGuard(t *testing.T) {
+	// 逐字来源只剩一家时,越过可信行尾太多就只用逐行时间。没有可靠的主唱行尾时保留原来的逐字。
+	for _, c := range []struct {
+		name     string
+		base     Candidate
+		words    Candidate
+		wantEnd  int
+		wantWord bool
+	}{
+		{"只剩错轴", endsPlain("applemusic", 9000), endsWords("qq", 20000), 9000, false},
+		{"尾音略长", endsPlain("applemusic", 9000), endsWords("qq", 11300), 11300, true},
+		{"官方叠唱", endsPlain("applemusic", 19500), endsWords("qq", 20000), 20000, true},
+		{"缺行尾", endsPlain("applemusic", 0), endsWords("qq", 20000), 20000, true},
+		{"普通逐行来源", endsPlain("netease", 9000), endsWords("qq", 20000), 20000, true},
+		{"逐字 TTML", endsPlain("applemusic", 9000), endsWords("amll", 20000), 20000, true},
+	} {
+		doc, err := Aggregate(Track{DurationMs: 60000}, []Candidate{c.base, c.words}, opts())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l := doc.Lines[1]; l.End != c.wantEnd || l.Timed() != c.wantWord {
+			t.Errorf("%s: 行尾 %d、逐字 %v, want %d / %v", c.name, l.End, l.Timed(), c.wantEnd, c.wantWord)
+		}
+	}
+}
+
 // 时间基准(播放器自己的逐行歌词)没给行尾时,留着正文基准的行尾,叠唱的两行不被截成首尾相接。
 func TestLineEndKeptWhenTimeBaseHasNone(t *testing.T) {
 	base := endsPlain("applemusic", 13800) // 第 1 行唱到第 2 行开头之后

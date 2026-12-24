@@ -430,7 +430,19 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 		out[j] = OutLine{Key: "L" + itoa(j+1), Start: st, End: en, Agent: l.Agent, Pieces: []Piece{{Text: l.Text}}}
 	}
 
-	// 8. 逐字时间:每一行取优先级最高、投影成功、跟行首对得上的那个源。基准括号里那一句只有整行的起止、这一家把它写成主唱的,
+	// 校验逐字和补齐尾音用同一个主唱行尾。只认这一份录音的 Apple Music 逐行歌词,不拿行内括号的结束当主唱结束。
+	officialEnd := func(j int) int {
+		l := base.Lines[j]
+		if base.Source != "applemusic" || group != nil || len(l.Syl) != 0 || l.End <= l.Start {
+			return 0
+		}
+		if l.BG != nil && l.BG.Start <= l.Start && l.BG.End >= l.End {
+			return 0
+		}
+		return fromBase(l.End)
+	}
+
+	// 8. 逐字时间:每一行取优先级最高、投影成功、跟行首行尾对得上的那个源。基准括号里那一句只有整行的起止、这一家把它写成主唱的,
 	// 顺带取它的逐字(sung,parentiming.go);行首按两句里先唱的那句比:括号那一句唱在前面时,主句本来就比行首晚。
 	perLine := make([][]textTiming, len(out)) // 每行投影成功的全部文本来源,给音频仲裁用
 	sung := make([]parenSung, len(out))
@@ -441,6 +453,7 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 		sort.SliceStable(sylOrder, func(a, b int) bool { return group[sylOrder[a]] && !group[sylOrder[b]] })
 	}
 	for j := range out {
+		end := officialEnd(j)
 		for _, i := range sylOrder {
 			a := al[i]
 			if !usable(i) || !a.timing && i != T || !hasSyllables(a.c) {
@@ -471,8 +484,14 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 					paren, start = pp, min(start, pp.Start)
 				}
 			}
-			if i != TB && abs(start-out[j].Start) > 1500 {
+			if i != TB && abs(start-out[j].Start) > projectionSlackMs {
 				continue // 这一行映射过来跟逐句时间差太多,不可信
+			}
+			if !parenStructuredBG[a.c.Source] && a.c.Source != "import" && missesLineEnd(pr, end) {
+				if i == TB {
+					out[j].End = end // 第 7 步也从这一家取了行尾
+				}
+				continue
 			}
 			if paren.OK {
 				sung[j].add(a.c.Source, paren, pr)
@@ -514,17 +533,8 @@ func AggregateDetailed(track Track, in []Candidate, opt Options) (Doc, TextTimin
 
 	doc := Doc{DurationMs: track.DurationMs}
 
-	// 8c. 最后一个字被截短的补到真正唱完的时刻(lineends.go)。官方行尾只认正文基准是 Apple Music 的逐行歌词、又是这一份录音的。
-	stretchShortEnds(out, func(j int) int {
-		l := base.Lines[j]
-		if l.BG != nil && l.BG.Start <= l.Start && l.BG.End >= l.End {
-			return 0 // 行内拆出了括号:行尾是括号里那一句的,不是主句的
-		}
-		if base.Source == "applemusic" && group == nil && len(l.Syl) == 0 && l.End > 0 {
-			return fromBase(l.End)
-		}
-		return 0
-	}, func(j int) map[string]int {
+	// 8c. 最后一个字被截短的补到真正唱完的时刻(lineends.go)。
+	stretchShortEnds(out, officialEnd, func(j int) map[string]int {
 		ends := map[string]int{}
 		for _, i := range order {
 			if i == T || !usable(i) || !al[i].timing || !onRecording(i) {

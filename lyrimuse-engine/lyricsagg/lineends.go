@@ -2,20 +2,49 @@ package lyricsagg
 
 import "unicode"
 
-// 句尾被截短(25-recording-and-roles.md §4)。舞台按「唱完即滚」换句,一句唱到几点看最后一个字的结束。有的来源把拖长音
-// 的最后一个字只给一两百毫秒,逐字时间取自它时,这一句早两秒就算唱完:还在拖音就滚到了下一句,本该叠着的两句也叠不上。
+// 逐字时间的行尾校验与补齐。舞台按「唱完即滚」换句,主唱唱到几点看最后一个字的结束。
+// 选源时排除跨进和声、尾奏的错轴(missesLineEnd),选定后再补被截短的尾音(25-recording-and-roles.md §4)。
 //
 // 正文基准(Apple Music 逐行)每一行自带官方的结束时间:最后一个字比它早 endShortMs 以上就补到它。没有官方行尾时看别家:两个以上不同
 // 上游的来源都说这一句唱得更久、彼此又差不多,补到其中早的那个,不越过下一行开头、也不越过接在后面的背景人声。逐字 TTML 来源(Apple Music 逐字、AMLL)的字是
 // 人工对过的,不补。
 
 const (
-	endShortMs = 500
+	// projectionSlackMs:逐字投到逐行时间轴上时,行首、行尾允许的偏差。
+	projectionSlackMs = 1500
+	endShortMs        = 500
 	// endAgreeMs:两家的句尾差这么多以内算说的是同一个时刻。
 	endAgreeMs = 500
 	// endMaxStretchMs:补出来超过这么久的不补:多半是来源把行尾填到了下一行开头(中间是间奏),不是一直在唱。
 	endMaxStretchMs = 4000
 )
+
+// missesLineEnd:行首对得上,最后一个字却在官方主唱行尾很久之后才开始,或唱过头超过整段尾音的容差。
+// 不按下一行的开头裁,保留叠唱。没有可用的逐字时退回逐行时间。
+func missesLineEnd(pr projection, end int) bool {
+	if end <= 0 || abs(pr.End-end) <= projectionSlackMs {
+		return false
+	}
+	if pr.End > end+endMaxStretchMs || lastWordStart(pr.Pieces) > end+projectionSlackMs {
+		return true
+	}
+	// 个别行把错误的时长均分给各字,整首的 fakeWordTiming 看不出来。即使只是早结束,补最后一个字也救不回
+	// 前面的节奏。只认至少 8 个起点严格等距的计时段,均分到整数毫秒的余数留在最后一段。
+	n, step := 0, 0
+	for _, p := range pr.Pieces {
+		if !p.Timed {
+			continue
+		}
+		if n == 0 {
+			step = p.End - p.Start
+		}
+		if p.Start != pr.Start+n*step {
+			return false
+		}
+		n++
+	}
+	return n >= 8 && step > 0 && (pr.End-pr.Start)/n == step
+}
 
 // lineEndOf:候选 a 对基准第 j 行给的句尾(候选自己的时间轴);没对上、这一行的最后一个字不是候选那一行的最后一个字、没有行尾时为 0。
 func lineEndOf(a *aligned, base Candidate, j int, norm Normalizer) int {
