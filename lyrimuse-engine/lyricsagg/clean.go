@@ -84,7 +84,7 @@ func Clean(c Candidate, opt CleanOptions) Candidate {
 		if strings.TrimSpace(l.Text) != "" && isCredit(l.Text) {
 			continue
 		}
-		if i < 8 && isTitleCard(l.Text, opt) {
+		if i < 8 && isTitleCard(l.Text, opt) && !sungTitle(l, opt) {
 			continue
 		}
 		kept = append(kept, l)
@@ -324,7 +324,37 @@ func creditedNames(track Track, in []Candidate, norm Normalizer) []string {
 	return out
 }
 
-// isTitleCard:前几行里写着"歌名 - 歌手"(或只有歌名、"歌手 - 歌名")的标题卡。
+// sungTitle:一句恰好只唱歌名。先保住有演唱时间的正文,包括前几行里的每一次重复。
+// 「歌名 - 歌手」即使有时间戳也不放行。开头几秒的标题卡有时被逐字摊满整个前奏,
+// 这时至少要有两个分开唱的字,排除过短的署名时间和整段前奏的占位时间。
+func sungTitle(l Line, opt CleanOptions) bool {
+	if opt.Norm.NormString(l.Text) != opt.Norm.NormString(opt.Title) {
+		return false
+	}
+	const introMs = 5000
+	if len(l.Syl) <= 1 {
+		// 逐行时间或整行只给一个词,要有独立行尾。只有 LRC 行首时不猜。
+		return l.Start >= introMs && l.End-l.Start >= crushedSyllableMs
+	}
+	first := -1
+	for _, s := range l.Syl {
+		if !containsLetter(s.Text) {
+			continue
+		}
+		pace := (s.End - s.Start) / syllableCount(s.Text)
+		if pace < crushedSyllableMs || l.Start < introMs && pace > 1200 {
+			continue
+		}
+		if first < 0 {
+			first = s.Start
+		} else if s.Start-first >= crushedSyllableMs {
+			return true
+		}
+	}
+	return false
+}
+
+// isTitleCard:只看文字,是否像前几行里的标题卡。只有歌名的还要核对时间(sungTitle)。
 func isTitleCard(text string, opt CleanOptions) bool {
 	if opt.Title == "" {
 		return false
@@ -347,7 +377,7 @@ func isTitleCard(text string, opt CleanOptions) bool {
 		}
 	}
 	if t == title {
-		return strings.ContainsAny(text, "-–—") || len([]rune(t)) <= 2 == false && strings.TrimSpace(text) == strings.TrimSpace(opt.Title)
+		return strings.ContainsAny(text, "-–—") || len([]rune(t)) > 2 && strings.TrimSpace(text) == strings.TrimSpace(opt.Title)
 	}
 	return artist != "" && strings.Contains(t, title) && strings.Contains(t, artist) && len([]rune(t)) <= len([]rune(title))+len([]rune(artist))+4
 }

@@ -335,6 +335,66 @@ func TestReadTTMLAMLLInlineAndLegacyPrefix(t *testing.T) {
 	}
 }
 
+// 开头第 1、3 句和歌名完全一样,每个字都有各自的起止。早期上屏时只有正文来源也要保留。
+func TestAggregateSungTitleAtOpening(t *testing.T) {
+	const title = "青石桥"
+	hook := func(start, end int) Line {
+		return Line{Start: start, End: end, Text: title, Syl: []Syllable{
+			{start, start + 559, "青"}, {start + 559, start + 897, "石"}, {start + 897, end, "桥"},
+		}}
+	}
+	base := Candidate{Source: "applemusic", Lines: []Line{
+		hook(32377, 34800), {Start: 35871, Text: "春风吹过来"},
+		hook(39371, 41297), {Start: 41648, Text: "河水向东"},
+	}, Keys: []string{"a", "b", "c", "d"}}
+	base.Roma = []TextTrack{{Lang: "zh-Latn", Lines: []TimedText{
+		{Key: "a", Text: "qing shi qiao"}, {Key: "b", Text: "chun feng chui guo lai"},
+		{Key: "c", Text: "qing shi qiao"}, {Key: "d", Text: "he shui xiang dong"},
+	}}}
+	other := Candidate{Source: "netease", Lines: []Line{
+		{Start: 0, Text: title + " - 阿青"},
+		{Start: 32369, Text: "青石桥 春风吹过来"}, {Start: 39363, Text: "青石桥 河水向东"},
+	}}
+	for _, in := range [][]Candidate{{base}, {base, other}} {
+		doc, err := Aggregate(Track{Title: title, Artist: "阿青"}, in, opts())
+		if err != nil || len(doc.Lines) != len(base.Lines) {
+			t.Fatalf("%d sources: got %d lines, err=%v", len(in), len(doc.Lines), err)
+		}
+		for i, l := range doc.Lines {
+			want := base.Lines[i]
+			if l.Text() != want.Text || l.Start != want.Start || l.Translit != base.Roma[0].Lines[i].Text {
+				t.Errorf("line %d: %+v", i, l)
+			}
+			if want.Text == title && (l.SylSource != "applemusic" || l.End != want.End || len(l.Pieces) != 3 || l.Pieces[1].Start != want.Syl[1].Start) {
+				t.Errorf("同名歌词的逐字时间应原样保留: %+v", l)
+			}
+		}
+	}
+}
+
+func TestCleanTitleCardsAndSungTitles(t *testing.T) {
+	opt := CleanOptions{Title: "青石桥", Artist: "阿青", Artists: []string{"阿青"}}
+	c := Candidate{Source: "netease", Lines: []Line{
+		{Text: "青石桥"},
+		{Start: 20, Text: "青石桥", Syl: []Syllable{{20, 40, "青"}, {40, 60, "石"}, {60, 80, "桥"}}},
+		wordLine(1000, "青石桥 - 阿青"),
+		{Start: 2500, End: 4200, Text: "青石桥", Syl: []Syllable{{2500, 2800, "青"}, {2800, 3000, "石"}, {3000, 4200, "桥"}}},
+		{Start: 8000, End: 10000, Text: "青石桥"},
+		{Start: 11000, Text: "松林深处"},
+		{Start: 14000, Text: "青石桥", Syl: []Syllable{{14000, 14300, "青"}, {14300, 14600, "石"}, {14600, 15700, "桥"}}},
+		{Start: 18000, End: 20500, Text: "青石桥", Syl: []Syllable{{18000, 20500, "青石桥"}}},
+	}}
+	got := Clean(c, opt).Lines
+	if len(got) != 5 || got[0].Start != 2500 || got[1].Start != 8000 || got[2].Start != 11000 || got[3].Start != 14000 || got[4].Start != 18000 {
+		t.Fatalf("标题卡要去掉,同名歌词要保留: %+v", got)
+	}
+	// 把整个前奏均分给歌名的占位时间不算演唱。
+	c.Lines = []Line{{Start: 0, End: 18000, Text: "青石桥", Syl: []Syllable{{0, 6000, "青"}, {6000, 12000, "石"}, {12000, 18000, "桥"}}}}
+	if len(Clean(c, opt).Lines) != 0 {
+		t.Fatal("前奏里的标题卡不该显示")
+	}
+}
+
 func TestCleanRepeatedCreditsAreNotSpeakers(t *testing.T) {
 	c := Candidate{Source: "netease", Lines: []Line{
 		{Start: 0, Text: "制作人：黎偌天"}, {Start: 1000, Text: "监制：李纤橙"},
