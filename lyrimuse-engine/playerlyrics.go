@@ -138,6 +138,9 @@ func checkPlayerLyrics(ctx context.Context, key, artist, title, album string, du
 	native := playerNativeLyricSource(playerForBundleID(bundleID))
 	ctx, cancel := withCancelAfter(withLyricSourceOnly(withBackgroundOutbound(ctx), []string{native}), playerLyricsCheckTimeout)
 	defer cancel()
+	if native == "applemusic" {
+		title = lyricSearchTitleFor(ctx, title)
+	}
 	_, scored := scoredLyricCandidates(ctx, artist, title, album, durationSecs)
 	var alt playerLyricsAlt
 	found := false

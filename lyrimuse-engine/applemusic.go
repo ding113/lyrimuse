@@ -1629,20 +1629,27 @@ func applemusicLyric(ctx context.Context, artist, title, album string, durationS
 	// 首播那一拍常还没有),同 deezer。
 	key := artist + "|" + title + "|" + album + "|" + catalogID + "|" + isrc + "|" + features().LyricsTranslationLanguage
 	applemusicMu.Lock()
-	if v, ok := applemusicCache[key]; ok {
-		applemusicMu.Unlock()
-		return v
-	}
+	cached, found := applemusicCache[key]
 	applemusicMu.Unlock()
+	if found && cached.fromLocalClient {
+		return cached
+	}
 
 	// 本地命中就直接用:那是 Music.app 为**正在播的这一条**取回的官方歌词,比搜索出来的
-	// 候选更权威,也不必再花一轮网络。按名字认时用播放器原样标签(lyricIdentityFields):缓存里存的就是它显示的写法。
+	// 候选更权威。预取时记下的网络结果不能盖过开播后才写进本机的歌词。
 	idArtist, idTitle, idAlbum := lyricIdentityFields(ctx, artist, title, album)
+	// lyricIdentityFields 查平台 ID 用的是去括号的旧键。Music.app 的本地索引按完整歌名建,要留着「(粵語)」等语种。
+	if title != idTitle && declaredLanguageVersion(title) != "" {
+		idTitle = title
+	}
 	if r, ok := applemusicLocalLyric(catalogID, idArtist, idTitle, idAlbum, durationSecs); ok {
 		applemusicMu.Lock()
 		applemusicCache[key] = r
 		applemusicMu.Unlock()
 		return r
+	}
+	if found {
+		return cached
 	}
 
 	ctx, sub := withLyricSubFetch(ctx)

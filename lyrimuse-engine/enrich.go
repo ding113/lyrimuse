@@ -1020,6 +1020,11 @@ func trackEnrichment(artist, title, album, bundleID string, durationSecs float64
 			}
 		}
 	}
+	// 预取时 Music.app 还没有这首歌的歌词。换歌后等本机的官方歌词,不挡已有的歌词上屏。
+	if isNewTrack && bundleID == appleMusicBundleID && isEnrichPlayingKey(key) && features().LyricsAutoUpgrade &&
+		(!ok || appleLyricsWorthRecheck(e, lyricsCalibratedLocked(key, pins, pinContent))) {
+		go watchAppleLocalLyrics(withOnDemandLyricRound(context.Background()), key, reported, durationSecs)
+	}
 	if ok {
 		// Spotify 曲目 ID 提示:换曲那一拍 poller 从 App 播放状态记下的真 ID,写进条目就落盘。
 		// 只在变化时写 —— 同一首歌每几秒进来一次,不能每次都 save;落盘放在锁外(见函数末尾)。
@@ -1212,7 +1217,7 @@ func trackEnrichment(artist, title, album, bundleID string, durationSecs float64
 			// 日文歌补借假名标注、让生成的罗马音用上它,不动正文(见 kanabackfill.go)。
 			enrichInflight[key] = true
 			go backfillLyricsKana(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), key, artist, title, album, durationSecs)
-		} else if needsPlayerLyricsCheck(e, bundleID, durationSecs) && !enrichInflight[key] && playerLyricsCheckOnce(key, bundleID, e) {
+		} else if !pinned && e.LyricsSourceChoice == "" && needsPlayerLyricsCheck(e, bundleID, durationSecs) && !enrichInflight[key] && playerLyricsCheckOnce(key, bundleID, e) {
 			// 在这个播放器里放、主歌词不是它自家源:只问它自家那个源、比一次时间轴(见 playerlyrics.go)。
 			enrichInflight[key] = true
 			go checkPlayerLyrics(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), key, artist, title, album, durationSecs, bundleID)

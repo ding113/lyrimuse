@@ -344,11 +344,11 @@ func versionLabelSegments(title string) []string {
 	return segs
 }
 
-// lyricSearchTitle 是交给各歌词源去搜、去挑候选的歌名:跟 normEnrichTitle 一样从结尾一层层剥括号,碰到版本标记、明说
+// lyricSearchTitle 是交给各歌词源去搜、去挑候选的歌名:跟 normEnrichTitle 一样从结尾一层层剥括号,碰到版本标记(含语种)、明说
 // 第几个的编号或「(with 某某)」合作署名就停。光数字、上 / 下照样剥:说不准是不是编号,带着去搜常常整轮落空。
 func lyricSearchTitle(title string) string {
 	return trimTrailingBrackets(title, func(inner string) bool {
-		return enrichKeyKeepsBracket(inner) || bracketHasStrongIdentifier(inner) || bracketIsWithCredit(inner)
+		return enrichKeyKeepsBracket(inner) || languageVersionTagOfSegment(inner) != "" || bracketHasStrongIdentifier(inner) || bracketIsWithCredit(inner)
 	})
 }
 

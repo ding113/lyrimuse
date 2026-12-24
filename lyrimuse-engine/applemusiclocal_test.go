@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -203,6 +204,91 @@ func TestApplemusicLocalMatchesByNameWhenNoCatalogID(t *testing.T) {
 	// 播放器没报时长时 sourceDurationFits 不下结论 → 照常命中。
 	if _, ok := applemusicLocalLyric("", "某歌手", "按名字找得到", "", 0); !ok {
 		t.Error("时长未知时应当命中")
+	}
+}
+
+func TestAppleLocalLanguageVersion(t *testing.T) {
+	withEmptyApplemusicCache(t)
+	const artist, title, album = "某歌手", "纸船 (粵語)", "某专辑"
+	dir := writeAppleLocalCache(t, []appleLocalSpec{
+		{ID: "101", Name: "纸船 (國語)", Rels: map[string]string{"syllable-lyrics": appleLocalTTML("", nil)}},
+		{ID: "102", Name: title, Rels: map[string]string{"syllable-lyrics": appleLocalTTML("", nil)}},
+	})
+	resetAppleLocalIndex(t, dir)
+	// 自动查找按短歌名查平台 ID,交给来源的歌名要保留语种。两版同名、同专辑、同长度。
+	short := normEnrichTitle(title)
+	ctx := withLyricSearchTitle(context.Background(), lyricSearchTitle(title))
+	ctx = withLyricSourceTitle(ctx, lyricSearchTitleFor(ctx, short), artist, short, album)
+	ctx = withSearchQueryOriginal(ctx, artist, short, album)
+	a, q, al := searchQueryFields(artist, short, album)
+	src := lyricSourceTitleFor(ctx, q)
+	if src != "纸船 (粤语)" {
+		t.Fatalf("语种丢失: %q", src)
+	}
+	// 网络预取先拿到了一份,开播后本机这一份优先。
+	applemusicCache[a+"|"+src+"|"+al+"|||"+features().LyricsTranslationLanguage] = applemusicResult{songID: "101", lyrics: "old"}
+	r := applemusicLyric(ctx, a, src, al, 240, "", "")
+	if !r.fromLocalClient || r.songID != "102" || r.yrc == "" {
+		t.Fatalf("应该按完整歌名命中本机粤语版: id=%q local=%v", r.songID, r.fromLocalClient)
+	}
+}
+
+func TestAppleLocalLateLyrics(t *testing.T) {
+	withAggTestFeatures(t)
+	setupRescoreTest(t, []string{"applemusic", "netease"}, nil)
+	featuresRef().LyricsMachineTranslation = false
+	name := reportedName{Artist: "某歌手", Title: "小河 (粵語)", Album: "某专辑"}
+	key := enrichKey(name.Artist, name.Title, name.Album)
+	enrichPlayingKey.Store(&key)
+	original := aggTestLRC(5000, aggTestLines...)
+	corrected := strings.Replace(original, "dune elm fern", "dune elm oak", 1)
+	ctx := withSeededLyricCandidates(context.Background(), []scoredLyricCandidateResult{
+		{Source: "netease", Score: 1500, Lyrics: original, LyricsYRC: aggTestYRC(5000, aggTestLines...), HasWordTiming: true},
+		{Source: "applemusic", Score: 900, Lyrics: corrected, IdentityFromLocalClient: true},
+	})
+	e := enrichEntry{Lyrics: bt(original), LyricsSource: "netease", DurationSecs: 240, ResolvedDurationSecs: 240,
+		LyricsYRC: bt(aggTestYRC(5000, aggTestLines...)), LyricsSourcesSeen: []string{"netease"}}
+	enrichCache = map[string]enrichEntry{key: e}
+	check := func() bool { return appleLocalRecheckDone(ctx, key, name, 0) }
+	resetAppleLocalIndex(t, t.TempDir())
+	if check() || enrichInflight[key] {
+		t.Fatal("本机还没写盘,应该等,不占用搜索")
+	}
+	resetAppleLocalIndex(t, writeAppleLocalCache(t, []appleLocalSpec{
+		{ID: "103", Name: name.Title, Rels: map[string]string{"syllable-lyrics": appleLocalTTML("", nil)}},
+	}))
+	enrichInflight[key] = true
+	if check() {
+		t.Fatal("预取还在跑,应该等")
+	}
+	delete(enrichInflight, key)
+	enrichPlayingKey.Store(nil)
+	if !check() || enrichCache[key].LyricsSource != "netease" {
+		t.Fatal("已经切歌,不应再触发")
+	}
+	enrichPlayingKey.Store(&key)
+	if !check() || !check() {
+		t.Fatal("官方歌词到达后只重来一轮")
+	}
+	got := enrichCache[key]
+	if got.LyricsSource != "applemusic" || !strings.Contains(got.Lyrics.String(), "dune elm oak") || enrichInflight[key] {
+		t.Fatalf("时长一致也要重新聚合正文: source=%s lyrics=%q", got.LyricsSource, got.Lyrics.String())
+	}
+}
+
+func TestAppleLocalRecheckProtections(t *testing.T) {
+	e := enrichEntry{LyricsSource: "netease", Lyrics: bt("[00:05.00]birch")}
+	if !appleLyricsWorthRecheck(e, false) || appleLyricsWorthRecheck(e, true) {
+		t.Fatal("只动没校准的")
+	}
+	for _, keep := range []enrichEntry{
+		{ManualLyrics: true}, {Lyrics: e.Lyrics, ManualPickSHA: manualPickFingerprint(e.Lyrics.String())},
+		{LyricsSourceChoice: "qq"}, {LyricsSource: importLyricsSource}, {Instrumental: true},
+		{LyricsSource: "applemusic"}, {LyricsSourcesSeen: []string{"applemusic"}},
+	} {
+		if appleLyricsWorthRecheck(keep, false) {
+			t.Errorf("不该重搜: %+v", keep)
+		}
 	}
 }
 

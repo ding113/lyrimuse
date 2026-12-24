@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"log"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -333,4 +335,71 @@ done:
 	// 搜索 —— 同源加权的准入条件。
 	r.fromLocalClient = true
 	return r, true
+}
+
+// 已有逐字的预取结果不会因缺一个源就重搜。Music.app 在开播后才写下官方歌词,即使跟现有时间轴一致,
+// 也可能有不同的正文。只补当初没拿到 Apple 候选的,用原来的自动升级路径重新聚合,不直接覆盖正文。
+func appleLyricsWorthRecheck(e enrichEntry, pinned bool) bool {
+	return !pinned && !e.lyricsFromUser() && !e.Instrumental && e.LyricsSourceChoice == "" &&
+		e.LyricsSource != importLyricsSource && e.LyricsSource != "applemusic" && !slices.Contains(e.LyricsSourcesSeen, "applemusic")
+}
+
+// 每次换歌最多起一轮。目录没变时只查索引,给刚开播的写盘和已有的在途搜索留时间,切歌就停。
+func watchAppleLocalLyrics(ctx context.Context, key string, name reportedName, duration float64) {
+	tick := time.NewTicker(2 * time.Second)
+	defer tick.Stop()
+	for range 30 {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		if appleLocalRecheckDone(ctx, key, name, duration) {
+			return
+		}
+	}
+}
+
+// appleLocalRecheckDone 只在等本机写盘、或这首的另一轮还在跑时返回 false。读目录和解析 TTML 都在锁外。
+func appleLocalRecheckDone(ctx context.Context, key string, name reportedName, duration float64) bool {
+	if !isEnrichPlayingKey(key) || !features().LyricsAutoUpgrade || !lyricSourceEnabled("applemusic") {
+		return true
+	}
+	enrichMu.Lock()
+	e, ok := enrichCache[key]
+	busy := enrichInflight[key]
+	enrichMu.Unlock()
+	if busy {
+		return false
+	}
+	if !ok || !appleLyricsWorthRecheck(e, false) {
+		return true
+	}
+	if duration <= 0 {
+		duration = e.DurationSecs
+	}
+	id, _ := playbackTrackIDsFor(name.Artist, name.Title, name.Album)
+	r, hit := applemusicLocalLyric(id, name.Artist, name.Title, name.Album, duration)
+	if !hit {
+		return false
+	}
+	if r.plainOnly {
+		return true
+	}
+	// 读缓存期间可能换歌、手改或校准过。重新核对后占住这条,交给正常的自动升级流程,写回前还会再核对。
+	pins, content := lyricsPinSnapshot()
+	enrichMu.Lock()
+	current, ok := enrichCache[key]
+	if !ok || !isEnrichPlayingKey(key) || !appleLyricsWorthRecheck(current, lyricsCalibratedLocked(key, pins, content)) {
+		enrichMu.Unlock()
+		return true
+	}
+	if enrichInflight[key] {
+		enrichMu.Unlock()
+		return false
+	}
+	enrichInflight[key] = true
+	enrichMu.Unlock()
+	retryLyricsUpgradeWith(ctx, key, name.Artist, name.Title, name.Album, duration, current.Lyrics.IsZero(), lyricsRescoreOpts{reasons: "applemusic-local"})
+	return true
 }
