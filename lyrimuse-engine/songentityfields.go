@@ -54,7 +54,8 @@ var songEntityFieldClasses = map[string]songFieldClass{
 	"lyrics_tr_lang": songFieldRecording, "translation_lang": songFieldRecording, "isrcs": songFieldRecording, "isrc_levels": songFieldRecording,
 
 	"lyrics_retry_ts": songFieldBookkeeping, "lyrics_retry_count": songFieldBookkeeping, "lyrics_fill_ts": songFieldBookkeeping,
-	"lyrics_fill_count": songFieldBookkeeping, "lyrics_searched_duration_secs": songFieldBookkeeping, "lyrics_rescore_count": songFieldBookkeeping,
+	"lyrics_network_misses": songFieldBookkeeping,
+	"lyrics_fill_count":     songFieldBookkeeping, "lyrics_searched_duration_secs": songFieldBookkeeping, "lyrics_rescore_count": songFieldBookkeeping,
 	"lyrics_rescore_ts": songFieldBookkeeping, "lyrics_rescore_version": songFieldBookkeeping,
 	"lyrics_rescore_revision": songFieldBookkeeping,
 	"translation_retry_count": songFieldBookkeeping, "translation_ts": songFieldBookkeeping,

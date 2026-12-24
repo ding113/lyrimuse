@@ -33,6 +33,7 @@ func adoptBackfilledLyrics(e *enrichEntry, fresh enrichEntry) bool {
 	e.LyricsSourcesSeen = fresh.LyricsSourcesSeen
 	e.LyricsSourcesResponded = fresh.LyricsSourcesResponded
 	e.LyricsSourcesSkipped = fresh.LyricsSourcesSkipped
+	e.LyricsNetworkMisses = fresh.LyricsNetworkMisses
 	e.LyricsSourcesEnabled = fresh.LyricsSourcesEnabled
 	e.LyricsListedAlbum = fresh.LyricsListedAlbum
 	e.LyricsNativeVideoID = fresh.LyricsNativeVideoID

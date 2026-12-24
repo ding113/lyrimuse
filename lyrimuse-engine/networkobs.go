@@ -108,6 +108,7 @@ func doHTTPTrackedOnce(cli *http.Client, req *http.Request) (*http.Response, err
 		// 偏向误报「网络不通」。熔断那边同样把它滤掉了(sourcebreaker.go)。
 		if !errors.Is(err, context.Canceled) {
 			atomic.AddInt32(&networkFailureCount, 1)
+			lyricSourceRoundFrom(req.Context()).noteTransportMiss(req.URL.Host)
 		}
 		// Go 的 http.Client.Do 失败时返回的是 *url.Error,它的 Error() 会把**完整
 		// 请求 URL**(含 query string)拼进错误文案——这正是 LogRedactor.swift 头部
@@ -135,6 +136,9 @@ func doHTTPTrackedOnce(cli *http.Client, req *http.Request) (*http.Response, err
 			err = loggedTransportError{err}
 		}
 		return resp, err
+	}
+	if req.URL.Scheme == "https" && resp.StatusCode >= 200 && resp.StatusCode < 300 && !guardIsLoopback(guardHost(req.URL)) {
+		lastNetworkOK.Store(time.Now().Unix())
 	}
 	switch {
 	case lyricSourceRetryForgiven(req.Context(), resp.StatusCode, resp.Header.Get("Retry-After")):

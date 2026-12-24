@@ -89,6 +89,9 @@ func doHTTPTracked(cli *http.Client, req *http.Request) (*http.Response, error) 
 		// 几个一起重发的只发一次。
 		if c.err != nil && !c.leaderCanceled && !errors.Is(c.err, errHostGuarded) {
 			noteNetworkRoundOutcome(req.Context(), c.err)
+			if !errors.Is(c.err, context.Canceled) {
+				lyricSourceRoundFrom(req.Context()).noteTransportMiss(req.URL.Host)
+			}
 			return nil, c.err
 		}
 		return doHTTPTracked(cli, req)

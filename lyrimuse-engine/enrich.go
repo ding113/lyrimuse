@@ -345,6 +345,8 @@ type enrichEntry struct {
 	// 升级重试的节流与上限,见 needsLyricsRetry。
 	LyricsRetryTS    int64 `json:"lyrics_retry_ts,omitempty"`
 	LyricsRetryCount int   `json:"lyrics_retry_count,omitempty"`
+	// 多家源因网络故障缺席时,这首歌在恢复后可提前补查一次(lyricsrecovery.go)。
+	LyricsNetworkMisses []string `json:"lyrics_network_misses,omitempty"`
 	// "当初一条歌词都没搜到"那条重试路径的节流与计数,见 needsLyricsFirstFill。
 	// 跟上面那两个字段刻意分开:那一对记的是"有歌词、想升级到更好的源",这一对记的是
 	// "压根没有歌词、还在等第一次填上"。混用一个计数器会让一首歌先耗完补空的次数、
@@ -1188,13 +1190,14 @@ func trackEnrichment(artist, title, album, bundleID string, durationSecs float64
 			// 按三参数签名调着,为一条判据改签名不值得。三态判据见 motionCoverWorthBackfill。
 			enrichInflight[key] = true
 			go backfillPeripheralFields(withPlayerCover(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), playerCover), key, artist, title, album, durationSecs)
-		} else if needsLyricsFirstFill(e) && !enrichInflight[key] {
-			// "条目已存在但一条歌词都没有" —— 少了这条,一首歌搜砸一次就永久卡住,见
-			// needsLyricsFirstFill 的注释。排在下面两条前面无所谓先后:那两条对空歌词条目都
-			// 直接 return false。只因为补空扫描没问只在播放那一侧问的源才补的,只补问那几个(lyricsFirstFillOnly)。
+		} else if (needsLyricsFirstFill(e) || recheck.recovery && e.Lyrics.IsZero()) && !enrichInflight[key] {
+			// 只有补空扫描没问过播放侧的源时才限来源。网络恢复要带上断网时缺席的各家。
+			opts := lyricsRescoreOpts{onlySources: lyricsFirstFillOnly(e)}
+			if recheck.recovery {
+				opts = lyricsRescoreOpts{reasons: recheck.String()}
+			}
 			enrichInflight[key] = true
-			go retryLyricsUpgradeWith(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), key, artist, title, album, durationSecs, true,
-				lyricsRescoreOpts{onlySources: lyricsFirstFillOnly(e)})
+			go retryLyricsUpgradeWith(withLyricSearchTitle(withOnDemandLyricRound(context.Background()), searchTitle), key, artist, title, album, durationSecs, true, opts)
 		} else if !enrichInflight[key] && playerNoVocalsFillDue(e, key, bundleID, artist, title, album) {
 			// 预取、补空存下的没词条目正被能给纯音乐信号的播放器放着:它说没有人声就不等退避补一轮(见 playernovocals.go)。
 			enrichInflight[key] = true
@@ -2355,6 +2358,9 @@ func retryLyricsUpgradeWith(ctx context.Context, key, artist, title, album strin
 	}
 	roundSkipped := round.skippedSources()
 	e.LyricsSourcesSkipped = opts.mergedSources(e.LyricsSourcesSkipped, lyricSourcesSkippedForRetry(roundSkipped))
+	if len(opts.onlySources) == 0 {
+		e.LyricsNetworkMisses = round.networkMisses()
+	}
 	if reached {
 		if len(opts.onlySources) == 0 {
 			e.LyricsListedAlbum = listedAlbum
@@ -2805,6 +2811,7 @@ func rescoreLyricsWith(ctx context.Context, key, artist, title, album string, du
 		e.LyricsRescoreCount++
 	}
 	e.LyricsRescoreTS = time.Now().Unix()
+	e.LyricsNetworkMisses = round.networkMisses()
 	// 不可判(当前源这轮没应答)时这一轮没有做出任何决定:不写决策记录,出现过 / 应答 / 跳过三份
 	// 名单和搜索用的登记专辑也不盖 —— 它们跟决策记录一起描述当前这份歌词是哪一轮选出来的,只盖名单会让两者对不上、
 	// 应答源数被一轮残缺的搜索压低。可判的两个分支都写(见 decision.go 的 Applied 语义)。
@@ -3307,6 +3314,7 @@ func resolveEnrichAsync(ctx context.Context, key, artist, title, album, bundleID
 		//
 		// 拿到了歌词的才记外围待补:没词的照旧按 needsLyricsFirstFill 的退避重搜,别让取消变成立刻重来。
 		e.PeripheralPending = !e.Lyrics.IsZero() || !e.PlainLyrics.IsZero()
+		e.LyricsNetworkMisses = nil // 用户取消的搜索不在网络恢复后重启
 		commitEnrichEntrySince(key, e, stamp)
 		return
 	}
@@ -3935,6 +3943,7 @@ func resolveTrackEnrichment(ctx context.Context, artist, title, album string, du
 	// 不算跳过。不带的话导入清单、首次解析里被额度挡下的几千轮全记成跳过,设置页报这个源「连续出错」。
 	decision.statsSkips = round.statsSkips()
 	decision.skipStats = roundCtx.Err() != nil || lyricSourceStatsOff(roundCtx)
+	e.LyricsNetworkMisses = round.networkMisses()
 	e.LyricsListedAlbum = listedAlbum
 	e.LyricsSourcesEnabled = round.enabledSources()
 	recordISRCs(&e, recordingISRCsFromScored(lyricSourceISRC(ctx, artist, title, searchAlbum), scored, durationSecs, title, album))

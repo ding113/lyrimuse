@@ -673,6 +673,8 @@ type lyricSourceRound struct {
 	// reached:这一轮拿到过正常应答(状态码 < 500 且不是 429,404 也算)的源,由 doHTTPTracked 记。
 	// 一个都没有 = 这一轮没连上任何歌词源(断网、DNS 抽风、全被熔断),结论不作数,见 reachedAny。
 	reached map[string]bool
+	// transportMiss:这一轮实际连不上的源。按源去重,同源备用域名、别名轮有正常应答的在收尾时剔除。
+	transportMiss map[string]bool
 	// parent:外层的 round(补空扫描套在 retryLyricsUpgrade / rescoreLyrics 外面那一层)。
 	// reached 往上传,外层才看得见里层这一轮连没连上;skipped 不传,那是写缓存的那一层自己的账。
 	parent *lyricSourceRound

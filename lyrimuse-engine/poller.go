@@ -2170,6 +2170,7 @@ func run(ctx context.Context, cfg *config, lb *lbClient) error {
 			p.poll() // 后台 enrichment 完成,立刻带完整封面/歌词重推一轮
 		case <-ticker.C:
 			p.poll()
+			p.retryInterruptedLyrics(time.Now())
 		case <-appCheck:
 			if p.app.changed(time.Now()) {
 				p.poll()

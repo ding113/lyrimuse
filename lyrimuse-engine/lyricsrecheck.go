@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 // lyricsRecheck:trackEnrichment 这一拍里「已经有词、值得再全源搜一轮」的各个理由。它们起的是同一件事
 // (retryLyricsUpgrade,分数严格更高才换),一轮搜索按这一刻的专辑、时长、videoId、播放器把它们一起覆盖,
@@ -23,6 +26,8 @@ type lyricsRecheck struct {
 	lxMusic bool
 	// masked:当前歌词里有被打码的词(见 maskedLyricsWorthRecheck)。
 	masked bool
+	// recovery:上次多家源同时连不上,恢复后优先补齐缺失的逐字时间。
+	recovery bool
 	// retry:升级重试 —— 有源缺席、同源落选、时长对不上(见 needsLyricsRetry)。它没有「只来一次」的记录,
 	// 靠条目上的重试时间节流。
 	retry bool
@@ -49,12 +54,13 @@ func lyricsRecheckForLocked(key string, e enrichEntry, s lyricsRecheckScene) lyr
 		localFile: localFileLyricsWorthRecheck(e, s.bundleID, s.pinned, auto, s.localFileLyrics) && !localFileLyricsRechecked[key],
 		lxMusic:   lxMusicLyricsWorthRecheck(e, s.bundleID, s.pinned, auto, s.lxMusicLyrics) && !lxMusicLyricsRechecked[key],
 		masked:    maskedLyricsWorthRecheck(e, s.pinned, auto) && !maskedLyricsRechecked[key],
+		recovery:  auto && !s.pinned && isEnrichPlayingKey(key) && lyricsRecoveryDue(e, time.Now()),
 		retry:     needsLyricsRetry(e, s.wrongDuration, s.pinned, auto),
 	}
 }
 
 func (r lyricsRecheck) due() bool {
-	return r.listedAlbum || r.kkbox || r.amazon || r.spotify || r.kaset || r.localFile || r.lxMusic || r.masked || r.retry
+	return r.listedAlbum || r.kkbox || r.amazon || r.spotify || r.kaset || r.localFile || r.lxMusic || r.masked || r.recovery || r.retry
 }
 
 // consumeLocked:为这一刻成立的理由起了一轮,把其中「只来一次」的都记成这次进程里用过了。只记成立的那几个:
@@ -95,7 +101,7 @@ func (r lyricsRecheck) String() string {
 	}{
 		{r.listedAlbum, "listed-album"}, {r.kkbox, "kkbox"}, {r.amazon, "amazon"},
 		{r.spotify, "spotify"}, {r.kaset, "kaset"}, {r.localFile, "localfile"}, {r.lxMusic, "lxmusic"}, {r.masked, "masked"},
-		{r.retry, "retry"},
+		{r.recovery, "network-recovery"}, {r.retry, "retry"},
 	} {
 		if x.on {
 			out = append(out, x.name)
