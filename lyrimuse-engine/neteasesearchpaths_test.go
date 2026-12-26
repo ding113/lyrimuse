@@ -152,7 +152,7 @@ func TestNeteaseSongSearchFallsThroughJapanEgressGarbage(t *testing.T) {
 
 	f = withNeteaseFake(t, neJapanEgressFor(neJPLyricSearchYoru, neCloudLyricSearchYoru))
 	samples := []string{"[00:01.00]" + neQueryYoru + "\n[00:05.00]x"}
-	title, artist, _, ok := retryTitleFromLyricSearchDetailed(qqRoundCtx(), []string{"YOASOBI"}, samples, 261.0)
+	title, artist, _, ok := retryTitleFromLyricSearchDetailed(qqRoundCtx(), []string{"YOASOBI"}, samples, 261.0, true)
 	if !ok || title != "夜に駆ける" || artist != "YOASOBI" {
 		t.Fatalf("按歌词搜该从 cloudsearch 拿到夜に駆ける: %q %q %v", title, artist, ok)
 	}

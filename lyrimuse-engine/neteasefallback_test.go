@@ -26,6 +26,7 @@ type neFake struct {
 	methods map[string]string
 	bodies  map[string]string
 	ctypes  map[string]string
+	types   map[string]string // 搜索请求的 type 参数
 }
 
 func (f *neFake) last(m map[string]string, key string) string {
@@ -66,7 +67,10 @@ func withNeteaseFake(t *testing.T, handle func(target string) (int, string)) *ne
 		neteaseLastCall, neteaseCooldownUntil, neteaseBlockStreak = savedCall, savedCooldown, savedStreak
 		neteaseRateMu.Unlock()
 	})
-	f := &neFake{hits: map[string]int{}, cookies: map[string]string{}, methods: map[string]string{}, bodies: map[string]string{}, ctypes: map[string]string{}}
+	f := &neFake{
+		hits: map[string]int{}, cookies: map[string]string{}, methods: map[string]string{},
+		bodies: map[string]string{}, ctypes: map[string]string{}, types: map[string]string{},
+	}
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {
@@ -78,6 +82,7 @@ func withNeteaseFake(t *testing.T, handle func(target string) (int, string)) *ne
 		f.hits[target]++
 		f.cookies[target] = r.Header.Get("Cookie")
 		f.methods[target] = r.Method
+		f.types[target] = r.URL.Query().Get("type")
 		f.bodies[target] = string(reqBody)
 		f.ctypes[target] = r.Header.Get("Content-Type")
 		f.mu.Unlock()

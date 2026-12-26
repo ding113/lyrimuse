@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -74,7 +75,8 @@ func lyricSearchQueries(samples []string) []string {
 
 // retryTitleFromLyricSearchDetailed:拿 lyricSearchQueries 挑出的句子依次去网易云按歌词搜,第一句就挑出来的为准;
 // artist 是对上的那个署名(artists 里的一个)。网易云这一次没问成(限流、连不上)就不接着打下一句。
-func retryTitleFromLyricSearchDetailed(ctx context.Context, artists, samples []string, durationSecs float64) (title, artist string, diff float64, ok bool) {
+// 要改判歌手泛搜给出的曲名时,必须在这一条结果自己的正文里找到整句。网易云也会返回只命中几个字的其他歌。
+func retryTitleFromLyricSearchDetailed(ctx context.Context, artists, samples []string, durationSecs float64, requireLine bool) (title, artist string, diff float64, ok bool) {
 	if len(artists) == 0 || durationSecs <= 0 {
 		return "", "", 0, false
 	}
@@ -82,6 +84,15 @@ func retryTitleFromLyricSearchDetailed(ctx context.Context, artists, samples []s
 		songs, reqOK := neteaseSongSearch(ctx, neteaseSearchTypeLyric, 10, q)
 		if !reqOK {
 			return "", "", 0, false
+		}
+		if requireLine {
+			line := normLooseUncached(q)
+			songs = slices.DeleteFunc(songs, func(s neteaseSearchSong) bool {
+				// cloudsearch 的命中词带 <b> 高亮。不同来源的同一句可能断成两行。
+				body := strings.Join(s.lyrics, "")
+				body = strings.ReplaceAll(strings.ReplaceAll(body, "<b>", ""), "</b>", "")
+				return !strings.Contains(normLooseUncached(body), line)
+			})
 		}
 		tracks := topSearchRanked(neteaseSongsByArtist(songs, artists), retryTitleFromLyricSearchMaxRank)
 		if t, d, found := bestAlbumTrackByDurationDetailed(tracks, durationSecs); found {

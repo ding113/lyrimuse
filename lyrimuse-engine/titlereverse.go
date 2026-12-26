@@ -104,7 +104,7 @@ func titleReverseLookup(ctx context.Context, artist, title, album string, durati
 	// 多一次曲库请求)。只认去掉括号部分之后换了文字的(crossScriptBase)。
 	storefrontTitle := titleReverseOriginTitle(ctx, artist, title, album, durationSecs, samples, isrc)
 	storefrontOK := storefrontTitle != ""
-	// 第四条路:按歌词搜(titlelyrics.go)。只在前三条都没查到时问,最多多两次网易云请求。
+	// 第四条路:按歌词搜(titlelyrics.go)。前三路落空,或只凭歌手和时长猜到跨文字曲名时问,最多两次网易云请求。
 	var lyricTitle string
 	var lyricDiff float64
 	lyricOK := false
@@ -121,11 +121,17 @@ func titleReverseLookup(ctx context.Context, artist, title, album string, durati
 		correctedTitle, retryMethod, titleArtist = albumTitle, "title-from-album", albumWinArtist
 	case albumOK && (!searchOK || albumDiff <= searchDiff):
 		correctedTitle, retryMethod, titleArtist = albumTitle, "title-from-album", albumWinArtist
-	case searchOK:
-		correctedTitle, retryMethod, titleArtist = searchTitle, "title-from-artist-search", searchWinArtist
 	default:
+		if searchOK {
+			correctedTitle, retryMethod, titleArtist = searchTitle, lyricQueryReasonTitleSearch, searchWinArtist
+			if !crossScriptBase(title, searchTitle) {
+				break
+			}
+		}
+		// 跨文字的歌名无法直接核对,同一歌手的另一首歌可能更接近播放器报的整秒曲长。
+		// 只有歌词原句、歌手和曲长都对上才改用歌词搜出的曲名。查不到时保留泛搜结果。
 		var lyricArtist string
-		if lyricTitle, lyricArtist, lyricDiff, lyricOK = retryTitleFromLyricSearchDetailed(ctx, titleArtists, samples, durationSecs); lyricOK {
+		if lyricTitle, lyricArtist, lyricDiff, lyricOK = retryTitleFromLyricSearchDetailed(ctx, titleArtists, samples, durationSecs, searchOK); lyricOK {
 			correctedTitle, retryMethod, titleArtist = lyricTitle, lyricQueryReasonTitleLyrics, lyricArtist
 		}
 	}

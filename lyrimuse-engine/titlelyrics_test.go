@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"net/http"
-	"os"
 	"reflect"
 	"strconv"
 	"strings"
@@ -61,31 +60,70 @@ func TestRetryTitleFromLyricSearch(t *testing.T) {
 	}
 	for _, c := range cases {
 		reply = `{"code":200,"result":{"songs":[` + strings.Join(c.songs, ",") + `]}}`
-		title, artist, _, ok := retryTitleFromLyricSearchDetailed(context.Background(), c.artists, samples, 282.78)
+		title, artist, _, ok := retryTitleFromLyricSearchDetailed(context.Background(), c.artists, samples, 282.78, false)
 		if title != c.title || artist != c.artist || ok != (c.title != "") {
 			t.Errorf("%s: title=%q artist=%q ok=%v", c.name, title, artist, ok)
 		}
 	}
-	if _, _, _, ok := retryTitleFromLyricSearchDetailed(context.Background(), []string{"方大同"}, nil, 282.78); ok {
+	if _, _, _, ok := retryTitleFromLyricSearchDetailed(context.Background(), []string{"方大同"}, nil, 282.78, false); ok {
 		t.Error("没有歌词样本就不搜")
 	}
 }
 
-// 第四条路接在前三条都落空之后,来路记成 title-from-lyrics;按歌词搜用的是 type=1006。
-func TestTitleReverseLyricSearchIsWired(t *testing.T) {
-	src, err := os.ReadFile("titlereverse.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := string(src)
-	if !containsCode(s, "\tdefault:\n\t\tvar lyricArtist string\n\t\tif lyricTitle, lyricArtist, lyricDiff, lyricOK = retryTitleFromLyricSearchDetailed(ctx, titleArtists, samples, durationSecs); lyricOK {\n\t\t\tcorrectedTitle, retryMethod, titleArtist = lyricTitle, lyricQueryReasonTitleLyrics, lyricArtist") {
-		t.Error("标题反查的 switch 末尾(前三条都没查到)走按歌词搜")
-	}
-	lyr, err := os.ReadFile("titlelyrics.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(lyr), "neteaseSongSearch(ctx, neteaseSearchTypeLyric, 10, q)") || neteaseSearchTypeLyric != 1006 {
-		t.Error("按歌词搜用网易云的 type=1006")
+// Half-Step Down 的整秒曲长离《差半步》更近,按歌词搜才认得出《低半度》。正文用合成样本。
+func TestTitleReverseLyricSearch(t *testing.T) {
+	savedAliases, savedAlbum, savedSearch := titleReverseAliases, titleReverseAlbumSearch, titleReverseArtistSearch
+	t.Cleanup(func() {
+		titleReverseAliases, titleReverseAlbumSearch, titleReverseArtistSearch = savedAliases, savedAlbum, savedSearch
+	})
+	titleReverseAliases = func(context.Context, string) []string { return []string{"卫兰"} }
+	const sample = "[00:05.00]藍色鉛筆 畫下方格\n[00:10.00]末行"
+	const hit = `{"name":"低半度","artists":[{"name":"卫兰"}],"duration":252653,"lyrics":{"txt":"蓝色铅笔\n画下方格"}}`
+	const fuzzy = `{"name":"另一首","artists":[{"name":"卫兰"}],"duration":252000,"lyrics":{"txt":"蓝色铅笔盒"}}`
+	for _, c := range []struct {
+		name, guess, songs, want, method string
+		album, noSample                  bool
+		queries                          int
+	}{
+		{"歌词比纯时长可靠", "差半步", hit, "低半度", lyricQueryReasonTitleLyrics, false, false, 1},
+		{"逐条核对歌词", "差半步", fuzzy + "," + hit, "低半度", lyricQueryReasonTitleLyrics, false, false, 1},
+		{"歌词相同但歌手不同", "差半步", strings.ReplaceAll(hit, "卫兰", "其他歌手"), "差半步", lyricQueryReasonTitleSearch, false, false, 1},
+		{"另一版曲长对不上", "差半步", strings.ReplaceAll(hit, "252653", "261000"), "差半步", lyricQueryReasonTitleSearch, false, false, 1},
+		{"整句命中但曲名有歧义", "差半步", hit + "," + strings.ReplaceAll(hit, "低半度", "另一首"), "差半步", lyricQueryReasonTitleSearch, false, false, 1},
+		{"模糊结果不推翻原候选", "差半步", fuzzy, "差半步", lyricQueryReasonTitleSearch, false, false, 1},
+		{"歌词搜不到保留原候选", "差半步", "", "差半步", lyricQueryReasonTitleSearch, false, false, 1},
+		{"没有正文不多查", "差半步", hit, "差半步", lyricQueryReasonTitleSearch, false, true, 0},
+		{"同文字不多查", "Half Step Down", hit, "Half Step Down", lyricQueryReasonTitleSearch, false, false, 0},
+		{"专辑有标题佐证不多查", "差半步", hit, "专辑曲名", lyricQueryReasonTitleAlbum, true, false, 0},
+		{"其余途径落空也按歌词搜", "", hit, "低半度", lyricQueryReasonTitleLyrics, false, false, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			titleReverseAlbumSearch = func(context.Context, string, string, string, float64) (string, float64, bool, bool) {
+				return "专辑曲名", 1, c.album, c.album
+			}
+			titleReverseArtistSearch = func(context.Context, string, string, float64) (string, float64, bool) {
+				return c.guess, 0.516, c.guess != ""
+			}
+			f := withNeteaseFake(t, func(target string) (int, string) {
+				if target != neSearchGet {
+					return http.StatusNotFound, ""
+				}
+				return http.StatusOK, `{"code":200,"result":{"songs":[` + c.songs + `]}}`
+			})
+			samples := []string{sample}
+			if c.noSample {
+				samples = nil
+			}
+			got, method, artist := titleReverseLookup(context.Background(), "Janice Vidal", "Half-Step Down", "", 252, samples, "", true)
+			if got != c.want || method != c.method || method == lyricQueryReasonTitleLyrics && artist != "卫兰" {
+				t.Errorf("反查得到 %q (%s, %s),要 %q (%s)", got, method, artist, c.want, c.method)
+			}
+			if n := f.count(neSearchGet); n != c.queries {
+				t.Errorf("按歌词查了 %d 次,要 %d 次", n, c.queries)
+			}
+			if c.queries > 0 && f.last(f.types, neSearchGet) != "1006" {
+				t.Error("反查应该使用网易云的歌词搜索")
+			}
+		})
 	}
 }

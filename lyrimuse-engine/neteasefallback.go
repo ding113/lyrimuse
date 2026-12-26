@@ -437,12 +437,12 @@ func neteaseSongSearchVerdict(raw json.RawMessage, q string, norm func(string) s
 	songs := make([]neteaseSearchSong, 0, len(r.Songs))
 	texts := make([][]string, 0, len(r.Songs))
 	for _, h := range r.Songs {
-		s := neteaseSearchSong{Name: h.Name, Duration: h.Duration}
+		s := neteaseSearchSong{Name: h.Name, Duration: h.Duration, lyrics: neteaseSearchHitLyrics(h.Lyrics)}
 		if s.Duration == 0 {
 			s.Duration = h.Dt
 		}
 		fields := []string{h.Name, h.Album.Name, h.Al.Name}
-		for _, list := range [][]string{h.Alias, h.Alia, h.TransNames, h.Tns, neteaseSearchHitLyrics(h.Lyrics)} {
+		for _, list := range [][]string{h.Alias, h.Alia, h.TransNames, h.Tns, s.lyrics} {
 			fields = append(fields, list...)
 		}
 		for _, a := range append(h.Artists, h.Ar...) {

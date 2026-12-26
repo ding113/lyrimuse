@@ -1481,6 +1481,7 @@ type neteaseSearchSong struct {
 	Artists  []struct {
 		Name string `json:"name"`
 	} `json:"artists"`
+	lyrics []string // 按歌词反查时核对这一条命中的正文
 }
 
 // 网易云曲目搜索的两种查法。
